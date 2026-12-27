@@ -71,6 +71,8 @@ SceneEditorWorkspace::SceneEditorWorkspace(Scene& scene, SceneExtractor& extract
     m_panels.push_back(registry.create(k_panel_properties));
     m_panels.push_back(registry.create(k_panel_asset_browser));
     m_panels.push_back(registry.create(k_panel_material_editor));
+    m_panels.push_back(registry.create(k_panel_ibl_studio));
+    m_panels.push_back(registry.create(k_panel_shader_diag));
 
     InputSystem::register_context(&m_viewport_ctx);
     EditorInputManager::register_panel_context(&m_viewport_ctx, "Viewport");

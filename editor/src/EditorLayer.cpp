@@ -5,6 +5,7 @@
 #include "Project/ProjectManager.h"
 #include "Ignis/Rendering/Renderer.h"
 #include <Ignis/Core/FileDialog.h>
+#include <Ignis/Scene/SceneRegistry.h>
 #include "UI/Commands/SceneCommands.h"
 #include "UI/SceneEditor/SceneEditorContext.h"
 
@@ -48,6 +49,7 @@ void EditorLayer::attach()
     IG_ASSERT(ProjectManager::get().is_open(), "EditorLayer requires an open project before attach");
 
     ComponentInspector::register_defaults();
+    Reflect::register_all_scene_components();
 
     GRIViewport*   viewport = Application::get().get_window().get_viewport();
     const uint32_t init_w   = viewport ? viewport->get_width() : 1280u;

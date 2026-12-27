@@ -67,7 +67,8 @@ void ShaderDiagnosticsPanel::draw(IWorkspaceData* ctx)
 
     // --- Pipeline layout for selected entity's material ---
     auto* data = ctx ? static_cast<SceneEditorData*>(ctx) : nullptr;
-    if (!data || !data->selected_entity || !data->selected_entity->has_component<MaterialComponent>())
+    if (!data || !data->selected_entity || !data->selected_entity->is_valid() ||
+        !data->selected_entity->has_component<MaterialComponent>())
     {
         ImGui::TextDisabled("Select an entity with a MaterialComponent to inspect its pipeline layout.");
         return;

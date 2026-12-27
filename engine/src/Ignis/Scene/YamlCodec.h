@@ -337,6 +337,21 @@ struct YamlCodec<UUID>
     }
 };
 
+enum class MeshCategory : uint8_t;
+
+template <>
+struct YamlCodec<MeshCategory>
+{
+    static YAML::Node Encode(const MeshCategory& val)
+    {
+        return YAML::Node(static_cast<uint32_t>(val));
+    }
+    static MeshCategory Decode(const YAML::Node& node)
+    {
+        return static_cast<MeshCategory>(node.as<uint32_t>());
+    }
+};
+
 // SceneCamera — delegates to the free functions in SceneCamera.cpp
 template <>
 struct YamlCodec<SceneCamera>

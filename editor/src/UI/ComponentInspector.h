@@ -5,7 +5,7 @@
 namespace Ignis
 {
 
-struct ComponentDescriptor
+struct InspectorDescriptor
 {
     const char* name;
     const char* category;
@@ -18,9 +18,9 @@ struct ComponentDescriptor
 class ComponentInspector
 {
 public:
-    static void                               register_component(ComponentDescriptor desc);
+    static void                               register_component(InspectorDescriptor desc);
     static void                               register_defaults();
-    static const Vector<ComponentDescriptor>& all();
+    static const Vector<InspectorDescriptor>& all();
 };
 
 } // namespace Ignis

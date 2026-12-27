@@ -5,7 +5,7 @@
 | File | Magic | Role |
 |---|---|---|
 | `<name>_<hash>.igasset` | `IGAS` v2 | Asset recipe — source path + entry points. No bytecode. |
-| `<name>_<hash>.igsh`    | `IGSH` v2 | Compiled cache blob — bytecode + reflection + content hash. One file per stage. |
+| `<name>_<hash>.igsh`    | `IGSH` v4 | Compiled cache blob — bytecode + reflection + content hash. One file per stage. |
 
 
 ## Layer types
@@ -55,12 +55,12 @@ per dep:
 Written by `AssetShaderCompiler::compile()`. `dep_path` includes the source file and all `#include "..."` files. `ShaderLoader` checks each dep's mtime against the recorded value; any newer → recompile.
 
 
-## Shader cache blob format (IGSH v2)
+## Shader cache blob format (IGSH v4)
 
 One file per stage; filename: `<stem>_<stage_hash_hex8>.igsh`.
 
 ```
-[magic 'IGSH'][version u8=2]
+[magic 'IGSH'][version u8=4]
 source_hash_lo  u32
 source_hash_hi  u32             // FNV-1a 64-bit hash of source content, split lo/hi
 target          u8

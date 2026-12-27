@@ -79,7 +79,7 @@ void PropertyPanel::draw_add_component_popup(SceneEditorData* data, Entity* sele
         ImGui::Separator();
         ImGui::Spacing();
 
-        auto draw_popup_item = [&](const ComponentDescriptor& desc)
+        auto draw_popup_item = [&](const InspectorDescriptor& desc)
         {
             if (ImGui::MenuItem(desc.name))
             {
@@ -97,11 +97,11 @@ void PropertyPanel::draw_add_component_popup(SceneEditorData* data, Entity* sele
 
         bool attached_all = true;
 
-        Vector<ComponentDescriptor>                       ungrouped;
+        Vector<InspectorDescriptor>                       ungrouped;
         Vector<String>                                    category_order;
-        UnorderedMap<String, Vector<ComponentDescriptor>> grouped;
+        UnorderedMap<String, Vector<InspectorDescriptor>> grouped;
 
-        for (const ComponentDescriptor& desc : ComponentInspector::all())
+        for (const InspectorDescriptor& desc : ComponentInspector::all())
         {
             if (!desc.has(*selected))
             {
@@ -137,7 +137,7 @@ void PropertyPanel::draw_add_component_popup(SceneEditorData* data, Entity* sele
         }
         else
         {
-            for (ComponentDescriptor& d : ungrouped)
+            for (InspectorDescriptor& d : ungrouped)
             {
                 draw_popup_item(d);
             }

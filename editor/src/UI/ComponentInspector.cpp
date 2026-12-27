@@ -11,14 +11,14 @@
 namespace Ignis
 {
 
-static Vector<ComponentDescriptor> s_descriptors;
+static Vector<InspectorDescriptor> s_descriptors;
 
-void ComponentInspector::register_component(ComponentDescriptor desc)
+void ComponentInspector::register_component(InspectorDescriptor desc)
 {
     s_descriptors.push_back(desc);
 }
 
-const Vector<ComponentDescriptor>& ComponentInspector::all()
+const Vector<InspectorDescriptor>& ComponentInspector::all()
 {
     return s_descriptors;
 }
