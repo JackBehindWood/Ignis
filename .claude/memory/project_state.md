@@ -57,6 +57,7 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 - Initial scene system and scene renderer
 
 ## Upcoming
+- Undo of an entity delete restores only name and a default transform: `RemoveEntityCmd` (`editor/src/UI/Commands/SceneCommands.h`) must snapshot every component (via `ComponentRegistry` serialize/deserialize, plus `ScriptComponent`) and the `IDComponent` UUID, and restore them under the same handle
 - PBR: status and known limits in `design.md` (PBR completion)
 - After PBR sign-off: rework IHT and make it its own package (e.g. `tools/iht/` with its own `pyproject.toml` and tests), with the plugin as a thin caller
 - With the IHT rework: pyforge dependency entries gain source lists, excludes, C/C++ standard and per-platform files, replacing `engine/vendor/premake/{glfw,imgui}.lua` and the SPIRV-Cross callback in `premake5.lua`
