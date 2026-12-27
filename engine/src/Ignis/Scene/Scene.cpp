@@ -2,6 +2,8 @@
 #include "Scene.h"
 #include "Entity.h"
 #include "Components/Components.h"
+#include "Ignis/Reflection/Serialize.h"
+#include "Ignis/Reflection/TypeRegistry.h"
 
 namespace Ignis
 {
@@ -20,9 +22,9 @@ Entity Scene::create_entity(StringView name, entt::entity wanted)
     return e;
 }
 
-Entity Scene::create_entity_raw()
+Entity Scene::create_entity_raw(entt::entity wanted)
 {
-    return Entity(m_registry.create(), this);
+    return Entity(wanted == entt::null ? m_registry.create() : m_registry.create(wanted), this);
 }
 
 void Scene::destroy_entity(Entity entity)
@@ -44,6 +46,41 @@ void Scene::update(float ts)
         if (sc.instance)
         {
             sc.instance->update(ts);
+        }
+    }
+}
+
+void Scene::start_scripts()
+{
+    for (auto [handle, sc] : m_registry.view<ScriptComponent>().each())
+    {
+        const auto* type = Reflect::TypeRegistry::find(sc.script_class, Reflect::TypeKind::Script);
+        if (sc.instance || !type)
+        {
+            continue;
+        }
+        sc.instance = type->script->create();
+        if (!sc.saved_properties.empty())
+        {
+            const YAML::Node saved = YAML::Load(sc.saved_properties);
+            if (saved.IsMap())
+            {
+                Reflect::load_fields(*type, type->script->object(*sc.instance), saved);
+            }
+        }
+        sc.instance->m_entity = Entity(handle, this);
+        sc.instance->create();
+    }
+}
+
+void Scene::stop_scripts()
+{
+    for (auto [handle, sc] : m_registry.view<ScriptComponent>().each())
+    {
+        if (sc.instance)
+        {
+            sc.instance->destroy();
+            sc.instance.reset();
         }
     }
 }

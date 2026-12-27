@@ -6,6 +6,7 @@
 #include "Ignis/Rendering/Renderer.h"
 #include <Ignis/Core/FileDialog.h>
 #include <Ignis/Scene/SceneRegistry.h>
+#include <Ignis/Scene/SceneSerializer.h>
 #include "UI/Commands/SceneCommands.h"
 #include "UI/SceneEditor/SceneEditorContext.h"
 
@@ -48,7 +49,6 @@ void EditorLayer::attach()
 {
     IG_ASSERT(ProjectManager::get().is_open(), "EditorLayer requires an open project before attach");
 
-    ComponentInspector::register_defaults();
     Reflect::register_all_scene_components();
 
     GRIViewport*   viewport = Application::get().get_window().get_viewport();
@@ -130,12 +130,17 @@ void EditorLayer::update(Timestep ts)
     }
 
     auto* ws_data = static_cast<SceneEditorData*>(m_workspace_manager.active_data());
+    if (ws_data)
+    {
+        sync_play_mode(*ws_data);
+    }
+    const bool playing = static_cast<bool>(m_play_scene);
 
-    if (InputSystem::was_action_started(k_new_scene))
+    if (!playing && InputSystem::was_action_started(k_new_scene))
     {
         m_dispatcher.enqueue(create_unique<NewSceneCmd>(&m_active_scene, &m_dispatcher));
     }
-    if (InputSystem::was_action_started(k_load_scene))
+    if (!playing && InputSystem::was_action_started(k_load_scene))
     {
         FileDialogOptions opts;
         auto&             pm = ProjectManager::get();
@@ -178,7 +183,7 @@ void EditorLayer::update(Timestep ts)
             }
         }
     }
-    if (InputSystem::was_action_started(k_load_project))
+    if (!playing && InputSystem::was_action_started(k_load_project))
     {
         FileDialogOptions opts;
         auto&             pm = ProjectManager::get();
@@ -198,19 +203,55 @@ void EditorLayer::update(Timestep ts)
     }
 #endif
 
-    m_active_scene.update(ts);
-
 #ifdef ENGINE_IMGUI
+    Scene& scene = m_play_scene ? *m_play_scene : m_active_scene;
+    if (ws_data && *ws_data->sim_state == SimulationState::Playing)
+    {
+        scene.update(ts);
+    }
+
     m_workspace_manager.update(ts);
+#else
+    Scene& scene = m_active_scene;
 #endif
 
-    if (const auto skies = m_active_scene.registry().view<SkyComponent>(); !skies.empty())
+    if (const auto skies = scene.registry().view<SkyComponent>(); !skies.empty())
     {
         EditorAssetManager::get().set_scene_environment(skies.get<SkyComponent>(skies.front()).environment);
     }
 
-    m_extractor.prepare(m_active_scene);
+    m_extractor.prepare(scene);
 }
+
+#ifdef ENGINE_IMGUI
+void EditorLayer::sync_play_mode(SceneEditorData& data)
+{
+    const bool wanted = *data.sim_state != SimulationState::Stopped;
+    if (wanted == static_cast<bool>(m_play_scene))
+    {
+        return;
+    }
+
+    Entity&    selected = *data.selected_entity;
+    const UUID id       = selected.is_valid() ? selected.get_component<IDComponent>().id : UUID{};
+    if (wanted)
+    {
+        m_play_scene = SceneSerializer::clone(m_active_scene);
+        m_play_scene->start_scripts();
+    }
+    else
+    {
+        m_play_scene->stop_scripts();
+    }
+    data.scene = wanted ? m_play_scene.get() : &m_active_scene;
+    selected   = id != UUID{} ? data.scene->find_entity(id) : Entity{};
+    m_dispatcher.set_recording(!wanted);
+    if (!wanted)
+    {
+        m_play_scene.reset();
+    }
+}
+#endif
 
 void EditorLayer::render()
 {

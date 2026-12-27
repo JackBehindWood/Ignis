@@ -2,7 +2,7 @@
 #include "PropertyPanel.h"
 
 #include "../SceneEditor/SceneEditorContext.h"
-#include <Ignis/Scene/Components/Components.h>
+#include <Ignis/Reflection/TypeRegistry.h>
 
 namespace Ignis
 {
@@ -25,33 +25,7 @@ void PropertyPanel::draw(IWorkspaceData* ctx)
         return;
     }
 
-    if (selected->has_component<NameComponent>())
-    {
-        String& name = selected->get_component<NameComponent>().name;
-        char    buf[256];
-        std::strncpy(buf, name.c_str(), sizeof(buf) - 1);
-        buf[sizeof(buf) - 1] = '\0';
-        const String before  = name;
-        if (ImGui::InputText("Name", buf, sizeof(buf), ImGuiInputTextFlags_EnterReturnsTrue))
-        {
-            if (data->dispatcher)
-            {
-                data->dispatcher->commit(create_unique<ChangeNameCmd>(*selected, before, String(buf)));
-            }
-        }
-    }
-
-    ImGui::Separator();
-
-    CommandDispatcher::set_active(data->dispatcher);
-    for (const auto& desc : ComponentInspector::all())
-    {
-        if (desc.has(*selected))
-        {
-            desc.draw(*selected);
-        }
-    }
-    CommandDispatcher::set_active(nullptr);
+    m_inspector.draw(*data->scene, *selected, data->dispatcher);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -79,55 +53,47 @@ void PropertyPanel::draw_add_component_popup(SceneEditorData* data, Entity* sele
         ImGui::Separator();
         ImGui::Spacing();
 
-        auto draw_popup_item = [&](const InspectorDescriptor& desc)
+        auto draw_popup_item = [&](const Reflect::TypeInfo& type)
         {
-            if (ImGui::MenuItem(desc.name))
+            if (ImGui::MenuItem(ComponentInspector::title(type).c_str()))
             {
-                if (data->dispatcher)
-                {
-                    data->dispatcher->commit(create_unique<AddComponentCmd>(*selected, desc.add, desc.remove));
-                }
-                else
-                {
-                    desc.add(*selected);
-                }
+                ComponentInspector::add(*data->scene, *selected, type, data->dispatcher);
                 m_component_search[0] = '\0';
             }
         };
 
         bool attached_all = true;
 
-        Vector<InspectorDescriptor>                       ungrouped;
-        Vector<String>                                    category_order;
-        UnorderedMap<String, Vector<InspectorDescriptor>> grouped;
+        Vector<const Reflect::TypeInfo*>                       ungrouped;
+        Vector<String>                                         category_order;
+        UnorderedMap<String, Vector<const Reflect::TypeInfo*>> grouped;
 
-        for (const InspectorDescriptor& desc : ComponentInspector::all())
+        for (const Reflect::TypeInfo* type : Reflect::TypeRegistry::of_kind(Reflect::TypeKind::Component))
         {
-            if (!desc.has(*selected))
+            if (!ComponentInspector::is_listed(*type) || type->component->has(*selected))
             {
-                attached_all = false;
+                continue;
+            }
+            attached_all = false;
 
-                bool name_matches     = str_icontains(desc.name, m_component_search);
-                bool category_matches = desc.category[0] != '\0' && str_icontains(desc.category, m_component_search);
+            const String category = type->meta.category ? type->meta.category : "";
+            if (!str_icontains(ComponentInspector::title(*type).c_str(), m_component_search) &&
+                !(!category.empty() && str_icontains(category.c_str(), m_component_search)))
+            {
+                continue;
+            }
 
-                if (!name_matches && !category_matches)
+            if (category.empty())
+            {
+                ungrouped.push_back(type);
+            }
+            else
+            {
+                if (grouped.find(category) == grouped.end())
                 {
-                    continue;
+                    category_order.push_back(category);
                 }
-
-                if (desc.category[0] == '\0')
-                {
-                    ungrouped.push_back(desc);
-                }
-                else
-                {
-                    String cat(desc.category);
-                    if (grouped.find(cat) == grouped.end())
-                    {
-                        category_order.push_back(cat);
-                    }
-                    grouped[cat].push_back(desc);
-                }
+                grouped[category].push_back(type);
             }
         }
 
@@ -137,9 +103,9 @@ void PropertyPanel::draw_add_component_popup(SceneEditorData* data, Entity* sele
         }
         else
         {
-            for (InspectorDescriptor& d : ungrouped)
+            for (const Reflect::TypeInfo* type : ungrouped)
             {
-                draw_popup_item(d);
+                draw_popup_item(*type);
             }
             if (!ungrouped.empty() && !category_order.empty())
             {
@@ -150,9 +116,9 @@ void PropertyPanel::draw_add_component_popup(SceneEditorData* data, Entity* sele
             {
                 if (ImGui::BeginMenu(cat.c_str()))
                 {
-                    for (auto& d : grouped[cat])
+                    for (const Reflect::TypeInfo* type : grouped[cat])
                     {
-                        draw_popup_item(d);
+                        draw_popup_item(*type);
                     }
                     ImGui::EndMenu();
                 }

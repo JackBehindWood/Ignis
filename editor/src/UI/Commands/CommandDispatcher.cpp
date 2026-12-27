@@ -4,8 +4,6 @@
 namespace Ignis
 {
 
-CommandDispatcher* CommandDispatcher::s_active = nullptr;
-
 void CommandDispatcher::enqueue(UniquePtr<IEditorCommand> cmd)
 {
     m_queue.push_back(std::move(cmd));
@@ -23,6 +21,10 @@ void CommandDispatcher::flush(WorkspaceManager& mgr)
 void CommandDispatcher::commit(UniquePtr<IReversibleCommand> cmd)
 {
     cmd->execute();
+    if (!m_recording)
+    {
+        return;
+    }
     if (m_undo.size() >= k_history_max)
     {
         m_undo.pop_front();
@@ -33,7 +35,7 @@ void CommandDispatcher::commit(UniquePtr<IReversibleCommand> cmd)
 
 void CommandDispatcher::undo()
 {
-    if (m_undo.empty())
+    if (!can_undo())
     {
         return;
     }
@@ -44,7 +46,7 @@ void CommandDispatcher::undo()
 
 void CommandDispatcher::redo()
 {
-    if (m_redo.empty())
+    if (!can_redo())
     {
         return;
     }

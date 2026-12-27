@@ -70,7 +70,7 @@ const TypeInfo* TypeRegistry::find(StringView name, TypeKind kind)
     }
     for (const TypeInfo* type : bucket(kind))
     {
-        if (type->renamed_from && name == type->renamed_from)
+        if (type->meta.renamed_from && name == type->meta.renamed_from)
         {
             return type;
         }

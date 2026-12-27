@@ -1,5 +1,6 @@
 #include "edpch.h"
 #include "ViewportPanel.h"
+#include <Ignis/Reflection/Engine.gen.h>
 #include "../Commands/SceneCommands.h"
 
 #include "../SceneEditor/SceneEditorContext.h"
@@ -556,18 +557,21 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
                     {
                         AssetID tex_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Texture2D);
                         Entity& ent    = *data->selected_entity;
-                        if (!ent.has_component<MaterialComponent>())
+                        const Reflect::TypeInfo& type   = Reflect::TypeOf<MaterialComponent>::get();
+                        Optional<String>         before = snapshot_component(ent, type);
+                        if (!before)
                         {
                             ent.add_component<MaterialComponent>();
                         }
-                        const MaterialComponent& mc = ent.get_component<MaterialComponent>();
+                        MaterialComponent& mc = ent.get_component<MaterialComponent>();
                         if (mc.material_id)
                         {
                             IG_WARN("Texture drop ignored: the entity uses a material asset");
                         }
                         else
                         {
-                            data->dispatcher->commit(create_unique<AssignAlbedoTextureCmd>(ent, mc.albedo_tex, tex_id));
+                            mc.albedo_tex = tex_id;
+                            commit_component(*data->dispatcher, *data->scene, ent, type, std::move(before));
                         }
                     }
                     else if (std::strcmp(item.type_label, "MAT") == 0 && data->selected_entity &&
@@ -575,12 +579,14 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
                     {
                         AssetID mat_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Material);
                         Entity& ent    = *data->selected_entity;
-                        if (!ent.has_component<MaterialComponent>())
+                        const Reflect::TypeInfo& type   = Reflect::TypeOf<MaterialComponent>::get();
+                        Optional<String>         before = snapshot_component(ent, type);
+                        if (!before)
                         {
                             ent.add_component<MaterialComponent>();
                         }
-                        AssetID before = ent.get_component<MaterialComponent>().material_id;
-                        data->dispatcher->commit(create_unique<AssignMaterialToEntityCmd>(ent, before, mat_id));
+                        ent.get_component<MaterialComponent>().material_id = mat_id;
+                        commit_component(*data->dispatcher, *data->scene, ent, type, std::move(before));
                     }
                 }
             }
@@ -603,7 +609,8 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
         draw_light_icons<SpotLightComponent>(*data->scene, cd, vp_min, vp_sz);
     }
 
-    if (data->selected_entity && data->selected_entity->is_valid())
+    if (data->selected_entity && data->selected_entity->is_valid() &&
+        data->selected_entity->has_component<TransformComponent>())
     {
         draw_light_shapes(*data->selected_entity, cd, vp_min, vp_sz);
 
@@ -614,6 +621,12 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
         gctx.view      = cd.view;
         gctx.proj      = cd.projection;
         gctx.cam_pos   = cd.position;
+
+        const Reflect::TypeInfo& transform_type = Reflect::TypeOf<TransformComponent>::get();
+        if (!m_gizmo_was_active)
+        {
+            m_gizmo_before = snapshot_component(*data->selected_entity, transform_type);
+        }
 
         TransformComponent& tc = data->selected_entity->get_component<TransformComponent>();
         Math::Transformf    xf{tc.position, tc.rotation, tc.scale};
@@ -627,15 +640,9 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
 
         const bool gizmo_active = ImExt::IsGizmoActive();
 
-        if (gizmo_active && !m_gizmo_was_active)
-        {
-            m_gizmo_before = {tc.position, tc.rotation, tc.scale};
-        }
-
         if (!gizmo_active && m_gizmo_was_active && data->dispatcher)
         {
-            data->dispatcher->commit(create_unique<ChangeTransformCmd>(
-                *data->selected_entity, m_gizmo_before, Math::Transformf{tc.position, tc.rotation, tc.scale}));
+            commit_component(*data->dispatcher, *data->scene, *data->selected_entity, transform_type, m_gizmo_before);
         }
 
         m_gizmo_was_active = gizmo_active;

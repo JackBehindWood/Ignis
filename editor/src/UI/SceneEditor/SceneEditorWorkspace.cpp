@@ -139,6 +139,8 @@ void SceneEditorWorkspace::draw_menu_bar()
 
     if (ImGui::BeginMenu("File"))
     {
+        // The menu's scene is the play copy until Stop.
+        ImGui::BeginDisabled(*m_data.sim_state != SimulationState::Stopped);
         if (ImGui::MenuItem("New Scene", Utils::get_shortcut_name(k_new_scene)))
         {
             m_data.dispatcher->enqueue(create_unique<NewSceneCmd>(m_data.scene, m_data.dispatcher));
@@ -217,6 +219,7 @@ void SceneEditorWorkspace::draw_menu_bar()
                 m_data.dispatcher->enqueue(create_unique<LoadSceneCmd>(m_data.scene, *path, m_data.dispatcher));
             }
         }
+        ImGui::EndDisabled();
         ImGui::Separator();
         if (ImGui::MenuItem("Exit"))
         {

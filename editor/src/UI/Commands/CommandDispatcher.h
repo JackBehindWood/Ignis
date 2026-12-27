@@ -35,25 +35,22 @@ public:
     void redo();
     bool can_undo() const
     {
-        return !m_undo.empty();
+        return m_recording && !m_undo.empty();
     }
     bool can_redo() const
     {
-        return !m_redo.empty();
+        return m_recording && !m_redo.empty();
     }
     void clear_history();
 
-    static void set_active(CommandDispatcher* d)
+    // Off during play: commands still run, but on the play scene, which is thrown away.
+    void set_recording(bool recording)
     {
-        s_active = d;
-    }
-    static CommandDispatcher* active()
-    {
-        return s_active;
+        m_recording = recording;
     }
 
 private:
-    static CommandDispatcher* s_active;
+    bool m_recording = true;
 
     Vector<UniquePtr<IEditorCommand>>    m_queue;
     Deque<UniquePtr<IReversibleCommand>> m_undo;

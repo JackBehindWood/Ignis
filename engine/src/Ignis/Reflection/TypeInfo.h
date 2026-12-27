@@ -35,6 +35,28 @@ enum class TypeKind : uint8_t
     Count,
 };
 
+// Which value a Scalar type holds.
+enum class ValueKind : uint8_t
+{
+    None,
+    Bool,
+    Int32,
+    UInt32,
+    Int64,
+    UInt64,
+    Float,
+    Double,
+    String,
+    Vec2,
+    Vec3,
+    Vec4,
+    Quat,
+    Colour,
+    Uuid,
+    EntityRef,
+    Camera,
+};
+
 enum class PropertyFlags : uint8_t
 {
     None     = 0,
@@ -75,6 +97,14 @@ struct PropertyMeta
     const char*     renamed_from = nullptr;
 };
 
+// Member order is the order IHT writes designated initializers in.
+struct TypeMeta
+{
+    const char* display_name = nullptr;
+    const char* category     = nullptr;
+    const char* renamed_from = nullptr;
+};
+
 struct Property
 {
     const char*   name;
@@ -88,6 +118,12 @@ struct EnumEntry
 {
     const char* name;
     int64_t     value;
+};
+
+struct EnumOps
+{
+    int64_t (*get)(const void* value);
+    void (*set)(void* value, int64_t number);
 };
 
 struct ArrayOps
@@ -107,7 +143,7 @@ struct ComponentOps
     // Optional: state a component saves under `extra_key` that is not a plain field.
     const char* extra_key;
     void (*save_extra)(const void* component, YAML::Emitter& out);
-    void (*loaded)(Entity& entity, void* component, const YAML::Node& node);
+    void (*loaded)(void* component, const YAML::Node& node);
 };
 
 struct ScriptOps
@@ -118,13 +154,15 @@ struct ScriptOps
 
 struct TypeInfo
 {
-    const char* name         = nullptr;
-    TypeKind    kind         = TypeKind::Scalar;
-    const char* renamed_from = nullptr;
+    const char* name  = nullptr;
+    TypeKind    kind  = TypeKind::Scalar;
+    ValueKind   value = ValueKind::None;
+    TypeMeta    meta{};
 
     Span<const Property>  properties{};
     Span<const EnumEntry> entries{};
 
+    const EnumOps*      enumeration    = nullptr;
     const ArrayOps*     array          = nullptr;
     const ComponentOps* component      = nullptr;
     const ScriptOps*    script         = nullptr;

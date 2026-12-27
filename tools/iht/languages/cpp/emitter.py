@@ -43,8 +43,8 @@ def _includes(paths: list[str]) -> str:
 
 def _definition(reflected: ReflectedType) -> str:
     qualified = reflected.qualified_name
-    renamed = reflected.specifiers.get(Specifier.RENAMED_FROM)
-    renamed_argument = f', "{renamed}"' if renamed else ""
+    meta = _type_meta(reflected)
+    meta_argument = f", {{{meta}}}" if meta else ""
     body = ""
 
     if reflected.kind is TypeKind.ENUM:
@@ -63,9 +63,22 @@ def _definition(reflected: ReflectedType) -> str:
     factory = f"make_{reflected.kind.value.lower()}<{qualified}>"
     return (
         f"const TypeInfo& TypeOf<{qualified}>::get()\n{{\n{body}"
-        f'    static const TypeInfo k_type = {factory}("{reflected.name}", {arguments}{renamed_argument});\n'
+        f'    static const TypeInfo k_type = {factory}("{reflected.name}", {arguments}{meta_argument});\n'
         f"    return k_type;\n}}\n\n"
     )
+
+
+def _type_meta(reflected: ReflectedType) -> str:
+    meta: list[str] = []
+    for specifier in Specifier:
+        if specifier not in reflected.specifiers:
+            continue
+        value = reflected.specifiers[specifier]
+        if specifier in _STRINGS:
+            meta.append(f".{_STRINGS[specifier]} = {value}")
+        elif specifier is Specifier.RENAMED_FROM:
+            meta.append(f'.renamed_from = "{value}"')
+    return ", ".join(meta)
 
 
 def _property(owner: str, prop: Property) -> str:

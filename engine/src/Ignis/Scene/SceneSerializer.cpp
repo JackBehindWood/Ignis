@@ -23,6 +23,57 @@ void save_unknown(const Vector<UnknownEntry>& entries, YAML::Emitter& out)
     }
 }
 
+void read_component(const Reflect::TypeInfo& type, void* component, const YAML::Node& node)
+{
+    Reflect::load_fields(type, component, node);
+    if (type.component->loaded)
+    {
+        type.component->loaded(component, node);
+    }
+}
+
+void write_component(const Reflect::TypeInfo& type, Entity& e, const UnknownData* unknown, YAML::Emitter& out)
+{
+    const void* component = type.component->get(e);
+    out << YAML::BeginMap;
+    Reflect::save_fields(type, component, out);
+    if (type.component->save_extra)
+    {
+        type.component->save_extra(component, out);
+    }
+    if (unknown)
+    {
+        if (const auto it = unknown->fields.find(type.name); it != unknown->fields.end())
+        {
+            save_unknown(it->second, out);
+        }
+    }
+    out << YAML::EndMap;
+}
+
+void write_entity(Entity e, YAML::Emitter& out)
+{
+    out << YAML::BeginMap;
+    out << YAML::Key << "components" << YAML::Value << YAML::BeginMap;
+
+    const UnknownData* unknown = e.has_component<UnknownData>() ? &e.get_component<UnknownData>() : nullptr;
+    for (const Reflect::TypeInfo* type : Reflect::TypeRegistry::of_kind(Reflect::TypeKind::Component))
+    {
+        if (type->component->has(e))
+        {
+            out << YAML::Key << type->name << YAML::Value;
+            write_component(*type, e, unknown, out);
+        }
+    }
+    if (unknown)
+    {
+        save_unknown(unknown->components, out);
+    }
+
+    out << YAML::EndMap;
+    out << YAML::EndMap;
+}
+
 void load_component(Entity& e, const String& key, const YAML::Node& node, UnknownData& unknown)
 {
     const Reflect::TypeInfo* type = Reflect::TypeRegistry::find(key, Reflect::TypeKind::Component);
@@ -33,20 +84,20 @@ void load_component(Entity& e, const String& key, const YAML::Node& node, Unknow
         return;
     }
 
-    const Reflect::ComponentOps& ops = *type->component;
-    if (ops.has(e))
+    if (type->component->has(e))
     {
         IG_CORE_WARN("SceneSerializer: '{}' appears twice on one entity", type->name);
         return;
     }
-    ops.add(e);
+    type->component->add(e);
     if (!node.IsMap())
     {
         return;
     }
 
-    void* component = ops.get(e);
-    Reflect::load_fields(*type, component, node);
+    const Reflect::ComponentOps& ops       = *type->component;
+    void*                        component = ops.get(e);
+    read_component(*type, component, node);
     for (const auto& entry : node)
     {
         const String field = entry.first.as<std::string>();
@@ -55,14 +106,29 @@ void load_component(Entity& e, const String& key, const YAML::Node& node, Unknow
             unknown.fields[type->name].push_back({field, YAML::Dump(entry.second)});
         }
     }
-    if (ops.loaded)
-    {
-        ops.loaded(e, component, node);
-    }
     if (StringView(type->name) == "MaterialComponent")
     {
         open_unsaved_factors(*static_cast<MaterialComponent*>(component), static_cast<bool>(node["roughness_factor"]),
                              static_cast<bool>(node["metallic_factor"]));
+    }
+}
+
+void read_entity(Entity e, const YAML::Node& entity_node)
+{
+    const YAML::Node components_node = entity_node["components"];
+    if (!components_node)
+    {
+        return;
+    }
+
+    UnknownData unknown;
+    for (auto it = components_node.begin(); it != components_node.end(); ++it)
+    {
+        load_component(e, it->first.as<std::string>(), it->second, unknown);
+    }
+    if (!unknown.components.empty() || !unknown.fields.empty())
+    {
+        e.add_component<UnknownData>(std::move(unknown));
     }
 }
 
@@ -86,43 +152,7 @@ void SceneSerializer::serialize(const Scene& scene, const Path& path)
             continue;
         }
 
-        out << YAML::BeginMap;
-        out << YAML::Key << "components" << YAML::Value << YAML::BeginMap;
-
-        const UnknownData* unknown = e.has_component<UnknownData>() ? &e.get_component<UnknownData>() : nullptr;
-
-        for (const Reflect::TypeInfo* type : Reflect::TypeRegistry::of_kind(Reflect::TypeKind::Component))
-        {
-            const Reflect::ComponentOps& ops = *type->component;
-            if (!ops.has(e))
-            {
-                continue;
-            }
-
-            const void* component = ops.get(e);
-            out << YAML::Key << type->name << YAML::Value << YAML::BeginMap;
-            Reflect::save_fields(*type, component, out);
-            if (ops.save_extra)
-            {
-                ops.save_extra(component, out);
-            }
-            if (unknown)
-            {
-                if (const auto it = unknown->fields.find(type->name); it != unknown->fields.end())
-                {
-                    save_unknown(it->second, out);
-                }
-            }
-            out << YAML::EndMap;
-        }
-
-        if (unknown)
-        {
-            save_unknown(unknown->components, out);
-        }
-
-        out << YAML::EndMap;
-        out << YAML::EndMap;
+        write_entity(e, out);
     }
 
     writer.end_sequence();
@@ -155,25 +185,59 @@ bool SceneSerializer::deserialize(Scene& scene, const Path& path)
     for (const auto& entity_node : entities_node)
     {
         Entity e = scene.create_entity_raw();
-
-        const YAML::Node components_node = entity_node["components"];
-        if (!components_node)
+        read_entity(e, entity_node);
+        // Undo and references address entities by UUID, so every one needs its own.
+        if (!e.has_component<IDComponent>())
         {
-            continue;
-        }
-
-        UnknownData unknown;
-        for (auto it = components_node.begin(); it != components_node.end(); ++it)
-        {
-            load_component(e, it->first.as<std::string>(), it->second, unknown);
-        }
-        if (!unknown.components.empty() || !unknown.fields.empty())
-        {
-            e.add_component<UnknownData>(std::move(unknown));
+            e.add_component<IDComponent>();
         }
     }
 
     return true;
+}
+
+String SceneSerializer::save_component(Entity entity, const Reflect::TypeInfo& type)
+{
+    YAML::Emitter out;
+    write_component(type, entity, nullptr, out);
+    return out.c_str();
+}
+
+void SceneSerializer::load_component(Entity entity, const Reflect::TypeInfo& type, const String& yaml)
+{
+    if (!type.component->has(entity))
+    {
+        type.component->add(entity);
+    }
+    read_component(type, type.component->get(entity), YAML::Load(yaml));
+}
+
+String SceneSerializer::save_entity(Entity entity)
+{
+    YAML::Emitter out;
+    write_entity(entity, out);
+    return out.c_str();
+}
+
+void SceneSerializer::load_entity(Entity entity, const String& yaml)
+{
+    read_entity(entity, YAML::Load(yaml));
+}
+
+UniquePtr<Scene> SceneSerializer::clone(const Scene& scene)
+{
+    Scene& source   = const_cast<Scene&>(scene);
+    auto   copy     = create_unique<Scene>();
+    auto&  entities = source.registry().storage<entt::entity>();
+    for (auto it = entities.rbegin(); it != entities.rend(); ++it)
+    {
+        Entity e(*it, &source);
+        if (e.is_valid())
+        {
+            load_entity(copy->create_entity_raw(*it), save_entity(e));
+        }
+    }
+    return copy;
 }
 
 } // namespace Ignis

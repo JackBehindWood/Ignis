@@ -20,7 +20,7 @@ struct TransformComponent
     IG_PROPERTY(Edit, Save)
     Math::Quatf rotation = Math::Quatf::identity();
 
-    IG_PROPERTY(Edit, Save)
+    IG_PROPERTY(Edit, Save, Step = 0.05)
     Math::Vec3f scale = Math::Vec3f::one();
 
     Math::Mat4f to_mat4() const
@@ -37,7 +37,7 @@ enum class MeshCategory : uint8_t
     Skinned,
 };
 
-IG_CLASS(Component)
+IG_CLASS(Component, Category = "Rendering")
 struct MeshRendererComponent
 {
     IG_PROPERTY(Edit, Save, AssetType = Mesh)
@@ -54,7 +54,7 @@ struct MeshRendererComponent
     bool is_visible = true;
 };
 
-IG_CLASS(Component)
+IG_CLASS(Component, Category = "Rendering")
 struct MaterialComponent
 {
     IG_PROPERTY(Edit, Save, AssetType = Material)
@@ -66,7 +66,7 @@ struct MaterialComponent
     Math::LinearColour emissive_colour = {0.0f, 0.0f, 0.0f, 0.0f};
     IG_PROPERTY(Edit, Save, Min = 0, Max = 1)
     float alpha_cutoff = 0.0f;
-    IG_PROPERTY(Edit, Save, Min = 0)
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 100)
     float emissive_intensity = 1.0f;
     IG_PROPERTY(Edit, Save, DisplayName = "Roughness", Min = 0, Max = 1)
     float roughness_factor = 0.5f;
@@ -87,14 +87,14 @@ struct MaterialComponent
     AssetID emissive_tex;
 };
 
-IG_CLASS(Component)
+IG_CLASS(Component, Category = "Rendering")
 struct TextureComponent
 {
     IG_PROPERTY(Edit, Save, AssetType = Texture2D)
     AssetID texture_id;
 };
 
-IG_CLASS(Component)
+IG_CLASS(Component, Category = "Lighting")
 struct DirectionalLightComponent
 {
     IG_PROPERTY(Edit, Save, Colour)
@@ -111,7 +111,7 @@ struct DirectionalLightComponent
 };
 
 // The sky belongs to the scene: without one there is no background and no sky light.
-IG_CLASS(Component)
+IG_CLASS(Component, Category = "Scene")
 struct SkyComponent
 {
     // Equirectangular .hdr, relative to the project's asset folder; empty draws the procedural sky.
@@ -120,17 +120,18 @@ struct SkyComponent
 };
 
 // How the scene's image is developed; without one the exposure is 0.
-IG_CLASS(Component)
+IG_CLASS(Component, Category = "Scene")
 struct PostProcessComponent
 {
-    IG_PROPERTY(Edit, Save, Step = 0.1, Tooltip = "In EV: each step doubles the brightness")
+    IG_PROPERTY(Edit, Save, DisplayName = "Exposure (EV)", Min = -8, Max = 8,
+                Tooltip = "In EV: each step doubles the brightness")
     float exposure = 0.0f; // in EV: each step doubles the brightness
 
-    IG_PROPERTY(Edit, Save, Min = 0, Tooltip = "How far from the camera the sun casts shadows")
+    IG_PROPERTY(Edit, Save, Min = 5, Max = 500, Tooltip = "How far from the camera the sun casts shadows")
     float shadow_distance = 60.0f; // how far from the camera the sun casts shadows
 };
 
-IG_CLASS(Component)
+IG_CLASS(Component, Category = "Lighting")
 struct PointLightComponent
 {
     IG_PROPERTY(Edit, Save, Colour)
@@ -146,7 +147,7 @@ struct PointLightComponent
     bool cast_shadows = true;
 };
 
-IG_CLASS(Component)
+IG_CLASS(Component, Category = "Lighting")
 struct SpotLightComponent
 {
     IG_PROPERTY(Edit, Save, Colour)

@@ -1,26 +1,36 @@
 #pragma once
 
+#include <Ignis/Reflection/TypeInfo.h>
 #include <Ignis/Scene/Entity.h>
 
 namespace Ignis
 {
 
-struct InspectorDescriptor
-{
-    const char* name;
-    const char* category;
-    bool (*has)(Entity&);
-    void (*add)(Entity&);
-    void (*remove)(Entity&);
-    void (*draw)(Entity&);
-};
+class CommandDispatcher;
 
+// Draws an entity's components from their reflected types and records what the user changes.
 class ComponentInspector
 {
 public:
-    static void                               register_component(InspectorDescriptor desc);
-    static void                               register_defaults();
-    static const Vector<InspectorDescriptor>& all();
+    void draw(Scene& scene, Entity entity, CommandDispatcher* dispatcher);
+
+    static void   add(Scene& scene, Entity entity, const Reflect::TypeInfo& type, CommandDispatcher* dispatcher);
+    static bool   is_listed(const Reflect::TypeInfo& type);
+    static String title(const Reflect::TypeInfo& type);
+
+private:
+    struct PendingEdit
+    {
+        UUID                     entity;
+        const Reflect::TypeInfo* type;
+        Optional<String>         before;
+    };
+
+    void track(Entity entity, const Reflect::TypeInfo& type, Optional<String> before);
+    void draw_name(Entity entity);
+    void draw_section(Entity entity, const Reflect::TypeInfo& type, CommandDispatcher* dispatcher);
+
+    Vector<PendingEdit> m_pending;
 };
 
 } // namespace Ignis

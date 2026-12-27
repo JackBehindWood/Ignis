@@ -51,7 +51,7 @@ private:
     float m_snap_pitch_start  = 0.0f;
     float m_snap_pitch_target = 0.0f;
 
-    Math::Transformf m_gizmo_before     = {};
+    Optional<String> m_gizmo_before;
     bool             m_gizmo_was_active = false;
 };
 

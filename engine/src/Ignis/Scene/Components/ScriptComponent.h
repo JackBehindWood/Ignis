@@ -23,7 +23,7 @@ struct ScriptComponent
 
     static constexpr const char* k_reflect_key = "properties";
     static void                  reflect_save(const ScriptComponent& component, YAML::Emitter& out);
-    static void                  reflect_loaded(Entity& entity, ScriptComponent& component, const YAML::Node& node);
+    static void                  reflect_loaded(ScriptComponent& component, const YAML::Node& node);
 };
 
 } // namespace Ignis

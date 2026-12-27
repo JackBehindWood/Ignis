@@ -8,6 +8,7 @@
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Rendering/PBRMaterialParams.h>
 #include <Ignis/Scene/SceneSerializer.h>
+#include <Ignis/Reflection/TypeRegistry.h>
 #include <Ignis/Math/Transform.h>
 #include "Asset/EditorAssetManager.h"
 #include <Ignis/Asset/Asset.h>
@@ -16,14 +17,29 @@
 namespace Ignis
 {
 
-struct ChangeTransformCmd : IReversibleCommand
+inline Optional<String> snapshot_component(Entity entity, const Reflect::TypeInfo& type)
 {
-    Entity           entity;
-    Math::Transformf before;
-    Math::Transformf after;
+    if (!type.component->has(entity))
+    {
+        return NullOpt;
+    }
+    return SceneSerializer::save_component(entity, type);
+}
 
-    ChangeTransformCmd(Entity e, Math::Transformf b, Math::Transformf a)
-        : entity(e),
+// The whole saved state of one component, found by UUID and type name so that history
+// outlives deleted entities, reloaded scenes and reloaded modules. No state means no component.
+struct ComponentStateCmd : IReversibleCommand
+{
+    Scene*           scene;
+    UUID             entity;
+    String           type;
+    Optional<String> before;
+    Optional<String> after;
+
+    ComponentStateCmd(Scene* s, UUID e, String t, Optional<String> b, Optional<String> a)
+        : scene(s),
+          entity(e),
+          type(std::move(t)),
           before(std::move(b)),
           after(std::move(a))
     {
@@ -39,69 +55,47 @@ struct ChangeTransformCmd : IReversibleCommand
     }
 
 private:
-    void apply(const Math::Transformf& xf)
+    void apply(const Optional<String>& state)
     {
-        auto& tc    = entity.get_component<TransformComponent>();
-        tc.position = xf.position;
-        tc.rotation = xf.rotation;
-        tc.scale    = xf.scale;
+        Entity      target = scene->find_entity(entity);
+        const auto* info   = Reflect::TypeRegistry::find(type, Reflect::TypeKind::Component);
+        if (!target.is_valid() || !info)
+        {
+            return;
+        }
+        if (state)
+        {
+            SceneSerializer::load_component(target, *info, *state);
+        }
+        else if (info->component->has(target))
+        {
+            info->component->remove(target);
+        }
     }
 };
 
-struct ChangeNameCmd : IReversibleCommand
+// Records what a component became since `before` was taken; does nothing when it is unchanged.
+inline void commit_component(CommandDispatcher& dispatcher, Scene& scene, Entity entity, const Reflect::TypeInfo& type,
+                             Optional<String> before)
 {
-    Entity entity;
-    String before;
-    String after;
-
-    ChangeNameCmd(Entity e, String b, String a)
-        : entity(e),
-          before(std::move(b)),
-          after(std::move(a))
+    Optional<String> after = snapshot_component(entity, type);
+    if (after == before)
     {
+        return;
     }
+    dispatcher.commit(create_unique<ComponentStateCmd>(&scene, entity.get_component<IDComponent>().id, type.name,
+                                                       std::move(before), std::move(after)));
+}
 
-    void execute() override
-    {
-        entity.get_component<NameComponent>().name = after;
-    }
-    void undo() override
-    {
-        entity.get_component<NameComponent>().name = before;
-    }
-};
-
-template <typename T, typename Setter>
-struct PropertyChangeCmd : IReversibleCommand
+// Later commands address the entity by UUID, so redoing its creation must give the same one.
+inline void keep_uuid(Entity entity, UUID& id)
 {
-    Entity entity;
-    T      before;
-    T      after;
-    Setter setter;
-
-    PropertyChangeCmd(Entity e, T b, T a, Setter s)
-        : entity(e),
-          before(std::move(b)),
-          after(std::move(a)),
-          setter(std::move(s))
+    UUID& current = entity.get_component<IDComponent>().id;
+    if (id == UUID{})
     {
+        id = current;
     }
-
-    void execute() override
-    {
-        setter(entity, after);
-    }
-    void undo() override
-    {
-        setter(entity, before);
-    }
-};
-
-template <typename T, typename Setter>
-auto make_property_cmd(Entity e, T before, T after, Setter&& s)
-{
-    return create_unique<PropertyChangeCmd<T, std::decay_t<Setter>>>(e, std::move(before), std::move(after),
-                                                                     std::forward<Setter>(s));
+    current = id;
 }
 
 struct CreateEntityCmd : IReversibleCommand
@@ -111,6 +105,7 @@ struct CreateEntityCmd : IReversibleCommand
     Entity*      selected_entity;
     Entity       entity;
     entt::entity handle = entt::null;
+    UUID         id;
 
     CreateEntityCmd(Scene* s, String n, Entity* sel = nullptr)
         : scene(s),
@@ -123,6 +118,7 @@ struct CreateEntityCmd : IReversibleCommand
     {
         entity = scene->create_entity(name, handle);
         handle = entity;
+        keep_uuid(entity, id);
 
         entity.add_component<TransformComponent>();
 
@@ -133,6 +129,7 @@ struct CreateEntityCmd : IReversibleCommand
     }
     void undo() override
     {
+        entity = scene->find_entity(id);
         if (selected_entity && *selected_entity == entity)
         {
             *selected_entity = {};
@@ -145,64 +142,42 @@ struct CreateEntityCmd : IReversibleCommand
 struct RemoveEntityCmd : IReversibleCommand
 {
     Scene*       scene;
-    String       name;
-    Entity       entity;
+    UUID         id;
+    String       snapshot;
     entt::entity handle = entt::null;
     Entity*      selected_entity;
 
     RemoveEntityCmd(Scene* s, Entity e, Entity* sel = nullptr)
         : scene(s),
-          entity(e),
+          id(e.get_component<IDComponent>().id),
           selected_entity(sel)
     {
-        if (e.has_component<NameComponent>())
-        {
-            name = e.get_component<NameComponent>().name;
-        }
     }
 
     void execute() override
     {
+        Entity entity = scene->find_entity(id);
+        if (!entity.is_valid())
+        {
+            return;
+        }
         if (selected_entity && *selected_entity == entity)
         {
             *selected_entity = {};
         }
-        handle = entity;
+        snapshot = SceneSerializer::save_entity(entity);
+        handle   = entity;
         scene->destroy_entity(entity);
-        entity = {};
     }
 
     void undo() override
     {
-        entity = scene->create_entity(name, handle);
-        entity.add_component<TransformComponent>();
+        Entity entity = scene->create_entity_raw(handle);
+        SceneSerializer::load_entity(entity, snapshot);
         if (selected_entity)
         {
             *selected_entity = entity;
         }
-    }
-};
-
-struct AddComponentCmd : IReversibleCommand
-{
-    Entity entity;
-    void (*add_fn)(Entity&);
-    void (*remove_fn)(Entity&);
-
-    AddComponentCmd(Entity e, void (*add)(Entity&), void (*remove)(Entity&))
-        : entity(e),
-          add_fn(add),
-          remove_fn(remove)
-    {
-    }
-
-    void execute() override
-    {
-        add_fn(entity);
-    }
-    void undo() override
-    {
-        remove_fn(entity);
     }
 };
 
@@ -377,6 +352,7 @@ struct SpawnMeshFromAssetCmd : IReversibleCommand
     Entity*      selected_entity;
     Entity       entity;
     entt::entity handle = entt::null;
+    UUID         id;
 
     SpawnMeshFromAssetCmd(Scene* s, Path p, String n, Entity* sel)
         : scene(s),
@@ -392,6 +368,7 @@ struct SpawnMeshFromAssetCmd : IReversibleCommand
         String  unique  = make_unique_entity_name(scene, name);
         entity          = scene->create_entity(unique, handle);
         handle          = entity;
+        keep_uuid(entity, id);
         entity.add_component<TransformComponent>();
         auto& renderer   = entity.add_component<MeshRendererComponent>();
         renderer.mesh_id = mesh_id;
@@ -407,140 +384,13 @@ struct SpawnMeshFromAssetCmd : IReversibleCommand
 
     void undo() override
     {
+        entity = scene->find_entity(id);
         if (selected_entity && *selected_entity == entity)
         {
             *selected_entity = {};
         }
         scene->destroy_entity(entity);
         entity = {};
-    }
-};
-
-struct AssignMeshToEntityCmd : IReversibleCommand
-{
-    Entity  entity;
-    AssetID before_id;
-    AssetID after_id;
-    // Slots belong to a mesh, so they are replaced with it.
-    Vector<AssetID>           before_materials;
-    Optional<Vector<AssetID>> after_materials;
-
-    AssignMeshToEntityCmd(Entity e, AssetID b, AssetID a)
-        : entity(e),
-          before_id(b),
-          after_id(a)
-    {
-    }
-
-    void execute() override
-    {
-        auto& renderer = entity.get_component<MeshRendererComponent>();
-        if (!after_materials)
-        {
-            before_materials  = renderer.materials;
-            const Path source = EditorAssetManager::get().try_get_source_path(after_id);
-            after_materials   = is_gltf_path(source) ? import_gltf_materials(source) : Vector<AssetID>{};
-        }
-        renderer.mesh_id   = after_id;
-        renderer.materials = *after_materials;
-    }
-    void undo() override
-    {
-        auto& renderer     = entity.get_component<MeshRendererComponent>();
-        renderer.mesh_id   = before_id;
-        renderer.materials = before_materials;
-    }
-};
-
-struct SetMaterialSlotsCmd : IReversibleCommand
-{
-    Entity          entity;
-    Vector<AssetID> before;
-    Vector<AssetID> after;
-
-    SetMaterialSlotsCmd(Entity e, Vector<AssetID> b, Vector<AssetID> a)
-        : entity(e),
-          before(std::move(b)),
-          after(std::move(a))
-    {
-    }
-
-    void execute() override
-    {
-        entity.get_component<MeshRendererComponent>().materials = after;
-    }
-    void undo() override
-    {
-        entity.get_component<MeshRendererComponent>().materials = before;
-    }
-};
-
-struct AssignMaterialToEntityCmd : IReversibleCommand
-{
-    Entity  entity;
-    AssetID before_id;
-    AssetID after_id;
-
-    AssignMaterialToEntityCmd(Entity e, AssetID b, AssetID a)
-        : entity(e),
-          before_id(b),
-          after_id(a)
-    {
-    }
-
-    void execute() override
-    {
-        entity.get_component<MaterialComponent>().material_id = after_id;
-    }
-    void undo() override
-    {
-        entity.get_component<MaterialComponent>().material_id = before_id;
-    }
-};
-
-struct AssignTextureToEntityCmd : IReversibleCommand
-{
-    Entity  entity;
-    AssetID before_id;
-    AssetID after_id;
-
-    AssignTextureToEntityCmd(Entity e, AssetID b, AssetID a)
-        : entity(e),
-          before_id(b),
-          after_id(a)
-    {
-    }
-
-    void execute() override
-    {
-        entity.get_component<TextureComponent>().texture_id = after_id;
-    }
-    void undo() override
-    {
-        entity.get_component<TextureComponent>().texture_id = before_id;
-    }
-};
-
-struct AssignAlbedoTextureCmd : IReversibleCommand
-{
-    Entity  entity;
-    AssetID before_id;
-    AssetID after_id;
-
-    AssignAlbedoTextureCmd(Entity e, AssetID b, AssetID a)
-        : entity(e),
-          before_id(b),
-          after_id(a)
-    {
-    }
-
-    void execute() override
-    {
-        entity.get_component<MaterialComponent>().albedo_tex = after_id;
-    }
-    void undo() override
-    {
-        entity.get_component<MaterialComponent>().albedo_tex = before_id;
     }
 };
 

@@ -16,10 +16,13 @@ public:
 
     // `wanted` brings a destroyed entity back under its old handle, which undo history still holds.
     Entity create_entity(StringView name = "Entity", entt::entity wanted = entt::null);
-    Entity create_entity_raw();
+    Entity create_entity_raw(entt::entity wanted = entt::null);
     void   destroy_entity(Entity entity);
     void   clear();
     void   update(float ts);
+    // Script instances exist only between these two; a loaded scene holds just their saved values.
+    void   start_scripts();
+    void   stop_scripts();
     Entity find_entity(UUID id);
 
     Optional<CameraData> get_primary_camera_data() const;

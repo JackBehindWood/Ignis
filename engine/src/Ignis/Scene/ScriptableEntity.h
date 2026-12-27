@@ -7,8 +7,6 @@ namespace Ignis
 
 class ScriptableEntity
 {
-    friend struct ScriptComponent;
-
 public:
     virtual ~ScriptableEntity() = default;
 

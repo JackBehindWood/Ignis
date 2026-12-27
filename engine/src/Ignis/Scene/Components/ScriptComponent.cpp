@@ -35,26 +35,10 @@ void ScriptComponent::reflect_save(const ScriptComponent& component, YAML::Emitt
     out << YAML::EndMap;
 }
 
-void ScriptComponent::reflect_loaded(Entity& entity, ScriptComponent& component, const YAML::Node& node)
+void ScriptComponent::reflect_loaded(ScriptComponent& component, const YAML::Node& node)
 {
     const YAML::Node properties = node[k_reflect_key];
-    if (properties)
-    {
-        component.saved_properties = YAML::Dump(properties);
-    }
-
-    const auto* script = Reflect::TypeRegistry::find(component.script_class, Reflect::TypeKind::Script);
-    if (!script)
-    {
-        return;
-    }
-    component.instance           = script->script->create();
-    component.instance->m_entity = entity;
-    if (properties && properties.IsMap())
-    {
-        Reflect::load_fields(*script, script->script->object(*component.instance), properties);
-    }
-    component.instance->create();
+    component.saved_properties  = properties ? YAML::Dump(properties) : String{};
 }
 
 } // namespace Ignis

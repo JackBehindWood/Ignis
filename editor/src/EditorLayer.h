@@ -19,6 +19,8 @@ private:
     SceneExtractor m_extractor;
     SceneRenderer  m_scene_renderer;
     bool           m_scene_ready = false;
+    // A copy of the edit scene, alive from Play to Stop.
+    UniquePtr<Scene> m_play_scene;
 
 #ifdef ENGINE_IMGUI
     EditorSceneOverlay m_overlay;
@@ -39,5 +41,10 @@ public:
     virtual void event(Event& event) override;
 
     bool window_resized(WindowResizeEvent& e);
+
+#ifdef ENGINE_IMGUI
+private:
+    void sync_play_mode(struct SceneEditorData& data);
+#endif
 };
 } // namespace Ignis

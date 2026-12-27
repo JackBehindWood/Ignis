@@ -1,7 +1,7 @@
 # Project State
 
 ## Current Focus
-**IHT 2.0 on branch IHT-2.0: session A done (tool, reflection core, dylib spike), uncommitted.** PBR is merged into local dev (not pushed).
+**IHT 2.0 on branch IHT-2.0: session A committed (f47fd9e); session B done and uncommitted, editor interaction not checked.** PBR is merged into local dev (not pushed).
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
@@ -55,9 +55,8 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 - Initial scene system and scene renderer
 
 ## Upcoming
-- Undo of an entity delete restores only name and a default transform: `RemoveEntityCmd` (`editor/src/UI/Commands/SceneCommands.h`) must snapshot every component (via `ComponentRegistry` serialize/deserialize, plus `ScriptComponent`) and the `IDComponent` UUID, and restore them under the same handle
 - PBR: status and known limits in `design.md` (PBR completion)
-- IHT 2.0 (branch IHT-2.0): session A done; B = inspector, undo, delete undo, play mode; C = script module, hot reload, script UI (`design.md`)
+- IHT 2.0 (branch IHT-2.0): session C = script module, hot reload, script UI; must be platform independent (`design.md`)
 - With the IHT rework: pyforge dependency entries gain source lists, excludes, C/C++ standard and per-platform files, replacing `engine/vendor/premake/{glfw,imgui}.lua` and the SPIRV-Cross callback in `premake5.lua`
 - SPIR-V audit: verify HLSL→SPIR-V→MSL round-trip for PBR shader permutations
 

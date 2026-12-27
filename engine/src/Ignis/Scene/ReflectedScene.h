@@ -15,7 +15,8 @@ struct TypeOf<EntityRef>
     static const TypeInfo& get()
     {
         static const TypeInfo k_type = {
-            .name = "EntityRef",
+            .name  = "EntityRef",
+            .value = ValueKind::EntityRef,
             .save =
                 [](const TypeInfo&, const void* value, YAML::Emitter& out)
             {
@@ -43,8 +44,9 @@ struct TypeOf<SceneCamera>
     static const TypeInfo& get()
     {
         static const TypeInfo k_type = {
-            .name = "SceneCamera",
-            .save = [](const TypeInfo&, const void* value, YAML::Emitter& out)
+            .name  = "SceneCamera",
+            .value = ValueKind::Camera,
+            .save  = [](const TypeInfo&, const void* value, YAML::Emitter& out)
             { out << serialize_scene_camera(*static_cast<const SceneCamera*>(value)); },
             .load =
                 [](const TypeInfo&, void* value, const YAML::Node& node)
@@ -55,7 +57,11 @@ struct TypeOf<SceneCamera>
                 }
                 try
                 {
-                    *static_cast<SceneCamera*>(value) = deserialize_scene_camera(node);
+                    SceneCamera& camera = *static_cast<SceneCamera*>(value);
+                    // The aspect belongs to the viewport and is not in the file.
+                    const float aspect = camera.aspect();
+                    camera             = deserialize_scene_camera(node);
+                    camera.set_aspect(aspect);
                     return true;
                 }
                 catch (const YAML::Exception&)
@@ -85,8 +91,8 @@ const ComponentOps& component_ops()
             ops.extra_key  = T::k_reflect_key;
             ops.save_extra = [](const void* component, YAML::Emitter& out)
             { T::reflect_save(*static_cast<const T*>(component), out); };
-            ops.loaded = [](Entity& e, void* component, const YAML::Node& node)
-            { T::reflect_loaded(e, *static_cast<T*>(component), node); };
+            ops.loaded = [](void* component, const YAML::Node& node)
+            { T::reflect_loaded(*static_cast<T*>(component), node); };
         }
         return ops;
     }();
@@ -94,22 +100,22 @@ const ComponentOps& component_ops()
 }
 
 template <typename T>
-TypeInfo make_component(const char* name, Span<const Property> properties, const char* renamed_from = nullptr)
+TypeInfo make_component(const char* name, Span<const Property> properties, TypeMeta meta = {})
 {
-    TypeInfo type  = make_struct<T>(name, properties, renamed_from);
+    TypeInfo type  = make_struct<T>(name, properties, meta);
     type.kind      = TypeKind::Component;
     type.component = &component_ops<T>();
     return type;
 }
 
 template <typename T>
-TypeInfo make_script(const char* name, Span<const Property> properties, const char* renamed_from = nullptr)
+TypeInfo make_script(const char* name, Span<const Property> properties, TypeMeta meta = {})
 {
     static const ScriptOps k_ops = {
         []() -> UniquePtr<ScriptableEntity> { return create_unique<T>(); },
         [](ScriptableEntity& script) -> void* { return static_cast<T*>(&script); },
     };
-    TypeInfo type = make_struct<T>(name, properties, renamed_from);
+    TypeInfo type = make_struct<T>(name, properties, meta);
     type.kind     = TypeKind::Script;
     type.script   = &k_ops;
     return type;

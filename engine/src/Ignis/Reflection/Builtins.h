@@ -28,11 +28,12 @@ bool decode_value(const YAML::Node& node, T& value)
 }
 
 template <typename T>
-TypeInfo make_value(const char* name)
+TypeInfo make_value(const char* name, ValueKind kind)
 {
     return {
-        .name = name,
-        .save = [](const TypeInfo&, const void* value, YAML::Emitter& out)
+        .name  = name,
+        .value = kind,
+        .save  = [](const TypeInfo&, const void* value, YAML::Emitter& out)
         { out << YAML::convert<T>::encode(*static_cast<const T*>(value)); },
         .load = [](const TypeInfo&, void* value, const YAML::Node& node)
         { return decode_value(node, *static_cast<T*>(value)); },
@@ -40,15 +41,20 @@ TypeInfo make_value(const char* name)
 }
 
 template <typename E>
-TypeInfo make_enum(const char* name, Span<const EnumEntry> entries, const char* renamed_from = nullptr)
+TypeInfo make_enum(const char* name, Span<const EnumEntry> entries, TypeMeta meta = {})
 {
+    static const EnumOps k_ops = {
+        [](const void* value) { return static_cast<int64_t>(*static_cast<const E*>(value)); },
+        [](void* value, int64_t number) { *static_cast<E*>(value) = static_cast<E>(number); },
+    };
     return {
-        .name         = name,
-        .kind         = TypeKind::Enum,
-        .renamed_from = renamed_from,
-        .entries      = entries,
-        .save         = [](const TypeInfo&, const void* value, YAML::Emitter& out)
-        { out << YAML::convert<int64_t>::encode(static_cast<int64_t>(*static_cast<const E*>(value))); },
+        .name        = name,
+        .kind        = TypeKind::Enum,
+        .meta        = meta,
+        .entries     = entries,
+        .enumeration = &k_ops,
+        .save        = [](const TypeInfo& type, const void* value, YAML::Emitter& out)
+        { out << YAML::convert<int64_t>::encode(type.enumeration->get(value)); },
         .load =
             [](const TypeInfo&, void* value, const YAML::Node& node)
         {
@@ -71,12 +77,12 @@ const T& default_instance()
 }
 
 template <typename T>
-TypeInfo make_struct(const char* name, Span<const Property> properties, const char* renamed_from = nullptr)
+TypeInfo make_struct(const char* name, Span<const Property> properties, TypeMeta meta = {})
 {
     return {
         .name           = name,
         .kind           = TypeKind::Struct,
-        .renamed_from   = renamed_from,
+        .meta           = meta,
         .properties     = properties,
         .default_object = &default_instance<T>(),
         .save =
@@ -122,30 +128,30 @@ Property make_property(const char* name, PropertyFlags flags, PropertyMeta meta)
     };
 }
 
-#define IG_REFLECT_VALUE(Type, Name)                                                                                   \
+#define IG_REFLECT_VALUE(Type, Name, Kind)                                                                             \
     template <>                                                                                                        \
     struct TypeOf<Type>                                                                                                \
     {                                                                                                                  \
         static const TypeInfo& get()                                                                                   \
         {                                                                                                              \
-            static const TypeInfo k_type = make_value<Type>(Name);                                                     \
+            static const TypeInfo k_type = make_value<Type>(Name, ValueKind::Kind);                                    \
             return k_type;                                                                                             \
         }                                                                                                              \
     }
 
-IG_REFLECT_VALUE(bool, "bool");
-IG_REFLECT_VALUE(int32_t, "int32");
-IG_REFLECT_VALUE(uint32_t, "uint32");
-IG_REFLECT_VALUE(int64_t, "int64");
-IG_REFLECT_VALUE(uint64_t, "uint64");
-IG_REFLECT_VALUE(float, "float");
-IG_REFLECT_VALUE(double, "double");
-IG_REFLECT_VALUE(String, "String");
-IG_REFLECT_VALUE(Math::Vec2f, "Vec2f");
-IG_REFLECT_VALUE(Math::Vec3f, "Vec3f");
-IG_REFLECT_VALUE(Math::Vec4f, "Vec4f");
-IG_REFLECT_VALUE(Math::Quatf, "Quatf");
-IG_REFLECT_VALUE(Math::LinearColour, "LinearColour");
+IG_REFLECT_VALUE(bool, "bool", Bool);
+IG_REFLECT_VALUE(int32_t, "int32", Int32);
+IG_REFLECT_VALUE(uint32_t, "uint32", UInt32);
+IG_REFLECT_VALUE(int64_t, "int64", Int64);
+IG_REFLECT_VALUE(uint64_t, "uint64", UInt64);
+IG_REFLECT_VALUE(float, "float", Float);
+IG_REFLECT_VALUE(double, "double", Double);
+IG_REFLECT_VALUE(String, "String", String);
+IG_REFLECT_VALUE(Math::Vec2f, "Vec2f", Vec2);
+IG_REFLECT_VALUE(Math::Vec3f, "Vec3f", Vec3);
+IG_REFLECT_VALUE(Math::Vec4f, "Vec4f", Vec4);
+IG_REFLECT_VALUE(Math::Quatf, "Quatf", Quat);
+IG_REFLECT_VALUE(Math::LinearColour, "LinearColour", Colour);
 
 #undef IG_REFLECT_VALUE
 
@@ -155,8 +161,9 @@ struct TypeOf<UUID>
     static const TypeInfo& get()
     {
         static const TypeInfo k_type = {
-            .name = "UUID",
-            .save = [](const TypeInfo&, const void* value, YAML::Emitter& out)
+            .name  = "UUID",
+            .value = ValueKind::Uuid,
+            .save  = [](const TypeInfo&, const void* value, YAML::Emitter& out)
             { out << YAML::convert<uint64_t>::encode(static_cast<uint64_t>(*static_cast<const UUID*>(value))); },
             .load =
                 [](const TypeInfo&, void* value, const YAML::Node& node)
