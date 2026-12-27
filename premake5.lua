@@ -61,5 +61,6 @@ group ""
 
 -- Include engine and editor premake files
 include "engine"
+include "tools/premake/scripts.lua"
 include "editor"
 include "tests"

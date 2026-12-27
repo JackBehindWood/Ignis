@@ -43,6 +43,10 @@ String derive_type_label(const Path& path, bool is_dir)
     {
         return "SCN";
     }
+    if (ext == ".h" || ext == ".cpp")
+    {
+        return "SCR";
+    }
     return "...";
 }
 

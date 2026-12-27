@@ -126,3 +126,10 @@ forge test python -- -k dxc
 ## Editor integration
 
 `.clangd` points at `build/` for `compile_commands.json`. `forge editor vscode` writes tasks, settings, C++ properties and launch configs; the debugger starts in `editor/` (`[targets.editor] cwd`).
+
+## Project script libraries
+- `tools/premake/scripts.lua` defines `Scripts_<project>` for every project holding C++ files (anywhere outside `build/` and `cache/`), and `ignis_script_host()` for executables that load them (editor, tests).
+- A project's library, objects and generated registration stay in `<project>/build/`; `forge clean` removes them, and configure prunes those of a project with no scripts left. The editor rebuilds when a script file is added, removed or moved. `.ignis_trash/` is not a source. Asset caches are pruned by `EditorAssetManager` when a project closes. IHT also writes the engine header digest to `engine/generated/Ignis/Reflection/EngineAbi.gen.h`.
+- A library links nothing: it resolves against the host at load. Hidden visibility is required, or a reload runs the old code.
+- A project's first script adds a target, so it needs `forge configure` before `forge compile`.
+- Windows is not set up: the module would need the host's import library.

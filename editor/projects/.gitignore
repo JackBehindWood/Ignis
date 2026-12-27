@@ -1,0 +1,5 @@
+# Written by the build and the editor; never part of a project.
+*/build/
+*/cache/
+*/.ignis_trash/
+*.igproject.lock

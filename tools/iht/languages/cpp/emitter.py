@@ -17,24 +17,31 @@ def header(types: list[ReflectedType], includes: list[str], register_fn: str) ->
     )
     return (
         f"{_BANNER}#pragma once\n\n"
-        f'#include "Ignis/Reflection/TypeInfo.h"\n{_includes(includes)}\n'
+        f'#include "Ignis/Reflection/TypeRegistry.h"\n{_includes(includes)}\n'
         f"namespace Ignis::Reflect\n{{\n\n{declarations}"
-        f"void {register_fn}();\n\n"
+        f"void {register_fn}(ModuleId module = ModuleId::Engine);\n\n"
         f"}} // namespace Ignis::Reflect\n"
     )
 
 
-def source(types: list[ReflectedType], own_header: str, support: list[str], register_fn: str) -> str:
+def source(
+    types: list[ReflectedType], own_header: str, support: list[str], register_fn: str, entry_macro: str = ""
+) -> str:
     definitions = "".join(_definition(t) for t in types)
     registrations = "".join(
-        f"    TypeRegistry::add(TypeOf<{t.qualified_name}>::get());\n" for t in types
+        f"    TypeRegistry::add(TypeOf<{t.qualified_name}>::get(), module);\n" for t in types
     )
+    entry = f"\n{entry_macro}(Ignis::Reflect::{register_fn})\n" if entry_macro else ""
     return (
         f'{_BANNER}#include "{own_header}"\n{_includes(support)}\n'
         f"namespace Ignis::Reflect\n{{\n\n{definitions}"
-        f"void {register_fn}()\n{{\n{registrations}}}\n\n"
-        f"}} // namespace Ignis::Reflect\n"
+        f"void {register_fn}([[maybe_unused]] ModuleId module)\n{{\n{registrations}}}\n\n"
+        f"}} // namespace Ignis::Reflect\n{entry}"
     )
+
+
+def abi(macro: str, digest: str) -> str:
+    return f'{_BANNER}#pragma once\n\n#define {macro} "{digest}"\n'
 
 
 def _includes(paths: list[str]) -> str:

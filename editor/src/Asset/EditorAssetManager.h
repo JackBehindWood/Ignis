@@ -97,7 +97,12 @@ private:
 
     AssetID         import(const Path& absolute_source, AssetType type);
     EnvironmentMaps load_environment(const String& sky);
-    uint64_t        bake_shader_hash() const;
+    // Names a bake of `sky`; empty when its file is missing.
+    Optional<uint64_t> environment_key(const String& sky) const;
+    Path               environment_file(uint64_t key) const;
+    // Removes what the project's cache no longer serves.
+    void     prune_project_cache();
+    uint64_t bake_shader_hash() const;
 
     Path                         m_engine_root;
     Path                         m_engine_shaders;

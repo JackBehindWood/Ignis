@@ -309,6 +309,7 @@ void EditorResourceCache::shutdown()
     m_thumb_renderer.shutdown();
     m_thumbnail_cache.clear();
     m_folder_icon.reset();
+    m_script_icon.reset();
     m_tex_placeholder_icon.reset();
     m_mesh_icon.reset();
     m_shader_icon.reset();
@@ -384,6 +385,10 @@ GRITexture2D* EditorResourceCache::get_type_icon(const String& type_label) const
     if (type_label == "MAT")
     {
         return m_mesh_icon.get();
+    }
+    if (type_label == "SCR")
+    {
+        return m_script_icon.get();
     }
     return nullptr;
 }
@@ -579,6 +584,7 @@ void EditorResourceCache::load_icons()
     m_stop_icon      = load_png(icons / "stop_icon.png");
     m_gizmo_icon     = load_png(icons / "gizmo_icon.png");
     m_light_icon     = load_png(icons / "light_icon.png");
+    m_script_icon    = load_png(icons / "script_icon.png");
 
     m_tex_placeholder_icon = make_solid_icon(128, 128, 128, 255);
     m_mesh_icon            = make_solid_icon(0, 140, 140, 255);

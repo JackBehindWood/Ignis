@@ -12,7 +12,7 @@ class CommandDispatcher;
 class ComponentInspector
 {
 public:
-    void draw(Scene& scene, Entity entity, CommandDispatcher* dispatcher);
+    void draw(Scene& scene, Entity entity, CommandDispatcher* dispatcher, bool playing);
 
     static void   add(Scene& scene, Entity entity, const Reflect::TypeInfo& type, CommandDispatcher* dispatcher);
     static bool   is_listed(const Reflect::TypeInfo& type);
@@ -31,6 +31,8 @@ private:
     void draw_section(Entity entity, const Reflect::TypeInfo& type, CommandDispatcher* dispatcher);
 
     Vector<PendingEdit> m_pending;
+    // Set while playing: what a script is cannot change under a running scene.
+    bool m_locked = false;
 };
 
 } // namespace Ignis

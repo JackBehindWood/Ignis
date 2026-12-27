@@ -14,6 +14,7 @@
 
 #include <Ignis/Core/FileDialog.h>
 #include "Project/ProjectManager.h"
+#include "Scripting/ScriptManager.h"
 
 #ifdef ENGINE_IMGUI
 #endif
@@ -132,6 +133,35 @@ WorkspaceDefinition SceneEditorWorkspace::make_definition(PanelRegistry&)
     return def;
 }
 
+void SceneEditorWorkspace::draw_compile_screen()
+{
+#ifdef ENGINE_IMGUI
+    // Only a build that Play is waiting for blocks the editor.
+    const bool waiting = *m_data.sim_state != SimulationState::Stopped && ScriptManager::get().is_building();
+    if (waiting && !ImGui::IsPopupOpen("##compiling"))
+    {
+        ImGui::OpenPopup("##compiling");
+    }
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, {0.5f, 0.5f});
+    if (!ImGui::BeginPopupModal("##compiling", nullptr,
+                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar))
+    {
+        return;
+    }
+    ImGui::TextUnformatted("Compiling scripts...");
+    ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), {320.0f, 0.0f}, "");
+    if (ImGui::Button("Cancel"))
+    {
+        *m_data.sim_state = SimulationState::Stopped;
+    }
+    if (!waiting)
+    {
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+#endif
+}
+
 void SceneEditorWorkspace::draw_menu_bar()
 {
 #ifdef ENGINE_IMGUI
@@ -241,6 +271,23 @@ void SceneEditorWorkspace::draw_menu_bar()
         }
         ImGui::EndMenu();
     }
+
+    if (ImGui::BeginMenu("Scripts"))
+    {
+        ScriptManager& scripts = ScriptManager::get();
+        if (ImGui::MenuItem("Recompile Scripts", nullptr, false, !scripts.is_building()))
+        {
+            scripts.rebuild();
+        }
+        if (!scripts.status().empty())
+        {
+            ImGui::Separator();
+            ImGui::TextDisabled("%s", scripts.status().c_str());
+        }
+        ImGui::EndMenu();
+    }
+
+    draw_compile_screen();
 
     if (ImGui::BeginMenu("Create"))
     {

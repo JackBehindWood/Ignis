@@ -11,6 +11,7 @@
 
 #ifdef ENGINE_IMGUI
 #include <Ignis/UI/ImGuiLayer.h>
+#include "Scripting/ScriptManager.h"
 #endif
 
 namespace Ignis
@@ -52,6 +53,7 @@ void Editor::bootstrap(const Path& engine_root, const Path& shaders_root)
     ProjectManager& pm = ProjectManager::get();
     pm.add_observer(&EditorAssetManager::get());
     pm.add_observer(&EditorResourceCache::get());
+    pm.add_observer(&ScriptManager::get());
 
     // --- Load persisted settings ---
     EditorSettingsManager::get().load();

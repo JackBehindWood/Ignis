@@ -24,6 +24,7 @@ public:
         return &m_data;
     }
     void draw_menu_bar() override;
+    void draw_compile_screen();
 
     bool has_pending_resize() const override;
     void flush_resize() override;

@@ -133,6 +133,7 @@ private:
     GRITexture2DPtr                         m_stop_icon;
     GRITexture2DPtr                         m_gizmo_icon;
     GRITexture2DPtr                         m_light_icon;
+    GRITexture2DPtr                         m_script_icon;
     SharedPtr<RenderMesh>                   m_fallback_mesh;
     Array<GRITexture2DPtr, static_cast<size_t>(EditorPrimitives::prim_count())> m_prim_thumbnails{};
     Path                                                                        m_engine_root;

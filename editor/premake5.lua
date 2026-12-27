@@ -24,11 +24,14 @@ project "IgnisEditor"
     }
 
     links { "IgnisEngine", "GLFW", "SPIRV-Cross", "yaml-cpp" }
+    ignis_script_host()
 
     defines
     {
         "_CRT_SECURE_NO_WARNINGS",
         "YAML_CPP_STATIC_DEFINE",
+        'IG_REPO_DIR="' .. _MAIN_SCRIPT_DIR .. '"',
+        'IG_OUTPUT_DIR="' .. outputdir .. '"',
     }
 
     filter "options:imgui"

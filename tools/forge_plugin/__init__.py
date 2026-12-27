@@ -1,4 +1,3 @@
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -47,6 +46,7 @@ def forge_boundaries(ctx: RunContext):
 @hookimpl
 def forge_pre_configure(ctx: RunContext) -> None:
     _install_dxc(ctx.project.root)
+    iht.prune(ctx.project.root)
     iht.run(ctx.project.root)
 
 
@@ -57,7 +57,7 @@ def forge_pre_compile(ctx: RunContext) -> None:
 
 @hookimpl
 def forge_post_clean(ctx: RunContext) -> None:
-    shutil.rmtree(generated_dir(ctx.project.root), ignore_errors=True)
+    iht.clean(ctx.project.root)
 
 
 @hookimpl

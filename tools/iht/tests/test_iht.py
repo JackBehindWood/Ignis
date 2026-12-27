@@ -135,7 +135,7 @@ def test_generates_tables_and_registration(tmp_path):
     generate([_module(tmp_path)])
 
     assert 'make_property<&Game::Health::health>("health", PropertyFlags::Save, {})' in _source(tmp_path)
-    assert "TypeRegistry::add(TypeOf<Game::Health>::get());" in _source(tmp_path)
+    assert "TypeRegistry::add(TypeOf<Game::Health>::get(), module);" in _source(tmp_path)
     assert '#include "Health.h"' in (tmp_path / "out" / "Game.gen.h").read_text()
 
 
@@ -172,3 +172,30 @@ def test_check_writes_nothing(tmp_path, capsys):
     args = ["check", "--scan", src, "--include-root", src, "--out", str(tmp_path / "out")]
     assert main([*args, "--stem", "Game", "--register", "register_game"]) == 0
     assert not (tmp_path / "out").exists()
+
+
+def test_module_entry_and_refused_kinds(tmp_path):
+    _write(tmp_path, text="IG_CLASS(Component)\nstruct C { IG_PROPERTY(Save) int a; };")
+    module = _module(tmp_path)
+    module.entry_macro = "IG_SCRIPT_MODULE"
+    module.allowed_kinds = (TypeKind.SCRIPT,)
+    with pytest.raises(IhtError, match="not allowed here"):
+        generate([module])
+
+    module.allowed_kinds = (TypeKind.COMPONENT,)
+    generate([module])
+    assert "IG_SCRIPT_MODULE(Ignis::Reflect::register_game)" in _source(tmp_path)
+
+
+def test_abi_digest_follows_headers(tmp_path):
+    header = _write(tmp_path)
+    module = _module(tmp_path)
+    module.abi_macro = "GAME_ABI"
+    generate([module])
+    digest = tmp_path / "out" / "GameAbi.gen.h"
+    before = digest.read_text()
+    assert "#define GAME_ABI" in before
+
+    header.write_text(header.read_text() + "\n// layout may have changed\n")
+    generate([module])
+    assert digest.read_text() != before

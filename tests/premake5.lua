@@ -16,12 +16,15 @@ project "IgnisTests"
    }
 
    links { "IgnisEngine", "GLFW", "SPIRV-Cross", "yaml-cpp" }
+   ignis_script_host()
+   dependson { "Scripts_TestProject" }
 
    defines
    {
       "YAML_CPP_STATIC_DEFINE",
       'IG_ENGINE_SHADERS_DIR="' .. _MAIN_SCRIPT_DIR .. '/engine/shaders"',
       'IG_TEST_DATA_DIR="' .. _MAIN_SCRIPT_DIR .. '/tests/data"',
+      'IG_TEST_SCRIPTS_DIR="' .. _MAIN_SCRIPT_DIR .. '/editor/projects/TestProject/build/bin/' .. outputdir .. '"',
    }
 
    filter "options:imgui"

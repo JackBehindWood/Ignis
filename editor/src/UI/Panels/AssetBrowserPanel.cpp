@@ -1,5 +1,7 @@
 #include "Asset/EditorAssetManager.h"
 #include "edpch.h"
+#include "Scripting/ScriptManager.h"
+#include <Ignis/Core/Shell.h>
 #include "AssetBrowserPanel.h"
 #include "Project/ProjectManager.h"
 #include "Asset/AssetBrowserCommands.h"
@@ -69,6 +71,10 @@ String derive_type_label_for(const Path& path)
     if (ext == ".igscene")
     {
         return "SCN";
+    }
+    if (ext == ".h" || ext == ".cpp")
+    {
+        return "SCR";
     }
     return "...";
 }
@@ -237,6 +243,12 @@ void AssetBrowserPanel::draw(IWorkspaceData*)
     {
         ImGui::TextDisabled("No project open.");
         return;
+    }
+
+    if (!m_new_script.empty() && m_new_script.parent_path() != m_model.current_dir())
+    {
+        m_renaming_path = m_new_script;
+        commit_rename();
     }
 
     draw_breadcrumb();
@@ -760,7 +772,20 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
 
         if (renaming)
         {
+            ImGui::BeginGroup();
+            GRITexture2D* icon = e.is_dir ? EditorResourceCache::get().get_folder_icon()
+                                          : EditorResourceCache::get().get_type_icon(e.type_label);
+            if (icon)
+            {
+                ImGui::Image(reinterpret_cast<ImTextureID>(icon->get_native_handle()),
+                             {k_thumbnail_size, k_thumbnail_size});
+            }
             ImGui::SetNextItemWidth(k_thumbnail_size);
+            if (m_focus_rename)
+            {
+                ImGui::SetKeyboardFocusHere();
+                m_focus_rename = false;
+            }
             if (ImGui::InputText("##rename", m_rename_buf, sizeof(m_rename_buf),
                                  ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
             {
@@ -770,6 +795,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
             {
                 commit_rename();
             }
+            ImGui::EndGroup();
         }
         else
         {
@@ -845,6 +871,10 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                 else
                 {
                     push_recent(e.path);
+                    if (e.type_label == "SCR")
+                    {
+                        Shell::open_in_text_editor(e.path);
+                    }
                     if (e.type_label == "MAT" && m_dispatcher)
                     {
                         AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
@@ -986,6 +1016,11 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
         {
             ImGui::SameLine();
             ImGui::SetNextItemWidth(-1.0f);
+            if (m_focus_rename)
+            {
+                ImGui::SetKeyboardFocusHere();
+                m_focus_rename = false;
+            }
             if (ImGui::InputText("##rename", m_rename_buf, sizeof(m_rename_buf),
                                  ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
             {
@@ -1025,6 +1060,10 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
             else
             {
                 push_recent(e.path);
+                if (e.type_label == "SCR")
+                {
+                    Shell::open_in_text_editor(e.path);
+                }
                 if (e.type_label == "MAT" && m_dispatcher)
                 {
                     AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
@@ -1149,6 +1188,14 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
 void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry& e)
 {
 #ifdef ENGINE_IMGUI
+    if (e.type_label == "SCR")
+    {
+        if (ImGui::MenuItem("Recompile", nullptr, false, !ScriptManager::get().is_building()))
+        {
+            ScriptManager::get().rebuild();
+        }
+        ImGui::Separator();
+    }
     if (ImGui::MenuItem("Rename"))
     {
         m_renaming_path = e.path;
@@ -1268,6 +1315,14 @@ void AssetBrowserPanel::draw_background_context_menu()
         {
             s_new_folder_buf[0] = '\0';
             ImGui::OpenPopup("##new_folder");
+        }
+        if (ImGui::MenuItem("New Script"))
+        {
+            begin_new_script(false);
+        }
+        if (ImGui::MenuItem("New Script (.h + .cpp)"))
+        {
+            begin_new_script(true);
         }
         if (m_clipboard.has_content() && ImGui::MenuItem("Paste", get_shortcut(AssetBrowserActions::k_clipboard_paste)))
         {
@@ -1604,6 +1659,10 @@ void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
                 else
                 {
                     push_recent(e.path);
+                    if (e.type_label == "SCR")
+                    {
+                        Shell::open_in_text_editor(e.path);
+                    }
                 }
                 break;
             }
@@ -1837,8 +1896,33 @@ void AssetBrowserPanel::draw_background_drop_target()
 #endif
 }
 
+void AssetBrowserPanel::begin_new_script(bool split)
+{
+    const Path file = ScriptManager::get().create_script(m_model.current_dir(), split);
+    if (file.empty())
+    {
+        return;
+    }
+    m_new_script    = file;
+    m_renaming_path = file;
+    m_focus_rename  = true;
+    std::snprintf(m_rename_buf, sizeof(m_rename_buf), "%s", file.stem().string().c_str());
+    m_model.refresh();
+}
+
 void AssetBrowserPanel::commit_rename()
 {
+    // A new script is named, not moved: its class takes the name too.
+    if (!m_new_script.empty() && m_renaming_path == m_new_script)
+    {
+        const Path name = m_rename_buf;
+        ScriptManager::get().finish_script(m_new_script,
+                                           name.extension() == ".h" ? name.stem().string() : name.string());
+        m_new_script.clear();
+        m_renaming_path.clear();
+        m_model.refresh();
+        return;
+    }
     if (m_renaming_path.empty() || m_rename_buf[0] == '\0')
     {
         m_renaming_path.clear();

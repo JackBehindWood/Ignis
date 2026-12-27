@@ -41,6 +41,7 @@ private:
     void draw_entry(int32_t fi, const Vector<int32_t>& filtered, const AssetDirectoryModel::Entry& e);
     void draw_entry_context_menu(const AssetDirectoryModel::Entry& e);
     void draw_background_context_menu();
+    void begin_new_script(bool split);
     void draw_add_tag_modal();
     void draw_dependency_popup();
     void draw_delete_confirm_modal();
@@ -69,6 +70,9 @@ private:
     CommandDispatcher* m_dispatcher = nullptr;
 
     Path m_renaming_path;
+    // Created but not named yet.
+    Path m_new_script;
+    bool m_focus_rename    = false;
     char m_rename_buf[256] = {};
     bool m_is_grid_view    = true;
 

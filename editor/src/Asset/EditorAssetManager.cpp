@@ -6,12 +6,55 @@
 #include <Ignis/Rendering/ProceduralSky.h>
 #include <Ignis/Rendering/TextureCacheFile.h>
 #include <Ignis/Scene/MaterialTextures.h>
+#include <yaml-cpp/yaml.h>
 
 namespace Ignis
 {
 
 static constexpr const char* k_engine_prefix     = "engine:";
 static constexpr size_t      k_engine_prefix_len = 7;
+
+namespace
+{
+
+// The sky of every saved scene, and the procedural one. Empty when a scene cannot be read.
+Optional<Vector<String>> scene_skies(const Path& asset_root)
+{
+    Vector<String>  skies = {String{}};
+    std::error_code ec;
+    for (const auto& file : Filesystem::recursive_directory_iterator(asset_root, ec))
+    {
+        if (file.path().extension() != ".igscene")
+        {
+            continue;
+        }
+        try
+        {
+            const YAML::Node scene = YAML::LoadFile(file.path().string())["scene"];
+            for (const YAML::Node& entity : scene["entities"])
+            {
+                if (const YAML::Node sky = entity["components"]["SkyComponent"])
+                {
+                    if (const YAML::Node environment = sky["environment"])
+                    {
+                        skies.push_back(environment.as<std::string>());
+                    }
+                }
+            }
+        }
+        catch (const YAML::Exception&)
+        {
+            return NullOpt;
+        }
+    }
+    if (ec)
+    {
+        return NullOpt;
+    }
+    return skies;
+}
+
+} // namespace
 
 // --- IProjectObserver ---
 
@@ -46,6 +89,7 @@ void EditorAssetManager::on_project_opened(const ProjectContext& ctx)
 
 void EditorAssetManager::on_project_closed()
 {
+    prune_project_cache();
     AssetManager::get().shutdown();
     m_project_root       = Path{};
     m_project_asset_root = Path{};
@@ -116,6 +160,67 @@ void EditorAssetManager::ensure_brdf_lut()
                                                       GRIPixelFormat::RG16Float));
 }
 
+Optional<uint64_t> EditorAssetManager::environment_key(const String& sky) const
+{
+    if (sky.empty())
+    {
+        return bake_shader_hash() ^ RuntimePathId::fnv1a("procedural-sky-1");
+    }
+    const Path hdr = m_project_asset_root / sky;
+    if (!Filesystem::exists(hdr))
+    {
+        return NullOpt;
+    }
+    return bake_shader_hash() ^ RuntimePathId::fnv1a(BinaryReader(hdr).read_all_text());
+}
+
+Path EditorAssetManager::environment_file(uint64_t key) const
+{
+    char name[32];
+    snprintf(name, sizeof(name), "%016llx.igtc", static_cast<unsigned long long>(key));
+    return AssetManager::get().config().compiled_root / "environments" / name;
+}
+
+void EditorAssetManager::prune_project_cache()
+{
+    // An in-memory project shares the engine's cache.
+    if (AssetManager::get().config().registry_path.empty())
+    {
+        return;
+    }
+    AssetManager::get().prune_cache();
+
+    const Optional<Vector<String>> skies = scene_skies(m_project_asset_root);
+    if (!skies)
+    {
+        return;
+    }
+    Vector<Path> wanted;
+    for (const String& sky : *skies)
+    {
+        if (const Optional<uint64_t> key = environment_key(sky))
+        {
+            wanted.push_back(environment_file(*key).filename());
+        }
+    }
+
+    std::error_code ec;
+    Vector<Path>    stale;
+    const Path      directory = AssetManager::get().config().compiled_root / "environments";
+    for (const auto& entry : Filesystem::directory_iterator(directory, ec))
+    {
+        const Path name = entry.path().filename();
+        if (name.extension() == ".igtc" && std::ranges::find(wanted, name) == wanted.end())
+        {
+            stale.push_back(entry.path());
+        }
+    }
+    for (const Path& file : stale)
+    {
+        Filesystem::remove(file, ec);
+    }
+}
+
 EnvironmentMaps EditorAssetManager::load_environment(const String& sky)
 {
     const auto cube = [](uint32_t size, uint32_t mips)
@@ -131,25 +236,15 @@ EnvironmentMaps EditorAssetManager::load_environment(const String& sky)
     const Vector<GRITexture2DDesc> descs = {cube(k_environment_size, mip_count(k_environment_size, k_environment_size)),
                                             cube(k_irradiance_size, 1), cube(k_prefilter_size, k_prefilter_mips)};
 
-    const Path hdr = sky.empty() ? Path{} : m_project_asset_root / sky;
-    uint64_t   key = bake_shader_hash();
-    if (sky.empty())
+    const Path               hdr   = sky.empty() ? Path{} : m_project_asset_root / sky;
+    const Optional<uint64_t> found = environment_key(sky);
+    if (!found)
     {
-        key ^= RuntimePathId::fnv1a("procedural-sky-1");
+        IG_ERROR("EditorAssetManager: sky not found: {0}", hdr.string());
+        return {};
     }
-    else
-    {
-        if (!Filesystem::exists(hdr))
-        {
-            IG_ERROR("EditorAssetManager: sky not found: {0}", hdr.string());
-            return {};
-        }
-        key ^= RuntimePathId::fnv1a(BinaryReader(hdr).read_all_text());
-    }
-
-    char name[32];
-    snprintf(name, sizeof(name), "%016llx.igtc", static_cast<unsigned long long>(key));
-    const Path file = AssetManager::get().config().compiled_root / "environments" / name;
+    const uint64_t key  = *found;
+    const Path     file = environment_file(key);
 
     Vector<GRITexture2DPtr> textures = load_textures(file, key, descs);
     if (textures.empty())

@@ -3,6 +3,7 @@
 #include "Asset/EditorAssetManager.h"
 #include "EditorSettingsManager.h"
 #include "Project/ProjectManager.h"
+#include "Scripting/ScriptManager.h"
 #include "Ignis/Rendering/Renderer.h"
 #include <Ignis/Core/FileDialog.h>
 #include <Ignis/Scene/SceneRegistry.h>
@@ -135,6 +136,7 @@ void EditorLayer::update(Timestep ts)
         sync_play_mode(*ws_data);
     }
     const bool playing = static_cast<bool>(m_play_scene);
+    ScriptManager::get().update(!playing, ts);
 
     if (!playing && InputSystem::was_action_started(k_new_scene))
     {
@@ -230,6 +232,22 @@ void EditorLayer::sync_play_mode(SceneEditorData& data)
     if (wanted == static_cast<bool>(m_play_scene))
     {
         return;
+    }
+
+    if (wanted)
+    {
+        // Play stays pressed while the scripts compile; the clone is made once they are in.
+        const PlayGate gate = ScriptManager::get().prepare_play();
+        if (gate == PlayGate::Building)
+        {
+            return;
+        }
+        if (gate == PlayGate::Failed)
+        {
+            IG_ERROR("Cannot play: {}", ScriptManager::get().status());
+            *data.sim_state = SimulationState::Stopped;
+            return;
+        }
     }
 
     Entity&    selected = *data.selected_entity;

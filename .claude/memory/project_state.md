@@ -1,7 +1,7 @@
 # Project State
 
 ## Current Focus
-**IHT 2.0 on branch IHT-2.0: session A committed (f47fd9e); session B done and uncommitted, editor interaction not checked.** PBR is merged into local dev (not pushed).
+**IHT 2.0 on branch IHT-2.0: sessions A (f47fd9e) and B (e5cc59b) committed; session C (script libraries, hot reload, script UI) committed. Editor interaction for B and C not checked by hand.** PBR is merged into local dev (not pushed).
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
@@ -25,6 +25,7 @@ Phase 3 (hazard resolution / memory barriers) complete: `RGBarrier` struct + `m_
 - IHT 2.0: `tools/iht/` generates reflection tables into `engine/generated/Ignis/Reflection/`; `Ignis/Reflection/` `TypeRegistry` + `TypeOf<T>`
 - `SceneSerializer` — walks `TypeRegistry`; keeps unknown data; format pinned by `tests/data/golden.igscene`
 - `SceneCamera` + `CameraComponent` — projection state machine, IHT custom codec path
+- Project scripts: C++ files anywhere in `editor/projects/<name>/` → `Scripts_<name>` library, `Scripting/ScriptModule`, editor `ScriptManager`
 - `FlyCamera` — engine-side free-look controller (no editor dep)
 - `SceneRenderer` — Phase 1 production arch: DrawBatch/DrawIndexedArguments, dense uint16_t IDs (ResourceCache), async PSO path in prepare(), MeshRendererComponent+MaterialComponent ECS views, MeshSlot-driven draw args, VB/IB bind-on-change in emit loops; GRI API Extension complete (GRIDepthStencilDesc/GRIRasterDesc/GRIBlendDesc, multi-pass PSO state, disjoint depth PSO IDs)
 - `Scene::update` — script dispatch; `get_primary_camera_data()` — optional CameraData query
@@ -56,7 +57,7 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 
 ## Upcoming
 - PBR: status and known limits in `design.md` (PBR completion)
-- IHT 2.0 (branch IHT-2.0): session C = script module, hot reload, script UI; must be platform independent (`design.md`)
+- IHT 2.0: Windows/Linux script libraries untested (Windows needs a host import library); `forge compile <target>` in pyforge not done, the editor builds the whole workspace
 - With the IHT rework: pyforge dependency entries gain source lists, excludes, C/C++ standard and per-platform files, replacing `engine/vendor/premake/{glfw,imgui}.lua` and the SPIRV-Cross callback in `premake5.lua`
 - SPIR-V audit: verify HLSL→SPIR-V→MSL round-trip for PBR shader permutations
 

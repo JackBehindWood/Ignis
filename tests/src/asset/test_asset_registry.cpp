@@ -39,6 +39,35 @@ size_t index_count(AssetID id)
 
 TEST_SUITE("AssetRegistry")
 {
+    TEST_CASE("pruning_keeps_registered_and_trashed_assets_until_reopened")
+    {
+        IgnisTests::init_log();
+        const Path dir = IgnisTests::make_temp_dir("registry_prune");
+        Filesystem::create_directories(dir / "assets");
+        Filesystem::create_directories(dir / "cache");
+        write_text(dir / "assets/m.obj", k_triangle);
+        write_text(dir / "cache/orphan_0000000000000001.igasset", "x");
+        AssetManager& assets = AssetManager::get();
+
+        open_project(dir);
+        const AssetID id       = assets.registry().find_by_source(dir / "assets/m.obj");
+        const Path    compiled = assets.get_metadata(id).compiled_path;
+        REQUIRE(index_count(id) == 3);
+
+        // A delete moves the file to the trash, from where undo can bring it back.
+        Filesystem::create_directories(dir / "trash");
+        Filesystem::rename(dir / "assets/m.obj", dir / "trash/m.obj");
+        assets.move_source(dir / "assets/m.obj", dir / "trash/m.obj");
+        assets.prune_cache();
+        CHECK_FALSE(Filesystem::exists(dir / "cache/orphan_0000000000000001.igasset"));
+        CHECK(Filesystem::exists(compiled));
+
+        open_project(dir);
+        assets.prune_cache();
+        CHECK_FALSE(Filesystem::exists(compiled));
+        assets.shutdown();
+    }
+
     TEST_CASE("ids_resolve_on_open_and_survive_moves")
     {
         IgnisTests::init_log();

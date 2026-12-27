@@ -25,7 +25,7 @@ void PropertyPanel::draw(IWorkspaceData* ctx)
         return;
     }
 
-    m_inspector.draw(*data->scene, *selected, data->dispatcher);
+    m_inspector.draw(*data->scene, *selected, data->dispatcher, *data->sim_state != SimulationState::Stopped);
 
     ImGui::Spacing();
     ImGui::Separator();
