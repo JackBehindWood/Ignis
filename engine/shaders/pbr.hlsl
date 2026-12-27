@@ -1,6 +1,8 @@
 #include "Ignis.hlsl"
 #include "BRDF.hlsl"
 #include "Tonemap.hlsl"
+#include "AlphaClip.hlsl"
+#include "SurfaceNormal.hlsl"
 
 struct VertexIn
 {
@@ -28,7 +30,7 @@ VertexOut VSMain(VertexIn input, uint instance_id : SV_InstanceID)
     VertexOut o;
     o.sv_position  = mul(g_frame.view_projection, world_pos);
     o.world_pos    = world_pos.xyz;
-    o.world_normal = normalize(mul(world_rot, input.normal));
+    o.world_normal = transform_normal(world_rot, input.normal);
     o.uv           = input.uv;
     return o;
 }
@@ -62,8 +64,7 @@ float3 shade_light(float3 N, float3 V, float3 L, float3 albedo, float3 F0, float
 #if IG_DEPTH_ONLY
 void PSMain(PixelIn input)
 {
-    float alpha = g_material_textures[g_material.albedo_tex].Sample(g_material_sampler, input.uv).a;
-    clip(alpha * g_material.albedo_colour.a - g_material.alpha_cutoff);
+    clip_material_alpha(g_material_textures[g_material.albedo_tex].Sample(g_material_sampler, input.uv).a);
 }
 #else
 float4 PSMain(PixelIn input) : SV_TARGET
@@ -73,7 +74,7 @@ float4 PSMain(PixelIn input) : SV_TARGET
     float3 albedo        = albedo_sample.rgb * g_material.albedo_colour.rgb;
 
 #if IG_MASKED
-    clip(albedo_sample.a * g_material.albedo_colour.a - g_material.alpha_cutoff);
+    clip_material_alpha(albedo_sample.a);
 #endif
 
     float3 normal_ts = g_material_textures[g_material.normal_tex].Sample(
@@ -92,20 +93,7 @@ float4 PSMain(PixelIn input) : SV_TARGET
                       * g_material.emissive_colour.rgb
                       * g_material.emissive_intensity;
 
-    // Schüler cotangent-frame TBN — no vertex tangents required
-    float3 Ng   = normalize(input.world_normal);
-    float3 dp1  = ddx(input.world_pos);
-    float3 dp2  = ddy(input.world_pos);
-    float2 duv1 = ddx(input.uv);
-    float2 duv2 = ddy(input.uv);
-    float3 dp2p = cross(dp2, Ng);
-    float3 dp1p = cross(Ng, dp1);
-    float3 T    = dp2p * duv1.x + dp1p * duv2.x;
-    float3 B    = dp2p * duv1.y + dp1p * duv2.y;
-    float  det  = duv1.x * duv2.y - duv1.y * duv2.x;
-    float  inv  = sign(det) * rsqrt(max(dot(T, T), dot(B, B)));
-    float3x3 tbn = float3x3(T * inv, B * inv, Ng);
-    float3 N     = normalize(mul(normal_ts, tbn));
+    float3 N = surface_normal(input.world_pos, input.world_normal, input.uv, normal_ts, g_frame.camera_world_pos);
 
     // Debug channel isolation — early-out before lighting
     if (g_frame.debug_mode != DEBUG_MODE_NONE)

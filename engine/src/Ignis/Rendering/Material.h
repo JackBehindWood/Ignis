@@ -59,6 +59,15 @@ public:
     {
         return m_depth_pipeline && m_depth_pipeline->ps;
     }
+    // Draws magenta until the real shaders compile.
+    bool is_placeholder() const
+    {
+        return m_placeholder;
+    }
+    void mark_placeholder()
+    {
+        m_placeholder = true;
+    }
     bool is_transparent() const
     {
         return m_blend_desc.enable;
@@ -85,6 +94,7 @@ private:
     GRIRasterDesc               m_raster_desc;
     GRIBlendDesc                m_blend_desc;
     PBRMaterialParams           m_pbr_params;
+    bool                        m_placeholder = false;
 };
 
 } // namespace Ignis

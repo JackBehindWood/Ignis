@@ -91,6 +91,8 @@ bool read_material_source(const Path& path, MaterialDesc& out)
         read_id(root, "metallic_tex", desc.metallic_tex);
         read_id(root, "ao_tex", desc.ao_tex);
         read_id(root, "emissive_tex", desc.emissive_tex);
+        open_unsaved_factors(desc, static_cast<bool>(root["roughness_factor"]),
+                             static_cast<bool>(root["metallic_factor"]));
     }
     catch (const YAML::Exception&)
     {

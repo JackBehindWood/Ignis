@@ -20,7 +20,19 @@
       "Bash(python3 build/setup.py*)",
       "Bash(python3 build/setup_dxc.py*)",
       "Bash(python3 build/setup_premake.py*)",
-      "Bash(make:*)"
+      "Bash(make:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(premake5:*)",
+      "Bash(xcrun:*)",
+      "Bash(mkdir:*)",
+      "Bash(which:*)",
+      "Bash(gh:*)",
+      "Agent",
+      "Skill",
+      "TodoWrite",
+      "WebSearch",
+      "WebFetch"
     ],
     "deny": [
       "Bash(git checkout:*)",

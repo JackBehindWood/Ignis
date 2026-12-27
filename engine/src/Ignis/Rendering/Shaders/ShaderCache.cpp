@@ -223,6 +223,43 @@ void ShaderCache::set_engine_cache_root(const Path& dir)
     m_engine_cache_root = dir;
 }
 
+static Path normalised_dir(const Path& dir)
+{
+    const Path path = Filesystem::absolute(dir).lexically_normal();
+    return path.has_filename() ? path : path.parent_path();
+}
+
+void ShaderCache::add_engine_source_dir(const Path& dir)
+{
+    const Path path = normalised_dir(dir);
+    if (std::find(m_engine_source_dirs.begin(), m_engine_source_dirs.end(), path) == m_engine_source_dirs.end())
+    {
+        m_engine_source_dirs.push_back(path);
+    }
+}
+
+const Path& ShaderCache::root_for(const Path& source_path, bool is_inline) const
+{
+    if (m_engine_cache_root.empty())
+    {
+        return m_cache_root;
+    }
+    if (is_inline)
+    {
+        return m_engine_cache_root;
+    }
+    const Path source = Filesystem::absolute(source_path).lexically_normal();
+    for (const Path& dir : m_engine_source_dirs)
+    {
+        const Path relative = source.lexically_relative(dir);
+        if (!relative.empty() && *relative.begin() != "..")
+        {
+            return m_engine_cache_root;
+        }
+    }
+    return m_cache_root;
+}
+
 void ShaderCache::set_engine_include_dir(const Path& dir)
 {
     m_engine_include_dir = dir;
@@ -288,10 +325,10 @@ void ShaderCache::hash_dependencies(Vector<ShaderStageOutput>& stages)
     }
 }
 
-Path ShaderCache::cache_file_for(uint64_t variant_key, const Path& source_path, GRIShaderStage stage) const
+Path ShaderCache::cache_file_for(uint64_t variant_key, const Request& request, GRIShaderStage stage) const
 {
-    const String name = source_path.stem().string() + "_" + hex8(make_stage_key(variant_key, stage)) + ".igsh";
-    return m_cache_root / name;
+    const String name = request.source_path.stem().string() + "_" + hex8(make_stage_key(variant_key, stage)) + ".igsh";
+    return root_for(request.source_path, request.is_inline) / name;
 }
 
 ShaderTarget ShaderCache::detect_target()
@@ -479,6 +516,13 @@ void ShaderCache::store(uint64_t stage_key, CacheEntry entry)
     ++m_generation;
 }
 
+bool ShaderCache::has_error(const Path& source_path) const
+{
+    SharedLock<SharedMutex> lock(m_mutex);
+    return std::any_of(m_errors.begin(), m_errors.end(),
+                       [&](const auto& error) { return error.second.request.source_path == source_path; });
+}
+
 void ShaderCache::record_failure(const Request& request, GRIShaderStage stage, const String& error)
 {
     UniqueLock<SharedMutex> lock(m_mutex);
@@ -597,7 +641,7 @@ bool ShaderCache::compile_and_store(const Request& request, GRIShaderStage reque
 
     for (const auto& s : stages)
     {
-        const Path cache_file = cache_file_for(variant_key, request.source_path, s.stage);
+        const Path cache_file = cache_file_for(variant_key, request, s.stage);
         if (!write_disk(cache_file, variant_hash, request, s))
         {
             IG_CORE_WARN("ShaderCache: failed to write cache for '{}'", request.source_path.string());
@@ -666,7 +710,7 @@ void ShaderCache::remove(const Path& source_path)
     const String    prefix = source_path.stem().string() + "_";
     std::error_code ec;
     Vector<Path>    stale;
-    for (const auto& file : Filesystem::directory_iterator(m_cache_root, ec))
+    for (const auto& file : Filesystem::directory_iterator(root_for(source_path, false), ec))
     {
         const Path&  path = file.path();
         const String stem = path.stem().string();
@@ -772,7 +816,7 @@ SharedPtr<RenderShader> ShaderCache::get_shader(const Request& request, GRIShade
         return current;
     }
 
-    const Path              cache_file = cache_file_for(variant_key, request.source_path, stage);
+    const Path              cache_file = cache_file_for(variant_key, request, stage);
     SharedPtr<RenderShader> shader;
     if (try_load_disk(cache_file, variant_hash, stage_key, request, shader) ||
         (!m_engine_cache_root.empty() && m_engine_cache_root != m_cache_root &&
@@ -903,7 +947,7 @@ Vector<ShaderRecord> ShaderCache::records() const
         for (const auto& [key, entry] : m_memory)
         {
             const uint64_t variant_key = variant_key_of(entry.request);
-            const Path     cache_file  = cache_file_for(variant_key, entry.request.source_path, entry.stage);
+            const Path     cache_file  = cache_file_for(variant_key, entry.request, entry.stage);
             seen_blobs.emplace(cache_file.filename().string(), true);
             listed_variants.emplace(variant_key, true);
 
@@ -1107,7 +1151,7 @@ void ShaderCache::commit(PendingRecompile& pending)
     for (auto& staged : pending.m_staged)
     {
         const uint64_t variant_key = variant_key_of(staged.entry.request);
-        const Path     cache_file  = cache_file_for(variant_key, staged.entry.request.source_path, staged.entry.stage);
+        const Path     cache_file  = cache_file_for(variant_key, staged.entry.request, staged.entry.stage);
         if (!write_disk(cache_file, staged.entry.variant_hash, staged.entry.request, staged.output))
         {
             IG_CORE_WARN("ShaderCache: failed to write cache for '{}'", staged.entry.request.source_path.string());

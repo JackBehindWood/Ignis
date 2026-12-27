@@ -34,6 +34,20 @@ struct MaterialDesc
     AssetID            emissive_tex;
 };
 
+// Maps saved without a factor predate the factors: they keep their values, as glTF's default of 1 would.
+template <typename Material>
+void open_unsaved_factors(Material& material, bool has_roughness, bool has_metallic)
+{
+    if (!has_roughness && material.roughness_tex)
+    {
+        material.roughness_factor = 1.0f;
+    }
+    if (!has_metallic && material.metallic_tex)
+    {
+        material.metallic_factor = 1.0f;
+    }
+}
+
 class AssetMaterial : public Asset
 {
 public:

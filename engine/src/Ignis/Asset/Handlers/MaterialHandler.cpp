@@ -9,7 +9,7 @@
 namespace Ignis
 {
 
-static constexpr AssetBlobHeader k_material_header = {{'I', 'G', 'M', 'T'}, 3};
+static constexpr AssetBlobHeader k_material_header = {{'I', 'G', 'M', 'T'}, 4};
 static constexpr const char*     k_engine_prefix   = "engine:";
 
 // ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ static SharedPtr<Asset> parse_material_payload(const AssetMetadata& metadata, R&
 SharedPtr<Asset> MaterialHandler::load(const AssetMetadata& metadata)
 {
     AssetBinaryReader r = open_reader(metadata, k_material_header);
-    if (!r.is_open())
+    if (!r.is_open() || r.version() != k_material_header.version)
     {
         if (!compile(metadata))
         {

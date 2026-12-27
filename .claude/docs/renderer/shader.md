@@ -83,7 +83,9 @@ Written and read exclusively by `ShaderCache`. Lives in `ShaderCache::m_cache_ro
 
 ```
 ShaderCache::get()
-  set_cache_root(Path)                              — editor calls on project load
+  set_engine_cache_root(Path)                       — Application, before the first compile
+  add_engine_source_dir(Path)                       — Renderer::init (engine), EditorShaderCache::init (editor)
+  set_cache_root(Path)                              — project cache; editor calls on project open/close
   get_or_compile(source_path, GRIShaderStage)       → SharedPtr<RenderShader>
   get_or_compile(source_text, virtual_name, stage)  → SharedPtr<RenderShader>
 ```
@@ -97,6 +99,12 @@ if the HLSL source or any included file changed (memory or disk) → recompile.
 Cache filename: `<stem>_<path_hash_hex8>.igsh` — stable name, invalidated by embedded hash.
 
 Internal renderer shaders call `get_or_compile()` directly — no `AssetID`, no registry.
+
+### Cache roots
+The source decides where a blob lives, not the current root: inline sources and files under an engine source dir go to the engine cache, everything else to `m_cache_root`. The editor's engine cache is `resources/cache/shaders` (`ApplicationSpecification::shader_cache_root`).
+
+## Surface normals
+`include/SurfaceNormal.hlsl`: `transform_normal` (cofactor matrix) and `surface_normal` (tangent frame from screen derivatives; glTF/OpenGL normal maps on top-left UVs; back faces flipped). Covered by `tests/src/rendering/test_surface_normal.cpp`.
 
 
 ## Data flows
@@ -182,3 +190,7 @@ ShaderStageOutput { stage, entry_point, bytecode, reflection }
 
 While a source is broken, `get_or_compile*` returns the last good shader. CPU struct layouts (`FrameUniforms`, `MaterialIndices`) are not checked: changing them needs an engine rebuild. `clear_disk_cache()` only deletes a project cache, never the engine cache.
 
+## Failed shaders
+A material whose shader is null and `ShaderCache::has_error(source)` draws `error.hlsl` (magenta, `Material::is_placeholder()`) until every stage compiles. A shader that compiled before keeps its last good version; one still compiling uses the fallback material.
+
+`include/AlphaClip.hlsl` is the only opacity test: `pbr.hlsl` depth and colour, and `selection_mask.hlsl`.

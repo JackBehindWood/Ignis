@@ -82,6 +82,7 @@ Application* create_application(const ApplicationCommandLineArgs& args)
     spec.name                = "Editor";
     spec.command_line_args   = args;
     spec.engine_shaders_root = Filesystem::absolute(Filesystem::current_path() / ".." / "engine" / "shaders");
+    spec.shader_cache_root   = Filesystem::current_path() / "resources" / "cache" / "shaders";
     return new Editor(spec);
 }
 

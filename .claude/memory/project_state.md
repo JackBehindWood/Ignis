@@ -1,7 +1,7 @@
 # Project State
 
 ## Current Focus
-**PBR step 2 done 2026-12-27: tonemapped viewport, sRGB/mips by slot, height-correlated Smith, roughness/metallic factors, IBL bake works. Shader cache panel built (hot recompile) and primitives fixed. Materials/persistence done 2026-12-27: `.mat` YAML + params, persisted asset registry, SkyComponent + startup IBL, masked depth, mesh replace, bindless free list, IBL preview. Committed on PBR-Material, not pushed.**
+**PBR is not signed off.** 2026-12-27: fixed normal-map X, OBJ UV flip and missing normals, back-face and scaled normals (tests only, not yet seen on screen), and shader cache roots. Open features and limits are in `design.md`. The main PBR work is committed on PBR-Material (`75c481e`, on origin); later work is uncommitted and `main` has none of it.
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
@@ -57,11 +57,10 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 - Initial scene system and scene renderer
 
 ## Upcoming
-- After PBR-Material: rework IHT and make it its own package (e.g. `tools/iht/` with its own `pyproject.toml` and tests), with the plugin as a thin caller
+- PBR: open features and known limits in `design.md`
+- After PBR sign-off: rework IHT and make it its own package (e.g. `tools/iht/` with its own `pyproject.toml` and tests), with the plugin as a thin caller
 - With the IHT rework: pyforge dependency entries gain source lists, excludes, C/C++ standard and per-platform files, replacing `engine/vendor/premake/{glfw,imgui}.lua` and the SPIRV-Cross callback in `premake5.lua`
-- **PBR material system + lighting pipeline** — typed `PBRMaterialParams`, GGX/Smith BRDF, IBL (BRDF LUT, irradiance, prefilter), directional/point/spot lights, tonemapping
 - SPIR-V audit: verify HLSL→SPIR-V→MSL round-trip for PBR shader permutations
-- Round-trip validation test: save scene → reload → verify field equality
 
 ## Key Invariants
 - Engine TUs: no Metal headers, no `EditorSettings`, no heavy YAML dependency in hot paths

@@ -123,6 +123,23 @@ public:
         m_pbr_depth_ps  = std::move(depth_ps);
     }
 
+    SharedPtr<RenderShader> get_error_vs() const
+    {
+        SharedLock lock(m_mutex);
+        return m_error_vs;
+    }
+    SharedPtr<RenderShader> get_error_ps() const
+    {
+        SharedLock lock(m_mutex);
+        return m_error_ps;
+    }
+    void set_error_shaders(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps)
+    {
+        UniqueLock lock(m_mutex);
+        m_error_vs = std::move(vs);
+        m_error_ps = std::move(ps);
+    }
+
     void set_cull_pipeline(SharedPtr<ComputePipelineEntry> entry)
     {
         UniqueLock lock(m_mutex);
@@ -180,6 +197,8 @@ public:
         m_pbr_ps.reset();
         m_pbr_ps_masked.reset();
         m_pbr_depth_ps.reset();
+        m_error_vs.reset();
+        m_error_ps.reset();
         m_cull.reset();
         m_default_white_idx  = 0;
         m_default_normal_idx = 0;
@@ -201,6 +220,8 @@ private:
     SharedPtr<RenderShader>         m_pbr_ps;
     SharedPtr<RenderShader>         m_pbr_ps_masked;
     SharedPtr<RenderShader>         m_pbr_depth_ps;
+    SharedPtr<RenderShader>         m_error_vs;
+    SharedPtr<RenderShader>         m_error_ps;
     SharedPtr<ComputePipelineEntry> m_cull;
     uint32_t                        m_default_white_idx  = 0;
     uint32_t                        m_default_normal_idx = 0;

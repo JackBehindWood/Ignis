@@ -228,10 +228,12 @@ private:
     MTL::PrimitiveType        m_primitive_type;
     MTL::CullMode             m_cull_mode;
     MTL::TriangleFillMode     m_fill_mode;
+    MTL::Winding              m_winding;
 
 public:
     MetalPipelineState(MTL::RenderPipelineState* pipeline_state, MTL::DepthStencilState* depth_stencil_state,
-                       MTL::PrimitiveType primitive_type, MTL::CullMode cull_mode, MTL::TriangleFillMode fill_mode);
+                       MTL::PrimitiveType primitive_type, MTL::CullMode cull_mode, MTL::TriangleFillMode fill_mode,
+                       MTL::Winding winding);
     ~MetalPipelineState() override;
     inline MTL::RenderPipelineState* get_pipeline_state() const
     {
@@ -252,6 +254,10 @@ public:
     inline MTL::TriangleFillMode get_fill_mode() const
     {
         return m_fill_mode;
+    }
+    inline MTL::Winding get_winding() const
+    {
+        return m_winding;
     }
 };
 

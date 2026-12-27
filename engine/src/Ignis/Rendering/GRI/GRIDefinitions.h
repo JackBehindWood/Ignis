@@ -242,9 +242,10 @@ struct GRIDepthStencilDesc
 
 struct GRIRasterDesc
 {
-    GRICullMode cull_mode      = GRICullMode::Back;
-    GRIFillMode fill_mode      = GRIFillMode::Solid;
-    bool        front_face_ccw = true;
+    GRICullMode cull_mode = GRICullMode::Back;
+    GRIFillMode fill_mode = GRIFillMode::Solid;
+    // Winding on screen. Meshes are counter-clockwise in model space and the left-handed view shows them clockwise.
+    bool front_face_ccw = false;
 };
 
 struct GRIBlendDesc

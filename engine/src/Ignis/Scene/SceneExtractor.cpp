@@ -15,8 +15,6 @@
 namespace Ignis
 {
 
-static constexpr uint64_t k_inline_mat_bit = 0x8000'0000'0000'0000ULL;
-
 void SceneExtractor::prepare(Scene& scene)
 {
     AssetManager&        am        = AssetManager::get();
@@ -87,8 +85,7 @@ void SceneExtractor::prepare(Scene& scene)
             }
             else
             {
-                resolve_inline_material(k_inline_mat_bit | static_cast<uint64_t>(id_comp.id),
-                                        to_material_desc(mat_comp));
+                resolve_inline_material(material_cache_key(mat_comp, id_comp.id), to_material_desc(mat_comp));
             }
         }
     }
@@ -128,10 +125,9 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         const MaterialComponent* mat_comp = scene.registry().try_get<MaterialComponent>(entity);
         const IDComponent*       id_comp  = scene.registry().try_get<IDComponent>(entity);
         uint64_t                 mat_key  = 0;
-        if (mat_comp)
+        if (mat_comp && (mat_comp->material_id || id_comp))
         {
-            mat_key = mat_comp->material_id ? static_cast<uint64_t>(mat_comp->material_id)
-                                            : (id_comp ? (k_inline_mat_bit | static_cast<uint64_t>(id_comp->id)) : 0);
+            mat_key = material_cache_key(*mat_comp, id_comp ? id_comp->id : UUID{UUID::s_invalid});
         }
 
         SharedPtr<Material> cached_mat   = mat_key ? cache.find_material(mat_key) : nullptr;

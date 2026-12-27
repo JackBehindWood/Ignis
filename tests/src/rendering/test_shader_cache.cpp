@@ -77,4 +77,41 @@ TEST_SUITE("ShaderCache")
 
         cache.clear_memory();
     }
+
+    TEST_CASE("the_source_decides_which_cache_a_shader_lands_in")
+    {
+        IgnisTests::init_gpu();
+        const Path dir = IgnisTests::make_temp_dir("shader_cache_roots");
+        Filesystem::create_directories(dir / "shaders" / "ibl");
+        const Path engine_probe  = dir / "shaders" / "ibl" / "engine_probe.hlsl";
+        const Path project_probe = dir / "project_probe.hlsl";
+        BinaryWriter(engine_probe).write_bytes(k_probe_hlsl, std::strlen(k_probe_hlsl));
+        BinaryWriter(project_probe).write_bytes(k_probe_hlsl, std::strlen(k_probe_hlsl));
+
+        ShaderCache& cache = ShaderCache::get();
+        cache.clear_memory();
+        cache.set_engine_cache_root(dir / "engine_cache");
+        cache.set_cache_root(dir / "project_cache");
+        // A path with ".." in it, as the editor passes its shader directory.
+        cache.add_engine_source_dir(dir / "shaders" / "ibl" / "..");
+
+        ShaderCompilerOptions vertex_only;
+        vertex_only.stages[0] = {GRIShaderStage::Vertex};
+        vertex_only.count     = 1;
+
+        REQUIRE(cache.get_or_compile(engine_probe, GRIShaderStage::Vertex, vertex_only));
+        REQUIRE(cache.get_or_compile(String(k_probe_hlsl), "_roots", GRIShaderStage::Vertex, vertex_only));
+        CHECK(blob_count(dir / "engine_cache") == 2);
+
+        REQUIRE(cache.get_or_compile(project_probe, GRIShaderStage::Vertex, vertex_only));
+        CHECK(blob_count(dir / "project_cache") == 1);
+
+        CHECK(cache.clear_disk_cache() == 1);
+        CHECK(blob_count(dir / "engine_cache") == 2);
+
+        cache.remove(engine_probe);
+        CHECK(blob_count(dir / "engine_cache") == 1);
+
+        cache.clear_memory();
+    }
 }

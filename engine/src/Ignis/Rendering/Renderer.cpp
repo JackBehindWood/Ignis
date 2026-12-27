@@ -36,6 +36,7 @@ void Renderer::init(const RendererConfig& config)
     if (!config.engine_shaders.empty())
     {
         ShaderCache::get().set_engine_include_dir(config.engine_shaders / "include");
+        ShaderCache::get().add_engine_source_dir(config.engine_shaders);
         warmup_system_shaders(config.engine_shaders);
     }
 }
@@ -106,6 +107,10 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         s_global_cache.set_preview_material(s_material_factory.get_or_create(
             preview_vs, preview_ps, "", GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown, ds, {}, {}));
     }
+
+    s_global_cache.set_error_shaders(
+        ShaderCache::get().get_or_compile(engine_shaders_root / "error.hlsl", GRIShaderStage::Vertex),
+        ShaderCache::get().get_or_compile(engine_shaders_root / "error.hlsl", GRIShaderStage::Pixel));
 
     ShaderCompilerOptions pbr_opaque_opts;
     pbr_opaque_opts.defines = {{"IG_MASKED", "0"}};

@@ -1,2 +1,10 @@
 shader: shaders/test_shader.hlsl
 vertex_layout: standard_mesh
+alpha_mode: opaque
+alpha_cutoff: 0.5
+two_sided: false
+albedo_colour: [1, 1, 1, 1]
+emissive_colour: [0, 0, 0, 0]
+emissive_intensity: 1
+roughness_factor: 0.5
+metallic_factor: 0

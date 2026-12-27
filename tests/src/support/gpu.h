@@ -2,6 +2,9 @@
 
 #include "Ignis/Rendering/Renderer.h"
 #include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Shaders/ShaderCache.h"
+
+#include <unistd.h>
 
 namespace IgnisTests
 {
@@ -17,11 +20,30 @@ inline void init_log()
 }
 
 // A headless Metal device, shared by every test that needs one.
+inline Ignis::Path make_temp_dir(const char* name)
+{
+    const Ignis::Path dir = Ignis::Filesystem::temp_directory_path() / "ignis_tests" / name;
+    Ignis::Filesystem::remove_all(dir);
+    Ignis::Filesystem::create_directories(dir);
+    return dir;
+}
+
 inline void init_gpu()
 {
     static const bool s_ready = []
     {
         init_log();
+        // Test binaries run in parallel processes, so each needs its own cache.
+        static const struct ScratchCache
+        {
+            Ignis::Path dir = make_temp_dir(("shader_cache_" + std::to_string(getpid())).c_str());
+            ~ScratchCache()
+            {
+                Ignis::Filesystem::remove_all(dir);
+            }
+        } s_cache;
+        Ignis::ShaderCache::get().set_engine_cache_root(s_cache.dir);
+        Ignis::ShaderCache::get().set_cache_root(s_cache.dir);
         Ignis::RenderSystem::init(Ignis::GRIRenderAPI::Metal);
         return true;
     }();
@@ -40,14 +62,6 @@ inline void init_renderer()
         return true;
     }();
     static_cast<void>(s_ready);
-}
-
-inline Ignis::Path make_temp_dir(const char* name)
-{
-    const Ignis::Path dir = Ignis::Filesystem::temp_directory_path() / "ignis_tests" / name;
-    Ignis::Filesystem::remove_all(dir);
-    Ignis::Filesystem::create_directories(dir);
-    return dir;
 }
 
 } // namespace IgnisTests

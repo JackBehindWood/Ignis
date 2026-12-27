@@ -5,6 +5,7 @@
 #include "ScriptRegistry.h"
 #include "Components/ComponentRegistry.h"
 #include "Components/Components.h"
+#include "Ignis/Asset/AssetMaterial.h"
 #include "Ignis/Foundation/YamlStream.h"
 
 namespace Ignis
@@ -142,6 +143,12 @@ bool SceneSerializer::deserialize(Scene& scene, const Path& path)
                 if (desc)
                 {
                     desc->deserialize(e, it->second);
+                    if (key == "MaterialComponent")
+                    {
+                        open_unsaved_factors(e.get_component<MaterialComponent>(),
+                                             static_cast<bool>(it->second["roughness_factor"]),
+                                             static_cast<bool>(it->second["metallic_factor"]));
+                    }
                 }
                 else
                 {

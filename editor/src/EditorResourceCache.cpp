@@ -181,6 +181,11 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
             {
                 continue;
             }
+            // A thumbnail is drawn once, so wait rather than draw with the textures' stand-ins.
+            if (!request_material_textures(asset_mat->get_desc()))
+            {
+                continue;
+            }
 
             GRITexture2DDesc rt_desc;
             rt_desc.width  = k_thumbnail_dim;
@@ -194,10 +199,11 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
             }
             e.gri_tex = e.owned_rt.get();
 
-            SharedPtr<RenderShader> mat_vs =
-                shaders.get_or_compile_path(asset_mat->get_shader_source(), GRIShaderStage::Vertex);
+            const Vector<Pair<String, String>> defines = material_defines(asset_mat->get_desc());
+            SharedPtr<RenderShader>            mat_vs =
+                shaders.get_or_compile_path(asset_mat->get_shader_source(), GRIShaderStage::Vertex, defines);
             SharedPtr<RenderShader> mat_ps =
-                shaders.get_or_compile_path(asset_mat->get_shader_source(), GRIShaderStage::Pixel);
+                shaders.get_or_compile_path(asset_mat->get_shader_source(), GRIShaderStage::Pixel, defines);
 
             SharedPtr<Material> compiled_mat;
             if (mat_vs && mat_ps)
@@ -221,6 +227,17 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
                 compiled_mat = Renderer::get_material_factory().get_or_create(
                     mat_vs, mat_ps, asset_mat->get_desc().vertex_layout, GRIPixelFormat::RGBA8Unorm,
                     GRIPixelFormat::Depth32Float, ds, raster, blend);
+            }
+
+            else
+            {
+                const GlobalEngineCache& gec = Renderer::get_global_cache();
+                if (gec.get_error_vs() && gec.get_error_ps())
+                {
+                    compiled_mat = Renderer::get_material_factory().get_or_create(
+                        gec.get_error_vs(), gec.get_error_ps(), asset_mat->get_desc().vertex_layout,
+                        GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float, {}, {}, {});
+                }
             }
 
             const PBRMaterialParams params = build_material_params(asset_mat->get_desc());
@@ -280,7 +297,7 @@ void EditorResourceCache::init(const Path& engine_root)
 {
     UniqueLock lock(m_mutex);
     m_engine_root = engine_root;
-    m_shader_cache.init(engine_root / "shaders", engine_root / "cache" / "shaders");
+    m_shader_cache.init(engine_root / "shaders");
     compile_all();
     load_icons();
     m_thumb_renderer.init(m_shader_cache);
@@ -566,12 +583,19 @@ void EditorResourceCache::load_icons()
     m_pause_icon     = load_png(icons / "pause_icon.png");
     m_stop_icon      = load_png(icons / "stop_icon.png");
     m_gizmo_icon     = load_png(icons / "gizmo_icon.png");
+    m_light_icon     = load_png(icons / "light_icon.png");
 
     m_tex_placeholder_icon = make_solid_icon(128, 128, 128, 255);
     m_mesh_icon            = make_solid_icon(0, 140, 140, 255);
     m_shader_icon          = make_solid_icon(220, 100, 0, 255);
     m_scene_icon           = make_solid_icon(100, 50, 200, 255);
     m_white_texture        = make_solid_icon(255, 255, 255, 255);
+}
+
+GRITexture2D* EditorResourceCache::get_light_icon() const
+{
+    SharedLock lock(m_mutex);
+    return m_light_icon.get();
 }
 
 GRITexture2D* EditorResourceCache::get_play_icon() const

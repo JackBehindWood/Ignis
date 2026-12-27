@@ -23,7 +23,10 @@ Application::Application(const ApplicationSpecification& specification)
     }
 
     Filesystem::current_path(working_directory);
-    ShaderCache::get().set_cache_root(working_directory / "shadercache");
+    const Path shader_cache =
+        specification.shader_cache_root.empty() ? working_directory / "shadercache" : specification.shader_cache_root;
+    ShaderCache::get().set_engine_cache_root(shader_cache);
+    ShaderCache::get().set_cache_root(shader_cache);
 
     RendererConfig renderer_cfg;
     if (!specification.engine_shaders_root.empty())

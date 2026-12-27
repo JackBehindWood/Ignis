@@ -209,6 +209,37 @@ ImGuiWindowFlags ViewportPanel::get_window_flags() const
     return ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 }
 
+template <typename Light>
+static void draw_light_icons(Scene& scene, const CameraData& camera, ImVec2 vp_min, ImVec2 vp_size)
+{
+    GRITexture2D* icon = EditorResourceCache::get().get_light_icon();
+    if (!icon)
+    {
+        return;
+    }
+    constexpr float k_half = 16.0f;
+
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    draw_list->PushClipRect(vp_min, {vp_min.x + vp_size.x, vp_min.y + vp_size.y}, true);
+    for (auto [entity, transform, light] : scene.registry().view<TransformComponent, Light>().each())
+    {
+        const Math::Vec4f clip = camera.view_projection * Math::Vec4f(transform.position, 1.0f);
+        if (clip.w <= 0.0f)
+        {
+            continue;
+        }
+        const ImVec2 centre{vp_min.x + (clip.x / clip.w * 0.5f + 0.5f) * vp_size.x,
+                            vp_min.y + (0.5f - clip.y / clip.w * 0.5f) * vp_size.y};
+        const auto   channel = [](float value)
+        { return static_cast<int>(Math::min(Math::max(value, 0.0f), 1.0f) * 255); };
+        draw_list->AddImage(reinterpret_cast<ImTextureID>(icon->get_native_handle()),
+                            {centre.x - k_half, centre.y - k_half}, {centre.x + k_half, centre.y + k_half}, {0, 0},
+                            {1, 1},
+                            IM_COL32(channel(light.color.x), channel(light.color.y), channel(light.color.z), 255));
+    }
+    draw_list->PopClipRect();
+}
+
 void ViewportPanel::push_window_style()
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
@@ -467,6 +498,13 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     const CameraData& cd = data->camera_data;
 
     bool gizmo_intercepted = false;
+
+    if (data->scene)
+    {
+        draw_light_icons<DirectionalLightComponent>(*data->scene, cd, vp_min, vp_sz);
+        draw_light_icons<PointLightComponent>(*data->scene, cd, vp_min, vp_sz);
+        draw_light_icons<SpotLightComponent>(*data->scene, cd, vp_min, vp_sz);
+    }
 
     if (data->selected_entity && data->selected_entity->is_valid())
     {

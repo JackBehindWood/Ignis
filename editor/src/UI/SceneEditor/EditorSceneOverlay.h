@@ -24,13 +24,19 @@ public:
     }
 
 private:
-    void ensure_sel_material();
+    struct SelectionShaders
+    {
+        SharedPtr<RenderShader> vs;
+        SharedPtr<RenderShader> ps;
+    };
 
-    GRITexture2DPtr     m_sel_mask_rt;
-    GRIBufferPtr        m_sel_instance_buf;
-    SharedPtr<Material> m_sel_material;
-    uint32_t            m_width  = 0;
-    uint32_t            m_height = 0;
+    SharedPtr<Material> selection_material(bool masked, GRICullMode cull);
+
+    GRITexture2DPtr  m_sel_mask_rt;
+    GRIBufferPtr     m_sel_instance_buf;
+    SelectionShaders m_sel_shaders[2]; // opaque, masked
+    uint32_t         m_width  = 0;
+    uint32_t         m_height = 0;
 };
 
 } // namespace Ignis

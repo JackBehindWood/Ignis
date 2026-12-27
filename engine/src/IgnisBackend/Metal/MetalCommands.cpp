@@ -286,6 +286,7 @@ void MetalCommandContext::set_graphics_pipeline_state(GRIPipelineState* pipeline
     }
     m_render_encoder->get()->setCullMode(pso->get_cull_mode());
     m_render_encoder->get()->setTriangleFillMode(pso->get_fill_mode());
+    m_render_encoder->get()->setFrontFacingWinding(pso->get_winding());
     m_state_cache.set_primitive_type(pso->get_primitive_type());
 }
 

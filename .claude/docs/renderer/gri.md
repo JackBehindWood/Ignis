@@ -41,7 +41,7 @@ struct GRIDepthStencilDesc {
 struct GRIRasterDesc {
     GRICullMode cull_mode     = Back;
     GRIFillMode fill_mode     = Solid;
-    bool        front_face_ccw = true;
+    bool        front_face_ccw = false; // winding on screen; meshes are CCW in model space, CW through the left-handed view
 };
 
 struct GRIBlendDesc {
@@ -65,7 +65,7 @@ GRIBlendOp      Add | Subtract | RevSubtract | Min | Max
 - `metal_compare_func` → `MTL::CompareFunction`
 - `metal_blend_factor` → `MTL::BlendFactor`
 - `metal_blend_op`     → `MTL::BlendOperation`
-- `GRICullMode`/`GRIFillMode` are PSO-key fields but applied as **dynamic encoder state** (`setCullMode`, `setTriangleFillMode` on `MTLRenderCommandEncoder`). This wiring is pending in `MetalCommandContext::set_graphics_pipeline_state`; until it lands cull defaults to Metal's `None`.
+- Cull mode, fill mode and front-face winding are PSO-key fields applied as encoder state in `MetalCommandContext::set_graphics_pipeline_state`.
 
 **`MaterialFactory` cache key:** All three sub-descriptor fields are included in `CacheKey`. Hash packs DS fields into `uint32_t`, raster into `uint32_t`, blend into `uint64_t`. `get_depth_pso()` always forces `depth_write=true, LessEqual` and inherits `forward_key.raster` so cull mode is consistent between the depth pre-pass and forward pass for the same surface.
 

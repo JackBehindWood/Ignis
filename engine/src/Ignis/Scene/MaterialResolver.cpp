@@ -21,6 +21,7 @@ struct MaterialShaders
     SharedPtr<RenderShader> vs;
     SharedPtr<RenderShader> ps;
     SharedPtr<RenderShader> depth_ps; // masked materials only
+    bool                    failed = false;
 };
 
 uint32_t resolve_texture(AssetID id, MaterialTextureSlot slot, uint32_t fallback)
@@ -55,7 +56,7 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
 
     if (SharedPtr<Material> existing = cache.find_material(key))
     {
-        if (existing->is_masked() == masked && existing->is_transparent() == blend &&
+        if (!existing->is_placeholder() && existing->is_masked() == masked && existing->is_transparent() == blend &&
             existing->get_raster_desc().cull_mode == cull)
         {
             if (std::memcmp(&params, &existing->get_pbr_params(), sizeof(PBRMaterialParams)) != 0)
@@ -67,17 +68,23 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
     }
 
     const MaterialShaders shaders = get_shaders();
-    if (!shaders.vs || !shaders.ps || (masked && !shaders.depth_ps) ||
-        !VertexDeclarationRegistry::get().find(desc.vertex_layout))
+    const bool            missing = !shaders.vs || !shaders.ps || (masked && !shaders.depth_ps);
+    if (!VertexDeclarationRegistry::get().find(desc.vertex_layout))
     {
         return nullptr;
+    }
+    if (missing && !shaders.failed)
+    {
+        // Recompiling a failed shader clears its error stage by stage; the placeholder stays until all are ready.
+        const SharedPtr<Material> existing = cache.find_material(key);
+        return existing && existing->is_placeholder() ? existing : nullptr;
     }
 
     GRIDepthStencilDesc ds;
     GRIRasterDesc       raster;
     raster.cull_mode = cull;
     GRIBlendDesc blend_desc;
-    if (blend)
+    if (blend && !missing)
     {
         blend_desc.enable     = true;
         blend_desc.src_factor = GRIBlendFactor::SrcAlpha;
@@ -94,14 +101,66 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
     buffer_desc.usage   = GRIBufferUsage::UniformBuffer | GRIBufferUsage::Dynamic;
     GRIBufferPtr buffer = RenderSystem::get_gri()->create_buffer(buffer_desc, &params);
 
+    const GlobalEngineCache& gec = Renderer::get_global_cache();
+    if (missing)
+    {
+        const SharedPtr<Material> existing = cache.find_material(key);
+        if (existing && existing->is_placeholder() && existing->get_raster_desc().cull_mode == cull)
+        {
+            return existing;
+        }
+        if (!gec.get_error_vs() || !gec.get_error_ps())
+        {
+            return nullptr;
+        }
+    }
+
     SharedPtr<Material> material = Renderer::get_material_factory().create_with_params(
-        shaders.vs, shaders.ps, desc.vertex_layout, GRIPixelFormat::RGBA16Float, Renderer::get_config().depth_format,
-        ds, raster, blend_desc, std::move(buffer), params, masked ? shaders.depth_ps : nullptr);
+        missing ? gec.get_error_vs() : shaders.vs, missing ? gec.get_error_ps() : shaders.ps, desc.vertex_layout,
+        GRIPixelFormat::RGBA16Float, Renderer::get_config().depth_format, ds, raster, blend_desc, std::move(buffer),
+        params, masked && !missing ? shaders.depth_ps : nullptr);
+    if (missing)
+    {
+        material->mark_placeholder();
+    }
     cache.register_material(key, material);
     return material;
 }
 
 } // namespace
+
+uint64_t material_cache_key(const MaterialComponent& component, UUID entity)
+{
+    constexpr uint64_t k_inline_material_bit = 0x8000'0000'0000'0000ULL;
+    return component.material_id ? static_cast<uint64_t>(component.material_id)
+                                 : (k_inline_material_bit | static_cast<uint64_t>(entity));
+}
+
+Vector<Pair<String, String>> material_defines(const MaterialDesc& desc)
+{
+    return {{"IG_MASKED", desc.alpha_mode == AlphaMode::Mask ? "1" : "0"}};
+}
+
+bool request_material_textures(const MaterialDesc& desc)
+{
+    AssetManager& am      = AssetManager::get();
+    bool          settled = true;
+    for (const AssetID id :
+         {desc.albedo_tex, desc.normal_tex, desc.roughness_tex, desc.metallic_tex, desc.ao_tex, desc.emissive_tex})
+    {
+        if (!id || !am.registry().get(id))
+        {
+            continue;
+        }
+        const AssetState state = am.get_state(id);
+        if (state == AssetState::Unloaded)
+        {
+            am.load_deferred(id);
+        }
+        settled = settled && (state == AssetState::Ready || state == AssetState::Failed);
+    }
+    return settled;
+}
 
 MaterialDesc to_material_desc(const MaterialComponent& component)
 {
@@ -152,9 +211,10 @@ SharedPtr<Material> resolve_inline_material(uint64_t key, const MaterialDesc& de
     return update_or_create(key, desc,
                             [&]
                             {
+                                // Compiled at startup, so a missing one has failed.
                                 return MaterialShaders{gec.get_pbr_vs(),
                                                        masked ? gec.get_pbr_ps_masked() : gec.get_pbr_ps(),
-                                                       masked ? gec.get_pbr_depth_ps() : nullptr};
+                                                       masked ? gec.get_pbr_depth_ps() : nullptr, true};
                             });
 }
 
@@ -183,7 +243,7 @@ SharedPtr<Material> resolve_material(AssetID id)
         return ShaderCache::get().get_or_compile_async(asset->get_shader_source(), stage, opts);
     };
 
-    const Vector<Pair<String, String>> colour_defines = {{"IG_MASKED", masked ? "1" : "0"}};
+    const Vector<Pair<String, String>> colour_defines = material_defines(desc);
 
     return update_or_create(static_cast<uint64_t>(id), desc,
                             [&]
@@ -196,6 +256,7 @@ SharedPtr<Material> resolve_material(AssetID id)
                                     shaders.depth_ps =
                                         compile(GRIShaderStage::Pixel, {{"IG_MASKED", "1"}, {"IG_DEPTH_ONLY", "1"}});
                                 }
+                                shaders.failed = ShaderCache::get().has_error(asset->get_shader_source());
                                 return shaders;
                             });
 }

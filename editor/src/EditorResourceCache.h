@@ -49,6 +49,7 @@ public:
     GRITexture2D*       get_pause_icon() const;
     GRITexture2D*       get_stop_icon() const;
     GRITexture2D*       get_gizmo_icon() const;
+    GRITexture2D*       get_light_icon() const;
 
     ThumbnailResult request_thumbnail(const Path& path, const String& type_label);
     void            tick_thumbnails();
@@ -123,6 +124,7 @@ private:
     GRITexture2DPtr                         m_pause_icon;
     GRITexture2DPtr                         m_stop_icon;
     GRITexture2DPtr                         m_gizmo_icon;
+    GRITexture2DPtr                         m_light_icon;
     SharedPtr<RenderMesh>                   m_fallback_mesh;
     Array<GRITexture2DPtr, static_cast<size_t>(EditorPrimitives::prim_count())> m_prim_thumbnails{};
     Path                                                                        m_engine_root;

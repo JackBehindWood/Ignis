@@ -16,8 +16,6 @@
 namespace Ignis
 {
 
-static constexpr uint64_t k_inline_mat_bit = 0x8000'0000'0000'0000ULL;
-
 PanelId MaterialEditorPanel::get_id() const
 {
     return 8;
@@ -207,7 +205,7 @@ void MaterialEditorPanel::draw(IWorkspaceData* ctx)
     else
     {
         desc = to_material_desc(*component);
-        mat  = resolve_inline_material(k_inline_mat_bit | static_cast<uint64_t>(m_target.entity), desc);
+        mat  = resolve_inline_material(material_cache_key(*component, m_target.entity), desc);
         if (entity.has_component<NameComponent>())
         {
             ImGui::TextUnformatted(entity.get_component<NameComponent>().name.c_str());

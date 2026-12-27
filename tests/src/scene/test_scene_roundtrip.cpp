@@ -65,4 +65,27 @@ TEST_SUITE("SceneRoundTrip")
         REQUIRE_FALSE(view.empty());
         CHECK(view.get<SkyComponent>(view.front()).environment == "environments/dusk.hdr");
     }
+
+    TEST_CASE("an_old_scene_keeps_what_its_metallic_map_says")
+    {
+        IgnisTests::init_log();
+        Reflect::register_all_scene_components();
+        const Path   path = IgnisTests::make_temp_dir("scene_legacy") / "old.scene";
+        const String yaml = "scene:\n  entities:\n"
+                            "    - components:\n        MaterialComponent:\n          metallic_tex: 6\n"
+                            "    - components:\n        MaterialComponent:\n          metallic_tex: 6\n"
+                            "          metallic_factor: 0\n";
+        BinaryWriter(path).write_bytes(yaml.data(), yaml.size());
+
+        Scene scene;
+        REQUIRE(SceneSerializer{}.deserialize(scene, path));
+        Vector<float> factors;
+        for (auto [entity, material] : scene.registry().view<MaterialComponent>().each())
+        {
+            factors.push_back(material.metallic_factor);
+            CHECK(material.roughness_factor == 0.5f);
+        }
+        std::sort(factors.begin(), factors.end());
+        CHECK(factors == Vector<float>{0.0f, 1.0f});
+    }
 }

@@ -6,7 +6,7 @@
 namespace Ignis
 {
 
-static constexpr AssetBlobHeader k_mesh_header   = {{'I', 'G', 'A', 'M'}, 3};
+static constexpr AssetBlobHeader k_mesh_header   = {{'I', 'G', 'A', 'M'}, 5};
 static constexpr uint32_t        k_vertex_stride = 12 + 12 + 8; // pos(3f) nrm(3f) uv(2f)
 
 // ---------------------------------------------------------------------------
@@ -15,36 +15,79 @@ static constexpr uint32_t        k_vertex_stride = 12 + 12 + 8; // pos(3f) nrm(3
 
 struct ObjIndex
 {
-    int v, vt, vn;
+    int v = -1, vt = -1, vn = -1; // -1: not named by the face
+
+    bool operator==(const ObjIndex&) const = default;
 };
 
-static ObjIndex parse_face_vertex(const String& token)
+struct ObjIndexHash
 {
-    ObjIndex     idx{};
+    size_t operator()(const ObjIndex& i) const
+    {
+        const uint64_t key[3] = {uint64_t(uint32_t(i.v)), uint64_t(uint32_t(i.vt)), uint64_t(uint32_t(i.vn))};
+        uint64_t       h      = key[0];
+        h                     = h * 1099511628211ULL ^ key[1];
+        h                     = h * 1099511628211ULL ^ key[2];
+        return std::hash<uint64_t>{}(h);
+    }
+};
+
+// OBJ indices are 1-based; negative ones count back from the elements declared so far.
+static ObjIndex parse_face_vertex(const String& token, size_t positions, size_t uvs, size_t normals)
+{
+    ObjIndex     idx;
+    int*         fields[3] = {&idx.v, &idx.vt, &idx.vn};
+    const size_t counts[3] = {positions, uvs, normals};
     Stringstream ss(token);
     String       part;
-    int          component = 0;
-    while (std::getline(ss, part, '/'))
+    for (int component = 0; component < 3 && std::getline(ss, part, '/'); ++component)
     {
         if (!part.empty())
         {
-            const int val = std::stoi(part) - 1;
-            if (component == 0)
-            {
-                idx.v = val;
-            }
-            if (component == 1)
-            {
-                idx.vt = val;
-            }
-            if (component == 2)
-            {
-                idx.vn = val;
-            }
+            const int val      = std::stoi(part);
+            *fields[component] = val < 0 ? static_cast<int>(counts[component]) + val : val - 1;
         }
-        ++component;
     }
     return idx;
+}
+
+// Gives vertices whose face named no normal the area-weighted average of the faces around their position.
+static void generate_normals(const Vector<Array<float, 3>>& positions, const Vector<ObjIndex>& corners,
+                             const Vector<uint32_t>& indices, Vector<uint8_t>& vertices)
+{
+    const auto position = [&](int v)
+    {
+        return v >= 0 && v < static_cast<int>(positions.size())
+                   ? Math::Vec3f{positions[v][0], positions[v][1], positions[v][2]}
+                   : Math::Vec3f::zero();
+    };
+
+    Vector<Math::Vec3f> sums(positions.size(), Math::Vec3f::zero());
+    for (size_t i = 0; i + 2 < corners.size(); i += 3)
+    {
+        const Math::Vec3f a    = position(corners[i].v);
+        const Math::Vec3f face = (position(corners[i + 1].v) - a).cross(position(corners[i + 2].v) - a);
+        for (size_t k = 0; k < 3; ++k)
+        {
+            const int v = corners[i + k].v;
+            if (v >= 0 && v < static_cast<int>(sums.size()))
+            {
+                sums[v] = sums[v] + face;
+            }
+        }
+    }
+
+    for (size_t i = 0; i < corners.size(); ++i)
+    {
+        const int v = corners[i].v;
+        if (corners[i].vn >= 0 || v < 0 || v >= static_cast<int>(sums.size()))
+        {
+            continue;
+        }
+        const float       length = sums[v].length();
+        const Math::Vec3f normal = length > 0.0f ? sums[v] * (1.0f / length) : Math::Vec3f{0.0f, 1.0f, 0.0f};
+        std::memcpy(&vertices[indices[i] * k_vertex_stride + 12], &normal, 12);
+    }
 }
 
 // Reads packed vertex/index data from a reader already positioned at the mesh payload.
@@ -96,18 +139,16 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
 
     Stringstream file_stream(content);
 
-    Vector<Array<float, 3>>          positions;
-    Vector<Array<float, 3>>          normals;
-    Vector<Array<float, 2>>          uvs;
-    Vector<uint8_t>                  vertices;
-    Vector<uint32_t>                 indices;
-    UnorderedMap<uint64_t, uint32_t> index_cache;
+    Vector<Array<float, 3>>                        positions;
+    Vector<Array<float, 3>>                        normals;
+    Vector<Array<float, 2>>                        uvs;
+    Vector<uint8_t>                                vertices;
+    Vector<uint32_t>                               indices;
+    Vector<ObjIndex>                               corners;
+    UnorderedMap<ObjIndex, uint32_t, ObjIndexHash> index_cache;
 
     static constexpr float k_zero3[3] = {};
     static constexpr float k_zero2[2] = {};
-
-    auto pack_key = [](ObjIndex i) -> uint64_t
-    { return (uint64_t)(uint16_t)i.v | ((uint64_t)(uint16_t)i.vt << 16) | ((uint64_t)(uint16_t)i.vn << 32); };
 
     String line;
     while (std::getline(file_stream, line))
@@ -142,7 +183,7 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
             String           vert_token;
             while (ss >> vert_token)
             {
-                face_verts.push_back(parse_face_vertex(vert_token));
+                face_verts.push_back(parse_face_vertex(vert_token, positions.size(), uvs.size(), normals.size()));
             }
 
             for (size_t i = 1; i + 1 < face_verts.size(); ++i)
@@ -150,8 +191,8 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
                 ObjIndex tri[3] = {face_verts[0], face_verts[i], face_verts[i + 1]};
                 for (const ObjIndex& oi : tri)
                 {
-                    const uint64_t key = pack_key(oi);
-                    auto           it  = index_cache.find(key);
+                    corners.push_back(oi);
+                    auto it = index_cache.find(oi);
                     if (it != index_cache.end())
                     {
                         indices.push_back(it->second);
@@ -160,16 +201,21 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
 
                     const float* pos = (oi.v >= 0 && oi.v < (int)positions.size()) ? positions[oi.v].data() : k_zero3;
                     const float* nrm = (oi.vn >= 0 && oi.vn < (int)normals.size()) ? normals[oi.vn].data() : k_zero3;
-                    const float* uv  = (oi.vt >= 0 && oi.vt < (int)uvs.size()) ? uvs[oi.vt].data() : k_zero2;
+                    // OBJ counts v from the bottom; textures are loaded top row first.
+                    Array<float, 2> uv = {k_zero2[0], k_zero2[1]};
+                    if (oi.vt >= 0 && oi.vt < (int)uvs.size())
+                    {
+                        uv = {uvs[oi.vt][0], 1.0f - uvs[oi.vt][1]};
+                    }
 
                     const uint32_t new_idx = static_cast<uint32_t>(vertices.size() / k_vertex_stride);
                     const size_t   cur     = vertices.size();
                     vertices.resize(cur + k_vertex_stride);
                     std::memcpy(&vertices[cur + 0], pos, 12);
                     std::memcpy(&vertices[cur + 12], nrm, 12);
-                    std::memcpy(&vertices[cur + 24], uv, 8);
+                    std::memcpy(&vertices[cur + 24], uv.data(), 8);
 
-                    index_cache[key] = new_idx;
+                    index_cache[oi] = new_idx;
                     indices.push_back(new_idx);
                 }
             }
@@ -181,6 +227,8 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
         IG_CORE_ERROR("MeshHandler: no geometry in '{}'", metadata.source_path.string());
         return false;
     }
+
+    generate_normals(positions, corners, indices, vertices);
 
     // AABB — exact min/max over all declared positions
     Math::Vec3f bounds_min{positions[0][0], positions[0][1], positions[0][2]};
@@ -277,7 +325,7 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
 SharedPtr<Asset> MeshHandler::load(const AssetMetadata& metadata)
 {
     AssetBinaryReader r = open_reader(metadata, k_mesh_header);
-    if (!r.is_open() || r.version() < 3)
+    if (!r.is_open() || r.version() != k_mesh_header.version)
     {
         if (!compile(metadata))
         {

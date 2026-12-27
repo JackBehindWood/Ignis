@@ -33,6 +33,7 @@ struct ApplicationSpecification
     uint32_t                   width  = 1280;
     uint32_t                   height = 720;
     Path                       engine_shaders_root;
+    Path                       shader_cache_root; // engine shaders; empty: <working_directory>/shadercache
     ApplicationCommandLineArgs command_line_args;
 };
 

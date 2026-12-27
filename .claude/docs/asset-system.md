@@ -131,7 +131,7 @@ AssetMaterial : Asset
   get_shader_source() → const Path&
 ```
 
-`MaterialDesc` holds shader, vertex layout, alpha mode (opaque/mask/blend), two-sided, cutoff, colours (sRGB), factors and texture ids. The `.mat` source is YAML (`MaterialSource.h`); `shader` is `engine:x.hlsl` or project-relative, never absolute. Cooked as `IGMT` v3. No PSO here: `Scene/MaterialResolver` builds the `Material` and its params buffer, and re-resolves texture ids every frame.
+`MaterialDesc` holds shader, vertex layout, alpha mode (opaque/mask/blend), two-sided, cutoff, colours (sRGB), factors and texture ids. The `.mat` source is YAML (`MaterialSource.h`); `shader` is `engine:x.hlsl` or project-relative, never absolute. Cooked as `IGMT` v4. A metallic or roughness map saved without its factor loads with factor 1 (`open_unsaved_factors`, also applied to scenes). No PSO here: `Scene/MaterialResolver` builds the `Material` and its params buffer, and re-resolves texture ids every frame.
 
 ---
 
@@ -217,3 +217,6 @@ UnorderedMap<RuntimePathId, uint64_t> m_source_index;
 ```
 ## Persisted registry
 `<project>/AssetRegistry.yaml` (id, type, asset-relative path; tracked) is read by `load_registry()` on project open, which then scans for unregistered meshes, textures and materials. New ids are the path hash (`UUID::create()` on clash); the stored id wins afterwards, so `move_source` keeps it across renames. Renames made outside the editor while it is closed lose the id. A cooked binary older than its source is recooked.
+
+## Mesh cook
+`IGAM` v5. OBJ corners are keyed by the full `{v, vt, vn}` triple; negative indices are relative. `vt` is stored as `1 - v` (top-left origin, like loaded textures); an absent `vt` reads as zero. A corner without `vn` gets the area-weighted smooth normal of its position.

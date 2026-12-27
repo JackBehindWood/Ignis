@@ -103,9 +103,11 @@ public:
         return instance;
     }
 
-    void        set_cache_root(const Path& dir);
-    void        set_engine_cache_root(const Path& dir);
-    void        set_engine_include_dir(const Path& dir);
+    void set_cache_root(const Path& dir);
+    void set_engine_cache_root(const Path& dir);
+    void set_engine_include_dir(const Path& dir);
+    // Shaders under these directories are project independent and always cache in the engine cache root.
+    void        add_engine_source_dir(const Path& dir);
     const Path& cache_root() const
     {
         return m_cache_root;
@@ -121,8 +123,15 @@ public:
     SharedPtr<RenderShader> get_or_compile_async(const String& source_text, const String& virtual_name,
                                                  GRIShaderStage stage, const ShaderCompilerOptions& opts = {});
 
-    // Drops every stage and define variant of a source, in memory and in the project cache.
+    const Path& engine_cache_root() const
+    {
+        return m_engine_cache_root;
+    }
+
+    // Drops every stage and define variant of a source, in memory and on disk.
     void remove(const Path& source_path);
+    // True while the last compile of some variant of this source failed.
+    bool has_error(const Path& source_path) const;
     // Forgets the loaded shaders but keeps the disk cache.
     void clear_memory();
 
@@ -169,6 +178,7 @@ private:
     Path                               m_cache_root;
     Path                               m_engine_cache_root;
     Path                               m_engine_include_dir;
+    Vector<Path>                       m_engine_source_dirs;
     mutable SharedMutex                m_mutex;
     UnorderedMap<uint64_t, CacheEntry> m_memory;
     UnorderedMap<uint64_t, Failure>    m_errors; // by variant key
@@ -178,7 +188,8 @@ private:
     UnorderedMap<uint64_t, uint64_t> m_failed;
     Atomic<uint64_t>                 m_generation{0};
 
-    Path cache_file_for(uint64_t variant_key, const Path& source_path, GRIShaderStage stage) const;
+    const Path& root_for(const Path& source_path, bool is_inline) const;
+    Path        cache_file_for(uint64_t variant_key, const Request& request, GRIShaderStage stage) const;
 
     static uint64_t                hash_path(const Path& p);
     static uint64_t                hash_content(const Path& p);

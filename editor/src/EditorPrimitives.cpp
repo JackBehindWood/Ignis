@@ -1,11 +1,8 @@
 #include "edpch.h"
 #include "EditorPrimitives.h"
 #include "Ignis/Rendering/Renderer.h"
-#include "Ignis/Rendering/MaterialFactory.h"
 #include "Ignis/Rendering/RenderMesh.h"
-#include "Ignis/Rendering/RenderSystem.h"
 #include "Ignis/Rendering/StaticGeometryBatcher.h"
-#include "Ignis/Rendering/PBRMaterialParams.h"
 
 namespace Ignis
 {
@@ -214,34 +211,6 @@ Entity EditorPrimitives::spawn_pyramid(Scene& scene)
 
 void EditorPrimitives::init()
 {
-    const RendererConfig& cfg = Renderer::get_config();
-
-    SharedPtr<RenderShader> vs = Renderer::get_global_cache().get_pbr_vs();
-    SharedPtr<RenderShader> ps = Renderer::get_global_cache().get_pbr_ps();
-
-    if (vs && ps)
-    {
-        GRIRasterDesc raster;
-        raster.cull_mode = GRICullMode::None;
-
-        const GlobalEngineCache& gec = Renderer::get_global_cache();
-        PBRMaterialParams        pmp;
-        pmp.albedo_tex    = gec.get_default_white_idx();
-        pmp.normal_tex    = gec.get_default_normal_idx();
-        pmp.roughness_tex = gec.get_default_white_idx();
-        pmp.metallic_tex  = gec.get_default_white_idx();
-        pmp.ao_tex        = gec.get_default_white_idx();
-        pmp.emissive_tex  = gec.get_default_black_idx();
-        GRIBufferDesc buf_desc;
-        buf_desc.size           = sizeof(PBRMaterialParams);
-        buf_desc.usage          = GRIBufferUsage::UniformBuffer;
-        GRIBufferPtr params_buf = RenderSystem::get_gri()->create_buffer(buf_desc, &pmp);
-
-        SharedPtr<Material> mat = Renderer::get_material_factory().create_with_params(
-            vs, ps, "standard_mesh", cfg.render_target_format, cfg.depth_format, {}, raster, {}, std::move(params_buf));
-        Renderer::get_resource_cache().register_material(prim_material_key(), mat);
-    }
-
     register_flat_prim(0, {std::begin(k_tri_verts), std::end(k_tri_verts)},
                        {std::begin(k_tri_indices), std::end(k_tri_indices)}, 0.5f);
     register_flat_prim(1, {std::begin(k_quad_verts), std::end(k_quad_verts)},

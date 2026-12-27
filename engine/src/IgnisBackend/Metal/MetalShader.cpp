@@ -309,7 +309,8 @@ GRIPipelineStatePtr MetalGRI::create_graphics_pipeline_state(const GRIPipelineSt
 
     return create_shared<MetalPipelineState>(
         pso, depth_stencil_state, Utils::metal_primitive_type(desc.primitive_topology),
-        Utils::metal_cull_mode(desc.raster.cull_mode), Utils::metal_fill_mode(desc.raster.fill_mode));
+        Utils::metal_cull_mode(desc.raster.cull_mode), Utils::metal_fill_mode(desc.raster.fill_mode),
+        desc.raster.front_face_ccw ? MTL::WindingCounterClockwise : MTL::WindingClockwise);
 }
 
 MetalVertexShader::MetalVertexShader(MTL::Function* function)
@@ -340,12 +341,13 @@ MetalPixelShader::~MetalPixelShader()
 
 MetalPipelineState::MetalPipelineState(MTL::RenderPipelineState* pipeline_state,
                                        MTL::DepthStencilState* depth_stencil_state, MTL::PrimitiveType primitive_type,
-                                       MTL::CullMode cull_mode, MTL::TriangleFillMode fill_mode)
+                                       MTL::CullMode cull_mode, MTL::TriangleFillMode fill_mode, MTL::Winding winding)
     : m_pipeline_state(pipeline_state),
       m_depth_stencil_state(depth_stencil_state),
       m_primitive_type(primitive_type),
       m_cull_mode(cull_mode),
-      m_fill_mode(fill_mode)
+      m_fill_mode(fill_mode),
+      m_winding(winding)
 {
 }
 

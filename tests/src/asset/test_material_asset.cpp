@@ -131,4 +131,61 @@ TEST_SUITE("MaterialAsset")
         CHECK(masked->get_depth_pso());
         Renderer::evict(key);
     }
+
+    TEST_CASE("maps_saved_without_factors_keep_their_values")
+    {
+        IgnisTests::init_log();
+        const Path dir  = IgnisTests::make_temp_dir("material_legacy_factors");
+        const auto read = [&](const String& yaml)
+        {
+            const Path path = dir / "a.mat";
+            BinaryWriter(path).write_bytes(yaml.data(), yaml.size());
+            MaterialDesc desc;
+            REQUIRE(read_material_source(path, desc));
+            return desc;
+        };
+
+        const MaterialDesc mapped = read("shader: engine:pbr.hlsl\nroughness_tex: 5\nmetallic_tex: 6\n");
+        CHECK(mapped.roughness_factor == 1.0f);
+        CHECK(mapped.metallic_factor == 1.0f);
+
+        const MaterialDesc bare = read("shader: engine:pbr.hlsl\n");
+        CHECK(bare.roughness_factor == 0.5f);
+        CHECK(bare.metallic_factor == 0.0f);
+
+        const MaterialDesc saved = read("shader: engine:pbr.hlsl\nmetallic_tex: 6\nmetallic_factor: 0\n");
+        CHECK(saved.metallic_factor == 0.0f);
+    }
+
+    TEST_CASE("a_shader_that_never_compiled_draws_a_placeholder_until_it_does")
+    {
+        IgnisTests::init_renderer();
+        const Path dir    = IgnisTests::make_temp_dir("material_placeholder");
+        const Path shader = dir / "broken.hlsl";
+        const auto write  = [&](const String& text) { BinaryWriter(shader).write_bytes(text.data(), text.size()); };
+        write("this is not a shader");
+
+        MaterialDesc desc;
+        desc.shader     = "broken.hlsl";
+        desc.alpha_mode = AlphaMode::Mask;
+        REQUIRE(write_material_source(dir / "a.mat", desc));
+        init_assets(dir);
+        const AssetID id = AssetManager::get().import(dir / "a.mat", AssetType::Material, true);
+
+        const SharedPtr<Material> placeholder = wait_for_material(id);
+        REQUIRE(placeholder);
+        CHECK(placeholder->is_placeholder());
+        CHECK(resolve_material(id) == placeholder);
+
+        write(BinaryReader(Path(IG_ENGINE_SHADERS_DIR) / "pbr.hlsl").read_all_text());
+        SharedPtr<Material> compiled = placeholder;
+        for (int i = 0; i < 4000 && compiled->is_placeholder(); ++i)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            compiled = resolve_material(id);
+        }
+        CHECK_FALSE(compiled->is_placeholder());
+        CHECK(compiled->is_masked());
+        AssetManager::get().shutdown();
+    }
 }
