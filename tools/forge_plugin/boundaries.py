@@ -1,0 +1,62 @@
+from datetime import date
+from pathlib import Path
+
+from pyforge.api import BoundarySpec, BoundarySuite
+
+APPLE = r"^(Metal|MetalKit|Foundation|QuartzCore|AppKit|Cocoa|CoreGraphics|CoreServices|objc)/"
+WINDOWING = r"^(imgui|GLFW)/|^imgui\w*\.h$"
+ASSET_MANAGER_WAIVER = date(2027, 3, 27)
+
+
+def ignis_boundaries(project_root: Path) -> BoundarySuite:
+    return BoundarySuite(engine_boundaries(project_root), editor_boundaries())
+
+
+def engine_boundaries(project_root: Path) -> BoundarySpec:
+    spec = BoundarySpec(name="engine", root="engine/src")
+    t = spec.discover(project_root)
+
+    engine, backends = t.Ignis, t.IgnisBackend
+    math, foundation, core = engine.Math, engine.Foundation, engine.Core
+    events, inputs, ui = engine.Events, engine.Input, engine.UI
+    asset, rendering, scene = engine.Asset, engine.Rendering, engine.Scene
+    metal, spirv = backends.Metal, backends.spirv
+
+    apple = spec.pattern("apple", APPLE)
+    windowing = spec.pattern("imgui-glfw", WINDOWING)
+    umbrella = spec.files("umbrella", "Ignis.h")
+    gri_factory = spec.files("gri-factory", "Ignis/Rendering/GRI/GRI.cpp")
+    shader_factory = spec.files("shader-factory", "Ignis/Rendering/Shaders/ShaderCompiler.cpp")
+    other_backends = spec.files("other-backends", "IgnisBackend/{macOS,Windows,imgui}/**")
+
+    spec.forbid([math, foundation], [core, events, inputs, asset, rendering, scene, ui], because="the base layer")
+    spec.forbid([events, inputs], [asset, rendering, scene, ui], because="input and events stay below the engine systems")
+    asset.must_not_include(rendering, scene, events, inputs, ui, because="assets hold CPU data only")
+    rendering.must_not_include(asset, scene, inputs, ui, because="the renderer knows no game data")
+    spec.forbid([core, asset, rendering, backends], scene, because="the scene sits on top")
+
+    spec.forbid(engine, metal, unless=gri_factory, because="only the GRI factory picks Metal")
+    spec.forbid(engine, spirv, unless=shader_factory, because="only the shader compiler front end reaches SPIR-V")
+    spec.forbid(engine, other_backends, because="the engine reaches platforms through its own interfaces")
+    spec.forbid(engine, apple, because="Apple headers stay in IgnisBackend")
+    spec.forbid(engine, windowing, unless=ui, because="only Ignis/UI and the backends see ImGui and GLFW")
+    spec.forbid([engine, backends], umbrella, because="Ignis.h is for applications")
+    return spec
+
+
+def editor_boundaries() -> BoundarySpec:
+    spec = BoundarySpec(name="editor", root="editor/src")
+
+    backends = spec.pattern("backends", r"^IgnisBackend/", allow_empty=True)
+    apple = spec.pattern("apple", APPLE, allow_empty=True)
+    asset_manager = spec.pattern("asset-manager", r"(^|/)AssetManager\.h$")
+    owner = spec.files("editor-asset-manager", "Asset/EditorAssetManager.cpp")
+    material_editor = spec.files("material-editor", "UI/Panels/MaterialEditorPanel.cpp")
+    scene_commands = spec.files("scene-commands", "UI/Commands/SceneCommands.h")
+
+    backends.must_not_be_included(because="the editor uses the engine's interfaces")
+    apple.must_not_be_included(because="Apple headers stay in IgnisBackend")
+    asset_manager.only_included_by(owner, message="{file}: use Asset/EditorAssetManager.h, not {path}")
+    for source in (material_editor, scene_commands):
+        spec.waive(source, asset_manager, because="still calls AssetManager::import directly", expires=ASSET_MANAGER_WAIVER)
+    return spec

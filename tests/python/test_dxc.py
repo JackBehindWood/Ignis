@@ -42,3 +42,12 @@ def test_update_copies_from_sdk(tmp_path, monkeypatch):
     assert dxc.install(tmp_path, update=True) is True
     assert dylib.read_text() == "new"
     assert (dxc.vendor_dir(tmp_path) / "include" / "dxc" / "dxcapi.h").is_file()
+
+
+def test_newest_sdk_wins_by_version_number(tmp_path, monkeypatch):
+    for version in ("1.4.99.0", "1.4.350.0"):
+        _fake_sdk(tmp_path / "VulkanSDK" / version / "macOS")
+    monkeypatch.delenv("VULKAN_SDK", raising=False)
+    monkeypatch.setattr(dxc.Path, "home", lambda: tmp_path)
+
+    assert dxc.find_vulkan_sdk() == tmp_path / "VulkanSDK" / "1.4.350.0" / "macOS"

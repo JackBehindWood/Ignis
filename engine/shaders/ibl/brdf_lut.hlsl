@@ -1,5 +1,5 @@
 #include <Ignis.hlsl>
-#include <PBR.hlsl>
+#include <BRDF.hlsl>
 #include <IBL.hlsl>
 
 RWTexture2D<float2> g_output : register(u0, space8);

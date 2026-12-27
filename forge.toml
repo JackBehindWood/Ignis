@@ -1,7 +1,7 @@
 [project]
 name = "Ignis"
 default-target = "editor"
-forge-version = ">=0.3"
+forge-version = ">=0.3.1"
 
 [premake]
 version = "5.0.0-beta8"
@@ -24,8 +24,8 @@ suites.python = "tests/python"
 [dependencies]
 GLFW = {}
 spdlog = {}
-SPIRV-Cross = {}
-yaml-cpp = {}
+SPIRV-Cross = { kind = "static" }
+yaml-cpp = { kind = "static", include = "include", sources = "src", defines = ["YAML_CPP_STATIC_DEFINE"] }
 imgui = { requires = ["imgui"] }
 metal-cpp = { source = "local" }
 entt = { source = "local" }

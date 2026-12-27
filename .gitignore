@@ -45,3 +45,6 @@ forge.local.toml
 
 # claude
 .claude/
+
+# editor project lock (left behind when the editor is killed)
+*.igproject.lock

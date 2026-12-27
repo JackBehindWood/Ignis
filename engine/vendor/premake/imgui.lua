@@ -28,16 +28,3 @@ project "ImGui"
     filter "system:macosx"
         files   { root .. "/backends/imgui_impl_metal.mm" }
         includedirs { "%{include_dirs.metal}" }
-
-
-    filter "configurations:Debug"
-        runtime "Debug"
-        symbols "on"
-
-    filter "configurations:Release"
-        runtime "Release"
-        optimize "on"
-
-    filter "configurations:Dist"
-        runtime "Release"
-        optimize "on"

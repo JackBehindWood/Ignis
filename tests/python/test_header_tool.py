@@ -1,4 +1,5 @@
 from tools.forge_plugin import generated_dir, run_header_tool
+from tools.forge_plugin.iht import manifest
 
 HEADER = """#pragma once
 
@@ -49,3 +50,24 @@ def test_removes_output_of_deleted_header(tmp_path):
     run_header_tool(tmp_path, tmp_path / "manifest")
 
     assert not _generated(tmp_path, "HealthComponent.gen.h").exists()
+
+
+def test_restores_deleted_output(tmp_path):
+    _write_component(tmp_path)
+    run_header_tool(tmp_path, tmp_path / "manifest")
+
+    _generated(tmp_path, "HealthComponent.gen.h").unlink()
+    run_header_tool(tmp_path, tmp_path / "manifest")
+
+    assert _generated(tmp_path, "HealthComponent.gen.h").is_file()
+
+
+def test_generator_change_regenerates_output(tmp_path, monkeypatch):
+    _write_component(tmp_path)
+    run_header_tool(tmp_path, tmp_path / "manifest")
+    _generated(tmp_path, "HealthComponent.gen.h").write_text("stale")
+
+    monkeypatch.setattr(manifest, "generator_hash", lambda: "changed")
+    run_header_tool(tmp_path, tmp_path / "manifest")
+
+    assert "health" in _generated(tmp_path, "HealthComponent.gen.h").read_text()

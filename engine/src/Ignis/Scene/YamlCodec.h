@@ -4,15 +4,8 @@
 #include "Ignis/Math/Math.h"
 #include "Ignis/Core/UUID.h"
 #include "Ignis/Asset/Asset.h"
+#include "Ignis/Scene/SceneCamera.h"
 #include "yaml-cpp/yaml.h"
-
-// Forward-declare SceneCamera codec helpers defined in SceneCamera.cpp
-namespace Ignis
-{
-class SceneCamera;
-YAML::Node  serialize_scene_camera(const SceneCamera& cam);
-SceneCamera deserialize_scene_camera(const YAML::Node& node);
-} // namespace Ignis
 
 namespace YAML
 {

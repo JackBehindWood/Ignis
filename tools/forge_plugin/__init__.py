@@ -6,6 +6,7 @@ import typer
 from pyforge.api import RunContext, hookimpl
 
 from . import dxc, toolchain
+from .boundaries import ignis_boundaries
 from .iht import ScanDomain
 from .iht import run as run_iht
 
@@ -53,6 +54,11 @@ def doctor_checks(root: Path) -> list[tuple[str, bool]]:
         ("git submodules", all(not line.startswith("-") for line in submodules)),
         (f"git hooks ({HOOKS_PATH})", _git(root, "config", "core.hooksPath").strip() == HOOKS_PATH),
     ]
+
+
+@hookimpl
+def forge_boundaries(ctx: RunContext):
+    return ignis_boundaries(ctx.project.root)
 
 
 @hookimpl

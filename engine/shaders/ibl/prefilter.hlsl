@@ -1,5 +1,5 @@
 #include <Ignis.hlsl>
-#include <PBR.hlsl>
+#include <BRDF.hlsl>
 #include <IBL.hlsl>
 
 struct PrefilterParams

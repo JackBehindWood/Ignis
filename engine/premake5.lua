@@ -1,11 +1,7 @@
 project "IgnisEngine"
    kind "StaticLib"
-   language "C++"
-   cppdialect "C++20"
+   forge.project_defaults()
    
-   targetdir ("%{wks.location}/bin/" .. outputdir .. "/%{prj.name}")
-	objdir ("%{wks.location}/bin-int/" .. outputdir .. "/%{prj.name}")
-
    pchheader "igpch.h"
 	pchsource "src/igpch.cpp"
 
@@ -74,18 +70,3 @@ project "IgnisEngine"
 
    filter "files:**.mm"
       enablepch "Off"
-
-   filter "configurations:Debug"
-		defines "IG_DEBUG"
-		runtime "Debug"
-		symbols "on"
-
-	filter "configurations:Release"
-		defines "IG_RELEASE"
-		runtime "Release"
-		optimize "on"
-
-	filter "configurations:Dist"
-		defines "IG_DIST"
-		runtime "Release"
-		optimize "on"

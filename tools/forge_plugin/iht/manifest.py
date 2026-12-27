@@ -31,11 +31,12 @@ class FileManifest:
                 data = json.load(f)
             if data.get("version") != self.VERSION:
                 return
-            self.registry_components = data.get("registry_components", {})
+            current = data.get("generator") == generator_hash()
+            self.registry_components = data.get("registry_components", {}) if current else {}
             for rel, entry in data.get("files", {}).items():
                 self._records[rel] = FileRecord(
-                    mtime=entry["mtime"],
-                    sha256=entry["sha256"],
+                    mtime=entry["mtime"] if current else 0.0,
+                    sha256=entry["sha256"] if current else "",
                     outputs=entry.get("outputs", []),
                     schema=entry.get("schema", {}),
                 )
@@ -47,6 +48,7 @@ class FileManifest:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         data = {
             "version":              self.VERSION,
+            "generator":            generator_hash(),
             "registry_components":  self.registry_components,
             "files": {
                 rel: {
@@ -76,7 +78,9 @@ class FileManifest:
         for rel, p in on_disk.items():
             rec  = self._records.get(rel)
             stat = p.stat()
-            if rec is None or stat.st_mtime != rec.mtime:
+            if rec and not all((project_root / out).exists() for out in rec.outputs):
+                changed.append(p)
+            elif rec is None or stat.st_mtime != rec.mtime:
                 if rec is not None and _sha256(p) == rec.sha256:
                     rec.mtime     = stat.st_mtime
                     mtime_updated = True
@@ -115,6 +119,11 @@ class FileManifest:
             rec.schema = schema
         else:
             self._records[rel] = FileRecord(mtime=0.0, sha256='', schema=schema)
+
+
+def generator_hash() -> str:
+    here = Path(__file__).parent
+    return "".join(_sha256(here / name) for name in ("scanner.py", "generator.py"))
 
 
 def _sha256(path: Path) -> str:

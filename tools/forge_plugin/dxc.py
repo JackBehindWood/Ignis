@@ -17,6 +17,10 @@ def installed(root: Path) -> bool:
     return (vendor_dir(root) / "lib" / DYLIB).is_file()
 
 
+def _version_key(path: Path) -> list[int]:
+    return [int(part) for part in path.name.split(".") if part.isdigit()]
+
+
 def find_vulkan_sdk() -> Path | None:
     candidates = []
     if env := os.environ.get("VULKAN_SDK"):
@@ -24,7 +28,7 @@ def find_vulkan_sdk() -> Path | None:
 
     sdk_root = Path.home() / "VulkanSDK"
     if sdk_root.is_dir():
-        candidates += [version / "macOS" for version in sorted(sdk_root.iterdir(), key=lambda p: p.name, reverse=True)]
+        candidates += [version / "macOS" for version in sorted(sdk_root.iterdir(), key=_version_key, reverse=True)]
 
     return next((sdk for sdk in candidates if (sdk / "lib" / DYLIB).is_file() and (sdk / "include" / "dxc").is_dir()), None)
 

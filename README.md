@@ -33,13 +33,13 @@ Built for macOS using **Metal** for high-performance GPU rendering.
 
 Requirements: Apple Silicon Mac, Xcode, [uv](https://docs.astral.sh/uv/), and the [LunarG Vulkan SDK](https://vulkan.lunarg.com/sdk/home#mac) if `engine/vendor/dxc/` is missing. `clang-format` is optional (commit hook).
 
-Install `forge` ([pyforge-build](https://github.com/JackBehindWood/pyforge-build), 0.3 or newer):
+Install `forge` ([pyforge-build](https://github.com/JackBehindWood/pyforge-build), 0.3.1 or newer):
 
 ```bash
 # from a local checkout
 uv tool install --editable "<path>/pyforge-build[menu,plugins]" --with pytest
 # without a checkout
-uv tool install "pyforge-build[menu,plugins] @ git+https://github.com/JackBehindWood/pyforge-build.git" --with pytest
+uv tool install "pyforge-build[menu,plugins] @ git+https://github.com/JackBehindWood/pyforge-build.git@v0.3.1" --with pytest
 ```
 
 Then, from the repository root:
@@ -58,6 +58,7 @@ forge run              # launch the editor
 | `forge test` | Run tests (compile first) |
 | `forge clean` | Remove `build/` and generated headers |
 | `forge doctor` | Check prerequisites |
+| `forge boundaries check` | Check the layering rules |
 | `forge hooks install` | Enable the clang-format commit hook |
 | `forge editor vscode` | Generate VS Code configuration |
 

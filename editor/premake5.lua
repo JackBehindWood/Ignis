@@ -1,11 +1,7 @@
 project "IgnisEditor"
     kind "ConsoleApp"
-    language "C++"
-    cppdialect "C++20"
+    forge.project_defaults()
    
-    targetdir ("%{wks.location}/bin/" .. outputdir .. "/%{prj.name}")
-    objdir ("%{wks.location}/bin-int/" .. outputdir .. "/%{prj.name}")
-
     pchheader "edpch.h"
     pchsource "src/edpch.cpp"
 
@@ -58,18 +54,3 @@ project "IgnisEditor"
             "IoKit.framework",
             "dxcompiler",
         }
-
-    filter "configurations:Debug"
-		defines "IG_DEBUG"
-		runtime "Debug"
-		symbols "on"
-
-	filter "configurations:Release"
-		defines "IG_RELEASE"
-		runtime "Release"
-		optimize "on"
-
-	filter "configurations:Dist"
-		defines "IG_DIST"
-		runtime "Release"
-		optimize "on"

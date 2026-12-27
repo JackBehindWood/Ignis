@@ -1,13 +1,13 @@
 # Project State
 
 ## Current Focus
-**Build migrated to `forge` (forge.toml, tools/forge_plugin/). Docs, skills, agents and rules updated (session 3). Session 4 (Premake cleanup) pending; PBR work can resume.**
+**Build migrated to `forge` (forge.toml, tools/forge_plugin/). Docs, skills, agents and rules updated (session 3). Session 4 (Premake cleanup, boundaries, audit fixes) done; PBR work can resume. Editor `AssetManager` boundary waivers expire 2027-03-27.**
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
 Critical rendering regression fixed: SPIRV-Cross `argument_buffers = true` without a discrete mask wrapped every descriptor set in argument buffer indirection. CPU code passed raw buffer data at slot 1; shader tried to dereference that as a FrameUniforms pointer → invalid GPU address → nothing rendered (including grid and thumbnails). Fix: `opts.argument_buffer_discrete_mask = ~(1u << 0u)` (MslSpirvCompiler.cpp) + `k_version` bumped 3→4 (ShaderCache.cpp) to purge stale .igsh blobs. Space0 (unbounded bindless arrays) still uses argument buffers as required by Apple Silicon; space0 CPU-side argument buffer encoding is not yet implemented — PBR texture sampling returns undefined until that work is done.
 
-Phase 1: `engine/shaders/include/PBR.hlsl` (Cook-Torrance BRDF), `engine/shaders/pbr.hlsl` (full VS/PS with bindless material indexing + direct lighting + IBL stub), `GRITexture2DDesc` extended with `is_cubemap`/`array_layers`, `MetalGRI::create_texture2d_cubemap`, `RGBA16Float` pixel format added. MslSpirvCompiler UBO binding fixed (`msl_buffer = desc_set` — eliminates space1/space3 collision). `bind_frame_data` now binds at both slot 0 (legacy) and slot 1 (Ignis.hlsl shaders).
+Phase 1: `engine/shaders/include/BRDF.hlsl` (Cook-Torrance BRDF), `engine/shaders/pbr.hlsl` (full VS/PS with bindless material indexing + direct lighting + IBL stub), `GRITexture2DDesc` extended with `is_cubemap`/`array_layers`, `MetalGRI::create_texture2d_cubemap`, `RGBA16Float` pixel format added. MslSpirvCompiler UBO binding fixed (`msl_buffer = desc_set` — eliminates space1/space3 collision). `bind_frame_data` now binds at both slot 0 (legacy) and slot 1 (Ignis.hlsl shaders).
 
 Phase 2: `DirectionalLightComponent`, `PointLightComponent`, `SpotLightComponent` added to Components.h. `Bindings.hlsl` FrameUniforms extended with `DirectionalLight[4]` + `PointLight[64]` + counts. `GPUFrameData` extended to match. `SceneRenderer` now owns frame data upload (lights harvested from ECS every frame). `m_color_rt` is RGBA16Float (HDR); `m_ldr_rt` BGRA8 LDR. Tonemap pass (ACES + γ2.2) added after ForwardScene; `get_color_rt()` returns LDR result. ViewportPanel no longer calls `upload_frame_data`. `engine/shaders/tonemap.hlsl` written.
 
@@ -58,6 +58,7 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 
 ## Upcoming
 - After PBR-Material: rework IHT and make it its own package (e.g. `tools/iht/` with its own `pyproject.toml` and tests), with the plugin as a thin caller
+- With the IHT rework: pyforge dependency entries gain source lists, excludes, C/C++ standard and per-platform files, replacing `engine/vendor/premake/{glfw,imgui}.lua` and the SPIRV-Cross callback in `premake5.lua`
 - **PBR material system + lighting pipeline** — typed `PBRMaterialParams`, GGX/Smith BRDF, IBL (BRDF LUT, irradiance, prefilter), directional/point/spot lights, tonemapping
 - SPIR-V audit: verify HLSL→SPIR-V→MSL round-trip for PBR shader permutations
 - Round-trip validation test: save scene → reload → verify field equality
