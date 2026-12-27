@@ -20,7 +20,7 @@ project "IgnisEngine"
    {
       "src",
       "vendor",
-      "%{wks.location}/engine/generated",
+      _MAIN_SCRIPT_DIR .. "/engine/generated",
 
       "%{include_dirs.spdlog}",
       "%{include_dirs.GLFW}",
@@ -57,7 +57,7 @@ project "IgnisEngine"
          "%{include_dirs.metal}",
       }
 
-      libdirs { "%{wks.location}/engine/vendor/dxc/lib" }
+      libdirs { _MAIN_SCRIPT_DIR .. "/engine/vendor/dxc/lib" }
 
       links
       {
@@ -85,7 +85,7 @@ project "IgnisEngine"
 		runtime "Release"
 		optimize "on"
 
-	filter "configurations:Distribution"
+	filter "configurations:Dist"
 		defines "IG_DIST"
 		runtime "Release"
 		optimize "on"

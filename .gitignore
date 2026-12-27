@@ -3,7 +3,7 @@ bin/
 bin-int/
 
 # Premake
-premake/
+/premake/
 
 # IDE
 .vscode/
@@ -20,7 +20,7 @@ Makefile
 # Mac
 .DS_Store
 
-# DXC pre-built binaries (downloaded by setup_dxc.py)
+# DXC pre-built binaries (installed by forge setup)
 engine/vendor/dxc/
 
 
@@ -32,3 +32,16 @@ engine/vendor/dxc/
 /engine/generated
 *.igsh
 *.igsh
+
+# forge
+/build/
+forge.local.toml
+
+# clangd index
+.cache/
+
+# pytest
+.pytest_cache/
+
+# claude
+.claude/

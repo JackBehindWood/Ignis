@@ -17,4 +17,4 @@ Developer: Jack Agterdenbos. Deep systems-level C++, terse style.
 - `.claude/rules/docs-editor.md` — editor docs (`editor/src/**`)
 - `.claude/rules/docs-asset.md` — asset docs (`engine/src/Ignis/Asset/**`)
 - `.claude/rules/docs-scene.md` — scene docs (`engine/src/Ignis/Scene/**`)
-- `.claude/rules/docs-build.md` — build docs (`**/premake5.lua`, `build/**/*.py`)
+- `.claude/rules/docs-build.md` — build docs (`**/premake5.lua`, `tools/**/*.py`, `forge.toml`)

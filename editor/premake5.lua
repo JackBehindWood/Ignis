@@ -17,9 +17,9 @@ project "IgnisEditor"
 
     includedirs
     {
-        "%{wks.location}/engine/src",
-        "%{wks.location}/engine/vendor",
-        "%{wks.location}/engine/generated",
+        _MAIN_SCRIPT_DIR .. "/engine/src",
+        _MAIN_SCRIPT_DIR .. "/engine/vendor",
+        _MAIN_SCRIPT_DIR .. "/engine/generated",
         "%{include_dirs.spdlog}",
         "%{include_dirs.GLFW}",
         "%{include_dirs.yaml_cpp}",
@@ -45,9 +45,9 @@ project "IgnisEditor"
 
         externalincludedirs { "%{include_dirs.metal}" }
 
-        libdirs { "%{wks.location}/engine/vendor/dxc/lib" }
+        libdirs { _MAIN_SCRIPT_DIR .. "/engine/vendor/dxc/lib" }
 
-        linkoptions { "-rpath @executable_path/../../../engine/vendor/dxc/lib" }
+        linkoptions { "-rpath @executable_path/../../../../engine/vendor/dxc/lib" }
 
         links
         {
@@ -69,7 +69,7 @@ project "IgnisEditor"
 		runtime "Release"
 		optimize "on"
 
-	filter "configurations:Distribution"
+	filter "configurations:Dist"
 		defines "IG_DIST"
 		runtime "Release"
 		optimize "on"

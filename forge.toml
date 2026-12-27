@@ -1,0 +1,36 @@
+[project]
+name = "Ignis"
+default-target = "editor"
+forge-version = ">=0.3"
+
+[premake]
+version = "5.0.0-beta8"
+
+[build]
+dependencies-dir = "engine/vendor"
+
+[options]
+imgui = { default = true, on = "--imgui", help = "Dear ImGui integration" }
+
+[targets.editor]
+project = "IgnisEditor"
+cwd = "editor"
+
+[tests]
+project = "IgnisTests"
+suites.unit = "tests/src"
+suites.python = "tests/python"
+
+[dependencies]
+GLFW = {}
+spdlog = {}
+SPIRV-Cross = {}
+yaml-cpp = {}
+imgui = { requires = ["imgui"] }
+metal-cpp = { source = "local" }
+entt = { source = "local" }
+stb = { source = "local" }
+doctest = { source = "local", path = "tests/vendor/doctest" }
+
+[plugins]
+paths = ["tools/forge_plugin"]

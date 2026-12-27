@@ -28,3 +28,6 @@ cache/
 # System and Git Repositories
 .git/
 .DS_Store
+# forge
+build/
+forge.local.toml

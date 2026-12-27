@@ -1,6 +1,8 @@
 # Project State
 
 ## Current Focus
+**Build migrated to `forge` (forge.toml, tools/forge_plugin/). Docs, skills, agents and rules updated (session 3). Session 4 (Premake cleanup) pending; PBR work can resume.**
+
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
 Critical rendering regression fixed: SPIRV-Cross `argument_buffers = true` without a discrete mask wrapped every descriptor set in argument buffer indirection. CPU code passed raw buffer data at slot 1; shader tried to dereference that as a FrameUniforms pointer → invalid GPU address → nothing rendered (including grid and thumbnails). Fix: `opts.argument_buffer_discrete_mask = ~(1u << 0u)` (MslSpirvCompiler.cpp) + `k_version` bumped 3→4 (ShaderCache.cpp) to purge stale .igsh blobs. Space0 (unbounded bindless arrays) still uses argument buffers as required by Apple Silicon; space0 CPU-side argument buffer encoding is not yet implemented — PBR texture sampling returns undefined until that work is done.
@@ -55,6 +57,7 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 - Initial scene system and scene renderer
 
 ## Upcoming
+- After PBR-Material: rework IHT and make it its own package (e.g. `tools/iht/` with its own `pyproject.toml` and tests), with the plugin as a thin caller
 - **PBR material system + lighting pipeline** — typed `PBRMaterialParams`, GGX/Smith BRDF, IBL (BRDF LUT, irradiance, prefilter), directional/point/spot lights, tonemapping
 - SPIR-V audit: verify HLSL→SPIR-V→MSL round-trip for PBR shader permutations
 - Round-trip validation test: save scene → reload → verify field equality

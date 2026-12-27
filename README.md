@@ -24,8 +24,44 @@ Built for macOS using **Metal** for high-performance GPU rendering.
 | UI | Dear ImGui |
 | Scripting | Python |
 | Architecture | Entity Component System (ECS) |
-| Build System | Premake |
+| Build System | [forge](https://github.com/JackBehindWood/pyforge-build) + Premake5 |
 | Platform | macOS (Metal backend) |
+
+---
+
+## 🔨 Building
+
+Requirements: Apple Silicon Mac, Xcode, [uv](https://docs.astral.sh/uv/), and the [LunarG Vulkan SDK](https://vulkan.lunarg.com/sdk/home#mac) if `engine/vendor/dxc/` is missing. `clang-format` is optional (commit hook).
+
+Install `forge` ([pyforge-build](https://github.com/JackBehindWood/pyforge-build), 0.3 or newer):
+
+```bash
+# from a local checkout
+uv tool install --editable "<path>/pyforge-build[menu,plugins]" --with pytest
+# without a checkout
+uv tool install "pyforge-build[menu,plugins] @ git+https://github.com/JackBehindWood/pyforge-build.git" --with pytest
+```
+
+Then, from the repository root:
+
+```bash
+git submodule update --init
+forge setup            # DXC + Metal toolchain (may download about 839 MB)
+forge all              # configure, compile, test
+forge run              # launch the editor
+```
+
+| Command | Purpose |
+|---------|---------|
+| `forge compile` | Debug build |
+| `forge -p release compile` / `forge -p dist compile` | Release / Dist build |
+| `forge test` | Run tests (compile first) |
+| `forge clean` | Remove `build/` and generated headers |
+| `forge doctor` | Check prerequisites |
+| `forge hooks install` | Enable the clang-format commit hook |
+| `forge editor vscode` | Generate VS Code configuration |
+
+Binaries land in `build/bin/`. Compiler output is shown only on failure unless `--verbose`.
 
 ---
 
