@@ -1,7 +1,7 @@
 # Project State
 
 ## Current Focus
-**PBR feature-complete, awaiting Jack's sign-off.** 2026-12-27: handedness, Retina, spot lights, AO/emissive views, exposure, MSAA 4x, shadows, submeshes, glTF, multiscatter, specular AA, falloff and the three known limits are done, committed on PBR-Material and fast-forwarded into dev (not pushed). Click and drag checks are still open. No IHT/pyforge rework until Jack says PBR is done.
+**IHT 2.0 on branch IHT-2.0: session A done (tool, reflection core, dylib spike), uncommitted.** PBR is merged into local dev (not pushed).
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
@@ -22,10 +22,8 @@ Phase 3 (hazard resolution / memory barriers) complete: `RGBarrier` struct + `m_
 ## Standing Systems
 
 ### Scene System (Phases 1–4 complete)
-- IHT pipeline: `scanner.py` FSM, `generator.py` with codec table, `worker.py` manifest diff, all run as build pre-step
-- `ComponentRegistry` + `ScriptRegistry` — descriptor stores with idempotent `register_*` + `validate_unique_ids()`
-- Generated: `Components.gen.h`, `CameraComponent.gen.h`, `IDComponent.gen.h`, `NameComponent.gen.h`, `ScriptComponent.gen.h`, `SceneRegistry.gen.h`
-- `SceneSerializer` — data-driven, ScriptComponent special-cased for ScriptRegistry delegation
+- IHT 2.0: `tools/iht/` generates reflection tables into `engine/generated/Ignis/Reflection/`; `Ignis/Reflection/` `TypeRegistry` + `TypeOf<T>`
+- `SceneSerializer` — walks `TypeRegistry`; keeps unknown data; format pinned by `tests/data/golden.igscene`
 - `SceneCamera` + `CameraComponent` — projection state machine, IHT custom codec path
 - `FlyCamera` — engine-side free-look controller (no editor dep)
 - `SceneRenderer` — Phase 1 production arch: DrawBatch/DrawIndexedArguments, dense uint16_t IDs (ResourceCache), async PSO path in prepare(), MeshRendererComponent+MaterialComponent ECS views, MeshSlot-driven draw args, VB/IB bind-on-change in emit loops; GRI API Extension complete (GRIDepthStencilDesc/GRIRasterDesc/GRIBlendDesc, multi-pass PSO state, disjoint depth PSO IDs)
@@ -59,7 +57,7 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 ## Upcoming
 - Undo of an entity delete restores only name and a default transform: `RemoveEntityCmd` (`editor/src/UI/Commands/SceneCommands.h`) must snapshot every component (via `ComponentRegistry` serialize/deserialize, plus `ScriptComponent`) and the `IDComponent` UUID, and restore them under the same handle
 - PBR: status and known limits in `design.md` (PBR completion)
-- After PBR sign-off: rework IHT and make it its own package (e.g. `tools/iht/` with its own `pyproject.toml` and tests), with the plugin as a thin caller
+- IHT 2.0 (branch IHT-2.0): session A done; B = inspector, undo, delete undo, play mode; C = script module, hot reload, script UI (`design.md`)
 - With the IHT rework: pyforge dependency entries gain source lists, excludes, C/C++ standard and per-platform files, replacing `engine/vendor/premake/{glfw,imgui}.lua` and the SPIRV-Cross callback in `premake5.lua`
 - SPIR-V audit: verify HLSL→SPIR-V→MSL round-trip for PBR shader permutations
 

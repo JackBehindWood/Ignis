@@ -20,6 +20,7 @@ cwd = "editor"
 project = "IgnisTests"
 suites.unit = "tests/src"
 suites.python = "tests/python"
+suites.iht = "tools/iht/tests"
 
 [dependencies]
 GLFW = {}

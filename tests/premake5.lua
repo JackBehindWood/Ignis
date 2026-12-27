@@ -21,6 +21,7 @@ project "IgnisTests"
    {
       "YAML_CPP_STATIC_DEFINE",
       'IG_ENGINE_SHADERS_DIR="' .. _MAIN_SCRIPT_DIR .. '/engine/shaders"',
+      'IG_TEST_DATA_DIR="' .. _MAIN_SCRIPT_DIR .. '/tests/data"',
    }
 
    filter "options:imgui"

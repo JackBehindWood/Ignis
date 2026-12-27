@@ -18,6 +18,7 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     math, foundation, core = engine.Math, engine.Foundation, engine.Core
     events, inputs, ui = engine.Events, engine.Input, engine.UI
     asset, rendering, scene = engine.Asset, engine.Rendering, engine.Scene
+    reflection = engine.Reflection
     metal, spirv = backends.Metal, backends.spirv
 
     apple = spec.pattern("apple", APPLE)
@@ -29,6 +30,7 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
 
     spec.forbid([math, foundation], [core, events, inputs, asset, rendering, scene, ui], because="the base layer")
     spec.forbid([events, inputs], [asset, rendering, scene, ui], because="input and events stay below the engine systems")
+    reflection.must_not_include(rendering, events, inputs, ui, because="reflection describes data and owns none of it")
     asset.must_not_include(rendering, scene, events, inputs, ui, because="assets hold CPU data only")
     rendering.must_not_include(asset, scene, inputs, ui, because="the renderer knows no game data")
     spec.forbid([core, asset, rendering, backends], scene, because="the scene sits on top")

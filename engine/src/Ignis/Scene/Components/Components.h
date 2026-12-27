@@ -14,13 +14,13 @@ namespace Ignis
 IG_CLASS(Component)
 struct TransformComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     Math::Vec3f position = Math::Vec3f::zero();
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     Math::Quatf rotation = Math::Quatf::identity();
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     Math::Vec3f scale = Math::Vec3f::one();
 
     Math::Mat4f to_mat4() const
@@ -29,6 +29,7 @@ struct TransformComponent
     }
 };
 
+IG_ENUM()
 enum class MeshCategory : uint8_t
 {
     Static,
@@ -39,73 +40,73 @@ enum class MeshCategory : uint8_t
 IG_CLASS(Component)
 struct MeshRendererComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Mesh)
     AssetID mesh_id;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     MeshCategory category = MeshCategory::Static;
 
     // One per submesh. A missing or null entry takes the entity's MaterialComponent.
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Material)
     Vector<AssetID> materials;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, DisplayName = "Visible")
     bool is_visible = true;
 };
 
 IG_CLASS(Component)
 struct MaterialComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Material)
     AssetID material_id;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, DisplayName = "Albedo", Colour)
     Math::LinearColour albedo_colour = {1.0f, 1.0f, 1.0f, 1.0f};
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, DisplayName = "Emissive", Colour)
     Math::LinearColour emissive_colour = {0.0f, 0.0f, 0.0f, 0.0f};
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 1)
     float alpha_cutoff = 0.0f;
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0)
     float emissive_intensity = 1.0f;
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, DisplayName = "Roughness", Min = 0, Max = 1)
     float roughness_factor = 0.5f;
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, DisplayName = "Metallic", Min = 0, Max = 1)
     float metallic_factor = 0.0f;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Texture2D)
     AssetID albedo_tex;
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Texture2D)
     AssetID normal_tex;
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Texture2D)
     AssetID roughness_tex;
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Texture2D)
     AssetID metallic_tex;
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Texture2D)
     AssetID ao_tex;
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Texture2D)
     AssetID emissive_tex;
 };
 
 IG_CLASS(Component)
 struct TextureComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, AssetType = Texture2D)
     AssetID texture_id;
 };
 
 IG_CLASS(Component)
 struct DirectionalLightComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Colour)
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0)
     float intensity = 1.0f;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     Math::Vec3f direction = Math::Vec3f(0.0f, -1.0f, 0.0f);
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
 };
 
@@ -114,7 +115,7 @@ IG_CLASS(Component)
 struct SkyComponent
 {
     // Equirectangular .hdr, relative to the project's asset folder; empty draws the procedural sky.
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     String environment;
 };
 
@@ -122,51 +123,51 @@ struct SkyComponent
 IG_CLASS(Component)
 struct PostProcessComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Step = 0.1, Tooltip = "In EV: each step doubles the brightness")
     float exposure = 0.0f; // in EV: each step doubles the brightness
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0, Tooltip = "How far from the camera the sun casts shadows")
     float shadow_distance = 60.0f; // how far from the camera the sun casts shadows
 };
 
 IG_CLASS(Component)
 struct PointLightComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Colour)
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0)
     float intensity = 1.0f;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0)
     float radius = 10.0f;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
 };
 
 IG_CLASS(Component)
 struct SpotLightComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Colour)
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0)
     float intensity = 1.0f;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0)
     float radius = 10.0f;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     Math::Vec3f direction = Math::Vec3f(0.0f, -1.0f, 0.0f);
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 89)
     float inner_cone_angle = 20.0f;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 89)
     float outer_cone_angle = 30.0f;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
 };
 

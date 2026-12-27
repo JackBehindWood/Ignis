@@ -1,0 +1,6 @@
+[project]
+name = "ignis-iht"
+version = "2.0.0"
+description = "Ignis Header Tool: reflection data from annotated C++ headers."
+requires-python = ">=3.11"
+dependencies = []

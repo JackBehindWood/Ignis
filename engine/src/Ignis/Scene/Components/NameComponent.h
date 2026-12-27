@@ -6,7 +6,7 @@ namespace Ignis
 IG_CLASS(Component)
 struct NameComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     String name = "Entity";
 };
 

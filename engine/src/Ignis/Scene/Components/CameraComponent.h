@@ -8,10 +8,10 @@ namespace Ignis
 IG_CLASS(Component)
 struct CameraComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     SceneCamera camera;
 
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save)
     bool is_primary = true;
 };
 

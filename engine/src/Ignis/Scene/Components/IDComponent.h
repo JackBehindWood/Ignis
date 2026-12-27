@@ -8,7 +8,7 @@ namespace Ignis
 IG_CLASS(Component)
 struct IDComponent
 {
-    IG_PROPERTY(EditAnywhere, SaveGame)
+    IG_PROPERTY(Edit, Save, ReadOnly)
     UUID id = UUID::create();
 };
 

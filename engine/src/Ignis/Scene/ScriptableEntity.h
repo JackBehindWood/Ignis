@@ -7,7 +7,7 @@ namespace Ignis
 
 class ScriptableEntity
 {
-    friend class SceneSerializer;
+    friend struct ScriptComponent;
 
 public:
     virtual ~ScriptableEntity() = default;

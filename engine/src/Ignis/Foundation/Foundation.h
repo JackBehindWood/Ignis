@@ -13,6 +13,7 @@
 #include "UnorderedMap.h"
 #include "UnorderedSet.h"
 #include "Array.h"
+#include "Span.h"
 #include "Pair.h"
 #include "Optional.h"
 #include "Atomic.h"

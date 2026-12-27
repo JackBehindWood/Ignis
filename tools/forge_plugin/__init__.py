@@ -5,10 +5,11 @@ from pathlib import Path
 import typer
 from pyforge.api import RunContext, hookimpl
 
+from tools import iht
+from tools.iht import cli as iht_cli
+
 from . import dxc, toolchain
 from .boundaries import ignis_boundaries
-from .iht import ScanDomain
-from .iht import run as run_iht
 
 HOOKS_PATH = ".githooks"
 
@@ -17,16 +18,23 @@ def generated_dir(root: Path) -> Path:
     return root / "engine" / "generated"
 
 
-def run_header_tool(root: Path, manifest_dir: Path) -> None:
-    output = generated_dir(root)
-    engine = ScanDomain(
-        scan_dirs=[root / "engine" / "src"],
-        output_dir=output,
-        registry_fn="register_all_scene_components",
-        registry_output=output / "Ignis" / "Scene" / "SceneRegistry.gen.cpp",
-        metaclass_filter="Component",
-    )
-    run_iht(project_root=root, domains=[engine], manifest_path=manifest_dir / "iht_manifest.json")
+def iht_modules(root: Path) -> list[iht.Module]:
+    engine_src = root / "engine" / "src"
+    return [
+        iht.Module(
+            scan_dirs=[engine_src],
+            include_root=engine_src,
+            output_dir=generated_dir(root),
+            output_stem="Ignis/Reflection/Engine",
+            register_fn="register_all_scene_components",
+            support_includes=["Ignis/Scene/ReflectedScene.h"],
+        )
+    ]
+
+
+def run_header_tool(root: Path, command: iht_cli.Command = iht_cli.Command.GENERATE) -> None:
+    if iht_cli.run(command, iht_modules(root)):
+        raise typer.Exit(code=1)
 
 
 def _fail(message: str) -> typer.Exit:
@@ -64,12 +72,12 @@ def forge_boundaries(ctx: RunContext):
 @hookimpl
 def forge_pre_configure(ctx: RunContext) -> None:
     _install_dxc(ctx.project.root)
-    run_header_tool(ctx.project.root, ctx.project.forge_dir)
+    run_header_tool(ctx.project.root)
 
 
 @hookimpl
 def forge_pre_compile(ctx: RunContext) -> None:
-    run_header_tool(ctx.project.root, ctx.project.forge_dir)
+    run_header_tool(ctx.project.root)
 
 
 @hookimpl
@@ -97,6 +105,25 @@ def forge_commands(app: typer.Typer) -> None:
         typer.echo(f"Git hooks installed at {HOOKS_PATH}/")
 
     app.add_typer(hooks, name="hooks")
+
+    header_tool = typer.Typer(no_args_is_help=True, help="Ignis Header Tool")
+
+    @header_tool.command()
+    def generate(ctx: typer.Context):
+        """Write reflection code from annotated headers."""
+        run_header_tool(ctx.obj.project.root, iht_cli.Command.GENERATE)
+
+    @header_tool.command()
+    def check(ctx: typer.Context):
+        """Validate annotations without writing."""
+        run_header_tool(ctx.obj.project.root, iht_cli.Command.CHECK)
+
+    @header_tool.command()
+    def dump(ctx: typer.Context):
+        """Print the reflected types as JSON."""
+        run_header_tool(ctx.obj.project.root, iht_cli.Command.DUMP)
+
+    app.add_typer(header_tool, name="iht")
 
     @app.command()
     def doctor(ctx: typer.Context):

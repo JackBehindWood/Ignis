@@ -2,14 +2,71 @@
 #include "SceneSerializer.h"
 #include "Scene.h"
 #include "Entity.h"
-#include "ScriptRegistry.h"
-#include "Components/ComponentRegistry.h"
+#include "UnknownData.h"
+#include "Ignis/Reflection/Serialize.h"
+#include "Ignis/Reflection/TypeRegistry.h"
 #include "Components/Components.h"
 #include "Ignis/Asset/AssetMaterial.h"
 #include "Ignis/Foundation/YamlStream.h"
 
 namespace Ignis
 {
+
+namespace
+{
+
+void save_unknown(const Vector<UnknownEntry>& entries, YAML::Emitter& out)
+{
+    for (const UnknownEntry& entry : entries)
+    {
+        out << YAML::Key << entry.key << YAML::Value << YAML::Load(entry.yaml);
+    }
+}
+
+void load_component(Entity& e, const String& key, const YAML::Node& node, UnknownData& unknown)
+{
+    const Reflect::TypeInfo* type = Reflect::TypeRegistry::find(key, Reflect::TypeKind::Component);
+    if (!type)
+    {
+        IG_CORE_WARN("SceneSerializer: unknown component '{}' is kept as it is", key);
+        unknown.components.push_back({key, YAML::Dump(node)});
+        return;
+    }
+
+    const Reflect::ComponentOps& ops = *type->component;
+    if (ops.has(e))
+    {
+        IG_CORE_WARN("SceneSerializer: '{}' appears twice on one entity", type->name);
+        return;
+    }
+    ops.add(e);
+    if (!node.IsMap())
+    {
+        return;
+    }
+
+    void* component = ops.get(e);
+    Reflect::load_fields(*type, component, node);
+    for (const auto& entry : node)
+    {
+        const String field = entry.first.as<std::string>();
+        if (!Reflect::has_field(*type, field) && !(ops.extra_key && field == ops.extra_key))
+        {
+            unknown.fields[type->name].push_back({field, YAML::Dump(entry.second)});
+        }
+    }
+    if (ops.loaded)
+    {
+        ops.loaded(e, component, node);
+    }
+    if (StringView(type->name) == "MaterialComponent")
+    {
+        open_unsaved_factors(*static_cast<MaterialComponent*>(component), static_cast<bool>(node["roughness_factor"]),
+                             static_cast<bool>(node["metallic_factor"]));
+    }
+}
+
+} // namespace
 
 void SceneSerializer::serialize(const Scene& scene, const Path& path)
 {
@@ -32,39 +89,36 @@ void SceneSerializer::serialize(const Scene& scene, const Path& path)
         out << YAML::BeginMap;
         out << YAML::Key << "components" << YAML::Value << YAML::BeginMap;
 
-        for (const auto& desc : ComponentRegistry::all())
+        const UnknownData* unknown = e.has_component<UnknownData>() ? &e.get_component<UnknownData>() : nullptr;
+
+        for (const Reflect::TypeInfo* type : Reflect::TypeRegistry::of_kind(Reflect::TypeKind::Component))
         {
-            if (!desc.has_on(e))
+            const Reflect::ComponentOps& ops = *type->component;
+            if (!ops.has(e))
             {
                 continue;
             }
 
-            if (StringView(desc.type_name) == "ScriptComponent")
+            const void* component = ops.get(e);
+            out << YAML::Key << type->name << YAML::Value << YAML::BeginMap;
+            Reflect::save_fields(*type, component, out);
+            if (ops.save_extra)
             {
-                const auto& sc = e.get_component<ScriptComponent>();
-                out << YAML::Key << "ScriptComponent" << YAML::Value << YAML::BeginMap;
-                out << YAML::Key << "script_class" << YAML::Value << sc.script_class;
-                if (sc.instance)
+                ops.save_extra(component, out);
+            }
+            if (unknown)
+            {
+                if (const auto it = unknown->fields.find(type->name); it != unknown->fields.end())
                 {
-                    if (const ScriptDescriptor* sd = ScriptRegistry::find(sc.script_class))
-                    {
-                        out << YAML::Key << "properties" << YAML::Value << YAML::BeginMap;
-                        for (const PropertyDescriptor& pd : sd->properties)
-                        {
-                            if (pd.serialize)
-                            {
-                                pd.serialize(sc.instance.get(), out);
-                            }
-                        }
-                        out << YAML::EndMap;
-                    }
+                    save_unknown(it->second, out);
                 }
-                out << YAML::EndMap;
             }
-            else
-            {
-                desc.serialize(e, out);
-            }
+            out << YAML::EndMap;
+        }
+
+        if (unknown)
+        {
+            save_unknown(unknown->components, out);
         }
 
         out << YAML::EndMap;
@@ -108,53 +162,14 @@ bool SceneSerializer::deserialize(Scene& scene, const Path& path)
             continue;
         }
 
+        UnknownData unknown;
         for (auto it = components_node.begin(); it != components_node.end(); ++it)
         {
-            String key = it->first.as<std::string>();
-
-            if (key == "ScriptComponent")
-            {
-                auto& sc        = e.add_component<ScriptComponent>();
-                sc.script_class = it->second["script_class"] ? it->second["script_class"].as<std::string>() : "";
-                sc.instance     = ScriptRegistry::create(sc.script_class);
-                if (sc.instance)
-                {
-                    sc.instance->m_entity = e;
-                    if (const ScriptDescriptor* sd = ScriptRegistry::find(sc.script_class))
-                    {
-                        if (it->second["properties"])
-                        {
-                            const YAML::Node& props_node = it->second["properties"];
-                            for (const PropertyDescriptor& pd : sd->properties)
-                            {
-                                if (pd.deserialize)
-                                {
-                                    pd.deserialize(sc.instance.get(), props_node);
-                                }
-                            }
-                        }
-                    }
-                    sc.instance->create();
-                }
-            }
-            else
-            {
-                const ComponentDescriptor* desc = ComponentRegistry::find(StringView(key));
-                if (desc)
-                {
-                    desc->deserialize(e, it->second);
-                    if (key == "MaterialComponent")
-                    {
-                        open_unsaved_factors(e.get_component<MaterialComponent>(),
-                                             static_cast<bool>(it->second["roughness_factor"]),
-                                             static_cast<bool>(it->second["metallic_factor"]));
-                    }
-                }
-                else
-                {
-                    IG_CORE_WARN("SceneSerializer: unknown component '{}' — skipping", key);
-                }
-            }
+            load_component(e, it->first.as<std::string>(), it->second, unknown);
+        }
+        if (!unknown.components.empty() || !unknown.fields.empty())
+        {
+            e.add_component<UnknownData>(std::move(unknown));
         }
     }
 
