@@ -56,11 +56,10 @@ static String wchar_to_utf8(const wchar_t* wstr)
 class IgnisIncludeHandler : public IDxcIncludeHandler
 {
 public:
-    IgnisIncludeHandler(CComPtr<IDxcUtils> utils, const Vector<Path>& include_dirs,
-                        const UnorderedMap<String, String>& virtual_fs)
+    IgnisIncludeHandler(CComPtr<IDxcUtils> utils, const Vector<Path>& include_dirs, Vector<Path>& included_files)
         : m_utils(std::move(utils)),
           m_include_dirs(include_dirs),
-          m_virtual_fs(virtual_fs)
+          m_included_files(included_files)
     {
     }
 
@@ -78,20 +77,6 @@ public:
         if (path.size() >= 2 && path[0] == '.' && (path[1] == '/' || path[1] == '\\'))
         {
             path = path.substr(2);
-        }
-
-        // Virtual includes take priority over disk resolution.
-        auto vit = m_virtual_fs.find(path);
-        if (vit != m_virtual_fs.end())
-        {
-            CComPtr<IDxcBlobEncoding> blob;
-            const String&             src = vit->second;
-            HRESULT hr = m_utils->CreateBlob(src.data(), static_cast<UINT32>(src.size()), DXC_CP_UTF8, &blob);
-            if (SUCCEEDED(hr))
-            {
-                *include_source = blob.Detach();
-            }
-            return hr;
         }
 
         // Relative disk resolution — first matching directory wins.
@@ -112,6 +97,7 @@ public:
                     if (SUCCEEDED(hr))
                     {
                         *include_source = blob.Detach();
+                        m_included_files.push_back(full_path);
                     }
                     return hr;
                 }
@@ -142,19 +128,14 @@ public:
     }
 
 private:
-    CComPtr<IDxcUtils>                  m_utils;
-    const Vector<Path>&                 m_include_dirs;
-    const UnorderedMap<String, String>& m_virtual_fs;
+    CComPtr<IDxcUtils>  m_utils;
+    const Vector<Path>& m_include_dirs;
+    Vector<Path>&       m_included_files;
 };
 
 } // anonymous namespace
 
 // -------------------------------------------------------------------------
-
-void HlslSpirvCompiler::register_virtual_include(const String& virtual_path, const String& source)
-{
-    m_virtual_includes[virtual_path] = source;
-}
 
 void HlslSpirvCompiler::set_include_dirs(const Vector<Path>& dirs)
 {
@@ -239,7 +220,8 @@ Vector<uint32_t> HlslSpirvCompiler::compile_to_target(const String& source, cons
 
     DxcBuffer source_buf = {source_blob->GetBufferPointer(), source_blob->GetBufferSize(), DXC_CP_ACP};
 
-    IgnisIncludeHandler include_handler(dxc_utils, m_include_dirs, m_virtual_includes);
+    m_included_files.clear();
+    IgnisIncludeHandler include_handler(dxc_utils, m_include_dirs, m_included_files);
 
     CComPtr<IDxcResult> result;
     HRESULT hr = dxc_compiler->Compile(&source_buf, args.data(), static_cast<UINT32>(args.size()), &include_handler,
@@ -256,6 +238,7 @@ Vector<uint32_t> HlslSpirvCompiler::compile_to_target(const String& source, cons
     if (errors && errors->GetStringLength() > 0)
     {
         IG_CORE_ERROR("HlslSpirvCompiler: DXC:\n{0}", errors->GetStringPointer());
+        m_diagnostics += errors->GetStringPointer();
     }
 
     HRESULT status;

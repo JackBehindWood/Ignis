@@ -6,6 +6,13 @@
 
 namespace Ignis
 {
+// One asset can be resident twice, once per colour space.
+constexpr uint64_t texture_cache_key(uint64_t asset_id, bool srgb)
+{
+    constexpr uint64_t k_srgb_salt = 0x9E37'79B9'7F4A'7C15ull;
+    return srgb ? asset_id ^ k_srgb_salt : asset_id;
+}
+
 class RenderResourceCache
 {
 public:

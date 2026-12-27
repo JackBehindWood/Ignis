@@ -12,7 +12,7 @@ struct OutlineParams
 {
     float4 color;
 };
-ConstantBuffer<OutlineParams> g_params : register(b2);
+ConstantBuffer<OutlineParams> g_params : register(b0, space3);
 
 VertexOut VSMain(uint vertex_id : SV_VertexID)
 {

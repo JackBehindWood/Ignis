@@ -1,6 +1,9 @@
 #pragma once
 
 #include "IPanel.h"
+#include <Ignis/Rendering/FrameUniformAllocator.h>
+#include <Ignis/Rendering/GRI/GRIResource.h>
+#include <Ignis/Rendering/RenderTexture2D.h>
 
 namespace Ignis
 {
@@ -24,6 +27,23 @@ private:
         Done,
         Failed
     };
+
+    struct PreviewState
+    {
+        SharedPtr<RenderTexture2D> cube;
+        float                      mip                                   = 0.0f;
+        float                      exposure                              = 0.0f;
+        bool                       operator==(const PreviewState&) const = default;
+    };
+
+    void draw_preview();
+
+    int                     m_view     = 0;
+    float                   m_mip      = 0.0f;
+    float                   m_exposure = 1.0f;
+    PreviewState            m_drawn;
+    SharedPtr<GRITexture2D> m_preview;
+    FrameUniformAllocator   m_uniforms;
 
     char      m_hdr_path[512] = {};
     BakeState m_state         = BakeState::Idle;

@@ -1,2 +1,2 @@
-test_shader.hlsl
-standard_mesh
+shader: shaders/test_shader.hlsl
+vertex_layout: standard_mesh

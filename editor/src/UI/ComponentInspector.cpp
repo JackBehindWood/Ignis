@@ -88,7 +88,7 @@ static AssetPickResult draw_asset_thumbnail_property(const char* label, AssetID 
                 if (pm.is_open())
                 {
                     Path abs        = pm.descriptor().root / pm.descriptor().asset_source_dir / p->items[0].rel_path;
-                    result.new_id   = AssetManager::get().import(abs, asset_type);
+                    result.new_id   = EditorAssetManager::get().import_asset_at(abs, asset_type);
                     result.assigned = true;
                 }
             }
@@ -342,7 +342,7 @@ static void draw_material(Entity& e)
                 if (pm.is_open())
                 {
                     Path    abs    = pm.descriptor().root / pm.descriptor().asset_source_dir / p->items[0].rel_path;
-                    AssetID new_id = AssetManager::get().import(abs, AssetType::Material);
+                    AssetID new_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Material);
                     if (auto* d = CommandDispatcher::active())
                     {
                         d->commit(create_unique<AssignMaterialToEntityCmd>(e, m.material_id, new_id));
@@ -400,16 +400,14 @@ static void draw_material(Entity& e)
         ImGui::TextUnformatted("PBR (inline)");
         ImGui::PopStyleColor();
 
-        bool dirty = false;
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.65f);
-        dirty |= ImGui::ColorEdit4("Albedo", m.albedo_colour.data, ImGuiColorEditFlags_AlphaBar);
-        dirty |= ImGui::DragFloat("Alpha Cutoff", &m.alpha_cutoff, 0.01f, 0.0f, 1.0f);
-        dirty |= ImGui::DragFloat("Emissive Intensity", &m.emissive_intensity, 0.1f, 0.0f, 100.0f);
+        ImGui::ColorEdit4("Albedo", m.albedo_colour.data, ImGuiColorEditFlags_AlphaBar);
+        ImGui::DragFloat("Alpha Cutoff", &m.alpha_cutoff, 0.01f, 0.0f, 1.0f);
+        ImGui::SliderFloat("Roughness", &m.roughness_factor, 0.0f, 1.0f);
+        ImGui::SliderFloat("Metallic", &m.metallic_factor, 0.0f, 1.0f);
+        ImGui::ColorEdit4("Emissive", m.emissive_colour.data, ImGuiColorEditFlags_AlphaBar);
+        ImGui::DragFloat("Emissive Intensity", &m.emissive_intensity, 0.1f, 0.0f, 100.0f);
         ImGui::PopItemWidth();
-        if (dirty)
-        {
-            m.params_dirty = true;
-        }
     }
 
     ImGui::Spacing();
@@ -417,7 +415,7 @@ static void draw_material(Entity& e)
     {
         if (auto* d = CommandDispatcher::active())
         {
-            d->enqueue(create_unique<OpenMaterialEditorCmd>(entity_uuid));
+            d->enqueue(create_unique<OpenMaterialEditorCmd>(MaterialTarget{entity_uuid, AssetID{}}));
         }
     }
 }
@@ -690,6 +688,35 @@ static void draw_spot_light(Entity& e)
     ImGui::PopItemWidth();
 }
 
+// ---------- Sky ----------
+
+static bool has_sky(Entity& e)
+{
+    return e.has_component<SkyComponent>();
+}
+static void add_sky(Entity& e)
+{
+    e.add_component<SkyComponent>();
+}
+static void remove_sky(Entity& e)
+{
+    e.remove_component<SkyComponent>();
+}
+static void draw_sky(Entity& e)
+{
+    if (!ImGui::CollapsingHeader("Sky", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        return;
+    }
+    auto& sky = e.get_component<SkyComponent>();
+    ImGui::Text("Environment: %s", sky.environment.empty() ? "Procedural" : sky.environment.c_str());
+    if (!sky.environment.empty() && ImGui::SmallButton("Use Procedural"))
+    {
+        sky.environment.clear();
+    }
+    ImGui::TextDisabled("Bake an .hdr in IBL Studio to change it.");
+}
+
 } // namespace Utils
 
 // ---------- Registration ----------
@@ -706,6 +733,7 @@ void ComponentInspector::register_defaults()
         {"Texture", "Rendering", Utils::has_texture, Utils::add_texture, Utils::remove_texture, Utils::draw_texture});
     register_component(
         {"Camera", "Scene", Utils::has_camera, Utils::add_camera, Utils::remove_camera, Utils::draw_camera});
+    register_component({"Sky", "Scene", Utils::has_sky, Utils::add_sky, Utils::remove_sky, Utils::draw_sky});
 
     // Light Components Registration
     register_component({"Directional Light", "Lighting", Utils::has_directional_light, Utils::add_directional_light,

@@ -77,6 +77,7 @@ void RenderResourceCache::evict(uint64_t key)
 {
     m_meshes.erase(key);
     m_textures.erase(key);
+    m_textures.erase(texture_cache_key(key, true));
     m_materials.erase(key);
 }
 

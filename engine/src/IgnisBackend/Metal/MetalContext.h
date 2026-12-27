@@ -89,7 +89,8 @@ public:
     virtual void memory_barrier(GRIResource* resource, GRIAccessFlags old_access, GRIAccessFlags new_access) override;
 
     void     init_bindless_array(MTL::Function* ps_function);
-    uint32_t register_bindless_texture(GRITexture2DPtr texture, GRISamplerStatePtr sampler);
+    uint32_t register_bindless_texture(GRITexture2DPtr texture);
+    void     unregister_bindless_texture(uint32_t index);
 
     inline MTL::CommandBuffer* get_current_command_buffer() const
     {

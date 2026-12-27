@@ -21,10 +21,15 @@ TEST_SUITE("UUID")
         CHECK(static_cast<uint64_t>(invalid) == UUID::s_invalid);
     }
 
-    TEST_CASE("default_ctor_nonzero")
+    TEST_CASE("default_ctor_invalid")
     {
         UUID u{};
-        CHECK(static_cast<uint64_t>(u) != 0u);
+        CHECK(static_cast<uint64_t>(u) == UUID::s_invalid);
+    }
+
+    TEST_CASE("create_nonzero")
+    {
+        CHECK(static_cast<uint64_t>(UUID::create()) != UUID::s_invalid);
     }
 
     TEST_CASE("equality_operators")
@@ -43,7 +48,7 @@ TEST_SUITE("UUID")
         seen.reserve(kCount);
         for (int i = 0; i < kCount; ++i)
         {
-            UUID u{};
+            const UUID u = UUID::create();
             seen.insert(static_cast<uint64_t>(u));
         }
         CHECK(static_cast<int>(seen.size()) == kCount);

@@ -11,6 +11,15 @@ void Shell::reveal_in_file_manager(const Path& path)
     [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ url ]];
 }
 
+void Shell::open_in_text_editor(const Path& path)
+{
+    NSString* str = [NSString stringWithUTF8String:path.string().c_str()];
+    [NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/usr/bin/open"]
+                                arguments:@[ @"-t", str ]
+                                    error:nil
+                       terminationHandler:nil];
+}
+
 int Shell::exec(const String& cmd, String* output)
 {
     const String full = output ? cmd + " 2>&1" : cmd;

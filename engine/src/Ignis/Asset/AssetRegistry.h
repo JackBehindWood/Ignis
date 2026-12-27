@@ -15,6 +15,14 @@ public:
     const AssetMetadata* get(AssetID id) const;
     bool                 contains(AssetID id) const;
 
+    void clear();
+    void set_source(AssetID id, const Path& source_path);
+
+    // The persisted form lists the meshes, textures and materials under `root`, with paths relative to it.
+    bool save(const Path& file, const Path& root) const;
+    // Entries come back with absolute source paths.
+    static Vector<AssetMetadata> read(const Path& file, const Path& root);
+
     // Returns the existing ID for a source path, or an invalid ID if not registered.
     AssetID find_by_source(const Path& source_path) const;
 

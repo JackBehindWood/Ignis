@@ -16,8 +16,8 @@ GRIPipelineStatePtr MaterialFactory::build_pso(const CacheKey& key)
     IG_CORE_ASSERT(vd || key.layout.empty(), "MaterialFactory: vertex layout not registered");
 
     GRIPipelineStateDesc desc;
-    desc.vertex_shader        = key.vs;
-    desc.pixel_shader         = key.ps;
+    desc.vertex_shader        = key.vs->get_shader();
+    desc.pixel_shader         = key.ps ? key.ps->get_shader() : nullptr;
     desc.vertex_declaration   = const_cast<GRIVertexDeclaration*>(vd);
     desc.render_target_format = key.rt_format;
     desc.depth_stencil_format = key.depth_format;
@@ -29,7 +29,30 @@ GRIPipelineStatePtr MaterialFactory::build_pso(const CacheKey& key)
     return RenderSystem::get_gri()->create_graphics_pipeline_state(desc);
 }
 
-GRIPipelineState* MaterialFactory::get_depth_pso(const CacheKey& forward_key)
+static MergedPipelineReflection merge_layout(const RenderShader* vs, const RenderShader* ps)
+{
+    return MergedPipelineReflection::merge(vs ? &vs->get_reflection() : nullptr, ps ? &ps->get_reflection() : nullptr);
+}
+
+SharedPtr<PipelineEntry> MaterialFactory::get_entry(const CacheKey& key, const SharedPtr<RenderShader>& vs,
+                                                    const SharedPtr<RenderShader>& ps)
+{
+    auto it = m_pso_cache.find(key);
+    if (it == m_pso_cache.end())
+    {
+        auto entry    = create_shared<PipelineEntry>();
+        entry->pso    = build_pso(key);
+        entry->layout = merge_layout(vs.get(), ps.get());
+        entry->vs     = vs;
+        entry->ps     = ps;
+        it            = m_pso_cache.emplace(key, std::move(entry)).first;
+    }
+    return it->second;
+}
+
+SharedPtr<PipelineEntry> MaterialFactory::get_depth_entry(const CacheKey&                forward_key,
+                                                          const SharedPtr<RenderShader>& vs,
+                                                          const SharedPtr<RenderShader>& ps)
 {
     GRIDepthStencilDesc ds;
     ds.depth_test  = true;
@@ -37,19 +60,82 @@ GRIPipelineState* MaterialFactory::get_depth_pso(const CacheKey& forward_key)
     ds.depth_func  = GRICompareFunc::LessEqual;
 
     CacheKey depth_key{forward_key.vs,
-                       nullptr,
+                       ps.get(),
                        forward_key.layout,
                        GRIPixelFormat::Unknown,
                        GRIPixelFormat::Depth32Float,
                        ds,
                        forward_key.raster,
                        GRIBlendDesc{}};
-    auto     it = m_pso_cache.find(depth_key);
-    if (it == m_pso_cache.end())
+    return get_entry(depth_key, vs, ps);
+}
+
+GRIComputePipelineStatePtr MaterialFactory::build_compute_pso(const RenderShader& cs)
+{
+    const ShaderReflection&     refl = cs.get_reflection();
+    GRIComputePipelineStateDesc desc;
+    desc.compute_shader     = cs.get_shader();
+    desc.threadgroup_size_x = refl.threadgroup_size_x ? refl.threadgroup_size_x : 64;
+    desc.threadgroup_size_y = refl.threadgroup_size_y ? refl.threadgroup_size_y : 1;
+    desc.threadgroup_size_z = refl.threadgroup_size_z ? refl.threadgroup_size_z : 1;
+    return RenderSystem::get_gri()->create_compute_pipeline_state(desc);
+}
+
+SharedPtr<ComputePipelineEntry> MaterialFactory::get_or_create_compute(SharedPtr<RenderShader> cs)
+{
+    auto it = m_compute_cache.find(cs.get());
+    if (it == m_compute_cache.end())
     {
-        it = m_pso_cache.emplace(depth_key, build_pso(depth_key)).first;
+        auto entry = create_shared<ComputePipelineEntry>();
+        entry->pso = build_compute_pso(*cs);
+        entry->cs  = cs;
+        it         = m_compute_cache.emplace(cs.get(), std::move(entry)).first;
     }
-    return it->second.get();
+    return it->second;
+}
+
+bool MaterialFactory::rebuild(const Vector<const RenderShader*>& changed)
+{
+    const auto uses = [&](const RenderShader* shader)
+    { return std::find(changed.begin(), changed.end(), shader) != changed.end(); };
+
+    Vector<Pair<PipelineEntry*, GRIPipelineStatePtr>> graphics;
+    for (const auto& [key, entry] : m_pso_cache)
+    {
+        if (uses(key.vs) || uses(key.ps))
+        {
+            GRIPipelineStatePtr pso = build_pso(key);
+            if (!pso)
+            {
+                return false;
+            }
+            graphics.push_back({entry.get(), std::move(pso)});
+        }
+    }
+    Vector<Pair<ComputePipelineEntry*, GRIComputePipelineStatePtr>> compute;
+    for (const auto& [shader, entry] : m_compute_cache)
+    {
+        if (uses(shader))
+        {
+            GRIComputePipelineStatePtr pso = build_compute_pso(*shader);
+            if (!pso)
+            {
+                return false;
+            }
+            compute.push_back({entry.get(), std::move(pso)});
+        }
+    }
+
+    for (auto& [entry, pso] : graphics)
+    {
+        entry->pso    = std::move(pso);
+        entry->layout = merge_layout(entry->vs.get(), entry->ps.get());
+    }
+    for (auto& [entry, pso] : compute)
+    {
+        entry->pso = std::move(pso);
+    }
+    return true;
 }
 
 SharedPtr<Material> MaterialFactory::get_or_create(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps,
@@ -57,8 +143,7 @@ SharedPtr<Material> MaterialFactory::get_or_create(SharedPtr<RenderShader> vs, S
                                                    GRIPixelFormat depth_fmt, const GRIDepthStencilDesc& depth_stencil,
                                                    const GRIRasterDesc& raster, const GRIBlendDesc& blend)
 {
-    CacheKey key{
-        vs->get_shader(), ps ? ps->get_shader() : nullptr, layout, rt_fmt, depth_fmt, depth_stencil, raster, blend};
+    CacheKey key{vs.get(), ps.get(), layout, rt_fmt, depth_fmt, depth_stencil, raster, blend};
 
     auto mat_it = m_mat_cache.find(key);
     if (mat_it != m_mat_cache.end())
@@ -66,30 +151,16 @@ SharedPtr<Material> MaterialFactory::get_or_create(SharedPtr<RenderShader> vs, S
         return mat_it->second;
     }
 
-    auto pso_it = m_pso_cache.find(key);
-    if (pso_it == m_pso_cache.end())
-    {
-        pso_it = m_pso_cache.emplace(key, build_pso(key)).first;
-    }
-
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
-    GRIPipelineState*           depth_pso = get_depth_pso(key);
-
-    MergedPipelineReflection merged =
-        MergedPipelineReflection::merge(vs ? &vs->get_reflection() : nullptr, ps ? &ps->get_reflection() : nullptr);
-
-    auto mat =
-        create_shared<Material>(vs, ps, pso_it->second, vd, std::move(merged), nullptr, depth_pso, raster, blend);
+    auto mat = create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs), vd, nullptr, raster, blend);
     m_mat_cache.emplace(key, mat);
     return mat;
 }
 
-SharedPtr<Material> MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps,
-                                                        const String& layout, GRIPixelFormat rt_fmt,
-                                                        GRIPixelFormat             depth_fmt,
-                                                        const GRIDepthStencilDesc& depth_stencil,
-                                                        const GRIRasterDesc& raster, const GRIBlendDesc& blend,
-                                                        GRIBufferPtr params, PBRMaterialParams pbr_params)
+SharedPtr<Material> MaterialFactory::create_with_params(
+    SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps, const String& layout, GRIPixelFormat rt_fmt,
+    GRIPixelFormat depth_fmt, const GRIDepthStencilDesc& depth_stencil, const GRIRasterDesc& raster,
+    const GRIBlendDesc& blend, GRIBufferPtr params, PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps)
 {
     auto& gc = Renderer::get_global_cache();
     if (!pbr_params.albedo_tex)
@@ -102,11 +173,11 @@ SharedPtr<Material> MaterialFactory::create_with_params(SharedPtr<RenderShader> 
     }
     if (!pbr_params.roughness_tex)
     {
-        pbr_params.roughness_tex = gc.get_default_gray_idx();
+        pbr_params.roughness_tex = gc.get_default_white_idx();
     }
     if (!pbr_params.metallic_tex)
     {
-        pbr_params.metallic_tex = gc.get_default_black_idx();
+        pbr_params.metallic_tex = gc.get_default_white_idx();
     }
     if (!pbr_params.ao_tex)
     {
@@ -116,39 +187,25 @@ SharedPtr<Material> MaterialFactory::create_with_params(SharedPtr<RenderShader> 
     {
         pbr_params.emissive_tex = gc.get_default_black_idx();
     }
-    CacheKey key{
-        vs->get_shader(), ps ? ps->get_shader() : nullptr, layout, rt_fmt, depth_fmt, depth_stencil, raster, blend};
-
-    auto pso_it = m_pso_cache.find(key);
-    if (pso_it == m_pso_cache.end())
-    {
-        pso_it = m_pso_cache.emplace(key, build_pso(key)).first;
-    }
+    CacheKey key{vs.get(), ps.get(), layout, rt_fmt, depth_fmt, depth_stencil, raster, blend};
 
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
-    GRIPipelineState*           depth_pso = get_depth_pso(key);
-
-    MergedPipelineReflection merged =
-        MergedPipelineReflection::merge(vs ? &vs->get_reflection() : nullptr, ps ? &ps->get_reflection() : nullptr);
-
-    return create_shared<Material>(vs, ps, pso_it->second, vd, std::move(merged), std::move(params), depth_pso, raster,
-                                   blend, pbr_params);
+    return create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs, depth_ps), vd, std::move(params),
+                                   raster, blend, pbr_params);
 }
 
 void MaterialFactory::clear()
 {
     m_mat_cache.clear();
     m_pso_cache.clear();
+    m_compute_cache.clear();
 }
 
 void MaterialFactory::evict(RenderShader* vs, RenderShader* ps)
 {
-    GRIShader* vs_gri = vs ? vs->get_shader() : nullptr;
-    GRIShader* ps_gri = ps ? ps->get_shader() : nullptr;
-
     for (auto it = m_pso_cache.begin(); it != m_pso_cache.end();)
     {
-        if (it->first.vs == vs_gri || it->first.ps == ps_gri)
+        if (it->first.vs == vs || it->first.ps == ps)
         {
             it = m_pso_cache.erase(it);
         }
@@ -159,7 +216,7 @@ void MaterialFactory::evict(RenderShader* vs, RenderShader* ps)
     }
     for (auto it = m_mat_cache.begin(); it != m_mat_cache.end();)
     {
-        if (it->first.vs == vs_gri || it->first.ps == ps_gri)
+        if (it->first.vs == vs || it->first.ps == ps)
         {
             it = m_mat_cache.erase(it);
         }

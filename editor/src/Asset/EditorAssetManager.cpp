@@ -3,6 +3,9 @@
 #include "Ignis/Asset/AssetManager.h"
 #include <Ignis/Rendering/Renderer.h>
 #include <Ignis/Rendering/RenderTexture2D.h>
+#include <Ignis/Rendering/ProceduralSky.h>
+#include <Ignis/Rendering/TextureCacheFile.h>
+#include <Ignis/Scene/MaterialTextures.h>
 
 namespace Ignis
 {
@@ -29,9 +32,16 @@ void EditorAssetManager::on_project_opened(const ProjectContext& ctx)
         cfg.compiled_root        = ctx.compiled_cache_abs;
         cfg.engine_compiled_root = m_engine_root / "cache";
     }
+    cfg.asset_root          = m_project_asset_root;
+    cfg.engine_shaders_root = m_engine_shaders;
+    cfg.registry_path       = ctx.in_memory ? Path{} : m_project_root / "AssetRegistry.yaml";
     AssetManager::get().init(cfg);
+    AssetManager::get().load_registry();
 
     ensure_brdf_lut();
+    ensure_default_environment();
+    m_scene_sky.reset();
+    Renderer::get_global_cache().set_scene_environment({});
 }
 
 void EditorAssetManager::on_project_closed()
@@ -48,7 +58,29 @@ void EditorAssetManager::set_engine_root(const Path& root, const Path& engine_sh
 {
     m_engine_root       = root;
     m_engine_asset_root = root / "assets";
+    m_engine_shaders    = engine_shaders;
     m_ibl_baker.init(engine_shaders);
+}
+
+uint64_t EditorAssetManager::bake_shader_hash() const
+{
+    Vector<Path> sources;
+    for (const char* folder : {"ibl", "include"})
+    {
+        for (const auto& entry : Filesystem::directory_iterator(m_engine_shaders / folder))
+        {
+            sources.push_back(entry.path());
+        }
+    }
+    std::sort(sources.begin(), sources.end());
+
+    uint64_t hash = 0;
+    for (const Path& source : sources)
+    {
+        const String text = BinaryReader(source).read_all_text();
+        hash              = hash * 1099511628211ull ^ RuntimePathId::fnv1a(text);
+    }
+    return hash;
 }
 
 void EditorAssetManager::ensure_brdf_lut()
@@ -59,27 +91,124 @@ void EditorAssetManager::ensure_brdf_lut()
         return;
     }
 
-    const Path cache_dir = m_engine_root / "cache";
-    const Path lut_path  = cache_dir / "brdf_lut.igasset";
+    GRITexture2DDesc desc;
+    desc.width  = k_brdf_lut_size;
+    desc.height = k_brdf_lut_size;
+    desc.format = GRIPixelFormat::RG16Float;
 
-    if (Filesystem::exists(lut_path))
+    const Path              file     = m_engine_root / "cache" / "brdf_lut.igtc";
+    const uint64_t          key      = bake_shader_hash();
+    Vector<GRITexture2DPtr> textures = load_textures(file, key, {desc});
+    if (textures.empty())
     {
-        // TODO: load from disk and upload to GlobalEngineCache when TextureHandler v3 is wired
-        // For now fall through to bake so the LUT is always available
+        GRITexture2DPtr baked = m_ibl_baker.bake_brdf_lut();
+        if (!baked)
+        {
+            return;
+        }
+        if (!save_textures(file, key, {baked.get()}, {desc}))
+        {
+            IG_WARN("EditorAssetManager: could not write '{}'", file.string());
+        }
+        textures.push_back(std::move(baked));
+    }
+    cache.set_brdf_lut(create_shared<RenderTexture2D>(std::move(textures.front()), k_brdf_lut_size, k_brdf_lut_size,
+                                                      GRIPixelFormat::RG16Float));
+}
+
+EnvironmentMaps EditorAssetManager::load_environment(const String& sky)
+{
+    const auto cube = [](uint32_t size, uint32_t mips)
+    {
+        GRITexture2DDesc desc;
+        desc.width          = size;
+        desc.height         = size;
+        desc.num_mip_levels = mips;
+        desc.format         = GRIPixelFormat::RGBA16Float;
+        desc.is_cubemap     = true;
+        return desc;
+    };
+    const Vector<GRITexture2DDesc> descs = {cube(k_environment_size, mip_count(k_environment_size, k_environment_size)),
+                                            cube(k_irradiance_size, 1), cube(k_prefilter_size, k_prefilter_mips)};
+
+    const Path hdr = sky.empty() ? Path{} : m_project_asset_root / sky;
+    uint64_t   key = bake_shader_hash();
+    if (sky.empty())
+    {
+        key ^= RuntimePathId::fnv1a("procedural-sky-1");
+    }
+    else
+    {
+        if (!Filesystem::exists(hdr))
+        {
+            IG_ERROR("EditorAssetManager: sky not found: {0}", hdr.string());
+            return {};
+        }
+        key ^= RuntimePathId::fnv1a(BinaryReader(hdr).read_all_text());
     }
 
-    GRITexture2DPtr lut = m_ibl_baker.bake_brdf_lut(cache_dir);
-    if (lut)
+    char name[32];
+    snprintf(name, sizeof(name), "%016llx.igtc", static_cast<unsigned long long>(key));
+    const Path file = AssetManager::get().config().compiled_root / "environments" / name;
+
+    Vector<GRITexture2DPtr> textures = load_textures(file, key, descs);
+    if (textures.empty())
     {
-        const uint32_t sz = lut->get_width();
-        auto           rt = create_shared<RenderTexture2D>(std::move(lut), sz, sz, GRIPixelFormat::RG16Float);
-        cache.set_brdf_lut(std::move(rt));
+        IBLBakeResult baked;
+        if (sky.empty())
+        {
+            const Vector<float> pixels = make_procedural_sky(2048, 1024);
+            baked                      = m_ibl_baker.bake_environment(pixels.data(), 2048, 1024);
+        }
+        else
+        {
+            baked = m_ibl_baker.bake_environment(hdr);
+        }
+        if (!baked.env_cube || !baked.irradiance_cube || !baked.prefilter_cube)
+        {
+            return {};
+        }
+        textures = {std::move(baked.env_cube), std::move(baked.irradiance_cube), std::move(baked.prefilter_cube)};
+        if (!save_textures(file, key, {textures[0].get(), textures[1].get(), textures[2].get()}, descs))
+        {
+            IG_WARN("EditorAssetManager: could not write '{}'", file.string());
+        }
+    }
+
+    const auto wrap = [&](size_t i)
+    {
+        return create_shared<RenderTexture2D>(std::move(textures[i]), descs[i].width, descs[i].height,
+                                              GRIPixelFormat::RGBA16Float);
+    };
+    return {wrap(0), wrap(1), wrap(2)};
+}
+
+void EditorAssetManager::ensure_default_environment()
+{
+    GlobalEngineCache& cache = Renderer::get_global_cache();
+    if (!cache.get_default_environment())
+    {
+        cache.set_default_environment(load_environment({}));
     }
 }
 
-IBLBakeResult EditorAssetManager::cook_ibl_environment(const Path& equirect_abs_path)
+bool EditorAssetManager::set_scene_environment(const String& sky)
 {
-    return m_ibl_baker.bake_environment(equirect_abs_path);
+    if (m_scene_sky && *m_scene_sky == sky)
+    {
+        return true;
+    }
+    return reload_scene_environment(sky);
+}
+
+bool EditorAssetManager::reload_scene_environment(const String& sky)
+{
+    // Remembered even on failure, so a bad file is not baked again every frame. The default stands in.
+    m_scene_sky                  = sky;
+    const EnvironmentMaps maps   = sky.empty() ? EnvironmentMaps{} : load_environment(sky);
+    const bool            loaded = sky.empty() || static_cast<bool>(maps);
+    Renderer::get_global_cache().set_scene_environment(maps);
+    return loaded;
 }
 
 void EditorAssetManager::set_project_root(const Path& root, const String& asset_source_dir)
@@ -233,6 +362,17 @@ AssetID EditorAssetManager::import(const Path& absolute_source, AssetType type)
         return AssetID(UUID::s_invalid);
     }
     return AssetManager::get().import(absolute_source, type, /*cache_compiled=*/true);
+}
+
+bool EditorAssetManager::move_file(const Path& from, const Path& to, std::error_code& ec)
+{
+    Filesystem::rename(from, to, ec);
+    if (ec)
+    {
+        return false;
+    }
+    AssetManager::get().move_source(from, to);
+    return true;
 }
 
 // --- Observer ---

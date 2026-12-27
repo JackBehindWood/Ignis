@@ -18,6 +18,8 @@ static MTL::PixelFormat metal_pixel_format(GRIPixelFormat format)
             return MTL::PixelFormatBGRA8Unorm;
         case GRIPixelFormat::RGBA8Unorm:
             return MTL::PixelFormatRGBA8Unorm;
+        case GRIPixelFormat::RGBA8Unorm_sRGB:
+            return MTL::PixelFormatRGBA8Unorm_sRGB;
         case GRIPixelFormat::RGBA16Float:
             return MTL::PixelFormatRGBA16Float;
         case GRIPixelFormat::Depth32Float:

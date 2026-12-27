@@ -86,7 +86,15 @@ public:
 
     static UniquePtr<SpirvCompiler> create(ShaderTarget target);
 
+    // Error text of every failed compile on this instance.
+    const String& diagnostics() const
+    {
+        return m_diagnostics;
+    }
+
 protected:
+    String m_diagnostics;
+
     virtual Vector<uint32_t> compile_to_target(const String& source, const char* entry_point,
                                                spv::ExecutionModel                 exec_model,
                                                const Vector<Pair<String, String>>& defines)                        = 0;

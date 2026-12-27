@@ -12,7 +12,6 @@ inline constexpr uint32_t k_max_instances         = 4096;
 inline constexpr uint32_t k_max_batches           = 512;
 inline constexpr float    k_depth_range           = 1000.0f;
 inline constexpr uint64_t k_fallback_material_key = 0xFFFF'FFFF'FFFF'FFFEull;
-inline constexpr uint64_t k_white_texture_key     = 0xFFFF'FFFF'FFFF'FFFCull;
 
 struct DrawIndexedArguments
 {
@@ -58,7 +57,7 @@ struct GPUCullConstants
     uint32_t     _pad[3];        //  12 bytes
 }; // 112 bytes
 
-// Per-instance drawing proxy: no GRI handles. SceneRenderer resolves mat_key/texture_key to
+// Per-instance drawing proxy: no GRI handles. SceneRenderer resolves mat_key to
 // GRI resources via RenderResourceCache and constructs DrawBatch internally.
 struct DrawProxy
 {
@@ -71,7 +70,6 @@ struct DrawProxy
     uint64_t sort_key_depth; // pre-computed front-to-back key
     uint64_t sort_key_fwd;   // pre-computed state-minimised / back-to-front key
     uint64_t mat_key;        // material asset key → Material* via RenderResourceCache
-    uint64_t texture_key;    // texture asset key; 0 = white fallback
 };
 
 struct RenderScene
@@ -82,6 +80,8 @@ struct RenderScene
     Vector<DrawProxy>       fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
     GPUFrameData            frame_data;
     Math::Frustum           frustum; // camera frustum for GPU cull pass
+    bool                    has_sky = false;
+    SkyCamera               sky_camera;
 };
 
 } // namespace Ignis

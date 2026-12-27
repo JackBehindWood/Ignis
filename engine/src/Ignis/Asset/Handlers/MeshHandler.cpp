@@ -332,6 +332,11 @@ SharedPtr<Asset> MeshHandler::load_from_bytes(const AssetMetadata& metadata, con
     return asset;
 }
 
+uint8_t MeshHandler::get_version() const
+{
+    return k_mesh_header.version;
+}
+
 AssetType MeshHandler::get_type() const
 {
     return AssetType::Mesh;

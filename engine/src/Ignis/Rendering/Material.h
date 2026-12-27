@@ -5,6 +5,7 @@
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/Shaders/MergedPipelineReflection.h"
 #include "Ignis/Rendering/PBRMaterialParams.h"
+#include "Ignis/Rendering/PipelineEntry.h"
 
 namespace Ignis
 {
@@ -12,17 +13,13 @@ namespace Ignis
 class Material : public RefCounted
 {
 public:
-    Material(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps, GRIPipelineStatePtr pso,
-             const GRIVertexDeclaration* vd, MergedPipelineReflection pipeline_layout, GRIBufferPtr params = nullptr,
-             GRIPipelineState* depth_pso = nullptr, GRIRasterDesc raster_desc = {}, GRIBlendDesc blend_desc = {},
+    Material(SharedPtr<PipelineEntry> pipeline, SharedPtr<PipelineEntry> depth, const GRIVertexDeclaration* vd,
+             GRIBufferPtr params = nullptr, GRIRasterDesc raster_desc = {}, GRIBlendDesc blend_desc = {},
              PBRMaterialParams pbr_params = {})
-        : m_vs(std::move(vs)),
-          m_ps(std::move(ps)),
-          m_pso(std::move(pso)),
+        : m_pipeline(std::move(pipeline)),
+          m_depth_pipeline(std::move(depth)),
           m_vertex_decl(vd),
-          m_pipeline_layout(std::move(pipeline_layout)),
           m_params_buffer(std::move(params)),
-          m_depth_pso(depth_pso),
           m_raster_desc(raster_desc),
           m_blend_desc(blend_desc),
           m_pbr_params(pbr_params)
@@ -31,20 +28,19 @@ public:
 
     GRIPipelineState* get_pipeline_state() const
     {
-        return m_pso.get();
+        return m_pipeline->pso.get();
     }
-    // Raw pointer; lifetime owned by MaterialFactory's PSO cache.
     GRIPipelineState* get_depth_pso() const
     {
-        return m_depth_pso;
+        return m_depth_pipeline ? m_depth_pipeline->pso.get() : nullptr;
     }
     RenderShader* get_vertex_shader() const
     {
-        return m_vs.get();
+        return m_pipeline->vs.get();
     }
     RenderShader* get_pixel_shader() const
     {
-        return m_ps.get();
+        return m_pipeline->ps.get();
     }
     const GRIVertexDeclaration* get_vertex_declaration() const
     {
@@ -52,11 +48,16 @@ public:
     }
     const MergedPipelineReflection& get_pipeline_layout() const
     {
-        return m_pipeline_layout;
+        return m_pipeline->layout;
     }
     GRIBuffer* get_params_buffer() const
     {
         return m_params_buffer.get();
+    }
+    // Masked materials discard in the depth pass too.
+    bool is_masked() const
+    {
+        return m_depth_pipeline && m_depth_pipeline->ps;
     }
     bool is_transparent() const
     {
@@ -77,13 +78,10 @@ public:
     void update_pbr_params(const PBRMaterialParams& p);
 
 private:
-    SharedPtr<RenderShader>     m_vs;
-    SharedPtr<RenderShader>     m_ps;
-    GRIPipelineStatePtr         m_pso;
+    SharedPtr<PipelineEntry>    m_pipeline;
+    SharedPtr<PipelineEntry>    m_depth_pipeline;
     const GRIVertexDeclaration* m_vertex_decl = nullptr; // borrowed from VertexDeclarationRegistry
-    MergedPipelineReflection    m_pipeline_layout;
     GRIBufferPtr                m_params_buffer;
-    GRIPipelineState*           m_depth_pso = nullptr; // borrowed from MaterialFactory PSO cache
     GRIRasterDesc               m_raster_desc;
     GRIBlendDesc                m_blend_desc;
     PBRMaterialParams           m_pbr_params;

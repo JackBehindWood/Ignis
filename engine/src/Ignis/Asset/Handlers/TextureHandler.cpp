@@ -74,8 +74,9 @@ bool TextureHandler::compile(const AssetMetadata& metadata)
 SharedPtr<Asset> TextureHandler::load(const AssetMetadata& metadata)
 {
     AssetBinaryReader r = open_reader(metadata, k_texture_header);
-    if (!r.is_open())
+    if (!r.is_open() || r.version() != k_texture_header.version)
     {
+        r = AssetBinaryReader{};
         if (!compile(metadata))
         {
             IG_CORE_ERROR("TextureHandler: cook failed for '{}'", metadata.source_path.string());
@@ -102,9 +103,15 @@ SharedPtr<Asset> TextureHandler::load_from_bytes(const AssetMetadata& metadata, 
     SharedPtr<Asset> asset = parse_texture_payload(metadata, r);
     if (!asset)
     {
-        IG_CORE_ERROR("TextureHandler: corrupted payload for '{}'", metadata.compiled_path.string());
+        // The streaming path does not check the format version; load() does, and recooks.
+        asset = load(metadata);
     }
     return asset;
+}
+
+uint8_t TextureHandler::get_version() const
+{
+    return k_texture_header.version;
 }
 
 AssetType TextureHandler::get_type() const

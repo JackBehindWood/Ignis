@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RenderMesh.h"
+#include "RangeAllocator.h"
 #include "GRI/GRIResource.h"
 #include "GRI/GRIDefinitions.h"
 
@@ -16,6 +17,7 @@ public:
         return s_instance;
     }
 
+    // A key seen before has its geometry replaced; other meshes keep their slots.
     MeshSlot register_mesh(uint64_t key, const void* vertex_data, uint32_t vertex_byte_size, const uint32_t* index_data,
                            uint32_t index_count);
     void     flush_to_gpu();
@@ -36,12 +38,20 @@ public:
 private:
     StaticGeometryBatcher() = default;
 
-    UnorderedMap<uint64_t, MeshSlot> m_slots;
-    Vector<uint8_t>                  m_vertices;
-    Vector<uint32_t>                 m_indices;
-    GRIBufferPtr                     m_vb;
-    GRIBufferPtr                     m_ib;
-    bool                             m_dirty = false;
+    struct Entry
+    {
+        MeshSlot slot;
+        uint32_t vertex_count;
+    };
+
+    UnorderedMap<uint64_t, Entry> m_slots;
+    RangeAllocator                m_vertex_ranges;
+    RangeAllocator                m_index_ranges;
+    Vector<uint8_t>               m_vertices;
+    Vector<uint32_t>              m_indices;
+    GRIBufferPtr                  m_vb;
+    GRIBufferPtr                  m_ib;
+    bool                          m_dirty = false;
 };
 
 } // namespace Ignis

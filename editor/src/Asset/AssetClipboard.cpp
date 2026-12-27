@@ -1,4 +1,5 @@
 #include "edpch.h"
+#include "Asset/EditorAssetManager.h"
 #include "AssetClipboard.h"
 #include "AssetDirectoryModel.h"
 #include "AssetBrowserCommands.h"
@@ -111,7 +112,7 @@ void AssetClipboard::execute_paste(const Vector<Path>& srcs, const Path& dest, b
             }
             if (is_cut)
             {
-                Filesystem::rename(src, dst, ec);
+                EditorAssetManager::get().move_file(src, dst, ec);
             }
             else
             {

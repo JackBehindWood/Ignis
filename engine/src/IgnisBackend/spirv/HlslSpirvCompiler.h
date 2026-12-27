@@ -6,14 +6,15 @@ namespace Ignis
 class HlslSpirvCompiler : public SpirvCompiler
 {
 public:
-    // Register a virtual include file served from an in-memory source string.
-    // virtual_path must match the path as written in the #include directive,
-    // e.g. "Ignis.hlsl" to satisfy #include <Ignis.hlsl>.
-    void register_virtual_include(const String& virtual_path, const String& source);
-
     // Set the ordered list of directories searched for relative #include resolution.
     // First match wins. Replaces any previously set directories.
     void set_include_dirs(const Vector<Path>& dirs);
+
+    // Files the last compile read through #include.
+    const Vector<Path>& get_included_files() const
+    {
+        return m_included_files;
+    }
 
 protected:
     Vector<uint32_t> compile_to_target(const String& source, const char* entry_point, spv::ExecutionModel exec_model,
@@ -24,8 +25,8 @@ protected:
     }
 
 private:
-    UnorderedMap<String, String> m_virtual_includes;
-    Vector<Path>                 m_include_dirs;
+    Vector<Path> m_include_dirs;
+    Vector<Path> m_included_files;
 };
 
 } // namespace Ignis

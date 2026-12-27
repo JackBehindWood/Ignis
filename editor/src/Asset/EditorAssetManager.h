@@ -4,6 +4,7 @@
 #include "Project/IProjectObserver.h"
 #include "IAssetEventObserver.h"
 #include "IBLBaker.h"
+#include <Ignis/Rendering/Environment.h>
 
 namespace Ignis
 {
@@ -32,8 +33,14 @@ public:
         return m_project_root;
     }
 
-    void          ensure_brdf_lut();
-    IBLBakeResult cook_ibl_environment(const Path& equirect_abs_path);
+    void ensure_brdf_lut();
+    // The procedural sky, which previews always use.
+    void ensure_default_environment();
+    // Makes the scene environment that of `sky` (relative to the asset folder; empty: procedural).
+    // Cheap while `sky` stays the same. False if it could not be loaded.
+    bool set_scene_environment(const String& sky);
+    // Bakes `sky` again, for a file that changed on disk.
+    bool reload_scene_environment(const String& sky);
 
     // --- Asset pipeline ---
     AssetID import_engine_asset(const Path& relative, AssetType type);
@@ -57,6 +64,9 @@ public:
     AssetID                   import_asset_at(const Path& absolute_path, AssetType type);
 
     void load_deferred(AssetID id);
+
+    // Every move of an asset file goes through here, so that its id moves with it.
+    bool move_file(const Path& from, const Path& to, std::error_code& ec);
 
     // --- Delegated AssetManager API (sole editor gateway) ---
     void          update(float max_budget_ms);
@@ -85,9 +95,13 @@ private:
 
     void set_project_root(const Path& root, const String& asset_source_dir = "assets");
 
-    AssetID import(const Path& absolute_source, AssetType type);
+    AssetID         import(const Path& absolute_source, AssetType type);
+    EnvironmentMaps load_environment(const String& sky);
+    uint64_t        bake_shader_hash() const;
 
     Path                         m_engine_root;
+    Path                         m_engine_shaders;
+    Optional<String>             m_scene_sky;
     Path                         m_engine_asset_root;
     Path                         m_project_root;
     Path                         m_project_asset_root;

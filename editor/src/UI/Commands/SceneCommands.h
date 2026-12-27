@@ -8,7 +8,7 @@
 #include <Ignis/Rendering/PBRMaterialParams.h>
 #include <Ignis/Scene/SceneSerializer.h>
 #include <Ignis/Math/Transform.h>
-#include <Ignis/Asset/AssetManager.h>
+#include "Asset/EditorAssetManager.h"
 #include <Ignis/Asset/Asset.h>
 #include "Project/ProjectManager.h"
 
@@ -215,6 +215,15 @@ struct NewSceneCmd : IEditorCommand
     void execute(WorkspaceManager& wm) override
     {
         scene->clear();
+        // The starter scene of UE5 and Unity: a sky and a sun, both ordinary entities.
+        Entity sky = scene->create_entity("Sky");
+        sky.add_component<TransformComponent>();
+        sky.add_component<SkyComponent>();
+        Entity sun = scene->create_entity("Directional Light");
+        sun.add_component<TransformComponent>();
+        DirectionalLightComponent& light = sun.add_component<DirectionalLightComponent>();
+        light.direction                  = {-0.45f, -0.65f, 0.60f};
+        light.intensity                  = 2.0f;
         dispatcher->clear_history();
         auto* ws_data = static_cast<SceneEditorData*>(wm.active_data());
         if (ws_data)
@@ -373,7 +382,7 @@ struct SpawnMeshFromAssetCmd : IReversibleCommand
 
     void execute() override
     {
-        AssetID mesh_id = AssetManager::get().import(abs_path, AssetType::Mesh);
+        AssetID mesh_id = EditorAssetManager::get().import_asset_at(abs_path, AssetType::Mesh);
         String  unique  = make_unique_entity_name(scene, name);
         entity          = scene->create_entity(unique);
         entity.add_component<TransformComponent>();
@@ -464,54 +473,43 @@ struct AssignTextureToEntityCmd : IReversibleCommand
     }
 };
 
+struct AssignAlbedoTextureCmd : IReversibleCommand
+{
+    Entity  entity;
+    AssetID before_id;
+    AssetID after_id;
+
+    AssignAlbedoTextureCmd(Entity e, AssetID b, AssetID a)
+        : entity(e),
+          before_id(b),
+          after_id(a)
+    {
+    }
+
+    void execute() override
+    {
+        entity.get_component<MaterialComponent>().albedo_tex = after_id;
+    }
+    void undo() override
+    {
+        entity.get_component<MaterialComponent>().albedo_tex = before_id;
+    }
+};
+
 struct OpenMaterialEditorCmd : IEditorCommand
 {
-    UUID entity_id;
-    explicit OpenMaterialEditorCmd(UUID id)
-        : entity_id(id)
+    MaterialTarget target;
+    explicit OpenMaterialEditorCmd(MaterialTarget t)
+        : target(t)
     {
     }
     void execute(WorkspaceManager& wm) override
     {
         if (auto* d = static_cast<SceneEditorData*>(wm.active_data()))
         {
-            d->material_editor_target = entity_id;
+            d->material_editor_target = target;
         }
         wm.cmd_open_panel(8);
-    }
-};
-
-struct ChangeMaterialParamsCmd : IReversibleCommand
-{
-    Entity            entity;
-    PBRMaterialParams before;
-    PBRMaterialParams after;
-
-    ChangeMaterialParamsCmd(Entity e, PBRMaterialParams b, PBRMaterialParams a)
-        : entity(e),
-          before(b),
-          after(a)
-    {
-    }
-
-    void execute() override
-    {
-        apply(after);
-    }
-    void undo() override
-    {
-        apply(before);
-    }
-
-private:
-    void apply(const PBRMaterialParams& p)
-    {
-        auto& mc              = entity.get_component<MaterialComponent>();
-        mc.albedo_colour      = p.albedo_colour;
-        mc.emissive_colour    = p.emissive_colour;
-        mc.alpha_cutoff       = p.alpha_cutoff;
-        mc.emissive_intensity = p.emissive_intensity;
-        mc.params_dirty       = true;
     }
 };
 

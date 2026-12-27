@@ -1,7 +1,7 @@
 #pragma once
 #include "IPanel.h"
+#include "UI/SceneEditor/SceneEditorContext.h"
 #include <Ignis/Asset/Asset.h>
-#include <Ignis/Core/UUID.h>
 
 namespace Ignis
 {
@@ -23,9 +23,16 @@ public:
     }
 
 private:
-    static bool draw_pbr_texture_slot(const char* label, uint32_t& tex_idx_inout, AssetID* asset_id_inout = nullptr,
-                                      GRITexture2D* default_preview = nullptr);
-    UUID        m_entity_id = UUID(UUID::s_invalid);
+    enum class SlotEdit : uint8_t
+    {
+        None,
+        Assigned,
+        Cleared,
+    };
+
+    static SlotEdit draw_pbr_texture_slot(const char* label, AssetID& asset, GRITexture2D* default_preview);
+
+    MaterialTarget m_target;
 };
 
 } // namespace Ignis

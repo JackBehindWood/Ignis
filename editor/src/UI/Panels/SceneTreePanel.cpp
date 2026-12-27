@@ -42,6 +42,12 @@ void SceneTreePanel::draw(IWorkspaceData* ctx)
                 data->dispatcher->commit(create_unique<CreateEntityCmd>(&scene, "Entity", data->selected_entity));
             }
         }
+        if (ImGui::MenuItem("Create Sky"))
+        {
+            Entity sky = scene.create_entity("Sky");
+            sky.add_component<TransformComponent>();
+            sky.add_component<SkyComponent>();
+        }
         if (ImGui::BeginMenu("Create Primitive"))
         {
             if (ImGui::MenuItem("Cube"))
@@ -128,6 +134,12 @@ void SceneTreePanel::draw(IWorkspaceData* ctx)
             {
                 data->dispatcher->commit(create_unique<CreateEntityCmd>(&scene, "Entity", data->selected_entity));
             }
+        }
+        if (ImGui::MenuItem("Create Sky"))
+        {
+            Entity sky = scene.create_entity("Sky");
+            sky.add_component<TransformComponent>();
+            sky.add_component<SkyComponent>();
         }
         if (ImGui::BeginMenu("Create Primitive"))
         {

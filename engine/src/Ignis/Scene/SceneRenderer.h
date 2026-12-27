@@ -22,7 +22,6 @@ struct DrawBatch
     const RenderMesh*    mesh;
     GRIPipelineState*    pso;
     const Material*      material;
-    GRITexture2D*        texture = nullptr;
     uint16_t             buffer_id;
     uint16_t             pso_id;
     uint16_t             material_id;

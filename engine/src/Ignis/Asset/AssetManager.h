@@ -87,6 +87,9 @@ struct AssetManagerConfig
     bool     enable_file_watcher        = true;
     Path     compiled_root              = "cache/"; // project compiled asset cache
     Path     engine_compiled_root       = {};       // engine bundled compiled cache; empty = unused
+    Path     engine_shaders_root        = {};       // resolves "engine:" material shaders
+    Path     asset_root                 = {};       // project asset folder
+    Path     registry_path              = {};       // persisted ids of that folder; empty = in memory only
 };
 
 class AssetManager
@@ -97,7 +100,17 @@ public:
     void init(const AssetManagerConfig& config = {});
     void shutdown();
 
+    const AssetManagerConfig& config() const
+    {
+        return m_config;
+    }
+
     AssetID import(const Path& source_path, AssetType type, bool cache = false, uint64_t user_data = 0);
+
+    // Registers the persisted ids, then every asset file that has none yet.
+    void load_registry();
+    // Keeps ids across a rename or move of a file or folder.
+    void move_source(const Path& from, const Path& to);
 
     void load_deferred(AssetID id);
     void update(float max_budget_ms);
@@ -153,8 +166,10 @@ public:
 private:
     AssetDependencyNode& get_or_insert(AssetID id);
     void                 enqueue(AssetID id, bool to_front = false);
-    void                 promote_dependents(AssetID id);
-    void                 cascade_hot_reload(AssetDependencyNode& node);
+    void register_source(AssetID id, const Path& source_path, AssetType type, bool cache, uint64_t user_data);
+    void save_registry() const;
+    void promote_dependents(AssetID id);
+    void cascade_hot_reload(AssetDependencyNode& node);
 
     void process_metadata_scan(AssetDependencyNode& node);
     void process_graph_expansion(AssetDependencyNode& node);

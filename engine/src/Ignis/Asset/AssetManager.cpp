@@ -64,25 +64,48 @@ void AssetManager::shutdown()
     m_graph.clear();
     m_work_queue.ready_queue.clear();
     m_work_queue.pending_map.clear();
+    m_registry.clear();
     m_initialized = false;
 }
 
 AssetID AssetManager::import(const Path& source_path, AssetType type, bool cache, uint64_t user_data)
 {
-    // Deterministic ID: hash of canonical path string + user_data
-    const String key_str = source_path.string() + ":" + to_string(user_data);
-    uint64_t     id_val  = std::hash<String>{}(key_str);
-    if (id_val == UUID::s_invalid)
+    const Path source = source_path.lexically_normal();
+
+    // A registered file keeps its id, wherever it has moved since it got one.
+    if (user_data == 0)
     {
-        id_val = 1; // avoid the sentinel
+        const AssetID        known = m_registry.find_by_source(source);
+        const AssetMetadata* meta  = known ? m_registry.get(known) : nullptr;
+        if (meta && meta->Type == type)
+        {
+            return known;
+        }
     }
 
-    const AssetID id(id_val);
-    if (m_registry.contains(id))
+    // New files hash their path, which is what scenes saved without a registry refer to.
+    const String key_str = source.string() + ":" + to_string(user_data);
+    AssetID      id(std::hash<String>{}(key_str));
+    if (const AssetMetadata* taken = m_registry.get(id))
     {
-        return id;
+        if (taken->source_path == source && taken->user_data == user_data && taken->Type == type)
+        {
+            return id;
+        }
+        id = UUID::create();
+    }
+    else if (static_cast<uint64_t>(id) == UUID::s_invalid)
+    {
+        id = UUID::create();
     }
 
+    register_source(id, source, type, cache, user_data);
+    save_registry();
+    return id;
+}
+
+void AssetManager::register_source(AssetID id, const Path& source_path, AssetType type, bool cache, uint64_t user_data)
+{
     AssetMetadata meta;
     meta.ID             = id;
     meta.Type           = type;
@@ -93,25 +116,109 @@ AssetID AssetManager::import(const Path& source_path, AssetType type, bool cache
     if (cache)
     {
         char hex[17];
-        snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(id_val));
+        snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(static_cast<uint64_t>(id)));
         meta.compiled_path = m_config.compiled_root / (source_path.stem().string() + "_" + hex + ".igasset");
     }
 
     m_registry.register_asset(meta);
 
-    if (m_file_watcher)
+    // A load attempted before the id was known must be allowed to run again.
+    if (const auto node = m_graph.find(id); node != m_graph.end() && node->second.state == AssetState::Failed)
+    {
+        m_graph.erase(node);
+    }
+
+    if (m_file_watcher && Filesystem::exists(source_path))
     {
         m_file_watcher->watch(source_path, static_cast<uint64_t>(id));
     }
+}
 
-    return id;
+void AssetManager::save_registry() const
+{
+    if (!m_config.registry_path.empty() && !m_registry.save(m_config.registry_path, m_config.asset_root))
+    {
+        IG_CORE_ERROR("AssetManager: could not write '{}'", m_config.registry_path.string());
+    }
+}
+
+void AssetManager::load_registry()
+{
+    for (const AssetMetadata& entry : AssetRegistry::read(m_config.registry_path, m_config.asset_root))
+    {
+        if (!m_registry.contains(entry.ID))
+        {
+            register_source(entry.ID, entry.source_path, entry.Type, /*cache=*/true, 0);
+        }
+    }
+
+    if (m_config.asset_root.empty() || !Filesystem::exists(m_config.asset_root))
+    {
+        return;
+    }
+    const UnorderedMap<String, AssetType> types = {{".obj", AssetType::Mesh},      {".png", AssetType::Texture2D},
+                                                   {".jpg", AssetType::Texture2D}, {".jpeg", AssetType::Texture2D},
+                                                   {".tga", AssetType::Texture2D}, {".bmp", AssetType::Texture2D},
+                                                   {".mat", AssetType::Material}};
+    for (const auto& file : Filesystem::recursive_directory_iterator(m_config.asset_root))
+    {
+        String extension = file.path().extension().string();
+        std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
+        const auto type = types.find(extension);
+        if (file.is_regular_file() && type != types.end())
+        {
+            import(file.path(), type->second, /*cache=*/true);
+        }
+    }
+    save_registry();
+}
+
+void AssetManager::move_source(const Path& from, const Path& to)
+{
+    const Path old_root = from.lexically_normal();
+    const Path new_root = to.lexically_normal();
+
+    Vector<Pair<AssetID, Path>> moves;
+    for (const auto& [key, meta] : m_registry.get_all())
+    {
+        const Path rest = meta.source_path.lexically_relative(old_root);
+        if (!rest.empty() && *rest.begin() != "..")
+        {
+            moves.push_back({meta.ID, rest == "." ? new_root : new_root / rest});
+        }
+    }
+
+    for (const auto& [id, target] : moves)
+    {
+        // Moving onto an existing asset replaces it.
+        const AssetID replaced = m_registry.find_by_source(target);
+        if (replaced && replaced != id)
+        {
+            m_registry.remove(replaced);
+        }
+        if (m_file_watcher)
+        {
+            m_file_watcher->unwatch(static_cast<uint64_t>(id));
+        }
+        m_registry.set_source(id, target);
+        if (m_file_watcher && Filesystem::exists(target))
+        {
+            m_file_watcher->watch(target, static_cast<uint64_t>(id));
+        }
+    }
+
+    if (!moves.empty())
+    {
+        save_registry();
+    }
 }
 
 void AssetManager::reload_all()
 {
     for (const auto& [key, meta] : m_registry.get_all())
     {
-        if (!meta.is_valid())
+        // Untouched assets are cooked when something first loads them.
+        if (!meta.is_valid() || !m_graph.contains(meta.ID))
         {
             continue;
         }
@@ -352,8 +459,9 @@ void AssetManager::process_metadata_scan(AssetDependencyNode& node)
 
         uint8_t magic[4];
         raw.read_bytes(magic, 4);
-        const uint8_t version = raw.read_u8();
-        if (version < 2)
+        const uint8_t       version = raw.read_u8();
+        const AssetHandler* handler = AssetHandler::get(meta->Type);
+        if (!handler || version != handler->get_version())
         {
             return false;
         }
@@ -376,19 +484,29 @@ void AssetManager::process_metadata_scan(AssetDependencyNode& node)
     // Lookup order: engine_compiled_root (pre-built, read-only) → compiled_root (project cache).
     // Engine root is checked first so engine assets don't get redundantly recompiled into the
     // project cache.
+    const auto older_than_source = [&](const Path& bin_path)
+    {
+        std::error_code source_ec;
+        std::error_code bin_ec;
+        const auto      source_time = Filesystem::last_write_time(meta->source_path, source_ec);
+        const auto      bin_time    = Filesystem::last_write_time(bin_path, bin_ec);
+        return !source_ec && !bin_ec && source_time > bin_time;
+    };
+    const auto usable = [&](const Path& bin_path) { return !older_than_source(bin_path) && try_read_header(bin_path); };
+
     auto resolve_binary = [&]() -> bool
     {
         if (meta->cache_compiled && !m_config.engine_compiled_root.empty())
         {
             const Path engine_bin = m_config.engine_compiled_root / meta->compiled_path.filename();
-            if (try_read_header(engine_bin))
+            if (usable(engine_bin))
             {
                 node.resolved_binary_path = engine_bin;
                 return true;
             }
         }
 
-        if (try_read_header(meta->compiled_path))
+        if (usable(meta->compiled_path))
         {
             node.resolved_binary_path = meta->compiled_path;
             return true;

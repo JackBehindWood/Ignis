@@ -5,25 +5,32 @@
 namespace Ignis
 {
 
+static constexpr uint32_t k_vertex_stride = 32u;
+
 MeshSlot StaticGeometryBatcher::register_mesh(uint64_t key, const void* vertex_data, uint32_t vertex_byte_size,
                                               const uint32_t* index_data, uint32_t index_count)
 {
-    auto it = m_slots.find(key);
-    if (it != m_slots.end())
+    if (const auto it = m_slots.find(key); it != m_slots.end())
     {
-        return it->second;
+        const Entry& old = it->second;
+        m_vertex_ranges.release(static_cast<uint32_t>(old.slot.base_vertex), old.vertex_count);
+        m_index_ranges.release(old.slot.first_index, old.slot.index_count);
     }
 
+    const uint32_t vertex_count = vertex_byte_size / k_vertex_stride;
+
     MeshSlot slot;
-    slot.first_index = static_cast<uint32_t>(m_indices.size());
-    slot.base_vertex = static_cast<int32_t>(m_vertices.size() / 32u);
+    slot.base_vertex = static_cast<int32_t>(m_vertex_ranges.allocate(vertex_count));
+    slot.first_index = m_index_ranges.allocate(index_count);
     slot.index_count = index_count;
 
-    const uint8_t* vb = static_cast<const uint8_t*>(vertex_data);
-    m_vertices.insert(m_vertices.end(), vb, vb + vertex_byte_size);
-    m_indices.insert(m_indices.end(), index_data, index_data + index_count);
+    m_vertices.resize(static_cast<size_t>(m_vertex_ranges.end()) * k_vertex_stride);
+    m_indices.resize(m_index_ranges.end());
+    std::memcpy(m_vertices.data() + static_cast<size_t>(slot.base_vertex) * k_vertex_stride, vertex_data,
+                vertex_byte_size);
+    std::memcpy(m_indices.data() + slot.first_index, index_data, index_count * sizeof(uint32_t));
 
-    m_slots[key] = slot;
+    m_slots[key] = {slot, vertex_count};
     m_dirty      = true;
     return slot;
 }

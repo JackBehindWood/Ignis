@@ -3,9 +3,10 @@
 
 #include "Asset/EditorAssetManager.h"
 #include <Ignis/Rendering/Renderer.h>
-#include <Ignis/Rendering/GlobalEngineCache.h>
-#include <Ignis/Rendering/RenderTexture2D.h>
-#include <Ignis/Rendering/GRI/GRIDefinitions.h>
+#include <Ignis/Rendering/RenderSystem.h>
+#include "Project/ProjectManager.h"
+#include "UI/SceneEditor/SceneEditorContext.h"
+#include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Core/FileDialog.h>
 
 namespace Ignis
@@ -16,43 +17,112 @@ PanelId IBLStudioPanel::get_id() const
     return 6;
 }
 
-void IBLStudioPanel::update(float /*ts*/, IWorkspaceData* /*ctx*/)
+void IBLStudioPanel::draw_preview()
 {
+    constexpr uint32_t k_width  = 512;
+    constexpr uint32_t k_height = 256;
+
+    const EnvironmentMaps maps = Renderer::get_global_cache().get_scene_environment();
+    if (!maps)
+    {
+        return;
+    }
+    const SharedPtr<RenderTexture2D> cubes[] = {maps.radiance, maps.irradiance, maps.prefilter};
+    GRITexture2D*                    cube    = cubes[m_view]->get_texture();
+    const float                      mip     = std::min(m_mip, static_cast<float>(cube->get_mip_count() - 1));
+
+    const PreviewState state{cubes[m_view], mip, m_exposure};
+    if (state == m_drawn)
+    {
+        return;
+    }
+    if (!m_preview)
+    {
+        GRITexture2DDesc desc;
+        desc.width  = k_width;
+        desc.height = k_height;
+        desc.format = GRIPixelFormat::RGBA8Unorm;
+        m_preview   = RenderSystem::get_gri()->create_texture2d(desc);
+        m_uniforms.init(4096);
+    }
+
+    GRICommandList& cmd = RenderSystem::get_command_list();
+    cmd.begin_frame();
+    m_uniforms.begin_frame();
+    GRIRenderPassInfo pass;
+    pass.colour_targets[0].render_target = m_preview.get();
+    pass.colour_targets[0].load_action   = GRILoadAction::Clear;
+    pass.colour_targets[0].store_action  = GRIStoreAction::Store;
+    pass.num_explicit_colour_targets     = 1;
+    cmd.begin_render_pass(pass);
+    Renderer::draw_environment_preview(cmd, m_uniforms, cube, mip, m_exposure);
+    cmd.end_render_pass();
+    m_uniforms.end_frame();
+    cmd.end_frame();
+    RenderSystem::submit();
+    m_drawn = state;
+}
+
+void IBLStudioPanel::update(float /*ts*/, IWorkspaceData* ctx)
+{
+    draw_preview();
+
     if (!m_pending_bake)
     {
         return;
     }
     m_pending_bake = false;
 
-    const Path hdr_path(m_hdr_path);
+    const auto fail = [this](const char* message)
+    {
+        m_status = message;
+        m_state  = BakeState::Failed;
+    };
+
+    Path        hdr_path(m_hdr_path);
+    auto*       data = static_cast<SceneEditorData*>(ctx);
+    const auto& pm   = ProjectManager::get();
+    if (!data || !data->scene || !pm.is_open())
+    {
+        return fail("Error: no scene");
+    }
     if (!Filesystem::exists(hdr_path))
     {
-        m_status = "Error: file not found";
-        m_state  = BakeState::Failed;
-        return;
+        return fail("Error: file not found");
     }
 
-    m_status = "Baking Environment...";
-    m_state  = BakeState::Baking;
-
-    IBLBakeResult result = EditorAssetManager::get().cook_ibl_environment(hdr_path);
-
-    if (!result.irradiance_cube || !result.prefilter_cube || !result.brdf_lut)
+    // A scene refers to its sky by asset path, so a file from elsewhere is copied into the project.
+    const Path assets   = pm.descriptor().root / pm.descriptor().asset_source_dir;
+    Path       relative = Filesystem::absolute(hdr_path).lexically_relative(assets);
+    if (relative.empty() || *relative.begin() == "..")
     {
-        m_status = "Bake Failed";
-        m_state  = BakeState::Failed;
-        return;
+        relative = Path("environments") / hdr_path.filename();
+        std::error_code ec;
+        Filesystem::create_directories(assets / "environments", ec);
+        Filesystem::copy(hdr_path, assets / relative, Filesystem::copy_options::overwrite_existing, ec);
+        if (ec)
+        {
+            return fail("Error: could not copy into the project");
+        }
     }
 
-    GlobalEngineCache& cache = Renderer::get_global_cache();
+    const String sky = relative.generic_string();
+    if (!EditorAssetManager::get().reload_scene_environment(sky))
+    {
+        return fail("Bake Failed");
+    }
 
-    auto wrap_cube = [](GRITexture2DPtr tex, uint32_t sz, GRIPixelFormat fmt)
-    { return create_shared<RenderTexture2D>(std::move(tex), sz, sz * 6u, fmt); };
-
-    cache.set_irradiance_cube(wrap_cube(std::move(result.irradiance_cube), 32u, GRIPixelFormat::RGBA16Float));
-    cache.set_prefilter_cube(wrap_cube(std::move(result.prefilter_cube), 256u, GRIPixelFormat::RGBA16Float));
-    cache.set_brdf_lut(
-        create_shared<RenderTexture2D>(std::move(result.brdf_lut), 512u, 512u, GRIPixelFormat::RG16Float));
+    auto view = data->scene->registry().view<SkyComponent>();
+    if (view.empty())
+    {
+        Entity entity = data->scene->create_entity("Sky");
+        entity.add_component<TransformComponent>();
+        entity.add_component<SkyComponent>().environment = sky;
+    }
+    else
+    {
+        view.get<SkyComponent>(view.front()).environment = sky;
+    }
 
     m_status = "Bake Complete";
     m_state  = BakeState::Done;
@@ -65,7 +135,7 @@ void IBLStudioPanel::draw(IWorkspaceData* /*ctx*/)
     if (ImGui::Button("Browse..."))
     {
         FileDialogOptions opts;
-        opts.filters = Vector<String>{"hdr", "exr"};
+        opts.filters = Vector<String>{"hdr"};
         if (auto path = FileDialog::open(FileDialogMode::ImportAsset, opts))
         {
             const String s = path->string();
@@ -104,8 +174,21 @@ void IBLStudioPanel::draw(IWorkspaceData* /*ctx*/)
     ImGui::TextColored(status_col, "%s", m_status.c_str());
 
     ImGui::Separator();
-    ImGui::TextDisabled("Bakes equirectangular HDR to:");
-    ImGui::TextDisabled("  env_cube 1024 * irradiance_cube 32 * prefilter_cube 256 (5 mips) * brdf_lut 512");
+    if (m_preview)
+    {
+        ImGui::Combo("View", &m_view, "Environment\0Irradiance\0Prefiltered\0");
+        ImGui::SliderFloat("Mip (roughness)", &m_mip, 0.0f, 9.0f, "%.0f");
+        ImGui::SliderFloat("Exposure", &m_exposure, 0.05f, 4.0f);
+
+        const float width = std::min(ImGui::GetContentRegionAvail().x, 512.0f);
+        ImGui::Image(reinterpret_cast<ImTextureID>(m_preview->get_native_handle()), {width, width * 0.5f});
+        if (const SharedPtr<RenderTexture2D> lut = Renderer::get_global_cache().get_brdf_lut())
+        {
+            ImGui::TextUnformatted("BRDF LUT");
+            ImGui::Image(reinterpret_cast<ImTextureID>(lut->get_texture()->get_native_handle()), {128.0f, 128.0f});
+        }
+    }
+    ImGui::TextDisabled("Bakes an equirectangular .hdr and makes it the scene's sky.");
 }
 
 } // namespace Ignis

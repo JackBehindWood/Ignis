@@ -12,12 +12,17 @@ private:
 
 public:
     UUID()
-        : m_uuid(generate())
+        : m_uuid(s_invalid)
     {
     }
     explicit UUID(uint64_t uuid)
         : m_uuid(uuid)
     {
+    }
+
+    static UUID create()
+    {
+        return UUID(generate());
     }
 
     operator uint64_t() const

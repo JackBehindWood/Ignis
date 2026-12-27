@@ -18,7 +18,7 @@
 #include "UI/Panels/PropertyPanel.h"
 #include "UI/Panels/AssetBrowserPanel.h"
 #include "UI/Panels/IBLStudioPanel.h"
-#include "UI/Panels/ShaderDiagnosticsPanel.h"
+#include "UI/Panels/ShaderCachePanel.h"
 #include "UI/Panels/MaterialEditorPanel.h"
 #endif
 
@@ -74,7 +74,7 @@ void EditorLayer::attach()
     m_panel_registry.register_panel(
         {6, "IBL Studio", []() -> UniquePtr<IPanel> { return create_unique<IBLStudioPanel>(); }});
     m_panel_registry.register_panel(
-        {7, "Shader Diagnostics", []() -> UniquePtr<IPanel> { return create_unique<ShaderDiagnosticsPanel>(); }});
+        {7, "Shader Cache", []() -> UniquePtr<IPanel> { return create_unique<ShaderCachePanel>(); }});
     m_panel_registry.register_panel(
         {8, "Material Editor", []() -> UniquePtr<IPanel> { return create_unique<MaterialEditorPanel>(); }});
 
@@ -203,6 +203,11 @@ void EditorLayer::update(Timestep ts)
 #ifdef ENGINE_IMGUI
     m_workspace_manager.update(ts);
 #endif
+
+    if (const auto skies = m_active_scene.registry().view<SkyComponent>(); !skies.empty())
+    {
+        EditorAssetManager::get().set_scene_environment(skies.get<SkyComponent>(skies.front()).environment);
+    }
 
     m_extractor.prepare(m_active_scene);
 }

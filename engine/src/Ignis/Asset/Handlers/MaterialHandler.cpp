@@ -3,63 +3,64 @@
 
 #include "Ignis/Asset/AssetMaterial.h"
 #include "Ignis/Asset/AssetBinaryStream.h"
+#include "Ignis/Asset/AssetManager.h"
+#include "Ignis/Asset/MaterialSource.h"
 
 namespace Ignis
 {
 
-// IGMT v2 — material recipe: shader source path, vertex layout name, param data blob.
-static constexpr AssetBlobHeader k_material_header = {{'I', 'G', 'M', 'T'}, 2};
+static constexpr AssetBlobHeader k_material_header = {{'I', 'G', 'M', 'T'}, 3};
+static constexpr const char*     k_engine_prefix   = "engine:";
 
 // ---------------------------------------------------------------------------
 
+static Path resolve_shader(const AssetMetadata& metadata, const String& shader)
+{
+    const AssetManagerConfig& config = AssetManager::get().config();
+    if (shader.starts_with(k_engine_prefix))
+    {
+        return config.engine_shaders_root / shader.substr(std::strlen(k_engine_prefix));
+    }
+    const Path root = config.asset_root.empty() ? metadata.source_path.parent_path().parent_path() : config.asset_root;
+    return root / shader;
+}
+
+template <typename W>
+static void write_desc(W& w, const MaterialDesc& d)
+{
+    MaterialHandler::write_string(w, d.shader);
+    MaterialHandler::write_string(w, d.vertex_layout);
+    w.write_u8(static_cast<uint8_t>(d.alpha_mode));
+    w.write_u8(d.two_sided ? 1 : 0);
+    for (const float value : {d.alpha_cutoff, d.emissive_intensity, d.roughness_factor, d.metallic_factor})
+    {
+        w.write_bytes(&value, sizeof(value));
+    }
+    w.write_bytes(d.albedo_colour.data, sizeof(d.albedo_colour.data));
+    w.write_bytes(d.emissive_colour.data, sizeof(d.emissive_colour.data));
+    for (const AssetID id : {d.albedo_tex, d.normal_tex, d.roughness_tex, d.metallic_tex, d.ao_tex, d.emissive_tex})
+    {
+        w.write_u64(static_cast<uint64_t>(id));
+    }
+}
+
 bool MaterialHandler::compile(const AssetMetadata& metadata)
 {
-    String source_text;
-    if (!read_source_text(metadata, source_text))
+    MaterialDesc desc;
+    if (!read_material_source(metadata.source_path, desc))
     {
-        IG_CORE_ERROR("MaterialHandler: failed to read source for '{}'", metadata.source_path.string());
+        IG_CORE_ERROR("MaterialHandler: not a material file: '{}'", metadata.source_path.string());
         return false;
     }
 
-    const auto trim = [](const String& s) -> String
-    {
-        size_t a = s.find_first_not_of(" \t\r\n");
-        if (a == String::npos)
-        {
-            return {};
-        }
-        size_t b = s.find_last_not_of(" \t\r\n");
-        return s.substr(a, b - a + 1);
-    };
-
-    String shader_filename;
-    String vertex_layout = "standard_mesh";
-    {
-        const size_t nl = source_text.find('\n');
-        shader_filename = trim(nl != String::npos ? source_text.substr(0, nl) : source_text);
-        if (nl != String::npos)
-        {
-            String line2 = trim(source_text.substr(nl + 1));
-            if (!line2.empty())
-            {
-                vertex_layout = line2;
-            }
-        }
-    }
-
-    if (shader_filename.empty())
-    {
-        IG_CORE_ERROR("MaterialHandler: empty shader filename in '{}'", metadata.source_path.string());
-        return false;
-    }
-
-    const Path shader_source = metadata.source_path.parent_path().parent_path() / "shaders" / shader_filename;
+    const Path shader_source = resolve_shader(metadata, desc.shader);
     if (!Filesystem::exists(shader_source))
     {
         IG_CORE_ERROR("MaterialHandler: shader not found: '{}'", shader_source.string());
         return false;
     }
 
+    ensure_output_dir(metadata);
     AssetBinaryWriter w = open_writer(metadata, k_material_header);
     if (!w.is_open())
     {
@@ -67,24 +68,27 @@ bool MaterialHandler::compile(const AssetMetadata& metadata)
         return false;
     }
 
-    write_string(w, shader_source.string());
-    write_string(w, vertex_layout);
-    w.write_u32(0); // param_data_size
+    write_desc(w, desc);
     return w.finalize();
 }
 
 template <typename R>
 static SharedPtr<Asset> parse_material_payload(const AssetMetadata& metadata, R& r)
 {
-    const Path     shader_source(MaterialHandler::read_string(r));
-    const String   vertex_layout_name = MaterialHandler::read_string(r);
-    const uint32_t param_data_size    = r.read_u32();
-
-    Vector<uint8_t> param_data;
-    if (param_data_size > 0)
+    MaterialDesc d;
+    d.shader        = MaterialHandler::read_string(r);
+    d.vertex_layout = MaterialHandler::read_string(r);
+    d.alpha_mode    = static_cast<AlphaMode>(r.read_u8());
+    d.two_sided     = r.read_u8() != 0;
+    for (float* value : {&d.alpha_cutoff, &d.emissive_intensity, &d.roughness_factor, &d.metallic_factor})
     {
-        param_data.resize(param_data_size);
-        r.read_bytes(param_data.data(), param_data_size);
+        r.read_bytes(value, sizeof(float));
+    }
+    r.read_bytes(d.albedo_colour.data, sizeof(d.albedo_colour.data));
+    r.read_bytes(d.emissive_colour.data, sizeof(d.emissive_colour.data));
+    for (AssetID* id : {&d.albedo_tex, &d.normal_tex, &d.roughness_tex, &d.metallic_tex, &d.ao_tex, &d.emissive_tex})
+    {
+        *id = AssetID(r.read_u64());
     }
 
     if (!r.good())
@@ -93,7 +97,8 @@ static SharedPtr<Asset> parse_material_payload(const AssetMetadata& metadata, R&
         return nullptr;
     }
 
-    return create_shared<AssetMaterial>(metadata.ID, shader_source, vertex_layout_name, std::move(param_data));
+    const Path shader_source = resolve_shader(metadata, d.shader);
+    return create_shared<AssetMaterial>(metadata.ID, std::move(d), shader_source);
 }
 
 SharedPtr<Asset> MaterialHandler::load(const AssetMetadata& metadata)
@@ -131,6 +136,11 @@ SharedPtr<Asset> MaterialHandler::load_from_bytes(const AssetMetadata& metadata,
         IG_CORE_ERROR("MaterialHandler: corrupted payload for '{}'", metadata.compiled_path.string());
     }
     return asset;
+}
+
+uint8_t MaterialHandler::get_version() const
+{
+    return k_material_header.version;
 }
 
 AssetType MaterialHandler::get_type() const

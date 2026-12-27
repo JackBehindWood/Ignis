@@ -21,6 +21,12 @@ public:
     virtual GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc)   = 0;
     virtual GRIViewportPtr  create_viewport(const GRIViewportDesc& desc)   = 0;
 
+    // Fills every level below mip 0 from mip 0; sRGB formats are filtered in linear space.
+    virtual void generate_mips(GRITexture2D* tex) = 0;
+
+    // Replaces one face and mip; `size` is that subresource's tightly packed byte count.
+    virtual void update_texture(GRITexture2D* tex, uint32_t face, uint32_t mip, const void* data, size_t size) = 0;
+
     virtual void resize_viewport(GRIViewport* viewport, uint32_t width, uint32_t height) = 0;
 
     virtual GRITexture2D* get_viewport_depth_texture(GRIViewport* viewport) = 0;
@@ -53,10 +59,15 @@ public:
     {
     }
 
-    // Register a texture+sampler pair in the global bindless array.
+    // Register a texture in the global bindless array.
     // Returns the bindless slot index for use in PBRMaterialParams.
     // No-op on non-Metal backends — returns 0.
-    virtual uint32_t register_bindless_texture(GRITexture2DPtr /*texture*/, GRISamplerStatePtr /*sampler*/)
+    // Frees a slot for reuse. Nothing may sample it afterwards.
+    virtual void unregister_bindless_texture(uint32_t /*index*/)
+    {
+    }
+
+    virtual uint32_t register_bindless_texture(GRITexture2DPtr /*texture*/)
     {
         return 0;
     }

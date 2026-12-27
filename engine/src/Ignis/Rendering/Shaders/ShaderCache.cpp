@@ -8,20 +8,24 @@ namespace Ignis
 {
 
 // ---------------------------------------------------------------------------
-// IGSH v4 cache blob format — one file per stage
-//   ['I','G','S','H'] version=4
+// IGSH v7 cache blob format — one file per stage
+//   ['I','G','S','H'] version=7
 //   source_hash_lo u32
 //   source_hash_hi u32   (fnv1a-64 of HLSL source content, split lo/hi)
 //   target         u8
+//   source_path    str
+//   is_inline      u8
+//   defines        count(u32) + entries([name str, value str])
 //   stage_type     u8    entry_point str    bytecode_size u32    bytecode
 //   reflection: uniform_buffers storage_buffers storage_textures separate_images separate_samplers
 //               stage_inputs stage_outputs push_constants
 //               each as count(u32) + entries([name set binding is_unbounded])
 //               threadgroup_size_x u32  threadgroup_size_y u32  threadgroup_size_z u32
+//   dependencies: count(u32) + entries([path str, hash_lo u32, hash_hi u32])
 // ---------------------------------------------------------------------------
 
 static constexpr uint8_t k_magic[4] = {'I', 'G', 'S', 'H'};
-static constexpr uint8_t k_version  = 4;
+static constexpr uint8_t k_version  = 7;
 
 static void write_str(BinaryWriter& w, const String& s)
 {
@@ -139,6 +143,13 @@ static void write_stage(BinaryWriter& w, const ShaderStageOutput& s)
     w.write_u32(static_cast<uint32_t>(s.bytecode.size()));
     w.write_bytes(s.bytecode.data(), s.bytecode.size());
     write_reflection(w, s.reflection);
+    w.write_u32(static_cast<uint32_t>(s.dependencies.size()));
+    for (const auto& d : s.dependencies)
+    {
+        write_str(w, d.path.string());
+        w.write_u32(static_cast<uint32_t>(d.content_hash & 0xFFFFFFFFULL));
+        w.write_u32(static_cast<uint32_t>(d.content_hash >> 32));
+    }
 }
 
 static bool read_stage(BinaryReader& r, ShaderStageOutput& out)
@@ -151,7 +162,15 @@ static bool read_stage(BinaryReader& r, ShaderStageOutput& out)
     {
         r.read_bytes(out.bytecode.data(), sz);
     }
-    out.reflection = read_reflection(r);
+    out.reflection          = read_reflection(r);
+    const uint32_t num_deps = r.read_u32();
+    for (uint32_t i = 0; i < num_deps && r.good(); ++i)
+    {
+        const Path     path(read_str(r));
+        const uint64_t lo = r.read_u32();
+        const uint64_t hi = r.read_u32();
+        out.dependencies.push_back({path, (hi << 32) | lo});
+    }
     return r.good();
 }
 
@@ -246,6 +265,29 @@ uint64_t ShaderCache::hash_content(const Path& p)
     return fnv1a(text.data(), text.size());
 }
 
+bool ShaderCache::dependencies_current(const Vector<ShaderDependency>& dependencies)
+{
+    for (const auto& d : dependencies)
+    {
+        if (hash_content(d.path) != d.content_hash)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void ShaderCache::hash_dependencies(Vector<ShaderStageOutput>& stages)
+{
+    for (auto& s : stages)
+    {
+        for (auto& d : s.dependencies)
+        {
+            d.content_hash = hash_content(d.path);
+        }
+    }
+}
+
 Path ShaderCache::cache_file_for(uint64_t variant_key, const Path& source_path, GRIShaderStage stage) const
 {
     const String name = source_path.stem().string() + "_" + hex8(make_stage_key(variant_key, stage)) + ".igsh";
@@ -316,7 +358,16 @@ SharedPtr<RenderShader> ShaderCache::make_render_shader(const ShaderStageOutput&
 
 // ---------------------------------------------------------------------------
 
-bool ShaderCache::try_load_disk(const Path& cache_file, uint64_t expected_variant_hash, SharedPtr<RenderShader>& out)
+struct ShaderBlob
+{
+    uint64_t                     variant_hash = 0;
+    Path                         source_path;
+    bool                         is_inline = false;
+    Vector<Pair<String, String>> defines;
+    ShaderStageOutput            stage;
+};
+
+static bool read_blob(const Path& cache_file, ShaderBlob& out)
 {
     BinaryReader r(cache_file);
     if (!r.is_open())
@@ -327,39 +378,146 @@ bool ShaderCache::try_load_disk(const Path& cache_file, uint64_t expected_varian
     uint8_t file_magic[4];
     r.read_bytes(file_magic, 4);
     if (file_magic[0] != k_magic[0] || file_magic[1] != k_magic[1] || file_magic[2] != k_magic[2] ||
-        file_magic[3] != k_magic[3])
+        file_magic[3] != k_magic[3] || r.read_u8() != k_version)
     {
         return false;
     }
 
-    const uint8_t ver = r.read_u8();
-    if (ver != k_version)
-    {
-        return false;
-    }
-
-    const uint32_t hash_lo     = r.read_u32();
-    const uint32_t hash_hi     = r.read_u32();
-    const uint64_t stored_hash = (static_cast<uint64_t>(hash_hi) << 32) | hash_lo;
-    if (stored_hash != expected_variant_hash)
-    {
-        return false;
-    }
-
+    const uint32_t hash_lo = r.read_u32();
+    const uint32_t hash_hi = r.read_u32();
+    out.variant_hash       = (static_cast<uint64_t>(hash_hi) << 32) | hash_lo;
     r.read_u8(); // target
-
-    ShaderStageOutput stage;
-    if (!read_stage(r, stage))
+    out.source_path            = Path(read_str(r));
+    out.is_inline              = r.read_u8() != 0;
+    const uint32_t num_defines = r.read_u32();
+    for (uint32_t i = 0; i < num_defines && r.good(); ++i)
     {
-        return false;
+        String name  = read_str(r);
+        String value = read_str(r);
+        out.defines.push_back({std::move(name), std::move(value)});
     }
-
-    out = make_render_shader(stage);
-    return out != nullptr;
+    return read_stage(r, out.stage);
 }
 
-bool ShaderCache::write_disk(const Path& cache_file, uint64_t variant_hash, const ShaderStageOutput& stage,
-                             ShaderTarget target)
+static uint64_t hash_bytecode(const Vector<uint8_t>& bytecode)
+{
+    return fnv1a(reinterpret_cast<const char*>(bytecode.data()), bytecode.size());
+}
+
+static bool introduces_binding(const ShaderReflection& now, const ShaderReflection& before, String& out_name)
+{
+    const auto check = [&](const Vector<ShaderResourceBinding>& a, const Vector<ShaderResourceBinding>& b)
+    {
+        for (const auto& binding : a)
+        {
+            const bool known = std::any_of(
+                b.begin(), b.end(), [&](const ShaderResourceBinding& other)
+                { return other.name == binding.name && other.set == binding.set && other.binding == binding.binding; });
+            if (!known)
+            {
+                out_name = binding.name;
+                return true;
+            }
+        }
+        return false;
+    };
+    return check(now.uniform_buffers, before.uniform_buffers) || check(now.storage_buffers, before.storage_buffers) ||
+           check(now.storage_textures, before.storage_textures) || check(now.separate_images, before.separate_images) ||
+           check(now.separate_samplers, before.separate_samplers);
+}
+
+uint64_t ShaderCache::variant_key_of(const Request& request)
+{
+    return mix_defines(hash_path(request.source_path), request.opts.defines);
+}
+
+uint64_t ShaderCache::variant_hash_of(const Request& request)
+{
+    const uint64_t content = request.is_inline ? fnv1a(request.inline_source.data(), request.inline_source.size())
+                                               : hash_content(request.source_path);
+    return mix_defines(content, request.opts.defines);
+}
+
+SharedPtr<RenderShader> ShaderCache::find_current(uint64_t stage_key, uint64_t variant_hash) const
+{
+    SharedLock<SharedMutex> lock(m_mutex);
+    auto                    it = m_memory.find(stage_key);
+    if (it != m_memory.end() && it->second.variant_hash == variant_hash &&
+        dependencies_current(it->second.dependencies))
+    {
+        return it->second.shader;
+    }
+    return nullptr;
+}
+
+SharedPtr<RenderShader> ShaderCache::find_last_good(uint64_t stage_key) const
+{
+    SharedLock<SharedMutex> lock(m_mutex);
+    auto                    it = m_memory.find(stage_key);
+    return it != m_memory.end() ? it->second.shader : nullptr;
+}
+
+void ShaderCache::store(uint64_t stage_key, CacheEntry entry)
+{
+    UniqueLock<SharedMutex> lock(m_mutex);
+    auto                    it = m_memory.find(stage_key);
+    if (it != m_memory.end())
+    {
+        entry.retired  = std::move(it->second.retired);
+        entry.baseline = std::move(it->second.baseline);
+        if (it->second.shader && it->second.shader.get() != entry.shader.get())
+        {
+            entry.retired.push_back(it->second.shader);
+        }
+    }
+    else
+    {
+        entry.baseline = entry.shader->get_reflection();
+    }
+    m_errors.erase(variant_key_of(entry.request));
+    m_memory[stage_key] = std::move(entry);
+    ++m_generation;
+}
+
+void ShaderCache::record_failure(const Request& request, GRIShaderStage stage, const String& error)
+{
+    UniqueLock<SharedMutex> lock(m_mutex);
+    m_errors[variant_key_of(request)] = {request, stage, error};
+    ++m_generation;
+}
+
+bool ShaderCache::try_load_disk(const Path& cache_file, uint64_t variant_hash, uint64_t stage_key,
+                                const Request& request, SharedPtr<RenderShader>& out)
+{
+    ShaderBlob blob;
+    if (!read_blob(cache_file, blob) || blob.variant_hash != variant_hash ||
+        !dependencies_current(blob.stage.dependencies))
+    {
+        return false;
+    }
+
+    out = make_render_shader(blob.stage);
+    if (!out)
+    {
+        return false;
+    }
+
+    CacheEntry entry;
+    entry.request       = request;
+    entry.stage         = blob.stage.stage;
+    entry.variant_hash  = variant_hash;
+    entry.bytecode_hash = hash_bytecode(blob.stage.bytecode);
+    entry.shader        = out;
+    entry.dependencies  = std::move(blob.stage.dependencies);
+    entry.blob          = cache_file;
+    entry.origin = can_clear_disk_cache() && cache_file.parent_path() == m_cache_root ? ShaderOrigin::ProjectCache
+                                                                                      : ShaderOrigin::EngineCache;
+    store(stage_key, std::move(entry));
+    return true;
+}
+
+bool ShaderCache::write_disk(const Path& cache_file, uint64_t variant_hash, const Request& request,
+                             const ShaderStageOutput& stage) const
 {
     Filesystem::create_directories(cache_file.parent_path());
     BinaryWriter w(cache_file);
@@ -372,64 +530,100 @@ bool ShaderCache::write_disk(const Path& cache_file, uint64_t variant_hash, cons
     w.write_u8(k_version);
     w.write_u32(static_cast<uint32_t>(variant_hash & 0xFFFFFFFFULL));
     w.write_u32(static_cast<uint32_t>((variant_hash >> 32) & 0xFFFFFFFFULL));
-    w.write_u8(static_cast<uint8_t>(target));
+    w.write_u8(static_cast<uint8_t>(detect_target()));
+    write_str(w, request.source_path.string());
+    w.write_u8(request.is_inline ? 1u : 0u);
+    w.write_u32(static_cast<uint32_t>(request.opts.defines.size()));
+    for (const auto& [name, value] : request.opts.defines)
+    {
+        write_str(w, name);
+        write_str(w, value);
+    }
     write_stage(w, stage);
 
     return w.good();
 }
 
-bool ShaderCache::compile_and_store(const Path& source_path, uint64_t variant_key, uint64_t variant_hash,
-                                    GRIShaderStage requested_stage, SharedPtr<RenderShader>& out,
-                                    const ShaderCompilerOptions& opts)
+bool ShaderCache::compile(const Request& request, Vector<ShaderStageOutput>& out_stages, String& out_error) const
 {
-    BinaryReader src(source_path);
-    if (!src.is_open())
+    String source_text = request.inline_source;
+    if (!request.is_inline)
     {
-        IG_CORE_ERROR("ShaderCache: source not found: {}", source_path.string());
-        return false;
+        BinaryReader src(request.source_path);
+        if (!src.is_open())
+        {
+            out_error = "source not found: " + request.source_path.string();
+            return false;
+        }
+        source_text = src.read_all_text();
     }
-    const String source_text = src.read_all_text();
 
-    ShaderCompilerOptions effective_opts = opts;
+    ShaderCompilerOptions effective_opts = request.opts;
     ensure_default_stages(effective_opts);
-
     if (!m_engine_include_dir.empty())
     {
         effective_opts.include_dirs.push_back(m_engine_include_dir);
     }
 
-    const ShaderTarget              target = detect_target();
-    ShaderCompiler                  compiler(target);
-    const Vector<ShaderStageOutput> stages = compiler.compile(source_text, effective_opts);
-    if (stages.empty())
+    ShaderCompiler compiler(detect_target());
+    out_stages = compiler.compile(source_text, effective_opts);
+    if (out_stages.empty())
     {
-        IG_CORE_ERROR("ShaderCache: compile failed for '{}'", source_path.string());
+        out_error = compiler.diagnostics();
+        if (out_error.empty())
+        {
+            out_error = "compile failed, see the console";
+        }
+        return false;
+    }
+
+    hash_dependencies(out_stages);
+    return true;
+}
+
+bool ShaderCache::compile_and_store(const Request& request, GRIShaderStage requested_stage,
+                                    SharedPtr<RenderShader>& out)
+{
+    const uint64_t            variant_key  = variant_key_of(request);
+    const uint64_t            variant_hash = variant_hash_of(request);
+    Vector<ShaderStageOutput> stages;
+    String                    error;
+    if (!compile(request, stages, error))
+    {
+        IG_CORE_ERROR("ShaderCache: compile failed for '{}'", request.source_path.string());
+        record_failure(request, requested_stage, error);
         return false;
     }
 
     for (const auto& s : stages)
     {
-        const Path cache_file = cache_file_for(variant_key, source_path, s.stage);
-        if (!write_disk(cache_file, variant_hash, s, target))
+        const Path cache_file = cache_file_for(variant_key, request.source_path, s.stage);
+        if (!write_disk(cache_file, variant_hash, request, s))
         {
-            IG_CORE_WARN("ShaderCache: failed to write cache for '{}'", source_path.string());
+            IG_CORE_WARN("ShaderCache: failed to write cache for '{}'", request.source_path.string());
         }
         else
         {
-            IG_CORE_INFO("ShaderCache: compiled '{}' -> {}", source_path.filename().string(),
+            IG_CORE_INFO("ShaderCache: compiled '{}' -> {}", request.source_path.filename().string(),
                          cache_file.filename().string());
         }
 
         auto shader = make_render_shader(s);
         if (!shader)
         {
+            record_failure(request, s.stage, "the driver rejected the compiled shader");
             return false;
         }
-        const uint64_t bc_hash = fnv1a(reinterpret_cast<const char*>(s.bytecode.data()), s.bytecode.size());
-        {
-            UniqueLock<SharedMutex> lock(m_mutex);
-            m_memory[make_stage_key(variant_key, s.stage)] = {variant_hash, bc_hash, shader, source_path};
-        }
+
+        CacheEntry entry;
+        entry.request       = request;
+        entry.stage         = s.stage;
+        entry.variant_hash  = variant_hash;
+        entry.bytecode_hash = hash_bytecode(s.bytecode);
+        entry.shader        = shader;
+        entry.dependencies  = s.dependencies;
+        entry.blob          = cache_file;
+        store(make_stage_key(variant_key, s.stage), std::move(entry));
         if (s.stage == requested_stage)
         {
             out = shader;
@@ -443,327 +637,504 @@ bool ShaderCache::compile_and_store(const Path& source_path, uint64_t variant_ke
 
 void ShaderCache::remove(const Path& source_path)
 {
-    const uint64_t path_hash   = hash_path(source_path);
-    const uint64_t variant_key = mix_defines(path_hash, {});
-
     GRI* gri = RenderSystem::get_gri();
 
-    for (int s = 0; s < static_cast<int>(GRIShaderStage::COUNT); ++s)
     {
-        const auto     stage     = static_cast<GRIShaderStage>(s);
-        const uint64_t stage_key = make_stage_key(variant_key, stage);
-
+        UniqueLock<SharedMutex> lock(m_mutex);
+        for (auto it = m_memory.begin(); it != m_memory.end();)
         {
-            UniqueLock<SharedMutex> lock(m_mutex);
-            auto                    it = m_memory.find(stage_key);
-            if (it != m_memory.end())
+            if (it->second.request.source_path != source_path)
             {
-                if (gri)
-                {
-                    gri->invalidate_compiled_shader(it->second.bytecode_hash);
-                }
-                m_memory.erase(it);
+                ++it;
+                continue;
             }
+            if (gri)
+            {
+                gri->invalidate_compiled_shader(it->second.bytecode_hash);
+            }
+            it = m_memory.erase(it);
         }
+        std::erase_if(m_errors, [&](const auto& pair) { return pair.second.request.source_path == source_path; });
+        ++m_generation;
+    }
+    {
+        UniqueLock<Mutex> lock(m_pending_mutex);
+        m_failed.clear();
+    }
 
-        const Path cache_file = cache_file_for(variant_key, source_path, stage);
-        if (Filesystem::exists(cache_file))
+    // Blobs are named <stem>_<8 hex digits>.igsh, which also covers variants not loaded this run.
+    const String    prefix = source_path.stem().string() + "_";
+    std::error_code ec;
+    Vector<Path>    stale;
+    for (const auto& file : Filesystem::directory_iterator(m_cache_root, ec))
+    {
+        const Path&  path = file.path();
+        const String stem = path.stem().string();
+        if (path.extension() == ".igsh" && stem.size() == prefix.size() + 8 &&
+            stem.compare(0, prefix.size(), prefix) == 0 &&
+            stem.find_first_not_of("0123456789abcdef", prefix.size()) == String::npos)
         {
-            Filesystem::remove(cache_file);
+            stale.push_back(path);
         }
     }
+    for (const Path& path : stale)
+    {
+        Filesystem::remove(path, ec);
+    }
+}
+
+void ShaderCache::clear_memory()
+{
+    {
+        UniqueLock<SharedMutex> lock(m_mutex);
+        m_memory.clear();
+        m_errors.clear();
+        ++m_generation;
+    }
+    UniqueLock<Mutex> lock(m_pending_mutex);
+    m_failed.clear();
+}
+
+uint32_t ShaderCache::clear_disk_cache()
+{
+    if (!can_clear_disk_cache())
+    {
+        return 0;
+    }
+    std::error_code ec;
+    Vector<Path>    blobs;
+    for (const auto& file : Filesystem::directory_iterator(m_cache_root, ec))
+    {
+        if (file.path().extension() == ".igsh")
+        {
+            blobs.push_back(file.path());
+        }
+    }
+    uint32_t removed = 0;
+    for (const Path& path : blobs)
+    {
+        removed += Filesystem::remove(path, ec) ? 1 : 0;
+    }
+    ++m_generation;
+    return removed;
+}
+
+// Changes when an include next to the source or in the engine is edited, which is what a failed compile waits for.
+uint64_t ShaderCache::failure_stamp(uint64_t variant_hash, const Path& source_path) const
+{
+    constexpr uint64_t k_prime = 1099511628211ULL;
+    uint64_t           stamp   = variant_hash;
+    for (const Path& dir : {source_path.parent_path() / "include", m_engine_include_dir})
+    {
+        std::error_code ec;
+        for (const auto& file : Filesystem::directory_iterator(dir, ec))
+        {
+            stamp = (stamp ^ hash_content(file.path())) * k_prime;
+        }
+    }
+    return stamp;
+}
+
+// ---------------------------------------------------------------------------
+
+SharedPtr<RenderShader> ShaderCache::get_or_compile(const Path& source_path, GRIShaderStage stage,
+                                                    const ShaderCompilerOptions& opts)
+{
+    return get_shader({source_path, {}, false, opts}, stage);
 }
 
 SharedPtr<RenderShader> ShaderCache::get_or_compile(const String& source_text, const String& virtual_name,
                                                     GRIShaderStage stage, const ShaderCompilerOptions& opts)
 {
-    const Path     virtual_path(virtual_name);
-    const uint64_t path_hash    = hash_path(virtual_path);
-    const uint64_t content_hash = fnv1a(source_text.data(), source_text.size());
-    const uint64_t variant_hash = mix_defines(content_hash, opts.defines);
-    const uint64_t variant_key  = mix_defines(path_hash, opts.defines);
-    const uint64_t stage_key    = make_stage_key(variant_key, stage);
-
-    {
-        SharedLock<SharedMutex> lock(m_mutex);
-        auto                    it = m_memory.find(stage_key);
-        if (it != m_memory.end() && it->second.variant_hash == variant_hash)
-        {
-            SharedPtr<RenderShader> sh = it->second.shader;
-            if (sh)
-            {
-                return sh;
-            }
-        }
-    }
-
-    const Path              cache_file = cache_file_for(variant_key, virtual_path, stage);
-    SharedPtr<RenderShader> sh;
-    if (try_load_disk(cache_file, variant_hash, sh) ||
-        (m_engine_cache_root != m_cache_root &&
-         try_load_disk(m_engine_cache_root / cache_file.filename(), variant_hash, sh)))
-    {
-        UniqueLock<SharedMutex> lock(m_mutex);
-        m_memory[stage_key] = {variant_hash, 0u, sh, virtual_path};
-        return sh;
-    }
-
-    if (!compile_text_and_store(source_text, virtual_path, variant_key, variant_hash, stage, sh, opts))
-    {
-        return nullptr;
-    }
-
-    return sh;
+    return get_shader({Path(virtual_name), source_text, true, opts}, stage);
 }
-
-SharedPtr<RenderShader> ShaderCache::get_or_compile(const Path& source_path, GRIShaderStage stage,
-                                                    const ShaderCompilerOptions& opts)
-{
-    const uint64_t path_hash    = hash_path(source_path);
-    const uint64_t content_hash = hash_content(source_path);
-    const uint64_t variant_hash = mix_defines(content_hash, opts.defines);
-    const uint64_t variant_key  = mix_defines(path_hash, opts.defines);
-    const uint64_t stage_key    = make_stage_key(variant_key, stage);
-
-    {
-        SharedLock<SharedMutex> lock(m_mutex);
-        auto                    it = m_memory.find(stage_key);
-        if (it != m_memory.end() && it->second.variant_hash == variant_hash)
-        {
-            SharedPtr<RenderShader> sh = it->second.shader;
-            if (sh)
-            {
-                return sh;
-            }
-        }
-    }
-
-    const Path              cache_file = cache_file_for(variant_key, source_path, stage);
-    SharedPtr<RenderShader> sh;
-    if (try_load_disk(cache_file, variant_hash, sh) ||
-        (m_engine_cache_root != m_cache_root &&
-         try_load_disk(m_engine_cache_root / cache_file.filename(), variant_hash, sh)))
-    {
-        UniqueLock<SharedMutex> lock(m_mutex);
-        m_memory[stage_key] = {variant_hash, 0u, sh, source_path};
-        return sh;
-    }
-
-    if (!compile_and_store(source_path, variant_key, variant_hash, stage, sh, opts))
-    {
-        return nullptr;
-    }
-
-    return sh;
-}
-
-// ---------------------------------------------------------------------------
-
-bool ShaderCache::compile_text_and_store(const String& source_text, const Path& virtual_path, uint64_t variant_key,
-                                         uint64_t variant_hash, GRIShaderStage requested_stage,
-                                         SharedPtr<RenderShader>& out, const ShaderCompilerOptions& opts)
-{
-    ShaderCompilerOptions effective_opts = opts;
-    ensure_default_stages(effective_opts);
-
-    if (!m_engine_include_dir.empty())
-    {
-        effective_opts.include_dirs.push_back(m_engine_include_dir);
-    }
-
-    const ShaderTarget              target = detect_target();
-    ShaderCompiler                  compiler(target);
-    const Vector<ShaderStageOutput> stages = compiler.compile(source_text, effective_opts);
-    if (stages.empty())
-    {
-        IG_CORE_ERROR("ShaderCache: compile failed for inline shader '{}'", virtual_path.string());
-        return false;
-    }
-
-    for (const auto& s : stages)
-    {
-        const Path cf = cache_file_for(variant_key, virtual_path, s.stage);
-        if (!write_disk(cf, variant_hash, s, target))
-        {
-            IG_CORE_WARN("ShaderCache: failed to write cache for inline shader '{}'", virtual_path.string());
-        }
-        else
-        {
-            IG_CORE_INFO("ShaderCache: compiled inline '{}' -> {}", virtual_path.string(), cf.filename().string());
-        }
-
-        auto shader = make_render_shader(s);
-        if (!shader)
-        {
-            return false;
-        }
-        const uint64_t bc_hash = fnv1a(reinterpret_cast<const char*>(s.bytecode.data()), s.bytecode.size());
-        {
-            UniqueLock<SharedMutex> lock(m_mutex);
-            m_memory[make_stage_key(variant_key, s.stage)] = {variant_hash, bc_hash, shader, virtual_path};
-        }
-        if (s.stage == requested_stage)
-        {
-            out = shader;
-        }
-    }
-
-    return out != nullptr;
-}
-
-// ---------------------------------------------------------------------------
 
 SharedPtr<RenderShader> ShaderCache::get_or_compile_async(const Path& source_path, GRIShaderStage stage,
                                                           const ShaderCompilerOptions& opts)
 {
-    const uint64_t path_hash    = hash_path(source_path);
-    const uint64_t content_hash = hash_content(source_path);
-    const uint64_t variant_hash = mix_defines(content_hash, opts.defines);
-    const uint64_t variant_key  = mix_defines(path_hash, opts.defines);
-    const uint64_t stage_key    = make_stage_key(variant_key, stage);
-
-    {
-        SharedLock<SharedMutex> lock(m_mutex);
-        auto                    it = m_memory.find(stage_key);
-        if (it != m_memory.end() && it->second.variant_hash == variant_hash && it->second.shader)
-        {
-            return it->second.shader;
-        }
-    }
-
-    {
-        UniqueLock<Mutex> plock(m_pending_mutex);
-        auto              pit = m_pending.find(variant_key);
-        if (pit != m_pending.end())
-        {
-            if (pit->second.wait_for(std::chrono::nanoseconds(0)) == FutureStatus::ready)
-            {
-                pit->second.get();
-                m_pending.erase(pit);
-                plock.unlock();
-                SharedLock<SharedMutex> lock(m_mutex);
-                auto                    it = m_memory.find(stage_key);
-                if (it != m_memory.end() && it->second.shader)
-                {
-                    return it->second.shader;
-                }
-            }
-            return nullptr;
-        }
-
-        {
-            SharedLock<SharedMutex> lock(m_mutex);
-            auto                    it = m_memory.find(stage_key);
-            if (it != m_memory.end() && it->second.variant_hash == variant_hash && it->second.shader)
-            {
-                return it->second.shader;
-            }
-        }
-
-        m_pending.emplace(variant_key,
-                          std::async(std::launch::async,
-                                     [this, source_path, variant_key, variant_hash, stage, opts]() -> bool
-                                     {
-                                         try
-                                         {
-                                             SharedPtr<RenderShader> dummy;
-                                             return compile_and_store(source_path, variant_key, variant_hash, stage,
-                                                                      dummy, opts);
-                                         }
-                                         catch (...)
-                                         {
-                                             IG_CORE_ERROR("ShaderCache: async compile threw unexpectedly for '{}'",
-                                                           source_path.string());
-                                             return false;
-                                         }
-                                     }));
-    }
-
-    return nullptr;
+    return get_shader_async({source_path, {}, false, opts}, stage);
 }
 
 SharedPtr<RenderShader> ShaderCache::get_or_compile_async(const String& source_text, const String& virtual_name,
                                                           GRIShaderStage stage, const ShaderCompilerOptions& opts)
 {
-    const Path     virtual_path(virtual_name);
-    const uint64_t path_hash    = hash_path(virtual_path);
-    const uint64_t content_hash = fnv1a(source_text.data(), source_text.size());
-    const uint64_t variant_hash = mix_defines(content_hash, opts.defines);
-    const uint64_t variant_key  = mix_defines(path_hash, opts.defines);
+    return get_shader_async({Path(virtual_name), source_text, true, opts}, stage);
+}
+
+SharedPtr<RenderShader> ShaderCache::get_shader(const Request& request, GRIShaderStage stage)
+{
+    const uint64_t variant_hash = variant_hash_of(request);
+    const uint64_t variant_key  = variant_key_of(request);
     const uint64_t stage_key    = make_stage_key(variant_key, stage);
 
+    if (SharedPtr<RenderShader> current = find_current(stage_key, variant_hash))
     {
-        SharedLock<SharedMutex> lock(m_mutex);
-        auto                    it = m_memory.find(stage_key);
-        if (it != m_memory.end() && it->second.variant_hash == variant_hash && it->second.shader)
-        {
-            return it->second.shader;
-        }
+        return current;
     }
 
+    const Path              cache_file = cache_file_for(variant_key, request.source_path, stage);
+    SharedPtr<RenderShader> shader;
+    if (try_load_disk(cache_file, variant_hash, stage_key, request, shader) ||
+        (!m_engine_cache_root.empty() && m_engine_cache_root != m_cache_root &&
+         try_load_disk(m_engine_cache_root / cache_file.filename(), variant_hash, stage_key, request, shader)))
     {
-        UniqueLock<Mutex> plock(m_pending_mutex);
-        auto              pit = m_pending.find(variant_key);
-        if (pit != m_pending.end())
+        return shader;
+    }
+
+    if (!compile_and_store(request, stage, shader))
+    {
+        return find_last_good(stage_key);
+    }
+
+    return shader;
+}
+
+SharedPtr<RenderShader> ShaderCache::get_shader_async(const Request& request, GRIShaderStage stage)
+{
+    const uint64_t variant_hash = variant_hash_of(request);
+    const uint64_t variant_key  = variant_key_of(request);
+    const uint64_t stage_key    = make_stage_key(variant_key, stage);
+
+    if (SharedPtr<RenderShader> current = find_current(stage_key, variant_hash))
+    {
+        return current;
+    }
+
+    UniqueLock<Mutex> plock(m_pending_mutex);
+    if (auto pit = m_pending.find(variant_key); pit != m_pending.end())
+    {
+        if (pit->second.result.wait_for(std::chrono::nanoseconds(0)) != FutureStatus::ready)
         {
-            if (pit->second.wait_for(std::chrono::nanoseconds(0)) == FutureStatus::ready)
-            {
-                pit->second.get();
-                m_pending.erase(pit);
-                plock.unlock();
-                SharedLock<SharedMutex> lock(m_mutex);
-                auto                    it = m_memory.find(stage_key);
-                if (it != m_memory.end() && it->second.shader)
-                {
-                    return it->second.shader;
-                }
-            }
             return nullptr;
         }
-
+        const bool succeeded = pit->second.result.get();
+        m_pending.erase(pit);
+        if (!succeeded)
         {
-            SharedLock<SharedMutex> lock(m_mutex);
-            auto                    it = m_memory.find(stage_key);
-            if (it != m_memory.end() && it->second.variant_hash == variant_hash && it->second.shader)
-            {
-                return it->second.shader;
-            }
+            m_failed[variant_key] = failure_stamp(variant_hash, request.source_path);
         }
-
-        m_pending.emplace(variant_key,
-                          std::async(std::launch::async,
-                                     [this, source_text, virtual_path, variant_key, variant_hash, stage, opts]() -> bool
-                                     {
-                                         try
-                                         {
-                                             SharedPtr<RenderShader> dummy;
-                                             return compile_text_and_store(source_text, virtual_path, variant_key,
-                                                                           variant_hash, stage, dummy, opts);
-                                         }
-                                         catch (...)
-                                         {
-                                             IG_CORE_ERROR("ShaderCache: async compile threw unexpectedly for '{}'",
-                                                           virtual_path.string());
-                                             return false;
-                                         }
-                                     }));
+        return find_last_good(stage_key);
     }
+
+    if (SharedPtr<RenderShader> current = find_current(stage_key, variant_hash))
+    {
+        return current;
+    }
+
+    if (auto failed = m_failed.find(variant_key); failed != m_failed.end())
+    {
+        if (failed->second == failure_stamp(variant_hash, request.source_path))
+        {
+            return find_last_good(stage_key);
+        }
+        m_failed.erase(failed);
+    }
+
+    auto task = [this, request, stage]() -> bool
+    {
+        try
+        {
+            SharedPtr<RenderShader> dummy;
+            return compile_and_store(request, stage, dummy);
+        }
+        catch (...)
+        {
+            IG_CORE_ERROR("ShaderCache: async compile threw unexpectedly for '{}'", request.source_path.string());
+            return false;
+        }
+    };
+    m_pending.emplace(variant_key, Pending{std::async(std::launch::async, task), request, stage});
+    ++m_generation;
 
     return nullptr;
 }
 
 // ---------------------------------------------------------------------------
 
-Vector<ShaderCache::ShaderCacheStat> ShaderCache::snapshot_stats() const
+Vector<ShaderRecord> ShaderCache::records() const
 {
-    SharedLock<SharedMutex> lock(m_mutex);
-    Vector<ShaderCacheStat> out;
-    out.reserve(m_memory.size());
-    for (const auto& [key, entry] : m_memory)
+    UnorderedMap<uint64_t, Pair<Request, GRIShaderStage>> compiling;
     {
-        out.push_back({entry.source_path, entry.variant_hash, entry.bytecode_hash});
+        UniqueLock<Mutex> lock(m_pending_mutex);
+        for (const auto& [key, pending] : m_pending)
+        {
+            if (pending.result.wait_for(std::chrono::nanoseconds(0)) != FutureStatus::ready)
+            {
+                compiling.emplace(key, Pair<Request, GRIShaderStage>{pending.request, pending.stage});
+            }
+        }
+    }
+
+    Vector<ShaderRecord>       out;
+    UnorderedMap<String, bool> seen_blobs;
+
+    const auto blob_size = [](const Path& path)
+    {
+        std::error_code ec;
+        const uint64_t  size = Filesystem::file_size(path, ec);
+        return ec ? 0 : size;
+    };
+    const auto changed_of = [](const Vector<ShaderDependency>& dependencies)
+    {
+        Vector<Path> changed;
+        for (const auto& d : dependencies)
+        {
+            if (hash_content(d.path) != d.content_hash)
+            {
+                changed.push_back(d.path);
+            }
+        }
+        return changed;
+    };
+    const auto base_record = [](const Request& request, GRIShaderStage stage)
+    {
+        ShaderRecord record;
+        record.source_path = request.source_path;
+        record.is_inline   = request.is_inline;
+        record.stage       = stage;
+        record.defines     = request.opts.defines;
+        record.loaded      = true;
+        return record;
+    };
+
+    {
+        SharedLock<SharedMutex>      lock(m_mutex);
+        UnorderedMap<uint64_t, bool> listed_variants;
+        for (const auto& [key, entry] : m_memory)
+        {
+            const uint64_t variant_key = variant_key_of(entry.request);
+            const Path     cache_file  = cache_file_for(variant_key, entry.request.source_path, entry.stage);
+            seen_blobs.emplace(cache_file.filename().string(), true);
+            listed_variants.emplace(variant_key, true);
+
+            ShaderRecord record         = base_record(entry.request, entry.stage);
+            record.origin               = entry.origin;
+            record.bytecode_hash        = entry.bytecode_hash;
+            record.dependencies         = entry.dependencies;
+            record.disk_size            = blob_size(entry.blob);
+            record.changed_dependencies = changed_of(entry.dependencies);
+            const bool source_changed =
+                !entry.request.is_inline && variant_hash_of(entry.request) != entry.variant_hash;
+            if (source_changed || !record.changed_dependencies.empty())
+            {
+                record.state = ShaderState::Stale;
+            }
+            if (auto error = m_errors.find(variant_key); error != m_errors.end())
+            {
+                record.state      = ShaderState::Failed;
+                record.last_error = error->second.error;
+            }
+            if (compiling.contains(variant_key))
+            {
+                record.state = ShaderState::Compiling;
+            }
+            out.push_back(std::move(record));
+        }
+
+        for (const auto& [variant_key, failure] : m_errors)
+        {
+            if (listed_variants.contains(variant_key))
+            {
+                continue;
+            }
+            ShaderRecord record = base_record(failure.request, failure.stage);
+            record.state        = compiling.contains(variant_key) ? ShaderState::Compiling : ShaderState::Failed;
+            record.last_error   = failure.error;
+            listed_variants.emplace(variant_key, true);
+            out.push_back(std::move(record));
+        }
+
+        for (const auto& [variant_key, request] : compiling)
+        {
+            if (!listed_variants.contains(variant_key))
+            {
+                ShaderRecord record = base_record(request.first, request.second);
+                record.state        = ShaderState::Compiling;
+                out.push_back(std::move(record));
+            }
+        }
+    }
+
+    for (const Path& dir : {m_cache_root, m_engine_cache_root})
+    {
+        std::error_code ec;
+        for (const auto& file : Filesystem::directory_iterator(dir, ec))
+        {
+            const Path& path = file.path();
+            ShaderBlob  blob;
+            if (path.extension() != ".igsh" || seen_blobs.contains(path.filename().string()) || !read_blob(path, blob))
+            {
+                continue;
+            }
+            seen_blobs.emplace(path.filename().string(), true);
+
+            ShaderRecord record;
+            record.source_path = blob.source_path;
+            record.is_inline   = blob.is_inline;
+            record.stage       = blob.stage.stage;
+            record.defines     = blob.defines;
+            record.origin =
+                can_clear_disk_cache() && dir == m_cache_root ? ShaderOrigin::ProjectCache : ShaderOrigin::EngineCache;
+            record.bytecode_hash        = hash_bytecode(blob.stage.bytecode);
+            record.changed_dependencies = changed_of(blob.stage.dependencies);
+            record.dependencies         = std::move(blob.stage.dependencies);
+            record.disk_size            = blob_size(path);
+            const bool source_changed =
+                !blob.is_inline && mix_defines(hash_content(blob.source_path), blob.defines) != blob.variant_hash;
+            if (source_changed || !record.changed_dependencies.empty())
+            {
+                record.state = ShaderState::Stale;
+            }
+            out.push_back(std::move(record));
+        }
+    }
+
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+
+void ShaderCache::PendingRecompile::exchange()
+{
+    for (Swap& swap : m_swaps)
+    {
+        swap.target->exchange(swap.shader, swap.reflection);
+    }
+}
+
+Vector<const RenderShader*> ShaderCache::PendingRecompile::shaders() const
+{
+    Vector<const RenderShader*> out;
+    out.reserve(m_swaps.size());
+    for (const Swap& swap : m_swaps)
+    {
+        out.push_back(swap.target.get());
     }
     return out;
+}
+
+ShaderCache::PendingRecompile ShaderCache::prepare_recompile(const Path& source_path)
+{
+    struct Variant
+    {
+        Request        request;
+        GRIShaderStage stage = GRIShaderStage::Vertex;
+    };
+
+    UnorderedMap<uint64_t, Variant>    variants;
+    UnorderedMap<uint64_t, CacheEntry> loaded;
+    {
+        SharedLock<SharedMutex> lock(m_mutex);
+        for (const auto& [key, entry] : m_memory)
+        {
+            if (entry.request.source_path == source_path)
+            {
+                variants.emplace(variant_key_of(entry.request), Variant{entry.request, entry.stage});
+                loaded.emplace(key, entry);
+            }
+        }
+        for (const auto& [variant_key, failure] : m_errors)
+        {
+            if (failure.request.source_path == source_path)
+            {
+                variants.emplace(variant_key, Variant{failure.request, failure.stage});
+            }
+        }
+    }
+
+    PendingRecompile pending;
+    for (const auto& [variant_key, variant] : variants)
+    {
+        const uint64_t            variant_hash = variant_hash_of(variant.request);
+        Vector<ShaderStageOutput> stages;
+        String                    error;
+        if (!compile(variant.request, stages, error))
+        {
+            IG_CORE_ERROR("ShaderCache: recompile failed for '{}', keeping the old shader", source_path.string());
+            record_failure(variant.request, variant.stage, error);
+            return {};
+        }
+
+        for (auto& s : stages)
+        {
+            SharedPtr<RenderShader> compiled = make_render_shader(s);
+            if (!compiled)
+            {
+                record_failure(variant.request, s.stage, "the driver rejected the compiled shader");
+                return {};
+            }
+
+            PendingRecompile::Staged staged;
+            staged.key = make_stage_key(variant_key, s.stage);
+            if (auto it = loaded.find(staged.key); it != loaded.end())
+            {
+                String binding;
+                if (introduces_binding(s.reflection, it->second.baseline, binding))
+                {
+                    record_failure(variant.request, s.stage,
+                                   "adds binding '" + binding + "', which needs a restart to apply");
+                    return {};
+                }
+                staged.entry = it->second;
+                pending.m_swaps.push_back({staged.entry.shader, compiled->get_shader_ptr(), s.reflection});
+                for (const auto& retired : staged.entry.retired)
+                {
+                    pending.m_swaps.push_back({retired, compiled->get_shader_ptr(), s.reflection});
+                }
+            }
+            else
+            {
+                staged.entry.request  = variant.request;
+                staged.entry.stage    = s.stage;
+                staged.entry.shader   = compiled;
+                staged.entry.baseline = s.reflection;
+            }
+            staged.entry.variant_hash  = variant_hash;
+            staged.entry.bytecode_hash = hash_bytecode(s.bytecode);
+            staged.entry.dependencies  = s.dependencies;
+            staged.entry.origin        = ShaderOrigin::Compiled;
+            staged.output              = std::move(s);
+            pending.m_staged.push_back(std::move(staged));
+        }
+    }
+
+    pending.m_ok = !pending.m_staged.empty();
+    return pending;
+}
+
+void ShaderCache::commit(PendingRecompile& pending)
+{
+    for (auto& staged : pending.m_staged)
+    {
+        const uint64_t variant_key = variant_key_of(staged.entry.request);
+        const Path     cache_file  = cache_file_for(variant_key, staged.entry.request.source_path, staged.entry.stage);
+        if (!write_disk(cache_file, staged.entry.variant_hash, staged.entry.request, staged.output))
+        {
+            IG_CORE_WARN("ShaderCache: failed to write cache for '{}'", staged.entry.request.source_path.string());
+        }
+
+        staged.entry.blob = cache_file;
+        UniqueLock<SharedMutex> lock(m_mutex);
+        m_errors.erase(variant_key);
+        m_memory[staged.key] = std::move(staged.entry);
+    }
+    ++m_generation;
+
+    UniqueLock<Mutex> lock(m_pending_mutex);
+    m_failed.clear();
+}
+
+void ShaderCache::reject(const Path& source_path, const String& error)
+{
+    UniqueLock<SharedMutex> lock(m_mutex);
+    for (const auto& [key, entry] : m_memory)
+    {
+        if (entry.request.source_path == source_path)
+        {
+            m_errors[variant_key_of(entry.request)] = {entry.request, entry.stage, error};
+        }
+    }
+    ++m_generation;
 }
 
 } // namespace Ignis

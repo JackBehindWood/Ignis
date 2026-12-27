@@ -345,24 +345,23 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     const RenderScene& rs = extractor.extract(*data->scene, data->camera_data);
 
     auto [color_handle, depth_handle] = sr.render_scene(rs, builder);
-    overlay.draw_grid(color_handle, depth_handle, builder);
+    // Overlays draw after the tonemap, so their colours reach the screen unchanged.
+    const RGTextureHandle ldr_handle = sr.render_tonemap(color_handle, builder);
+    overlay.draw_grid(ldr_handle, depth_handle, builder);
 
     if (selected.is_valid())
     {
         RGTextureHandle mask_rt = overlay.draw_selection_mask(selected, depth_handle, builder);
         if (mask_rt.is_valid())
         {
-            overlay.draw_outline_composite(color_handle, mask_rt, builder);
+            overlay.draw_outline_composite(ldr_handle, mask_rt, builder);
         }
     }
-
-    sr.render_tonemap(color_handle, builder);
 
     builder.execute(cmd);
     Renderer::end_frame();
 
-    // GRITexture2D color_rt = sr.get_ldr_rt();
-    GRITexture2D* color_rt = sr.get_color_rt();
+    GRITexture2D* color_rt = sr.get_ldr_rt();
     if (color_rt)
     {
         ImTextureID tex_id = reinterpret_cast<ImTextureID>(color_rt->get_native_handle());
@@ -427,19 +426,26 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
                     else if (std::strcmp(item.type_label, "TEX") == 0 && data->selected_entity &&
                              data->selected_entity->is_valid())
                     {
-                        AssetID tex_id = AssetManager::get().import(abs, AssetType::Texture2D);
+                        AssetID tex_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Texture2D);
                         Entity& ent    = *data->selected_entity;
-                        if (!ent.has_component<TextureComponent>())
+                        if (!ent.has_component<MaterialComponent>())
                         {
-                            ent.add_component<TextureComponent>();
+                            ent.add_component<MaterialComponent>();
                         }
-                        AssetID before = ent.get_component<TextureComponent>().texture_id;
-                        data->dispatcher->commit(create_unique<AssignTextureToEntityCmd>(ent, before, tex_id));
+                        const MaterialComponent& mc = ent.get_component<MaterialComponent>();
+                        if (mc.material_id)
+                        {
+                            IG_WARN("Texture drop ignored: the entity uses a material asset");
+                        }
+                        else
+                        {
+                            data->dispatcher->commit(create_unique<AssignAlbedoTextureCmd>(ent, mc.albedo_tex, tex_id));
+                        }
                     }
                     else if (std::strcmp(item.type_label, "MAT") == 0 && data->selected_entity &&
                              data->selected_entity->is_valid())
                     {
-                        AssetID mat_id = AssetManager::get().import(abs, AssetType::Material);
+                        AssetID mat_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Material);
                         Entity& ent    = *data->selected_entity;
                         if (!ent.has_component<MaterialComponent>())
                         {

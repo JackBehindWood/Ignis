@@ -1,0 +1,53 @@
+scene:
+  entities:
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        SkyComponent:
+          environment: environments/test_sunset.hdr
+        IDComponent:
+          id: 12428327099019255246
+        NameComponent:
+          name: Sky
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        DirectionalLightComponent:
+          color: [1, 0.72, 0.45]
+          intensity: 2
+          direction: [-0.587, -0.208, 0.782]
+        IDComponent:
+          id: 1772987684134382374
+        NameComponent:
+          name: Directional Light
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        MeshRendererComponent:
+          mesh_id: 15738855534018023743
+          category: 0
+          is_visible: true
+        MaterialComponent:
+          material_id: 12814604949716847823
+          albedo_colour: [1, 1, 1, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7626763663979947878
+        NameComponent:
+          name: Test Mesh

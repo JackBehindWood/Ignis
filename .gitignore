@@ -48,3 +48,6 @@ forge.local.toml
 
 # editor project lock (left behind when the editor is killed)
 *.igproject.lock
+
+# Baked environment and BRDF LUT caches
+*.igtc

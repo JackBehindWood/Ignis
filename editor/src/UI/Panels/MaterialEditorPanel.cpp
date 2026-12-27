@@ -10,10 +10,8 @@
 
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Rendering/Renderer.h>
-#include <Ignis/Rendering/RenderSystem.h>
-#include <Ignis/Rendering/PBRMaterialParams.h>
-#include <Ignis/Rendering/RenderTexture2D.h>
-#include <Ignis/Asset/AssetManager.h>
+#include <Ignis/Asset/MaterialSource.h>
+#include <Ignis/Scene/MaterialResolver.h>
 
 namespace Ignis
 {
@@ -31,12 +29,11 @@ void MaterialEditorPanel::update(float, IWorkspaceData* ctx)
     {
         return;
     }
-    auto* data  = static_cast<SceneEditorData*>(ctx);
-    m_entity_id = data->material_editor_target;
+    m_target = static_cast<SceneEditorData*>(ctx)->material_editor_target;
 }
 
-bool MaterialEditorPanel::draw_pbr_texture_slot(const char* label, uint32_t& tex_idx_inout, AssetID* asset_id_inout,
-                                                GRITexture2D* default_preview)
+MaterialEditorPanel::SlotEdit MaterialEditorPanel::draw_pbr_texture_slot(const char* label, AssetID& asset,
+                                                                         GRITexture2D* default_preview)
 {
     ImGui::TableNextRow();
 
@@ -57,14 +54,16 @@ bool MaterialEditorPanel::draw_pbr_texture_slot(const char* label, uint32_t& tex
     ImVec2      thumb_min = ImGui::GetItemRectMin();
     ImVec2      thumb_max = ImGui::GetItemRectMax();
     ImDrawList* dl        = ImGui::GetWindowDrawList();
+    const bool  assigned  = static_cast<bool>(asset);
+
     if (!preview_id)
     {
-        ImU32 fill = tex_idx_inout ? IM_COL32(55, 75, 95, 255) : IM_COL32(35, 35, 35, 255);
+        ImU32 fill = assigned ? IM_COL32(55, 75, 95, 255) : IM_COL32(35, 35, 35, 255);
         dl->AddRectFilled(thumb_min, thumb_max, fill);
     }
     dl->AddRect(thumb_min, thumb_max, IM_COL32(80, 80, 80, 255));
 
-    bool changed = false;
+    SlotEdit edit = SlotEdit::None;
     if (auto target = ImExt::DragDrop::Target<AssetDragPayload>())
     {
         if (const auto* hover = target.peek())
@@ -75,41 +74,23 @@ bool MaterialEditorPanel::draw_pbr_texture_slot(const char* label, uint32_t& tex
         }
         if (const auto* p = target.accept())
         {
-            if (p->count > 0 && std::strcmp(p->items[0].type_label, "TEX") == 0)
+            auto& pm = ProjectManager::get();
+            if (p->count > 0 && std::strcmp(p->items[0].type_label, "TEX") == 0 && pm.is_open())
             {
-                auto& pm = ProjectManager::get();
-                if (pm.is_open())
-                {
-                    Path    abs    = pm.descriptor().root / pm.descriptor().asset_source_dir / p->items[0].rel_path;
-                    AssetID tex_id = AssetManager::get().import(abs, AssetType::Texture2D);
-                    SharedPtr<RenderTexture2D> rt =
-                        Renderer::get_resource_cache().find_texture(static_cast<uint64_t>(tex_id));
-                    if (rt)
-                    {
-                        GRISamplerDesc sd;
-                        sd.linear_filter           = true;
-                        GRISamplerStatePtr sampler = RenderSystem::get_gri()->create_sampler_state(sd);
-                        tex_idx_inout = RenderSystem::get_gri()->register_bindless_texture(rt->get_texture_ptr(),
-                                                                                           std::move(sampler));
-                        if (asset_id_inout)
-                        {
-                            *asset_id_inout = tex_id;
-                        }
-                        changed = true;
-                    }
-                }
+                Path abs = pm.descriptor().root / pm.descriptor().asset_source_dir / p->items[0].rel_path;
+                asset    = EditorAssetManager::get().import_asset_at(abs, AssetType::Texture2D);
+                edit     = SlotEdit::Assigned;
             }
         }
     }
 
     ImGui::TableSetColumnIndex(1);
     ImGui::TextUnformatted(label);
-    if (tex_idx_inout)
+    if (assigned)
     {
-        char slot_label[32];
-        std::snprintf(slot_label, sizeof(slot_label), "Slot %u", tex_idx_inout);
+        const Path source = EditorAssetManager::get().try_get_source_path(asset);
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(120, 200, 120, 255));
-        ImGui::TextUnformatted(slot_label);
+        ImGui::TextUnformatted(source.empty() ? "Unknown" : source.filename().string().c_str());
         ImGui::PopStyleColor();
     }
     else
@@ -120,83 +101,146 @@ bool MaterialEditorPanel::draw_pbr_texture_slot(const char* label, uint32_t& tex
     }
 
     ImGui::TableSetColumnIndex(2);
-    if (tex_idx_inout)
+    if (assigned)
     {
         ImGui::PushID(label);
         if (ImGui::SmallButton("×"))
         {
-            tex_idx_inout = 0;
-            if (asset_id_inout)
-            {
-                *asset_id_inout = AssetID{};
-            }
-            changed = true;
+            asset = AssetID{};
+            edit  = SlotEdit::Cleared;
         }
         ImGui::PopID();
     }
 
-    return changed;
+    return edit;
+}
+
+static void draw_pipeline_layout(const MergedPipelineReflection& layout)
+{
+    if (!ImGui::CollapsingHeader("Pipeline Layout") ||
+        !ImGui::BeginTable("##pipeline_layout", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
+    {
+        return;
+    }
+    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Set", ImGuiTableColumnFlags_WidthFixed, 40.0f);
+    ImGui::TableSetupColumn("Binding", ImGuiTableColumnFlags_WidthFixed, 60.0f);
+    ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+    ImGui::TableSetupColumn("Stages", ImGuiTableColumnFlags_WidthFixed, 60.0f);
+    ImGui::TableHeadersRow();
+
+    for (const auto& b : layout.bindings)
+    {
+        const char* type = "?";
+        switch (b.type)
+        {
+            case MergedResourceType::UniformBuffer:
+                type = "UBO";
+                break;
+            case MergedResourceType::StorageBuffer:
+                type = "SSBO";
+                break;
+            case MergedResourceType::StorageTexture:
+                type = "Image";
+                break;
+            case MergedResourceType::SeparateImage:
+                type = "Texture";
+                break;
+            case MergedResourceType::SeparateSampler:
+                type = "Sampler";
+                break;
+            default:
+                break;
+        }
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::TextUnformatted(b.name.c_str());
+        ImGui::TableSetColumnIndex(1);
+        ImGui::Text("%u", b.set);
+        ImGui::TableSetColumnIndex(2);
+        ImGui::Text("%u", b.binding);
+        ImGui::TableSetColumnIndex(3);
+        ImGui::TextUnformatted(type);
+        ImGui::TableSetColumnIndex(4);
+        ImGui::Text("%s%s", b.stage_mask & 0x01 ? "V" : "", b.stage_mask & 0x02 ? "P" : "");
+    }
+    ImGui::EndTable();
 }
 
 void MaterialEditorPanel::draw(IWorkspaceData* ctx)
 {
-    if (static_cast<uint64_t>(m_entity_id) == UUID::s_invalid)
+    MaterialComponent* component = nullptr;
+    Entity             entity;
+    AssetID            asset_id = m_target.asset;
+
+    if (!asset_id)
     {
-        ImGui::TextDisabled("No material selected");
-        return;
+        auto* data = static_cast<SceneEditorData*>(ctx);
+        if (data && data->scene && m_target.entity)
+        {
+            entity = data->scene->find_entity(m_target.entity);
+        }
+        if (!entity.is_valid() || !entity.has_component<MaterialComponent>())
+        {
+            ImGui::TextDisabled("No material selected");
+            return;
+        }
+        component = &entity.get_component<MaterialComponent>();
+        asset_id  = component->material_id;
     }
 
-    if (!ctx)
+    SharedPtr<AssetMaterial> asset;
+    SharedPtr<Material>      mat;
+    MaterialDesc             desc;
+    if (asset_id)
     {
-        return;
+        mat   = resolve_material(asset_id);
+        asset = EditorAssetManager::get().try_get_material(asset_id);
+        if (!asset)
+        {
+            ImGui::TextDisabled("Loading material...");
+            return;
+        }
+        desc = asset->get_desc();
+        ImGui::TextUnformatted(EditorAssetManager::get().try_get_source_path(asset_id).stem().string().c_str());
     }
-    auto* data = static_cast<SceneEditorData*>(ctx);
-    if (!data->scene)
+    else
     {
-        ImGui::TextDisabled("No material selected");
-        return;
-    }
-
-    Entity e = data->scene->find_entity(m_entity_id);
-    if (!e.is_valid() || !e.has_component<MaterialComponent>())
-    {
-        ImGui::TextDisabled("No material selected");
-        return;
-    }
-
-    MaterialComponent& mc = e.get_component<MaterialComponent>();
-
-    const bool     is_inline = !mc.material_id;
-    const uint64_t mat_key =
-        is_inline ? (k_inline_mat_bit | static_cast<uint64_t>(m_entity_id)) : static_cast<uint64_t>(mc.material_id);
-
-    SharedPtr<Material> mat = Renderer::get_resource_cache().find_material(mat_key);
-    if (!mat || !mat->get_params_buffer())
-    {
-        ImGui::TextDisabled("Not a PBR material");
-        return;
-    }
-
-    if (is_inline && e.has_component<NameComponent>())
-    {
-        ImGui::TextUnformatted(e.get_component<NameComponent>().name.c_str());
-    }
-    else if (!is_inline)
-    {
-        Path src = EditorAssetManager::get().try_get_source_path(mc.material_id);
-        ImGui::TextUnformatted(src.empty() ? "Unknown" : src.stem().string().c_str());
+        desc = to_material_desc(*component);
+        mat  = resolve_inline_material(k_inline_mat_bit | static_cast<uint64_t>(m_target.entity), desc);
+        if (entity.has_component<NameComponent>())
+        {
+            ImGui::TextUnformatted(entity.get_component<NameComponent>().name.c_str());
+        }
     }
     ImGui::Separator();
     ImGui::Spacing();
 
-    PBRMaterialParams params = mat->get_pbr_params();
-    bool              dirty  = false;
+    bool dirty = false;
 
     ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.6f);
-    dirty |= ImGui::ColorEdit4("Albedo Colour", params.albedo_colour.data, ImGuiColorEditFlags_AlphaBar);
-    dirty |= ImGui::ColorEdit4("Emissive Colour", params.emissive_colour.data, ImGuiColorEditFlags_AlphaBar);
-    dirty |= ImGui::DragFloat("Alpha Cutoff", &params.alpha_cutoff, 0.01f, 0.0f, 1.0f);
-    dirty |= ImGui::DragFloat("Emissive Intensity", &params.emissive_intensity, 0.1f, 0.0f, 100.0f);
+    dirty |= ImGui::ColorEdit4("Albedo Colour", desc.albedo_colour.data, ImGuiColorEditFlags_AlphaBar);
+    dirty |= ImGui::ColorEdit4("Emissive Colour", desc.emissive_colour.data, ImGuiColorEditFlags_AlphaBar);
+    dirty |= ImGui::SliderFloat("Roughness", &desc.roughness_factor, 0.0f, 1.0f);
+    dirty |= ImGui::SliderFloat("Metallic", &desc.metallic_factor, 0.0f, 1.0f);
+    dirty |= ImGui::DragFloat("Emissive Intensity", &desc.emissive_intensity, 0.1f, 0.0f, 100.0f);
+
+    // Blending and culling are pipeline state, which only a .mat stores.
+    int mode = static_cast<int>(desc.alpha_mode);
+    if (ImGui::Combo("Alpha Mode", &mode, asset ? "Opaque\0Mask\0Blend\0" : "Opaque\0Mask\0"))
+    {
+        desc.alpha_mode   = static_cast<AlphaMode>(mode);
+        desc.alpha_cutoff = desc.alpha_cutoff > 0.0f ? desc.alpha_cutoff : 0.5f;
+        dirty             = true;
+    }
+    if (desc.alpha_mode == AlphaMode::Mask)
+    {
+        dirty |= ImGui::SliderFloat("Alpha Cutoff", &desc.alpha_cutoff, 0.01f, 1.0f);
+    }
+    if (asset)
+    {
+        dirty |= ImGui::Checkbox("Two Sided", &desc.two_sided);
+    }
     ImGui::PopItemWidth();
 
     ImGui::Spacing();
@@ -209,38 +253,71 @@ void MaterialEditorPanel::draw(IWorkspaceData* ctx)
 
         GRITexture2D* white_tex = EditorResourceCache::get().get_white_texture();
 
-        if (is_inline)
+        const auto draw_slot = [&](const char* label, AssetID& slot, GRITexture2D* preview = nullptr)
         {
-            dirty |= draw_pbr_texture_slot("Albedo", params.albedo_tex, &mc.albedo_tex, white_tex);
-            dirty |= draw_pbr_texture_slot("Normal", params.normal_tex, &mc.normal_tex);
-            dirty |= draw_pbr_texture_slot("Roughness", params.roughness_tex, &mc.roughness_tex);
-            dirty |= draw_pbr_texture_slot("Metallic", params.metallic_tex, &mc.metallic_tex);
-            dirty |= draw_pbr_texture_slot("AO", params.ao_tex, &mc.ao_tex, white_tex);
-            dirty |= draw_pbr_texture_slot("Emissive", params.emissive_tex, &mc.emissive_tex);
-        }
-        else
+            const SlotEdit edit = draw_pbr_texture_slot(label, slot, preview);
+            dirty |= edit != SlotEdit::None;
+            return edit;
+        };
+        // A map is scaled by its factor, so assigning one opens the factor up fully.
+        const auto apply_factor = [](SlotEdit edit, float& factor, float fallback)
         {
-            dirty |= draw_pbr_texture_slot("Albedo", params.albedo_tex, nullptr, white_tex);
-            dirty |= draw_pbr_texture_slot("Normal", params.normal_tex);
-            dirty |= draw_pbr_texture_slot("Roughness", params.roughness_tex);
-            dirty |= draw_pbr_texture_slot("Metallic", params.metallic_tex);
-            dirty |= draw_pbr_texture_slot("AO", params.ao_tex, nullptr, white_tex);
-            dirty |= draw_pbr_texture_slot("Emissive", params.emissive_tex);
+            if (edit != SlotEdit::None)
+            {
+                factor = edit == SlotEdit::Assigned ? 1.0f : fallback;
+            }
+        };
+
+        draw_slot("Albedo", desc.albedo_tex, white_tex);
+        draw_slot("Normal", desc.normal_tex);
+        apply_factor(draw_slot("Roughness", desc.roughness_tex), desc.roughness_factor,
+                     MaterialDesc{}.roughness_factor);
+        apply_factor(draw_slot("Metallic", desc.metallic_tex), desc.metallic_factor, MaterialDesc{}.metallic_factor);
+        draw_slot("AO", desc.ao_tex, white_tex);
+        Math::LinearColour& emissive = desc.emissive_colour;
+        if (draw_slot("Emissive", desc.emissive_tex) == SlotEdit::Assigned && emissive.r == 0.0f &&
+            emissive.g == 0.0f && emissive.b == 0.0f)
+        {
+            emissive = {1.0f, 1.0f, 1.0f, 1.0f};
         }
 
         ImGui::EndTable();
     }
 
-    if (dirty)
+    if (asset)
     {
-        if (is_inline)
+        if (dirty)
         {
-            mc.albedo_colour      = params.albedo_colour;
-            mc.emissive_colour    = params.emissive_colour;
-            mc.alpha_cutoff       = params.alpha_cutoff;
-            mc.emissive_intensity = params.emissive_intensity;
+            asset->set_desc(desc);
         }
-        mat->update_pbr_params(params);
+        if (ImGui::Button("Save"))
+        {
+            const Path source = EditorAssetManager::get().try_get_source_path(asset_id);
+            if (!write_material_source(source, desc))
+            {
+                IG_ERROR("Material Editor: could not save '{}'", source.string());
+            }
+        }
+    }
+    else if (dirty)
+    {
+        component->albedo_colour      = desc.albedo_colour;
+        component->emissive_colour    = desc.emissive_colour;
+        component->emissive_intensity = desc.emissive_intensity;
+        component->roughness_factor   = desc.roughness_factor;
+        component->metallic_factor    = desc.metallic_factor;
+        component->alpha_cutoff       = desc.alpha_mode == AlphaMode::Mask ? desc.alpha_cutoff : 0.0f;
+        component->albedo_tex         = desc.albedo_tex;
+        component->normal_tex         = desc.normal_tex;
+        component->roughness_tex      = desc.roughness_tex;
+        component->metallic_tex       = desc.metallic_tex;
+        component->ao_tex             = desc.ao_tex;
+        component->emissive_tex       = desc.emissive_tex;
+    }
+
+    if (mat)
+    {
+        draw_pipeline_layout(mat->get_pipeline_layout());
     }
 }
 

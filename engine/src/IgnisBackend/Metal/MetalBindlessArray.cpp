@@ -7,13 +7,6 @@
 namespace Ignis
 {
 
-// [[id(N)]] slot assignments inside the SPIRV-Cross Tier2 argument buffer struct.
-// g_material_textures[] at binding=0 → [[id(0)]]
-// g_material_samplers[] at binding=0 → [[id(1)]] (next slot after texture)
-// Verify against /tmp/ig_*.metal debug output if layout ever changes.
-static constexpr NS::UInteger k_texture_id = 0;
-static constexpr NS::UInteger k_sampler_id = 1;
-
 MetalBindlessArray::~MetalBindlessArray()
 {
     if (m_encoder)
@@ -50,18 +43,41 @@ void MetalBindlessArray::init(MTL::Device* device, MTL::Function* ps_function)
     grow(k_initial_capacity);
 }
 
-uint32_t MetalBindlessArray::register_texture(GRITexture2DPtr texture, GRISamplerStatePtr sampler)
+uint32_t MetalBindlessArray::register_texture(GRITexture2DPtr texture)
 {
     IG_CORE_ASSERT(texture, "MetalBindlessArray::register_texture: null texture");
-    IG_CORE_ASSERT(sampler, "MetalBindlessArray::register_texture: null sampler");
 
-    const uint32_t idx = static_cast<uint32_t>(m_entries.size());
-
-    auto* mt = static_cast<MetalTexture2D*>(texture.get());
-    m_tex_ptrs.push_back(mt->get_texture());
-    m_entries.push_back({std::move(texture), std::move(sampler)});
-    m_dirty = true;
+    uint32_t idx = static_cast<uint32_t>(m_entries.size());
+    if (m_free_slots.empty())
+    {
+        m_entries.emplace_back();
+        m_tex_ptrs.push_back(nullptr);
+    }
+    else
+    {
+        idx = m_free_slots.back();
+        m_free_slots.pop_back();
+    }
+    set_slot(idx, std::move(texture));
     return idx;
+}
+
+void MetalBindlessArray::unregister_texture(uint32_t index)
+{
+    // Slot 0 is what freed slots point at, so it stays.
+    if (index == 0 || index >= m_entries.size())
+    {
+        return;
+    }
+    set_slot(index, m_entries[0]);
+    m_free_slots.push_back(index);
+}
+
+void MetalBindlessArray::set_slot(uint32_t index, GRITexture2DPtr texture)
+{
+    m_tex_ptrs[index] = static_cast<MetalTexture2D*>(texture.get())->get_texture();
+    m_entries[index]  = std::move(texture);
+    m_dirty           = true;
 }
 
 void MetalBindlessArray::encode(MTL::RenderCommandEncoder* enc)
@@ -89,6 +105,7 @@ void MetalBindlessArray::clear()
 {
     m_entries.clear();
     m_tex_ptrs.clear();
+    m_free_slots.clear();
     m_dirty = true;
 }
 
@@ -111,19 +128,14 @@ void MetalBindlessArray::rebuild()
 {
     const uint32_t n = static_cast<uint32_t>(m_entries.size());
 
-    if (n > m_capacity)
-    {
-        grow(n * 2);
-    }
+    // Always a fresh buffer: frames still in flight keep reading the one they bound.
+    grow(n > m_capacity ? n * 2 : m_capacity);
 
     for (uint32_t i = 0; i < n; ++i)
     {
         m_encoder->setArgumentBuffer(m_arg_buf, 0, static_cast<NS::UInteger>(i));
 
-        auto* mt = static_cast<MetalTexture2D*>(m_entries[i].texture.get());
-        auto* ms = static_cast<MetalSamplerState*>(m_entries[i].sampler.get());
-        m_encoder->setTexture(mt->get_texture(), k_texture_id);
-        m_encoder->setSamplerState(ms->get_sampler(), k_sampler_id);
+        m_encoder->setTexture(m_tex_ptrs[i], 0);
     }
 
     m_dirty = false;

@@ -10,23 +10,35 @@ namespace Ignis
 
 static constexpr AssetBlobHeader k_shader_header = {{'I', 'G', 'A', 'S'}, 2};
 
-static Vector<Path> scan_includes(const String& source, const Path& source_dir)
+static void scan_includes(const Path& file, const String& source, const Vector<Path>& search_dirs, Vector<Path>& deps)
 {
-    Vector<Path>            deps;
-    static const std::regex k_include_re(R"re(#include\s*"([^"]+)")re");
+    static const std::regex k_include_re(R"re(#include\s*["<]([^">]+)[">])re");
     auto                    it  = std::sregex_iterator(source.begin(), source.end(), k_include_re);
     auto                    ite = std::sregex_iterator{};
     for (; it != ite; ++it)
     {
-        Path            resolved = source_dir / (*it)[1].str();
+        const String name = (*it)[1].str();
+
+        Path resolved = file.parent_path() / name;
+        for (size_t i = 0; i < search_dirs.size() && !Filesystem::exists(resolved); ++i)
+        {
+            resolved = search_dirs[i] / name;
+        }
+
         std::error_code ec;
         resolved = Filesystem::canonical(resolved, ec);
-        if (!ec)
+        if (ec || std::find(deps.begin(), deps.end(), resolved) != deps.end())
         {
-            deps.push_back(std::move(resolved));
+            continue;
+        }
+        deps.push_back(resolved);
+
+        BinaryReader reader(resolved);
+        if (reader.is_open())
+        {
+            scan_includes(resolved, reader.read_all_text(), search_dirs, deps);
         }
     }
-    return deps;
 }
 
 template <typename R>
@@ -93,8 +105,10 @@ bool ShaderHandler::compile(const AssetMetadata& metadata)
         return false;
     }
 
-    const Path   source_dir = metadata.source_path.parent_path();
-    Vector<Path> includes   = scan_includes(source, source_dir);
+    const Path         source_dir  = metadata.source_path.parent_path();
+    const Vector<Path> search_dirs = {source_dir / "include", source_dir.parent_path() / "include"};
+    Vector<Path>       includes;
+    scan_includes(metadata.source_path, source, search_dirs, includes);
 
     Vector<std::pair<Path, uint64_t>> deps;
     deps.reserve(1 + includes.size());
@@ -174,6 +188,11 @@ SharedPtr<Asset> ShaderHandler::load_from_bytes(const AssetMetadata& metadata, c
         }
     }
     return asset;
+}
+
+uint8_t ShaderHandler::get_version() const
+{
+    return k_shader_header.version;
 }
 
 AssetType ShaderHandler::get_type() const

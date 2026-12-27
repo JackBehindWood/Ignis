@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/MaterialFactory.h"
 #include "Ignis/Rendering/RenderMesh.h"
 #include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/StaticGeometryBatcher.h"
 #include "Ignis/Rendering/PBRMaterialParams.h"
 
 namespace Ignis
@@ -71,10 +72,8 @@ static const uint32_t k_pyramid_indices[] = {
     0, 1, 2, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
 };
 
-static SharedPtr<RenderMesh> build_circle(int segs = 32)
+static void build_circle(Vector<PrimVertex>& verts, Vector<uint32_t>& indices, int segs = 32)
 {
-    Vector<PrimVertex> verts;
-    Vector<uint32_t>   indices;
     verts.reserve(static_cast<size_t>(segs + 1));
     indices.reserve(static_cast<size_t>(segs * 3));
 
@@ -92,15 +91,10 @@ static SharedPtr<RenderMesh> build_circle(int segs = 32)
         indices.push_back(static_cast<uint32_t>(1 + i));
         indices.push_back(static_cast<uint32_t>(1 + (i + 1) % segs));
     }
-    return RenderMesh::create(verts.data(), static_cast<uint32_t>(verts.size() * sizeof(PrimVertex)), indices.data(),
-                              static_cast<uint32_t>(indices.size()), GRIIndexFormat::Uint32,
-                              Math::Vec3f{0.0f, 0.0f, 0.0f}, 0.5f);
 }
 
-static SharedPtr<RenderMesh> build_sphere(int rings = 16, int segs = 32)
+static void build_sphere(Vector<PrimVertex>& verts, Vector<uint32_t>& indices, int rings = 16, int segs = 32)
 {
-    Vector<PrimVertex> verts;
-    Vector<uint32_t>   indices;
     verts.reserve(static_cast<size_t>((rings + 1) * (segs + 1)));
     indices.reserve(static_cast<size_t>(rings * segs * 6));
 
@@ -130,16 +124,49 @@ static SharedPtr<RenderMesh> build_sphere(int rings = 16, int segs = 32)
             const uint32_t i2 = i0 + static_cast<uint32_t>(segs + 1);
             const uint32_t i3 = i2 + 1;
             indices.push_back(i0);
-            indices.push_back(i2);
-            indices.push_back(i1);
             indices.push_back(i1);
             indices.push_back(i2);
+            indices.push_back(i1);
             indices.push_back(i3);
+            indices.push_back(i2);
         }
     }
-    return RenderMesh::create(verts.data(), static_cast<uint32_t>(verts.size() * sizeof(PrimVertex)), indices.data(),
-                              static_cast<uint32_t>(indices.size()), GRIIndexFormat::Uint32,
-                              Math::Vec3f{0.0f, 0.0f, 0.0f}, 0.5f);
+}
+
+static void register_prim(int index, const PrimVertex* verts, uint32_t vertex_count, const uint32_t* indices,
+                          uint32_t index_count, float radius)
+{
+    const uint64_t       key       = EditorPrimitives::prim_mesh_key(index);
+    const uint32_t       byte_size = vertex_count * static_cast<uint32_t>(sizeof(PrimVertex));
+    const Math::Vec3f    center    = {0.0f, 0.0f, 0.0f};
+    RenderResourceCache& cache     = Renderer::get_resource_cache();
+
+    const MeshSlot slot = StaticGeometryBatcher::get().register_mesh(key, verts, byte_size, indices, index_count);
+    cache.register_mesh(key, RenderMesh::create_batched(center, radius, slot));
+    cache.register_mesh(
+        EditorPrimitives::thumbnail_mesh_key(key),
+        RenderMesh::create(verts, byte_size, indices, index_count, GRIIndexFormat::Uint32, center, radius));
+}
+
+// Flat shapes need a back face: scene materials cull it, and the default camera looks from that side.
+static void register_flat_prim(int index, Vector<PrimVertex> verts, Vector<uint32_t> indices, float radius)
+{
+    const uint32_t front_vertices = static_cast<uint32_t>(verts.size());
+    const size_t   front_indices  = indices.size();
+    for (uint32_t i = 0; i < front_vertices; ++i)
+    {
+        PrimVertex back = verts[i];
+        back.nz         = -back.nz;
+        verts.push_back(back);
+    }
+    for (size_t i = 0; i < front_indices; i += 3)
+    {
+        indices.push_back(front_vertices + indices[i]);
+        indices.push_back(front_vertices + indices[i + 2]);
+        indices.push_back(front_vertices + indices[i + 1]);
+    }
+    register_prim(index, verts.data(), static_cast<uint32_t>(verts.size()), indices.data(),
+                  static_cast<uint32_t>(indices.size()), radius);
 }
 
 } // namespace
@@ -201,8 +228,8 @@ void EditorPrimitives::init()
         PBRMaterialParams        pmp;
         pmp.albedo_tex    = gec.get_default_white_idx();
         pmp.normal_tex    = gec.get_default_normal_idx();
-        pmp.roughness_tex = gec.get_default_gray_idx();
-        pmp.metallic_tex  = gec.get_default_black_idx();
+        pmp.roughness_tex = gec.get_default_white_idx();
+        pmp.metallic_tex  = gec.get_default_white_idx();
         pmp.ao_tex        = gec.get_default_white_idx();
         pmp.emissive_tex  = gec.get_default_black_idx();
         GRIBufferDesc buf_desc;
@@ -215,20 +242,24 @@ void EditorPrimitives::init()
         Renderer::get_resource_cache().register_material(prim_material_key(), mat);
     }
 
-    Renderer::get_resource_cache().register_mesh(
-        prim_mesh_key(0), RenderMesh::create(k_tri_verts, sizeof(k_tri_verts), k_tri_indices, 3, GRIIndexFormat::Uint32,
-                                             Math::Vec3f{0.0f, 0.0f, 0.0f}, 0.5f));
-    Renderer::get_resource_cache().register_mesh(
-        prim_mesh_key(1), RenderMesh::create(k_quad_verts, sizeof(k_quad_verts), k_quad_indices, 6,
-                                             GRIIndexFormat::Uint32, Math::Vec3f{0.0f, 0.0f, 0.0f}, 0.7071068f));
-    Renderer::get_resource_cache().register_mesh(
-        prim_mesh_key(2), RenderMesh::create(k_cube_verts, sizeof(k_cube_verts), k_cube_indices, 36,
-                                             GRIIndexFormat::Uint32, Math::Vec3f{0.0f, 0.0f, 0.0f}, 0.8660254f));
-    Renderer::get_resource_cache().register_mesh(prim_mesh_key(3), build_circle());
-    Renderer::get_resource_cache().register_mesh(prim_mesh_key(4), build_sphere());
-    Renderer::get_resource_cache().register_mesh(
-        prim_mesh_key(5), RenderMesh::create(k_pyramid_verts, sizeof(k_pyramid_verts), k_pyramid_indices, 18,
-                                             GRIIndexFormat::Uint32, Math::Vec3f{0.0f, 0.0f, 0.0f}, 0.8660254f));
+    register_flat_prim(0, {std::begin(k_tri_verts), std::end(k_tri_verts)},
+                       {std::begin(k_tri_indices), std::end(k_tri_indices)}, 0.5f);
+    register_flat_prim(1, {std::begin(k_quad_verts), std::end(k_quad_verts)},
+                       {std::begin(k_quad_indices), std::end(k_quad_indices)}, 0.7071068f);
+    register_prim(2, k_cube_verts, std::size(k_cube_verts), k_cube_indices, std::size(k_cube_indices), 0.8660254f);
+
+    Vector<PrimVertex> verts;
+    Vector<uint32_t>   indices;
+    build_circle(verts, indices);
+    register_flat_prim(3, std::move(verts), std::move(indices), 0.5f);
+
+    verts.clear();
+    indices.clear();
+    build_sphere(verts, indices);
+    register_prim(4, verts.data(), static_cast<uint32_t>(verts.size()), indices.data(),
+                  static_cast<uint32_t>(indices.size()), 0.5f);
+    register_prim(5, k_pyramid_verts, std::size(k_pyramid_verts), k_pyramid_indices, std::size(k_pyramid_indices),
+                  0.8660254f);
 }
 
 } // namespace Ignis

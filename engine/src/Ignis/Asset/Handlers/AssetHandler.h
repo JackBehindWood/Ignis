@@ -12,7 +12,9 @@ class AssetHandler
 public:
     virtual ~AssetHandler() = default;
 
-    virtual AssetType        get_type() const                       = 0;
+    virtual AssetType get_type() const = 0;
+    // Binaries with another format version are recooked from source.
+    virtual uint8_t          get_version() const                    = 0;
     virtual bool             compile(const AssetMetadata& metadata) = 0;
     virtual SharedPtr<Asset> load(const AssetMetadata& metadata)    = 0;
     virtual SharedPtr<Asset> create_default_fallback() const        = 0;

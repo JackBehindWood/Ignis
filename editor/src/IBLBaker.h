@@ -16,13 +16,20 @@ struct IBLBakeResult
     GRITexture2DPtr brdf_lut;        // 512×512 RG16F 2D
 };
 
+inline constexpr uint32_t k_environment_size = 512;
+inline constexpr uint32_t k_irradiance_size  = 32;
+inline constexpr uint32_t k_prefilter_size   = 256;
+inline constexpr uint32_t k_prefilter_mips   = 5;
+inline constexpr uint32_t k_brdf_lut_size    = 512;
+
 class IBLBaker
 {
 public:
     void init(const Path& engine_shaders);
 
     IBLBakeResult   bake_environment(const Path& equirect_hdr_path);
-    GRITexture2DPtr bake_brdf_lut(const Path& engine_cache_dir);
+    IBLBakeResult   bake_environment(const float* rgba, uint32_t width, uint32_t height);
+    GRITexture2DPtr bake_brdf_lut();
 
 private:
     GRIComputePipelineStatePtr compile_compute(const Path& hlsl_path, const char* entry);

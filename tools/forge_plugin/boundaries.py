@@ -1,11 +1,9 @@
-from datetime import date
 from pathlib import Path
 
 from pyforge.api import BoundarySpec, BoundarySuite
 
 APPLE = r"^(Metal|MetalKit|Foundation|QuartzCore|AppKit|Cocoa|CoreGraphics|CoreServices|objc)/"
 WINDOWING = r"^(imgui|GLFW)/|^imgui\w*\.h$"
-ASSET_MANAGER_WAIVER = date(2027, 3, 27)
 
 
 def ignis_boundaries(project_root: Path) -> BoundarySuite:
@@ -51,12 +49,8 @@ def editor_boundaries() -> BoundarySpec:
     apple = spec.pattern("apple", APPLE, allow_empty=True)
     asset_manager = spec.pattern("asset-manager", r"(^|/)AssetManager\.h$")
     owner = spec.files("editor-asset-manager", "Asset/EditorAssetManager.cpp")
-    material_editor = spec.files("material-editor", "UI/Panels/MaterialEditorPanel.cpp")
-    scene_commands = spec.files("scene-commands", "UI/Commands/SceneCommands.h")
 
     backends.must_not_be_included(because="the editor uses the engine's interfaces")
     apple.must_not_be_included(because="Apple headers stay in IgnisBackend")
     asset_manager.only_included_by(owner, message="{file}: use Asset/EditorAssetManager.h, not {path}")
-    for source in (material_editor, scene_commands):
-        spec.waive(source, asset_manager, because="still calls AssetManager::import directly", expires=ASSET_MANAGER_WAIVER)
     return spec

@@ -372,9 +372,14 @@ void MetalCommandContext::init_bindless_array(MTL::Function* ps_function)
     m_bindless_array.init(m_device.get_device(), ps_function);
 }
 
-uint32_t MetalCommandContext::register_bindless_texture(GRITexture2DPtr texture, GRISamplerStatePtr sampler)
+void MetalCommandContext::unregister_bindless_texture(uint32_t index)
 {
-    return m_bindless_array.register_texture(std::move(texture), std::move(sampler));
+    m_bindless_array.unregister_texture(index);
+}
+
+uint32_t MetalCommandContext::register_bindless_texture(GRITexture2DPtr texture)
+{
+    return m_bindless_array.register_texture(std::move(texture));
 }
 
 void MetalCommandContext::memory_barrier(GRIResource* resource, GRIAccessFlags old_access, GRIAccessFlags new_access)

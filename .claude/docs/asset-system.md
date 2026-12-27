@@ -126,14 +126,12 @@ Raw pixel blob. `EditorLayer` uploads on first use via `RenderSystem::get_gri()-
 
 ```cpp
 AssetMaterial : Asset
-  AssetMaterial(id, Path shader_source, String vertex_layout, Vector<uint8_t> param_data)
+  AssetMaterial(id, MaterialDesc, Path shader_source)
+  get_desc() / set_desc()
   get_shader_source() → const Path&
-  get_vertex_layout() → const String&
-  get_param_data()    → const Vector<uint8_t>&
-  static_type()       → AssetType::Material
 ```
 
-Pure recipe — shader path + vertex layout name + optional parameter block. No PSO, no Material pointer. `SceneRenderer` compiles the `Material` (PSO + shaders) on cache-miss and stores in `RenderResourceCache`.
+`MaterialDesc` holds shader, vertex layout, alpha mode (opaque/mask/blend), two-sided, cutoff, colours (sRGB), factors and texture ids. The `.mat` source is YAML (`MaterialSource.h`); `shader` is `engine:x.hlsl` or project-relative, never absolute. Cooked as `IGMT` v3. No PSO here: `Scene/MaterialResolver` builds the `Material` and its params buffer, and re-resolves texture ids every frame.
 
 ---
 
@@ -145,7 +143,7 @@ Each handler: `compile(metadata)` → writes `.igasset`; `load(metadata)` / `loa
 |---------|---------------|-------------|
 | ShaderHandler  | source_path, stage, entry, deps | `AssetShader` (source_path, stage, entry) |
 | TextureHandler | format, w, h, pixels | `AssetTexture2D` (raw pixels) |
-| MaterialHandler | shader_source, vertex_layout, param_data | `AssetMaterial` (recipe) |
+| MaterialHandler | MaterialDesc | `AssetMaterial` (recipe) |
 | MeshHandler | vertex_stride, verts, indices | `AssetMesh` (raw buffers) |
 
 ---
@@ -217,3 +215,5 @@ UnorderedMap<RuntimePathId, uint64_t> m_source_index;
 // find_by_source: hashes query path, O(1) bucket lookup
 // remove: hashes metadata.source_path, O(1) erase (was O(n) linear scan)
 ```
+## Persisted registry
+`<project>/AssetRegistry.yaml` (id, type, asset-relative path; tracked) is read by `load_registry()` on project open, which then scans for unregistered meshes, textures and materials. New ids are the path hash (`UUID::create()` on clash); the stored id wins afterwards, so `move_source` keeps it across renames. Renames made outside the editor while it is closed lose the id. A cooked binary older than its source is recooked.

@@ -13,6 +13,13 @@
 namespace Ignis
 {
 
+// What the Material Editor shows: an entity's material, or a .mat asset on its own.
+struct MaterialTarget
+{
+    UUID    entity = UUID(UUID::s_invalid);
+    AssetID asset;
+};
+
 enum class SimulationState : uint8_t
 {
     Stopped,
@@ -40,7 +47,7 @@ struct SceneEditorData : IWorkspaceData
     RGBuilder*            builder         = nullptr;
     Optional<Path>        current_scene_path;
     Optional<Math::Vec3f> focus_request;
-    UUID                  material_editor_target = UUID(UUID::s_invalid);
+    MaterialTarget        material_editor_target;
 };
 
 } // namespace Ignis

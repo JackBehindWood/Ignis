@@ -77,17 +77,17 @@ ShaderCompiler::ShaderCompiler(ShaderTarget target)
 
 ShaderCompiler::~ShaderCompiler() = default;
 
-void ShaderCompiler::register_virtual_include(const String& virtual_path, const String& source)
-{
-    static_cast<HlslSpirvCompiler*>(m_hlsl.get())->register_virtual_include(virtual_path, source);
-}
-
 void ShaderCompiler::set_include_dirs(const Vector<Path>& dirs)
 {
     static_cast<HlslSpirvCompiler*>(m_hlsl.get())->set_include_dirs(dirs);
 }
 
 // -------------------------------------------------------------------------
+
+String ShaderCompiler::diagnostics() const
+{
+    return m_hlsl->diagnostics() + m_backend->diagnostics() + m_diagnostics;
+}
 
 Vector<ShaderStageOutput> ShaderCompiler::compile(const String& source, const ShaderCompilerOptions& opts)
 {
@@ -103,6 +103,7 @@ Vector<ShaderStageOutput> ShaderCompiler::compile(const String& source, const Sh
         const char*      entry_point;
         Vector<uint32_t> spirv;
         SpirvReflection  reflection;
+        Vector<Path>     included_files;
     };
 
     Vector<StageContext> stage_ctx;
@@ -121,8 +122,9 @@ Vector<ShaderStageOutput> ShaderCompiler::compile(const String& source, const Sh
             return {};
         }
 
-        SpirvReflection refl = m_hlsl->reflect(spv.data(), static_cast<uint32_t>(spv.size()));
-        stage_ctx.push_back({req.stage, ep, std::move(spv), std::move(refl)});
+        SpirvReflection refl     = m_hlsl->reflect(spv.data(), static_cast<uint32_t>(spv.size()));
+        Vector<Path>    included = static_cast<HlslSpirvCompiler*>(m_hlsl.get())->get_included_files();
+        stage_ctx.push_back({req.stage, ep, std::move(spv), std::move(refl), std::move(included)});
     }
 
     // Phase 1b: VS↔PS interface validation using semantic names.
@@ -162,6 +164,7 @@ Vector<ShaderStageOutput> ShaderCompiler::compile(const String& source, const Sh
                 IG_CORE_ERROR("ShaderCompiler: stage interface mismatch — "
                               "PS entry '{}' expects input '{}' but VS entry '{}' does not export it.",
                               ps.entry_point, ps_in.name, vs.entry_point);
+                m_diagnostics = "PS input '" + ps_in.name + "' is not exported by the VS";
                 return {};
             }
         }
@@ -193,7 +196,15 @@ Vector<ShaderStageOutput> ShaderCompiler::compile(const String& source, const Sh
             return {};
         }
 
-        result.push_back({s.stage, String(s.entry_point), std::move(bin), Utils::translate_reflection(s.reflection)});
+        Vector<ShaderDependency> dependencies;
+        dependencies.reserve(s.included_files.size());
+        for (const Path& file : s.included_files)
+        {
+            dependencies.push_back({file});
+        }
+
+        result.push_back({s.stage, String(s.entry_point), std::move(bin), Utils::translate_reflection(s.reflection),
+                          std::move(dependencies)});
     }
 
     return result;

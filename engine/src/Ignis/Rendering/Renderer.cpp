@@ -56,6 +56,57 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         s_global_cache.set_tonemap_material(std::move(mat));
     }
 
+    ShaderCompilerOptions passthrough_opts;
+    passthrough_opts.defines        = {{"IG_PASSTHROUGH", "1"}};
+    SharedPtr<RenderShader> pass_vs = ShaderCache::get().get_or_compile(engine_shaders_root / "tonemap.hlsl",
+                                                                        GRIShaderStage::Vertex, passthrough_opts);
+    SharedPtr<RenderShader> pass_ps = ShaderCache::get().get_or_compile(engine_shaders_root / "tonemap.hlsl",
+                                                                        GRIShaderStage::Pixel, passthrough_opts);
+    if (pass_vs && pass_ps)
+    {
+        GRIDepthStencilDesc ds;
+        ds.depth_test  = false;
+        ds.depth_write = false;
+        s_global_cache.set_passthrough_material(s_material_factory.get_or_create(
+            pass_vs, pass_ps, "", GRIPixelFormat::BGRA8Unorm, GRIPixelFormat::Unknown, ds, {}, {}));
+    }
+
+    SharedPtr<Material> sky_materials[2];
+    for (const bool encoded : {false, true})
+    {
+        ShaderCompilerOptions sky_opts;
+        sky_opts.defines = {{"IG_ENCODE", encoded ? "1" : "0"}};
+        SharedPtr<RenderShader> sky_vs =
+            ShaderCache::get().get_or_compile(engine_shaders_root / "sky.hlsl", GRIShaderStage::Vertex, sky_opts);
+        SharedPtr<RenderShader> sky_ps =
+            ShaderCache::get().get_or_compile(engine_shaders_root / "sky.hlsl", GRIShaderStage::Pixel, sky_opts);
+        if (sky_vs && sky_ps)
+        {
+            GRIDepthStencilDesc ds;
+            ds.depth_test          = true;
+            ds.depth_write         = false;
+            ds.depth_func          = GRICompareFunc::LessEqual;
+            sky_materials[encoded] = s_material_factory.get_or_create(
+                sky_vs, sky_ps, "", encoded ? GRIPixelFormat::RGBA8Unorm : GRIPixelFormat::RGBA16Float,
+                GRIPixelFormat::Depth32Float, ds, {}, {});
+        }
+    }
+    s_global_cache.set_sky_materials(std::move(sky_materials[0]), std::move(sky_materials[1]));
+
+    const Path              preview = engine_shaders_root / "ibl" / "preview.hlsl";
+    SharedPtr<RenderShader> preview_vs =
+        ShaderCache::get().get_or_compile(preview, GRIShaderStage::Vertex, ShaderCompilerOptions{});
+    SharedPtr<RenderShader> preview_ps =
+        ShaderCache::get().get_or_compile(preview, GRIShaderStage::Pixel, ShaderCompilerOptions{});
+    if (preview_vs && preview_ps)
+    {
+        GRIDepthStencilDesc ds;
+        ds.depth_test  = false;
+        ds.depth_write = false;
+        s_global_cache.set_preview_material(s_material_factory.get_or_create(
+            preview_vs, preview_ps, "", GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown, ds, {}, {}));
+    }
+
     ShaderCompilerOptions pbr_opaque_opts;
     pbr_opaque_opts.defines = {{"IG_MASKED", "0"}};
     ShaderCompilerOptions pbr_masked_opts;
@@ -67,13 +118,16 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         ShaderCache::get().get_or_compile(engine_shaders_root / "pbr.hlsl", GRIShaderStage::Pixel, pbr_opaque_opts);
     SharedPtr<RenderShader> pbr_ps_masked =
         ShaderCache::get().get_or_compile(engine_shaders_root / "pbr.hlsl", GRIShaderStage::Pixel, pbr_masked_opts);
+    ShaderCompilerOptions pbr_depth_opts;
+    pbr_depth_opts.defines = {{"IG_MASKED", "1"}, {"IG_DEPTH_ONLY", "1"}};
+    SharedPtr<RenderShader> pbr_depth_ps =
+        ShaderCache::get().get_or_compile(engine_shaders_root / "pbr.hlsl", GRIShaderStage::Pixel, pbr_depth_opts);
     if (pbr_vs && pbr_ps)
     {
         GRIShader* pbr_ps_raw = pbr_ps->get_shader();
-        s_global_cache.set_pbr_shaders(std::move(pbr_vs), std::move(pbr_ps), std::move(pbr_ps_masked));
+        s_global_cache.set_pbr_shaders(std::move(pbr_vs), std::move(pbr_ps), std::move(pbr_ps_masked),
+                                       std::move(pbr_depth_ps));
         RenderSystem::get_gri()->init_bindless_array(pbr_ps_raw);
-
-        GRISamplerStatePtr default_sampler = RenderSystem::get_gri()->create_sampler_state({});
 
         struct TexDef
         {
@@ -96,10 +150,36 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
             td.initial_data_size = 4;
             GRITexture2DPtr gri  = RenderSystem::get_gri()->create_texture2d(td);
             IG_CORE_ASSERT(gri, "Renderer: failed to create default texture");
-            indices[i] = RenderSystem::get_gri()->register_bindless_texture(std::move(gri), default_sampler);
+            indices[i] = RenderSystem::get_gri()->register_bindless_texture(std::move(gri));
         }
         s_global_cache.set_default_texture_indices(indices[0], indices[1], indices[2], indices[3]);
+
+        PBRMaterialParams default_params{};
+        default_params.albedo_tex    = indices[0];
+        default_params.normal_tex    = indices[1];
+        default_params.metallic_tex  = indices[0];
+        default_params.roughness_tex = indices[0];
+        default_params.ao_tex        = indices[0];
+        default_params.emissive_tex  = indices[2];
+        GRIBufferDesc params_desc;
+        params_desc.size          = sizeof(PBRMaterialParams);
+        params_desc.usage         = GRIBufferUsage::UniformBuffer;
+        s_default_material_params = RenderSystem::get_gri()->create_buffer(params_desc, &default_params);
     }
+
+    static constexpr uint8_t k_black_faces[6 * 4] = {};
+
+    GRITexture2DDesc black_desc;
+    black_desc.width             = 1;
+    black_desc.height            = 1;
+    black_desc.format            = GRIPixelFormat::RGBA8Unorm;
+    black_desc.initial_data      = k_black_faces;
+    black_desc.initial_data_size = 4;
+    s_black_texture              = RenderSystem::get_gri()->create_texture2d(black_desc);
+
+    black_desc.is_cubemap        = true;
+    black_desc.initial_data_size = sizeof(k_black_faces);
+    s_black_cube                 = RenderSystem::get_gri()->create_cubemap(black_desc);
 
     ShaderCompilerOptions cull_opts;
     cull_opts.stages[0] = {GRIShaderStage::Compute};
@@ -109,15 +189,9 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         ShaderCache::get().get_or_compile(engine_shaders_root / "cull.hlsl", GRIShaderStage::Compute, cull_opts);
     if (cs)
     {
-        const ShaderReflection&     refl = cs->get_reflection();
-        GRIComputePipelineStateDesc desc;
-        desc.compute_shader                 = cs->get_shader();
-        desc.threadgroup_size_x             = refl.threadgroup_size_x ? refl.threadgroup_size_x : 64;
-        desc.threadgroup_size_y             = refl.threadgroup_size_y ? refl.threadgroup_size_y : 1;
-        desc.threadgroup_size_z             = refl.threadgroup_size_z ? refl.threadgroup_size_z : 1;
-        GRIComputePipelineStatePtr cull_pso = RenderSystem::get_gri()->create_compute_pipeline_state(desc);
-        IG_CORE_ASSERT(cull_pso, "Renderer: failed to create GPU cull PSO");
-        s_global_cache.set_cull_pipeline_state(std::move(cull_pso));
+        SharedPtr<ComputePipelineEntry> cull = s_material_factory.get_or_create_compute(cs);
+        IG_CORE_ASSERT(cull->pso, "Renderer: failed to create GPU cull PSO");
+        s_global_cache.set_cull_pipeline(std::move(cull));
     }
 }
 
@@ -126,6 +200,9 @@ void Renderer::shutdown()
     s_frame_alloc.shutdown();
     s_material_factory.clear();
     s_resource_cache.clear();
+    s_black_cube.reset();
+    s_black_texture.reset();
+    s_default_material_params.reset();
 }
 
 void Renderer::begin_frame(GRIViewport* viewport)
@@ -161,9 +238,77 @@ void Renderer::bind_frame_data(GRICommandListBase& cmd_list)
                            GRIShaderStage::Pixel, s_frame_data_alloc.offset);
 }
 
+void Renderer::bind_ibl(GRICommandListBase& cmd_list, const EnvironmentMaps& environment)
+{
+    GRICommandList& cmd = GRICommandList::get(cmd_list);
+
+    const SharedPtr<RenderTexture2D> lut = s_global_cache.get_brdf_lut();
+
+    cmd.set_texture(environment ? environment.irradiance->get_texture() : s_black_cube.get(), 0, GRIShaderStage::Pixel);
+    cmd.set_texture(environment ? environment.prefilter->get_texture() : s_black_cube.get(), 1, GRIShaderStage::Pixel);
+    cmd.set_texture(lut ? lut->get_texture() : s_black_texture.get(), 2, GRIShaderStage::Pixel);
+}
+
+void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
+                        const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded)
+{
+    const SharedPtr<Material> material = s_global_cache.get_sky_material(encoded);
+    if (!material || !environment)
+    {
+        return;
+    }
+    GRICommandList&                         cmd    = GRICommandList::get(cmd_list);
+    const FrameUniformAllocator::Allocation params = uniforms.allocate(&camera, sizeof(camera));
+
+    cmd.set_graphics_pipeline_state(material->get_pipeline_state());
+    cmd.set_uniform_buffer(params.buffer, static_cast<uint32_t>(DefaultBindings::FrameData), GRIShaderStage::Pixel,
+                           params.offset);
+    cmd.set_texture(environment.radiance->get_texture(), 0, GRIShaderStage::Pixel);
+    cmd.draw_primitives(3);
+}
+
+void Renderer::draw_environment_preview(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
+                                        GRITexture2D* cube, float mip, float exposure)
+{
+    const SharedPtr<Material> material = s_global_cache.get_preview_material();
+    if (!material || !cube)
+    {
+        return;
+    }
+    const float                             values[4] = {mip, exposure, 0.0f, 0.0f};
+    const FrameUniformAllocator::Allocation params    = uniforms.allocate(values, sizeof(values));
+
+    GRICommandList& cmd = GRICommandList::get(cmd_list);
+    cmd.set_graphics_pipeline_state(material->get_pipeline_state());
+    cmd.set_uniform_buffer(params.buffer, static_cast<uint32_t>(DefaultBindings::FrameData), GRIShaderStage::Pixel,
+                           params.offset);
+    cmd.set_texture(cube, 0, GRIShaderStage::Pixel);
+    cmd.draw_primitives(3);
+}
+
 void Renderer::evict(uint64_t key)
 {
     s_resource_cache.evict(key);
+}
+
+bool Renderer::recompile_shader(const Path& source_path)
+{
+    ShaderCache&                  cache   = ShaderCache::get();
+    ShaderCache::PendingRecompile pending = cache.prepare_recompile(source_path);
+    if (!pending.ok())
+    {
+        return false;
+    }
+
+    pending.exchange();
+    if (!s_material_factory.rebuild(pending.shaders()))
+    {
+        pending.exchange();
+        cache.reject(source_path, "pipeline creation failed, see the console");
+        return false;
+    }
+    cache.commit(pending);
+    return true;
 }
 
 void Renderer::clear_pipeline_cache()

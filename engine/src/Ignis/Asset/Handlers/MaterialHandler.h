@@ -9,6 +9,7 @@ class MaterialHandler : public AssetHandler
 {
 public:
     AssetType        get_type() const override;
+    uint8_t          get_version() const override;
     bool             compile(const AssetMetadata& metadata) override;
     SharedPtr<Asset> load(const AssetMetadata& metadata) override;
     SharedPtr<Asset> create_default_fallback() const override;

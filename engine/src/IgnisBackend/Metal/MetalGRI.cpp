@@ -74,9 +74,14 @@ void MetalGRI::init_bindless_array(GRIShader* ps)
     m_context.init_bindless_array(mps->get_function());
 }
 
-uint32_t MetalGRI::register_bindless_texture(GRITexture2DPtr texture, GRISamplerStatePtr sampler)
+void MetalGRI::unregister_bindless_texture(uint32_t index)
 {
-    return m_context.register_bindless_texture(std::move(texture), std::move(sampler));
+    m_context.unregister_bindless_texture(index);
+}
+
+uint32_t MetalGRI::register_bindless_texture(GRITexture2DPtr texture)
+{
+    return m_context.register_bindless_texture(std::move(texture));
 }
 
 } // namespace Ignis

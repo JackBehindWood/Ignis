@@ -9,12 +9,19 @@ namespace Ignis
 class SpirvCompiler;
 class HlslSpirvCompiler;
 
+struct ShaderDependency
+{
+    Path     path;
+    uint64_t content_hash = 0;
+};
+
 struct ShaderStageOutput
 {
-    GRIShaderStage   stage;
-    String           entry_point;
-    Vector<uint8_t>  bytecode;
-    ShaderReflection reflection;
+    GRIShaderStage           stage;
+    String                   entry_point;
+    Vector<uint8_t>          bytecode;
+    ShaderReflection         reflection;
+    Vector<ShaderDependency> dependencies;
 };
 
 struct ShaderCompilerOptions
@@ -39,15 +46,13 @@ public:
 
     Vector<ShaderStageOutput> compile(const String& hlsl_source, const ShaderCompilerOptions& opts = {});
 
-    // Register a virtual include file served from memory.
-    // virtual_path must match the path written in the #include directive verbatim
-    // (e.g. "Ignis.hlsl" for #include <Ignis.hlsl>).
-    void register_virtual_include(const String& virtual_path, const String& source);
-
     // Set the ordered list of directories used to resolve relative #include directives.
     // Applied for all subsequent compile() calls. opts.include_dirs takes precedence
     // if non-empty at call time.
     void set_include_dirs(const Vector<Path>& dirs);
+
+    // Why the last compile() returned nothing.
+    String diagnostics() const;
 
     ShaderTarget get_target() const
     {
@@ -58,6 +63,7 @@ private:
     ShaderTarget             m_target;
     UniquePtr<SpirvCompiler> m_hlsl;
     UniquePtr<SpirvCompiler> m_backend;
+    String                   m_diagnostics;
 };
 
 } // namespace Ignis

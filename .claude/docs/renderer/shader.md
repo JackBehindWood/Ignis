@@ -5,7 +5,7 @@
 | File | Magic | Role |
 |---|---|---|
 | `<name>_<hash>.igasset` | `IGAS` v2 | Asset recipe — source path + entry points. No bytecode. |
-| `<name>_<hash>.igsh`    | `IGSH` v4 | Compiled cache blob — bytecode + reflection + content hash. One file per stage. |
+| `<name>_<hash>.igsh`    | `IGSH` v7 | Compiled cache blob — bytecode + reflection + content hash. One file per stage. |
 
 
 ## Layer types
@@ -55,15 +55,16 @@ per dep:
 Written by `AssetShaderCompiler::compile()`. `dep_path` includes the source file and all `#include "..."` files. `ShaderLoader` checks each dep's mtime against the recorded value; any newer → recompile.
 
 
-## Shader cache blob format (IGSH v4)
+## Shader cache blob format (IGSH v7)
 
 One file per stage; filename: `<stem>_<stage_hash_hex8>.igsh`.
 
 ```
-[magic 'IGSH'][version u8=4]
+[magic 'IGSH'][version u8=7]
 source_hash_lo  u32
 source_hash_hi  u32             // FNV-1a 64-bit hash of source content, split lo/hi
 target          u8
+source_path(str)  is_inline(u8)  defines: count(u32) + entries: name(str) value(str)
 
 stage_type(u8)  entry_point(str)  bytecode_size(u32)  bytecode
 reflection:
@@ -72,6 +73,7 @@ reflection:
   stage_inputs  — count(u32) + entries: name(str) location(u32)
   stage_outputs — count(u32) + entries: name(str) location(u32)
   push_constants — count(u32) + entries: name(str) size(u32)
+dependencies — every file the compiler included: path + content hash
 ```
 
 Written and read exclusively by `ShaderCache`. Lives in `ShaderCache::m_cache_root`.
@@ -90,7 +92,7 @@ Full source compiles both stages in one pass; CacheEntry stores { vs, ps } inter
 Callers request one stage at a time — second call for same source is a free memory hit.
 
 Lookup order: memory cache → disk (`.igsh`) → compile. Content hash drives invalidation:
-if the HLSL source changed, hash mismatch on disk → recompile.
+if the HLSL source or any included file changed (memory or disk) → recompile.
 
 Cache filename: `<stem>_<path_hash_hex8>.igsh` — stable name, invalidated by embedded hash.
 
@@ -146,6 +148,14 @@ The HLSL register space IS the Metal buffer index:
 `UniformSlot::MaterialArgs = 3`.
 
 
+## MSL bindings and samplers
+
+One binding override per `(set, binding)`: buffers use `msl_buffer = set`, images `msl_texture = binding`, samplers `msl_sampler = binding`.
+Only sets holding an unbounded image array become argument buffers (textures only); every other set is discrete.
+
+`g_material_sampler` (linear, repeat) and `g_ibl_sampler` (linear, clamp, linear mip) are emitted as `constexpr` samplers, so no CPU sampler binding exists.
+Covered by `tests/src/rendering/test_binding_layout.cpp`.
+
 ## SPIRV compiler stack (IgnisBackend/spirv/)
 
 ```
@@ -159,3 +169,16 @@ ShaderCompiler  (Ignis/Rendering/)
 
 ShaderStageOutput { stage, entry_point, bytecode, reflection }
 ```
+
+## Records and recompile
+`records()` returns one `ShaderRecord` per loaded stage and variant, per failed compile, and per blob that is only on disk (origin, state `Ready/Compiling/Failed/Stale`, bytecode hash, includes, size, last error). It hashes files; `generation()` says when to call it again.
+
+`Renderer::recompile_shader(source)` (main thread, between frames):
+
+1. `ShaderCache::prepare_recompile` compiles every loaded variant. A compile error or a binding not present when the shader was first loaded fails the whole source.
+2. `PendingRecompile::exchange` swaps the code inside the existing `RenderShader` objects.
+3. `MaterialFactory::rebuild` builds new PSOs into the shared `PipelineEntry` objects, all or nothing.
+4. `commit`, or `exchange` again plus `reject`.
+
+While a source is broken, `get_or_compile*` returns the last good shader. CPU struct layouts (`FrameUniforms`, `MaterialIndices`) are not checked: changing them needs an engine rebuild. `clear_disk_cache()` only deletes a project cache, never the engine cache.
+

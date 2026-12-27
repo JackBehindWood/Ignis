@@ -16,6 +16,8 @@ public:
     {
     }
 
+    ~RenderTexture2D() override;
+
     GRITexture2D* get_texture() const
     {
         return m_texture.get();
@@ -24,6 +26,9 @@ public:
     {
         return m_texture;
     }
+    // Registers on first use; the slot is kept for the texture's lifetime.
+    uint32_t get_bindless_index();
+
     uint32_t get_width() const
     {
         return m_width;
@@ -42,5 +47,8 @@ private:
     uint32_t        m_width;
     uint32_t        m_height;
     GRIPixelFormat  m_format;
+
+    static constexpr uint32_t k_unregistered   = UINT32_MAX;
+    uint32_t                  m_bindless_index = k_unregistered;
 };
 } // namespace Ignis

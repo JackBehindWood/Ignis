@@ -1,8 +1,10 @@
 #pragma once
 
+#include "Ignis/Rendering/Environment.h"
 #include "Ignis/Rendering/RenderTexture2D.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/Material.h"
+#include "Ignis/Rendering/PipelineEntry.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 
 namespace Ignis
@@ -22,26 +24,51 @@ public:
         m_brdf_lut = std::move(lut);
     }
 
-    SharedPtr<RenderTexture2D> get_irradiance_cube() const
+    // The procedural sky; previews use it whatever the open scene holds.
+    EnvironmentMaps get_default_environment() const
     {
         SharedLock lock(m_mutex);
-        return m_irradiance_cube;
+        return m_default_environment;
     }
-    void set_irradiance_cube(SharedPtr<RenderTexture2D> cube)
+    void set_default_environment(EnvironmentMaps maps)
     {
         UniqueLock lock(m_mutex);
-        m_irradiance_cube = std::move(cube);
+        m_default_environment = std::move(maps);
     }
 
-    SharedPtr<RenderTexture2D> get_prefilter_cube() const
+    // The environment of the open scene's sky.
+    EnvironmentMaps get_scene_environment() const
     {
         SharedLock lock(m_mutex);
-        return m_prefilter_cube;
+        return m_scene_environment ? m_scene_environment : m_default_environment;
     }
-    void set_prefilter_cube(SharedPtr<RenderTexture2D> cube)
+    void set_scene_environment(EnvironmentMaps maps)
     {
         UniqueLock lock(m_mutex);
-        m_prefilter_cube = std::move(cube);
+        m_scene_environment = std::move(maps);
+    }
+
+    SharedPtr<Material> get_preview_material() const
+    {
+        SharedLock lock(m_mutex);
+        return m_preview_material;
+    }
+    void set_preview_material(SharedPtr<Material> mat)
+    {
+        UniqueLock lock(m_mutex);
+        m_preview_material = std::move(mat);
+    }
+
+    SharedPtr<Material> get_sky_material(bool encoded) const
+    {
+        SharedLock lock(m_mutex);
+        return encoded ? m_sky_encoded_material : m_sky_material;
+    }
+    void set_sky_materials(SharedPtr<Material> linear, SharedPtr<Material> encoded)
+    {
+        UniqueLock lock(m_mutex);
+        m_sky_material         = std::move(linear);
+        m_sky_encoded_material = std::move(encoded);
     }
 
     SharedPtr<Material> get_tonemap_material() const
@@ -53,6 +80,17 @@ public:
     {
         UniqueLock lock(m_mutex);
         m_tonemap_material = std::move(mat);
+    }
+
+    SharedPtr<Material> get_passthrough_material() const
+    {
+        SharedLock lock(m_mutex);
+        return m_passthrough_material;
+    }
+    void set_passthrough_material(SharedPtr<Material> mat)
+    {
+        UniqueLock lock(m_mutex);
+        m_passthrough_material = std::move(mat);
     }
 
     SharedPtr<RenderShader> get_pbr_vs() const
@@ -70,25 +108,31 @@ public:
         SharedLock lock(m_mutex);
         return m_pbr_ps_masked;
     }
+    SharedPtr<RenderShader> get_pbr_depth_ps() const
+    {
+        SharedLock lock(m_mutex);
+        return m_pbr_depth_ps;
+    }
     void set_pbr_shaders(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps,
-                         SharedPtr<RenderShader> ps_masked = nullptr)
+                         SharedPtr<RenderShader> ps_masked = nullptr, SharedPtr<RenderShader> depth_ps = nullptr)
     {
         UniqueLock lock(m_mutex);
         m_pbr_vs        = std::move(vs);
         m_pbr_ps        = std::move(ps);
         m_pbr_ps_masked = std::move(ps_masked);
+        m_pbr_depth_ps  = std::move(depth_ps);
     }
 
-    void set_cull_pipeline_state(GRIComputePipelineStatePtr pso)
+    void set_cull_pipeline(SharedPtr<ComputePipelineEntry> entry)
     {
         UniqueLock lock(m_mutex);
-        m_cull_pso = std::move(pso);
+        m_cull = std::move(entry);
     }
 
     GRIComputePipelineStatePtr get_cull_pipeline_state() const
     {
         SharedLock lock(m_mutex);
-        return m_cull_pso;
+        return m_cull ? m_cull->pso : nullptr;
     }
 
     void set_default_texture_indices(uint32_t white, uint32_t normal, uint32_t black, uint32_t gray)
@@ -125,13 +169,18 @@ public:
     {
         UniqueLock lock(m_mutex);
         m_brdf_lut.reset();
-        m_irradiance_cube.reset();
-        m_prefilter_cube.reset();
+        m_default_environment = {};
+        m_scene_environment   = {};
+        m_sky_material.reset();
+        m_preview_material.reset();
+        m_sky_encoded_material.reset();
         m_tonemap_material.reset();
+        m_passthrough_material.reset();
         m_pbr_vs.reset();
         m_pbr_ps.reset();
         m_pbr_ps_masked.reset();
-        m_cull_pso.reset();
+        m_pbr_depth_ps.reset();
+        m_cull.reset();
         m_default_white_idx  = 0;
         m_default_normal_idx = 0;
         m_default_black_idx  = 0;
@@ -139,19 +188,24 @@ public:
     }
 
 private:
-    mutable SharedMutex        m_mutex;
-    SharedPtr<RenderTexture2D> m_brdf_lut;
-    SharedPtr<RenderTexture2D> m_irradiance_cube;
-    SharedPtr<RenderTexture2D> m_prefilter_cube;
-    SharedPtr<Material>        m_tonemap_material;
-    SharedPtr<RenderShader>    m_pbr_vs;
-    SharedPtr<RenderShader>    m_pbr_ps;
-    SharedPtr<RenderShader>    m_pbr_ps_masked;
-    GRIComputePipelineStatePtr m_cull_pso;
-    uint32_t                   m_default_white_idx  = 0;
-    uint32_t                   m_default_normal_idx = 0;
-    uint32_t                   m_default_black_idx  = 0;
-    uint32_t                   m_default_gray_idx   = 0;
+    mutable SharedMutex             m_mutex;
+    SharedPtr<RenderTexture2D>      m_brdf_lut;
+    EnvironmentMaps                 m_default_environment;
+    EnvironmentMaps                 m_scene_environment;
+    SharedPtr<Material>             m_sky_material;
+    SharedPtr<Material>             m_preview_material;
+    SharedPtr<Material>             m_sky_encoded_material;
+    SharedPtr<Material>             m_tonemap_material;
+    SharedPtr<Material>             m_passthrough_material;
+    SharedPtr<RenderShader>         m_pbr_vs;
+    SharedPtr<RenderShader>         m_pbr_ps;
+    SharedPtr<RenderShader>         m_pbr_ps_masked;
+    SharedPtr<RenderShader>         m_pbr_depth_ps;
+    SharedPtr<ComputePipelineEntry> m_cull;
+    uint32_t                        m_default_white_idx  = 0;
+    uint32_t                        m_default_normal_idx = 0;
+    uint32_t                        m_default_black_idx  = 0;
+    uint32_t                        m_default_gray_idx   = 0;
 };
 
 } // namespace Ignis

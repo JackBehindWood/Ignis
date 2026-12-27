@@ -36,7 +36,7 @@ protected:
                                        spv::ExecutionModel exec_model) override;
 
 private:
-    Vector<uint8_t> msl_to_metallib(const String& msl) const;
+    Vector<uint8_t> msl_to_metallib(const String& msl);
 
     MslCompileOptions m_options;
 };

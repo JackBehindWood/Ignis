@@ -79,7 +79,24 @@ enum class GRIPixelFormat
     RGBA16Float,
     Depth32Float,
     RG16Float,
+    RGBA8Unorm_sRGB,
 };
+
+constexpr uint32_t bytes_per_texel(GRIPixelFormat format)
+{
+    switch (format)
+    {
+        case GRIPixelFormat::Unknown:
+            return 0;
+        case GRIPixelFormat::RGBA16Float:
+            return 8;
+        default:
+            return 4;
+    }
+}
+
+// As a storage texture slice: bind the texture as it is (cube or array) instead of one 2D face.
+inline constexpr uint32_t k_all_array_slices = 0xFFFF'FFFFu;
 
 enum class GRIPrimitiveTopology
 {

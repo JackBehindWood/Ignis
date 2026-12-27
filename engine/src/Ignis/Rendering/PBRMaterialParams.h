@@ -16,7 +16,10 @@ struct alignas(16) PBRMaterialParams
     uint32_t           emissive_tex       = 0;
     float              alpha_cutoff       = 0.0f;
     float              emissive_intensity = 1.0f;
+    float              roughness_factor   = 0.5f;
+    float              metallic_factor    = 0.0f;
+    float              _pad[2]            = {0.0f, 0.0f};
 };
-static_assert(sizeof(PBRMaterialParams) == 64, "PBRMaterialParams layout mismatch with MaterialIndices");
+static_assert(sizeof(PBRMaterialParams) == 80, "PBRMaterialParams layout mismatch with MaterialIndices");
 
 } // namespace Ignis

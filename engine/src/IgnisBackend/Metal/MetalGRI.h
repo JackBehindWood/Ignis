@@ -20,6 +20,7 @@ public:
 
     GRITexture2DPtr create_texture2d(const GRITexture2DDesc& desc) override;
     GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc) override;
+    void            generate_mips(GRITexture2D* tex) override;
     GRIViewportPtr  create_viewport(const GRIViewportDesc& desc) override;
 
     void          resize_viewport(GRIViewport* viewport, uint32_t width, uint32_t height) override;
@@ -39,7 +40,9 @@ public:
 
     void     invalidate_compiled_shader(uint64_t bytecode_hash) override;
     void     init_bindless_array(GRIShader* ps) override;
-    uint32_t register_bindless_texture(GRITexture2DPtr texture, GRISamplerStatePtr sampler) override;
+    uint32_t register_bindless_texture(GRITexture2DPtr texture) override;
+    void     unregister_bindless_texture(uint32_t index) override;
+    void     update_texture(GRITexture2D* tex, uint32_t face, uint32_t mip, const void* data, size_t size) override;
 
     inline GRIRenderAPI get_api() const override
     {

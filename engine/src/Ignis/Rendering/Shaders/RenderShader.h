@@ -19,6 +19,10 @@ public:
     {
         return m_shader.get();
     }
+    const GRIShaderPtr& get_shader_ptr() const
+    {
+        return m_shader;
+    }
     GRIShaderStage get_stage() const
     {
         return m_stage;
@@ -26,6 +30,13 @@ public:
     const ShaderReflection& get_reflection() const
     {
         return m_reflection;
+    }
+
+    // Swaps the compiled code under every holder of this shader. Main thread, between frames.
+    void exchange(GRIShaderPtr& shader, ShaderReflection& reflection)
+    {
+        std::swap(m_shader, shader);
+        std::swap(m_reflection, reflection);
     }
 
 private:

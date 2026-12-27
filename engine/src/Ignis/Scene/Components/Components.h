@@ -63,6 +63,10 @@ struct MaterialComponent
     float alpha_cutoff = 0.0f;
     IG_PROPERTY(EditAnywhere, SaveGame)
     float emissive_intensity = 1.0f;
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    float roughness_factor = 0.5f;
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    float metallic_factor = 0.0f;
 
     IG_PROPERTY(EditAnywhere, SaveGame)
     AssetID albedo_tex;
@@ -76,8 +80,6 @@ struct MaterialComponent
     AssetID ao_tex;
     IG_PROPERTY(EditAnywhere, SaveGame)
     AssetID emissive_tex;
-
-    bool params_dirty = true;
 };
 
 IG_CLASS(Component)
@@ -98,6 +100,15 @@ struct DirectionalLightComponent
 
     IG_PROPERTY(EditAnywhere, SaveGame)
     Math::Vec3f direction = Math::Vec3f(0.0f, -1.0f, 0.0f);
+};
+
+// The sky belongs to the scene: without one there is no background and no sky light.
+IG_CLASS(Component)
+struct SkyComponent
+{
+    // Equirectangular .hdr, relative to the project's asset folder; empty draws the procedural sky.
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    String environment;
 };
 
 IG_CLASS(Component)

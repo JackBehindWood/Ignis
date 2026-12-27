@@ -1,11 +1,11 @@
 # Project State
 
 ## Current Focus
-**Next: PBR phase 0-1 (scratchpad.md). Audit 2026-12-27: material sampling is broken (A1), meshes render black; see design.md "Audit results". Editor `AssetManager` boundary waivers expire 2027-03-27.**
+**PBR step 2 done 2026-12-27: tonemapped viewport, sRGB/mips by slot, height-correlated Smith, roughness/metallic factors, IBL bake works. Shader cache panel built (hot recompile) and primitives fixed. Materials/persistence done 2026-12-27: `.mat` YAML + params, persisted asset registry, SkyComponent + startup IBL, masked depth, mesh replace, bindless free list, IBL preview. Committed on PBR-Material, not pushed.**
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
-Critical rendering regression fixed: SPIRV-Cross `argument_buffers = true` without a discrete mask wrapped every descriptor set in argument buffer indirection. CPU code passed raw buffer data at slot 1; shader tried to dereference that as a FrameUniforms pointer → invalid GPU address → nothing rendered (including grid and thumbnails). Fix: `opts.argument_buffer_discrete_mask = ~(1u << 0u)` (MslSpirvCompiler.cpp) + `k_version` bumped 3→4 (ShaderCache.cpp) to purge stale .igsh blobs. Space0 (unbounded bindless arrays) still uses argument buffers as required by Apple Silicon; space0 encoding exists (`MetalBindlessArray`, `register_bindless_texture`) but is wrong: material samples return 0.
+Critical rendering regression fixed: SPIRV-Cross `argument_buffers = true` without a discrete mask wrapped every descriptor set in argument buffer indirection. CPU code passed raw buffer data at slot 1; shader tried to dereference that as a FrameUniforms pointer → invalid GPU address → nothing rendered (including grid and thumbnails). Fix: `opts.argument_buffer_discrete_mask = ~(1u << 0u)` (MslSpirvCompiler.cpp) + `k_version` bumped 3→4 (ShaderCache.cpp) to purge stale .igsh blobs. Only sets with unbounded image arrays (space0) use argument buffers; space0 holds textures only, and samplers are constexpr in MSL.
 
 Phase 1: `engine/shaders/include/BRDF.hlsl` (Cook-Torrance BRDF), `engine/shaders/pbr.hlsl` (full VS/PS with bindless material indexing + direct lighting + IBL stub), `GRITexture2DDesc` extended with `is_cubemap`/`array_layers`, `MetalGRI::create_texture2d_cubemap`, `RGBA16Float` pixel format added. MslSpirvCompiler UBO binding fixed (`msl_buffer = desc_set` — eliminates space1/space3 collision). `bind_frame_data` now binds at both slot 0 (legacy) and slot 1 (Ignis.hlsl shaders).
 

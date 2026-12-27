@@ -29,6 +29,11 @@ public:
     {
         return 0xED17'0000'0000'0001ULL + static_cast<uint64_t>(index);
     }
+    // Scene meshes live in the batcher without buffers of their own, so thumbnails use a second entry.
+    static constexpr uint64_t thumbnail_mesh_key(uint64_t mesh_key)
+    {
+        return mesh_key ^ 0x4000'0000'0000'0000ULL;
+    }
     static constexpr int prim_count()
     {
         return static_cast<int>(PrimShape::Count);

@@ -43,7 +43,8 @@ struct GPUFrameData
     uint32_t            num_directional_lights = 0;
     uint32_t            num_point_lights       = 0;
     uint32_t            debug_mode             = 0;
-    uint32_t            _pad1                  = 0;
+    // Set by passes without a tonemap step, so the material shader writes display colours itself.
+    uint32_t encode_output = 0;
 };
 
 struct RendererConfig
@@ -66,8 +67,32 @@ public:
     static void upload_frame_data(const GPUFrameData& data);
     static void bind_frame_data(GRICommandListBase& cmd_list);
 
+    // Binds the IBL textures at their pixel slots, with black stand-ins until an environment is baked.
+    // An empty environment binds black: nothing lights the scene.
+    static void bind_ibl(GRICommandListBase& cmd_list, const EnvironmentMaps& environment);
+    // Fills the pixels at the far plane. `encoded` targets are LDR and take the tonemapped result.
+    static void draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
+                         const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded);
+    // Draws a lat-long view of one mip of an environment cube into an RGBA8 target.
+    static void draw_environment_preview(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
+                                         GRITexture2D* cube, float mip, float exposure);
+    static FrameUniformAllocator& get_frame_allocator()
+    {
+        return s_frame_alloc;
+    }
+
+    // For materials without their own parameter buffer whose shader still reads one.
+    static GRIBuffer* get_default_material_params()
+    {
+        return s_default_material_params.get();
+    }
+
     // Evict a cached GPU resource by opaque cache key (derived from AssetID by the caller).
     static void evict(uint64_t key);
+
+    // Recompiles every loaded variant of a source and rebuilds the pipelines using it. On failure the old
+    // shader and pipelines stay. Main thread, outside of rendering.
+    static bool recompile_shader(const Path& source_path);
 
     // Invalidate all PSO cache entries (call when any shader is reloaded).
     static void clear_pipeline_cache();
@@ -103,5 +128,8 @@ private:
     inline static MaterialFactory                   s_material_factory;
     inline static FrameUniformAllocator             s_frame_alloc;
     inline static GlobalEngineCache                 s_global_cache;
+    inline static GRITexture2DPtr                   s_black_cube;
+    inline static GRITexture2DPtr                   s_black_texture;
+    inline static GRIBufferPtr                      s_default_material_params;
 };
 } // namespace Ignis

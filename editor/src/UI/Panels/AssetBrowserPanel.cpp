@@ -1,3 +1,4 @@
+#include "Asset/EditorAssetManager.h"
 #include "edpch.h"
 #include "AssetBrowserPanel.h"
 #include "Project/ProjectManager.h"
@@ -846,8 +847,8 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                     push_recent(e.path);
                     if (e.type_label == "MAT" && m_dispatcher)
                     {
-                        AssetID mat_id = AssetManager::get().import(e.path, AssetType::Material);
-                        m_dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(mat_id));
+                        AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
+                        m_dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(MaterialTarget{UUID{}, mat_id}));
                     }
                 }
             }
@@ -1026,8 +1027,8 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                 push_recent(e.path);
                 if (e.type_label == "MAT" && m_dispatcher)
                 {
-                    AssetID mat_id = AssetManager::get().import(e.path, AssetType::Material);
-                    m_dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(mat_id));
+                    AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
+                    m_dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(MaterialTarget{UUID{}, mat_id}));
                 }
             }
         }
@@ -1811,7 +1812,7 @@ void AssetBrowserPanel::drop_into_dir(const AssetDragPayload* p, const Path& des
             }
             else
             {
-                Filesystem::rename(src, dst, ec);
+                EditorAssetManager::get().move_file(src, dst, ec);
             }
         }
         m_model.refresh();
@@ -1854,7 +1855,7 @@ void AssetBrowserPanel::commit_rename()
         else
         {
             std::error_code ec;
-            Filesystem::rename(m_renaming_path, new_path, ec);
+            EditorAssetManager::get().move_file(m_renaming_path, new_path, ec);
             m_model.refresh();
         }
     }

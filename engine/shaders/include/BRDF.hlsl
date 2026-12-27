@@ -3,19 +3,15 @@ static const float PI = 3.14159265358979323846;
 float D_GGX(float NdotH, float a2)
 {
     float denom = NdotH * NdotH * (a2 - 1.0) + 1.0;
-    return a2 / max(PI * denom * denom, 1e-4);
+    return a2 / max(PI * denom * denom, 1e-12);
 }
 
-float G_SchlickGGX(float NdotV, float k)
+// Height-correlated Smith, including the 1 / (4 NdotV NdotL) term. a2 = roughness^4.
+float V_SmithGGXCorrelated(float NdotV, float NdotL, float a2)
 {
-    return NdotV / (NdotV * (1.0 - k) + k);
-}
-
-float G_Smith(float NdotV, float NdotL, float roughness)
-{
-    float k = roughness + 1.0;
-    k       = (k * k) / 8.0;
-    return G_SchlickGGX(NdotV, k) * G_SchlickGGX(NdotL, k);
+    float lambda_v = NdotL * sqrt(NdotV * NdotV * (1.0 - a2) + a2);
+    float lambda_l = NdotV * sqrt(NdotL * NdotL * (1.0 - a2) + a2);
+    return 0.5 / max(lambda_v + lambda_l, 1e-5);
 }
 
 float3 F_Schlick(float VdotH, float3 F0)

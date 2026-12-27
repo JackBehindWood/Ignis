@@ -4,6 +4,7 @@
 #include <Ignis/Rendering/RenderSystem.h>
 #include <Ignis/Rendering/Shaders/ShaderCache.h>
 #include <Ignis/Rendering/GlobalEngineCache.h>
+#include <Ignis/Scene/MaterialTextures.h>
 #include <Ignis/Asset/AssetTypes.h>
 #include <Ignis/Asset/AssetTexture2D.h>
 
@@ -12,11 +13,6 @@
 namespace Ignis
 {
 
-static constexpr uint32_t k_env_size          = 1024;
-static constexpr uint32_t k_irr_size          = 32;
-static constexpr uint32_t k_prefilter_size    = 256;
-static constexpr uint32_t k_brdf_size         = 512;
-static constexpr uint32_t k_prefilter_mips    = 5;
 static constexpr uint32_t k_prefilter_samples = 1024;
 static constexpr uint32_t k_brdf_samples      = 1024;
 static constexpr uint32_t k_uniform_buf_size  = 32 * 1024;
@@ -109,7 +105,7 @@ void IBLBaker::dispatch_face(GRICommandList& cmd, const FaceParams& p)
     cmd.set_storage_buffer(m_null_space0_buf.get(), 0);
     if (p.input_tex)
     {
-        cmd.set_storage_texture(p.input_tex, 0, 0, 0);
+        cmd.set_storage_texture(p.input_tex, 0, 0, k_all_array_slices);
     }
     cmd.set_storage_texture(p.output, 1, p.mip, p.face);
     cmd.set_compute_sampler(m_sampler.get(), 0);
@@ -118,6 +114,17 @@ void IBLBaker::dispatch_face(GRICommandList& cmd, const FaceParams& p)
     const uint32_t groups_y = (p.mip_size + 7) / 8;
     cmd.dispatch(groups_x, groups_y, 1);
     cmd.end_compute_pass();
+}
+
+// stbi decodes to 32-bit floats; the texture holds 16-bit ones, whose range ends at 65504.
+static Vector<__fp16> to_half(const float* values, size_t count)
+{
+    Vector<__fp16> out(count);
+    for (size_t i = 0; i < count; ++i)
+    {
+        out[i] = static_cast<__fp16>(std::min(values[i], 65504.0f));
+    }
+    return out;
 }
 
 IBLBakeResult IBLBaker::bake_environment(const Path& equirect_hdr_path)
@@ -129,25 +136,31 @@ IBLBakeResult IBLBaker::bake_environment(const Path& equirect_hdr_path)
         IG_CORE_ERROR("IBLBaker: failed to load HDR: {}", equirect_hdr_path.string());
         return {};
     }
-
-    GRITexture2DDesc equirect_desc;
-    equirect_desc.width             = static_cast<uint32_t>(w);
-    equirect_desc.height            = static_cast<uint32_t>(h);
-    equirect_desc.format            = GRIPixelFormat::RGBA16Float;
-    equirect_desc.initial_data      = hdr_data;
-    equirect_desc.initial_data_size = static_cast<size_t>(w) * h * 4 * sizeof(float);
-    GRITexture2DPtr equirect_tex    = RenderSystem::get_gri()->create_texture2d(equirect_desc);
+    IBLBakeResult result = bake_environment(hdr_data, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
     stbi_image_free(hdr_data);
+    return result;
+}
+
+IBLBakeResult IBLBaker::bake_environment(const float* rgba, uint32_t w, uint32_t h)
+{
+    GRITexture2DDesc equirect_desc;
+    equirect_desc.width             = w;
+    equirect_desc.height            = h;
+    equirect_desc.format            = GRIPixelFormat::RGBA16Float;
+    const Vector<__fp16> half_data  = to_half(rgba, static_cast<size_t>(w) * h * 4);
+    equirect_desc.initial_data      = half_data.data();
+    equirect_desc.initial_data_size = half_data.size() * sizeof(__fp16);
+    GRITexture2DPtr equirect_tex    = RenderSystem::get_gri()->create_texture2d(equirect_desc);
 
     GRITexture2DDesc cube_desc;
     cube_desc.format                 = GRIPixelFormat::RGBA16Float;
     cube_desc.allow_unordered_access = true;
 
-    cube_desc.width = cube_desc.height = k_env_size;
-    cube_desc.num_mip_levels           = 1;
+    cube_desc.width = cube_desc.height = k_environment_size;
+    cube_desc.num_mip_levels           = mip_count(k_environment_size, k_environment_size);
     GRITexture2DPtr env_cube           = RenderSystem::get_gri()->create_cubemap(cube_desc);
 
-    cube_desc.width = cube_desc.height = k_irr_size;
+    cube_desc.width = cube_desc.height = k_irradiance_size;
     cube_desc.num_mip_levels           = 1;
     GRITexture2DPtr irr_cube           = RenderSystem::get_gri()->create_cubemap(cube_desc);
 
@@ -161,29 +174,35 @@ IBLBakeResult IBLBaker::bake_environment(const Path& equirect_hdr_path)
 
     for (uint32_t face = 0; face < 6; ++face)
     {
-        EquirectParams params{face, k_env_size, {0, 0}};
+        EquirectParams params{face, k_environment_size, {0, 0}};
         FaceParams     fp;
         fp.pso         = m_equirect_pso.get();
         fp.input_tex   = equirect_tex.get();
         fp.output      = env_cube.get();
         fp.face        = face;
         fp.mip         = 0;
-        fp.mip_size    = k_env_size;
+        fp.mip_size    = k_environment_size;
         fp.params_data = &params;
         fp.params_size = sizeof(params);
         dispatch_face(cmd, fp);
     }
 
+    // The convolutions read lower env mips, so those must exist before they run.
+    cmd.end_frame();
+    RenderSystem::submit();
+    RenderSystem::get_gri()->generate_mips(env_cube.get());
+    cmd.begin_frame();
+
     for (uint32_t face = 0; face < 6; ++face)
     {
-        IrradianceParams params{face, k_irr_size, {0, 0}};
+        IrradianceParams params{face, k_irradiance_size, {0, 0}};
         FaceParams       fp;
         fp.pso         = m_irradiance_pso.get();
         fp.input_tex   = env_cube.get();
         fp.output      = irr_cube.get();
         fp.face        = face;
         fp.mip         = 0;
-        fp.mip_size    = k_irr_size;
+        fp.mip_size    = k_irradiance_size;
         fp.params_data = &params;
         fp.params_size = sizeof(params);
         dispatch_face(cmd, fp);
@@ -202,7 +221,7 @@ IBLBakeResult IBLBaker::bake_environment(const Path& equirect_hdr_path)
             params.mip_size    = mip_size;
             params.roughness   = roughness;
             params.num_samples = k_prefilter_samples;
-            params.env_res     = k_env_size;
+            params.env_res     = k_environment_size;
             params._pad[0] = params._pad[1] = params._pad[2] = 0;
 
             FaceParams fp;
@@ -229,11 +248,11 @@ IBLBakeResult IBLBaker::bake_environment(const Path& equirect_hdr_path)
     return result;
 }
 
-GRITexture2DPtr IBLBaker::bake_brdf_lut(const Path& engine_cache_dir)
+GRITexture2DPtr IBLBaker::bake_brdf_lut()
 {
     GRITexture2DDesc lut_desc;
-    lut_desc.width                  = k_brdf_size;
-    lut_desc.height                 = k_brdf_size;
+    lut_desc.width                  = k_brdf_lut_size;
+    lut_desc.height                 = k_brdf_lut_size;
     lut_desc.format                 = GRIPixelFormat::RG16Float;
     lut_desc.allow_unordered_access = true;
     GRITexture2DPtr lut             = RenderSystem::get_gri()->create_texture2d(lut_desc);
@@ -246,45 +265,12 @@ GRITexture2DPtr IBLBaker::bake_brdf_lut(const Path& engine_cache_dir)
     cmd.set_compute_pipeline_state(m_brdf_pso.get());
     cmd.set_storage_buffer(m_null_space0_buf.get(), 0);
     cmd.set_storage_texture(lut.get(), 0, 0, 0);
-    cmd.dispatch((k_brdf_size + 7) / 8, (k_brdf_size + 7) / 8, 1);
+    cmd.dispatch((k_brdf_lut_size + 7) / 8, (k_brdf_lut_size + 7) / 8, 1);
     cmd.end_compute_pass();
 
     m_uniform_alloc.end_frame();
     cmd.end_frame();
     RenderSystem::submit();
-
-    Vector<uint8_t> pixels;
-    RenderSystem::get_gri()->read_texture_sync(lut.get(), 0, 0, pixels);
-
-    const Path cache_path = engine_cache_dir / "brdf_lut.igasset";
-    Filesystem::create_directories(engine_cache_dir);
-
-    std::ofstream ofs(cache_path, std::ios::binary);
-    if (ofs)
-    {
-        const char     magic[4] = {'I', 'G', 'A', 'S'};
-        const uint8_t  version  = 3;
-        const uint8_t  fmt      = static_cast<uint8_t>(AssetPixelFormat::RG16Float);
-        const uint32_t width    = k_brdf_size;
-        const uint32_t height   = k_brdf_size;
-        const uint8_t  is_cube  = 0;
-        const uint32_t faces    = 1;
-        const uint32_t mips     = 1;
-
-        ofs.write(magic, 4);
-        ofs.write(reinterpret_cast<const char*>(&version), 1);
-        ofs.write(reinterpret_cast<const char*>(&fmt), 1);
-        ofs.write(reinterpret_cast<const char*>(&width), 4);
-        ofs.write(reinterpret_cast<const char*>(&height), 4);
-        ofs.write(reinterpret_cast<const char*>(&is_cube), 1);
-        ofs.write(reinterpret_cast<const char*>(&faces), 4);
-        ofs.write(reinterpret_cast<const char*>(&mips), 4);
-        ofs.write(reinterpret_cast<const char*>(pixels.data()), static_cast<std::streamsize>(pixels.size()));
-    }
-    else
-    {
-        IG_CORE_WARN("IBLBaker: could not write brdf_lut.igasset to {}", engine_cache_dir.string());
-    }
 
     return lut;
 }

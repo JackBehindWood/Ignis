@@ -22,6 +22,8 @@ static MTL::PixelFormat to_metal_pixel_format(GRIPixelFormat fmt)
             return MTL::PixelFormatDepth32Float;
         case GRIPixelFormat::RG16Float:
             return MTL::PixelFormatRG16Float;
+        case GRIPixelFormat::RGBA8Unorm_sRGB:
+            return MTL::PixelFormatRGBA8Unorm_sRGB;
         default:
             return MTL::PixelFormatBGRA8Unorm;
     }
@@ -51,6 +53,7 @@ static uint32_t bytes_per_pixel_mtl(MTL::PixelFormat fmt)
     switch (fmt)
     {
         case MTL::PixelFormatRGBA8Unorm:
+        case MTL::PixelFormatRGBA8Unorm_sRGB:
             return 4;
         case MTL::PixelFormatBGRA8Unorm:
             return 4;
@@ -136,7 +139,8 @@ MetalTexture2D::~MetalTexture2D()
 void MetalTexture2D::bind_storage(MTL::ComputeCommandEncoder* encoder, uint32_t slot, uint32_t mip_level,
                                   uint32_t array_slice) const
 {
-    if (mip_level == 0 && array_slice == 0)
+    const bool is_plain_2d = m_texture->textureType() == MTL::TextureType2D;
+    if (array_slice == k_all_array_slices || (is_plain_2d && mip_level == 0 && array_slice == 0))
     {
         encoder->setTexture(m_texture, slot);
         return;
@@ -152,6 +156,32 @@ void MetalTexture2D::bind_storage(MTL::ComputeCommandEncoder* encoder, uint32_t 
 GRITexture2DPtr MetalGRI::create_texture2d(const GRITexture2DDesc& desc)
 {
     return create_shared<MetalTexture2D>(m_device, desc);
+}
+
+// Frames are committed to the graphics queue without waiting, and these helpers run on other command buffers.
+static void wait_for_submitted_work(MetalDevice& device)
+{
+    MTL::CommandBuffer* fence = device.graphics_queue().get_queue()->commandBuffer();
+    fence->commit();
+    fence->waitUntilCompleted();
+}
+
+void MetalGRI::generate_mips(GRITexture2D* tex)
+{
+    MetalTexture2D* mtl = static_cast<MetalTexture2D*>(tex);
+    if (mtl->get_mip_count() < 2)
+    {
+        return;
+    }
+
+    MTL_AUTORELEASE_POOL;
+    wait_for_submitted_work(*m_device);
+    MTL::CommandBuffer*      blit_cb = m_device->compute_queue().get_queue()->commandBuffer();
+    MTL::BlitCommandEncoder* enc     = blit_cb->blitCommandEncoder();
+    enc->generateMipmaps(mtl->get_texture());
+    enc->endEncoding();
+    blit_cb->commit();
+    blit_cb->waitUntilCompleted();
 }
 
 GRISamplerStatePtr MetalGRI::create_sampler_state(const GRISamplerDesc& desc)
@@ -189,7 +219,7 @@ void MetalGRI::read_texture_sync(GRITexture2D* tex, uint32_t face, uint32_t mip,
     MTL::Buffer* staging = m_device->get_device()->newBuffer(total, MTL::ResourceStorageModeShared);
     IG_CORE_ASSERT(staging, "MetalGRI: failed to allocate readback staging buffer");
 
-    // Use the compute queue so readback is serialized after any compute writes on that same queue.
+    wait_for_submitted_work(*m_device);
     MTL::CommandBuffer*      blit_cb = m_device->compute_queue().get_queue()->commandBuffer();
     MTL::BlitCommandEncoder* enc     = blit_cb->blitCommandEncoder();
 
@@ -208,6 +238,24 @@ void MetalGRI::read_texture_sync(GRITexture2D* tex, uint32_t face, uint32_t mip,
 
     staging->release();
     blit_cb->release();
+}
+
+void MetalGRI::update_texture(GRITexture2D* tex, uint32_t face, uint32_t mip, const void* data, size_t size)
+{
+    MetalTexture2D* mtl    = static_cast<MetalTexture2D*>(tex);
+    const uint32_t  width  = std::max(1u, mtl->get_width() >> mip);
+    const uint32_t  height = std::max(1u, mtl->get_height() >> mip);
+    IG_CORE_ASSERT(size % height == 0, "MetalGRI::update_texture: data is not tightly packed rows");
+
+    MTL::Buffer*             staging = m_device->get_device()->newBuffer(data, size, MTL::ResourceStorageModeShared);
+    MTL::CommandBuffer*      blit_cb = m_device->graphics_queue().get_queue()->commandBuffer();
+    MTL::BlitCommandEncoder* enc     = blit_cb->blitCommandEncoder();
+    enc->copyFromBuffer(staging, 0, size / height, size, MTL::Size{width, height, 1}, mtl->get_texture(), face, mip,
+                        MTL::Origin{0, 0, 0});
+    enc->endEncoding();
+    blit_cb->commit();
+    blit_cb->waitUntilCompleted();
+    staging->release();
 }
 
 GRITexture2DPtr MetalGRI::create_cubemap(const GRITexture2DDesc& desc)
@@ -236,6 +284,27 @@ GRITexture2DPtr MetalGRI::create_cubemap(const GRITexture2DDesc& desc)
     td->release();
 
     IG_CORE_ASSERT(texture, "MetalGRI: failed to allocate cubemap texture");
+
+    if (desc.initial_data)
+    {
+        const uint32_t bytes_per_row  = desc.width * bytes_per_pixel(desc.format);
+        const uint32_t bytes_per_face = bytes_per_row * desc.height;
+        IG_CORE_ASSERT(desc.initial_data_size == bytes_per_face * 6, "Cubemap initial data must hold six faces");
+
+        MTL::Buffer*             staging = m_device->get_device()->newBuffer(desc.initial_data, desc.initial_data_size,
+                                                                             MTL::ResourceStorageModeShared);
+        MTL::CommandBuffer*      blit_cb = m_device->graphics_queue().get_queue()->commandBuffer();
+        MTL::BlitCommandEncoder* enc     = blit_cb->blitCommandEncoder();
+        for (uint32_t face = 0; face < 6; ++face)
+        {
+            enc->copyFromBuffer(staging, face * bytes_per_face, bytes_per_row, bytes_per_face,
+                                MTL::Size{desc.width, desc.height, 1}, texture, face, 0, MTL::Origin{0, 0, 0});
+        }
+        enc->endEncoding();
+        blit_cb->commit();
+        blit_cb->waitUntilCompleted();
+        staging->release();
+    }
     return create_shared<MetalTexture2D>(m_device, texture, false);
 }
 } // namespace Ignis

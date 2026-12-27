@@ -21,12 +21,22 @@ static void make_thumbnail_frame_data(Math::Vec3f center, float radius, GPUFrame
     out                  = {};
     out.view_projection  = proj * view;
     out.camera_world_pos = eye;
+    out.encode_output    = 1;
 
     out.num_directional_lights          = 1;
     out.directional_lights[0].direction = normalized(
         Vec3f{0.577f, -0.577f, -0.577f}); // Note: our thumbnails seems to nog get lighten up for any direction
-    out.directional_lights[0].intensity = 3.0f;
+    out.directional_lights[0].intensity = 2.0f;
     out.directional_lights[0].color     = {1.0f, 1.0f, 1.0f};
+}
+
+// The same view as the frame data, for the sky behind the preview.
+static SkyCamera make_thumbnail_sky_camera(Math::Vec3f center, float radius)
+{
+    using namespace Math;
+    const Vec3f eye = center + Vec3f{0.55f, 0.40f, 1.10f} * (radius * 2.5f);
+    return SkyCamera::from_matrices(look_at(eye, center, Vec3f{0.0f, 1.0f, 0.0f}),
+                                    perspective(0.7854f, 1.0f, radius * 0.01f, radius * 20.0f));
 }
 
 SharedPtr<RenderMesh> ThumbnailRenderer::make_sphere_mesh()
@@ -78,11 +88,11 @@ SharedPtr<RenderMesh> ThumbnailRenderer::make_sphere_mesh()
             const uint32_t c = a + (k_lon + 1);
             const uint32_t d = c + 1;
             indices.push_back(a);
-            indices.push_back(c);
-            indices.push_back(b);
             indices.push_back(b);
             indices.push_back(c);
+            indices.push_back(b);
             indices.push_back(d);
+            indices.push_back(c);
         }
     }
 
@@ -118,9 +128,24 @@ void ThumbnailRenderer::shutdown()
 {
     m_queue.clear();
     m_sphere_mesh.reset();
+    m_depth_buffers.clear();
     m_identity_instance_buf.reset();
     m_zero_visible_buf.reset();
     m_uniform_alloc.shutdown();
+}
+
+GRITexture2D* ThumbnailRenderer::depth_buffer(uint32_t width, uint32_t height)
+{
+    GRITexture2DPtr& depth = m_depth_buffers[(static_cast<uint64_t>(width) << 32) | height];
+    if (!depth)
+    {
+        GRITexture2DDesc desc;
+        desc.width  = width;
+        desc.height = height;
+        desc.format = GRIPixelFormat::Depth32Float;
+        depth       = RenderSystem::get_gri()->create_texture2d(desc);
+    }
+    return depth.get();
 }
 
 bool ThumbnailRenderer::has_pending() const
@@ -169,32 +194,25 @@ void ThumbnailRenderer::flush()
         pass_info.colour_targets[0].store_action  = GRIStoreAction::Store;
         pass_info.colour_targets[0].clear_value   = {0.18f, 0.18f, 0.20f, 1.0f};
         pass_info.num_explicit_colour_targets     = 1;
+        pass_info.depth_stencil_target.depth_stencil_target =
+            depth_buffer(req.output_rt->get_width(), req.output_rt->get_height());
 
         cmd.begin_render_pass(pass_info);
+        const EnvironmentMaps environment = Renderer::get_global_cache().get_default_environment();
+        Renderer::draw_sky(cmd, m_uniform_alloc, environment,
+                           make_thumbnail_sky_camera(req.bounds_center, req.bounds_radius), true);
         cmd.set_graphics_pipeline_state(pso);
         cmd.set_uniform_buffer(fu_alloc.buffer, static_cast<uint32_t>(DefaultBindings::FrameData),
                                GRIShaderStage::Vertex, fu_alloc.offset);
         cmd.set_uniform_buffer(fu_alloc.buffer, static_cast<uint32_t>(DefaultBindings::FrameData),
                                GRIShaderStage::Pixel, fu_alloc.offset);
 
-        if (auto ibl = Renderer::get_global_cache().get_irradiance_cube())
-        {
-            cmd.set_texture(ibl->get_texture(), 0, GRIShaderStage::Pixel);
-        }
-        if (auto pre = Renderer::get_global_cache().get_prefilter_cube())
-        {
-            cmd.set_texture(pre->get_texture(), 1, GRIShaderStage::Pixel);
-        }
-        if (auto lut = Renderer::get_global_cache().get_brdf_lut())
-        {
-            cmd.set_texture(lut->get_texture(), 2, GRIShaderStage::Pixel);
-        }
+        Renderer::bind_ibl(cmd, environment);
 
-        if (req.material->get_params_buffer())
-        {
-            cmd.set_uniform_buffer(req.material->get_params_buffer(),
-                                   static_cast<uint32_t>(DefaultBindings::MaterialArgs), GRIShaderStage::Pixel);
-        }
+        GRIBuffer* params = req.params                          ? req.params.get()
+                            : req.material->get_params_buffer() ? req.material->get_params_buffer()
+                                                                : Renderer::get_default_material_params();
+        cmd.set_uniform_buffer(params, static_cast<uint32_t>(DefaultBindings::MaterialArgs), GRIShaderStage::Pixel);
 
         cmd.set_uniform_buffer(m_identity_instance_buf.get(), static_cast<uint32_t>(DefaultBindings::InstanceData),
                                GRIShaderStage::Vertex);
@@ -207,9 +225,10 @@ void ThumbnailRenderer::flush()
     }
 
     m_uniform_alloc.end_frame();
-    m_queue.clear();
     cmd.end_frame();
     RenderSystem::submit();
+    // The recorded commands hold raw pointers into the requests until here.
+    m_queue.clear();
 }
 
 } // namespace Ignis

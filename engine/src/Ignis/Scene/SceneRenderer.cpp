@@ -114,7 +114,7 @@ void SceneRenderer::build_commands(const RenderScene& rs)
             batch.args.base_instance  = total_visible;
             batch.mesh                = nullptr; // global batcher mesh — resolved at draw time
             batch.pso                 = depth_pso;
-            batch.material            = nullptr;
+            batch.material            = mat->is_masked() ? mat.get() : nullptr;
             batch.buffer_id           = proxy.buffer_id;
             batch.pso_id              = proxy.depth_pso_id;
             batch.material_id         = 0;
@@ -140,27 +140,10 @@ void SceneRenderer::build_commands(const RenderScene& rs)
             continue;
         }
 
-        GRITexture2D* tex = nullptr;
-        if (proxy.texture_key)
-        {
-            if (SharedPtr<RenderTexture2D> rt = cache.find_texture(proxy.texture_key))
-            {
-                tex = rt->get_texture();
-            }
-        }
-        if (!tex)
-        {
-            if (SharedPtr<RenderTexture2D> wt = cache.find_texture(k_white_texture_key))
-            {
-                tex = wt->get_texture();
-            }
-        }
-
         const bool transparent = proxy.is_transparent;
-        const bool merge = !transparent && !m_fwd_batches.empty() &&
-                           m_fwd_batches.back().buffer_id == proxy.buffer_id &&
-                           m_fwd_batches.back().pso_id == proxy.material_id &&
-                           m_fwd_batches.back().material_id == proxy.material_id && m_fwd_batches.back().texture == tex;
+        const bool merge =
+            !transparent && !m_fwd_batches.empty() && m_fwd_batches.back().buffer_id == proxy.buffer_id &&
+            m_fwd_batches.back().pso_id == proxy.material_id && m_fwd_batches.back().material_id == proxy.material_id;
         if (!merge)
         {
             DrawBatch batch;
@@ -172,7 +155,6 @@ void SceneRenderer::build_commands(const RenderScene& rs)
             batch.mesh                = nullptr;
             batch.pso                 = mat->get_pipeline_state();
             batch.material            = mat.get();
-            batch.texture             = tex;
             batch.buffer_id           = proxy.buffer_id;
             batch.pso_id              = proxy.material_id;
             batch.material_id         = proxy.material_id;
@@ -381,6 +363,12 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
                                  cmd.set_graphics_pipeline_state(batch.pso);
                                  current_pso = batch.pso;
                              }
+                             if (batch.material)
+                             {
+                                 cmd.set_uniform_buffer(batch.material->get_params_buffer(),
+                                                        static_cast<uint32_t>(DefaultBindings::MaterialArgs),
+                                                        GRIShaderStage::Pixel);
+                             }
                              cmd.draw_indexed_primitives_indirect(
                                  m_draw_args_buffer.get(), i * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
                          }
@@ -398,79 +386,68 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
         builder.read_buffer(draw_args_h);
     }
     builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
-    builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, 1.0f});
-    builder.add_pass("ForwardScene", RGPassType::Graphics,
-                     [this](GRICommandList& cmd)
-                     {
-                         if (m_fwd_batches.empty() || !m_entity_data_buffer || !m_visible_indices_buffer)
-                         {
-                             return;
-                         }
-                         Renderer::bind_frame_data(cmd);
+    builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::Store, 1.0f});
+    const bool            draw_sky = rs.has_sky && m_debug_mode == 0;
+    const EnvironmentMaps environment =
+        rs.has_sky ? Renderer::get_global_cache().get_scene_environment() : EnvironmentMaps{};
+    builder.add_pass(
+        "ForwardScene", RGPassType::Graphics,
+        [this, draw_sky, environment, sky_camera = rs.sky_camera](GRICommandList& cmd)
+        {
+            if (draw_sky)
+            {
+                Renderer::draw_sky(cmd, Renderer::get_frame_allocator(), environment, sky_camera, false);
+            }
+            if (m_fwd_batches.empty() || !m_entity_data_buffer || !m_visible_indices_buffer)
+            {
+                return;
+            }
+            Renderer::bind_frame_data(cmd);
 
-                         if (auto ibl = Renderer::get_global_cache().get_irradiance_cube())
-                         {
-                             cmd.set_texture(ibl->get_texture(), 0, GRIShaderStage::Pixel);
-                         }
-                         if (auto pre = Renderer::get_global_cache().get_prefilter_cube())
-                         {
-                             cmd.set_texture(pre->get_texture(), 1, GRIShaderStage::Pixel);
-                         }
-                         if (auto lut = Renderer::get_global_cache().get_brdf_lut())
-                         {
-                             cmd.set_texture(lut->get_texture(), 2, GRIShaderStage::Pixel);
-                         }
+            Renderer::bind_ibl(cmd, environment);
 
-                         cmd.set_vertex_buffer(m_entity_data_buffer.get(), 0, k_entity_buffer_slot);
-                         cmd.set_vertex_buffer(m_visible_indices_buffer.get(), 0, k_instance_buffer_slot);
+            cmd.set_vertex_buffer(m_entity_data_buffer.get(), 0, k_entity_buffer_slot);
+            cmd.set_vertex_buffer(m_visible_indices_buffer.get(), 0, k_instance_buffer_slot);
 
-                         GRIPipelineState* current_pso = nullptr;
-                         const Material*   current_mat = nullptr;
-                         GRITexture2D*     current_tex = nullptr;
-                         GRIBuffer*        global_vb   = StaticGeometryBatcher::get().get_global_vb();
-                         GRIBuffer*        global_ib   = StaticGeometryBatcher::get().get_global_ib();
-                         if (!global_vb || !global_ib)
-                         {
-                             return;
-                         }
-                         cmd.set_vertex_buffer(global_vb);
-                         cmd.set_index_buffer(global_ib, GRIIndexFormat::Uint32);
-                         const uint32_t depth_count = static_cast<uint32_t>(m_depth_batches.size());
-                         for (uint32_t i = 0; i < static_cast<uint32_t>(m_fwd_batches.size()); ++i)
-                         {
-                             const DrawBatch& batch = m_fwd_batches[i];
-                             if (batch.pso != current_pso)
-                             {
-                                 cmd.set_graphics_pipeline_state(batch.pso);
-                                 current_pso = batch.pso;
-                             }
-                             if (batch.material != current_mat)
-                             {
-                                 if (batch.material->get_params_buffer())
-                                 {
-                                     cmd.set_uniform_buffer(batch.material->get_params_buffer(),
-                                                            static_cast<uint32_t>(DefaultBindings::MaterialArgs),
-                                                            GRIShaderStage::Pixel);
-                                 }
-                                 current_mat = batch.material;
-                             }
-                             if (batch.texture != current_tex)
-                             {
-                                 cmd.set_texture(batch.texture, 0, GRIShaderStage::Pixel);
-                                 current_tex = batch.texture;
-                             }
-                             cmd.draw_indexed_primitives_indirect(
-                                 m_draw_args_buffer.get(),
-                                 (depth_count + i) * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
-                         }
-                     });
+            GRIPipelineState* current_pso = nullptr;
+            const Material*   current_mat = nullptr;
+            GRIBuffer*        global_vb   = StaticGeometryBatcher::get().get_global_vb();
+            GRIBuffer*        global_ib   = StaticGeometryBatcher::get().get_global_ib();
+            if (!global_vb || !global_ib)
+            {
+                return;
+            }
+            cmd.set_vertex_buffer(global_vb);
+            cmd.set_index_buffer(global_ib, GRIIndexFormat::Uint32);
+            const uint32_t depth_count = static_cast<uint32_t>(m_depth_batches.size());
+            for (uint32_t i = 0; i < static_cast<uint32_t>(m_fwd_batches.size()); ++i)
+            {
+                const DrawBatch& batch = m_fwd_batches[i];
+                if (batch.pso != current_pso)
+                {
+                    cmd.set_graphics_pipeline_state(batch.pso);
+                    current_pso = batch.pso;
+                }
+                if (batch.material != current_mat)
+                {
+                    GRIBuffer* params = batch.material->get_params_buffer() ? batch.material->get_params_buffer()
+                                                                            : Renderer::get_default_material_params();
+                    cmd.set_uniform_buffer(params, static_cast<uint32_t>(DefaultBindings::MaterialArgs),
+                                           GRIShaderStage::Pixel);
+                    current_mat = batch.material;
+                }
+                cmd.draw_indexed_primitives_indirect(
+                    m_draw_args_buffer.get(), (depth_count + i) * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
+            }
+        });
 
     return {color, depth};
 }
 
 RGTextureHandle SceneRenderer::render_tonemap(RGTextureHandle hdr_color, RGBuilder& builder)
 {
-    SharedPtr<Material> tonemap_mat = Renderer::get_global_cache().get_tonemap_material();
+    const GlobalEngineCache& gec    = Renderer::get_global_cache();
+    SharedPtr<Material> tonemap_mat = m_debug_mode == 0 ? gec.get_tonemap_material() : gec.get_passthrough_material();
     RGTextureHandle     ldr         = builder.import_texture("scene_ldr", m_ldr_rt.get());
     builder.read_texture(hdr_color);
     builder.write_render_target(0, ldr, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));

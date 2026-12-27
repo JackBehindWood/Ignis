@@ -18,9 +18,11 @@ void SceneSerializer::serialize(const Scene& scene, const Path& path)
 
     YAML::Emitter& out = writer.emitter();
 
-    for (auto handle : const_cast<Scene&>(scene).registry().storage<entt::entity>())
+    // EnTT iterates newest first; walk backwards so entities keep their order across save and load.
+    auto& entities = const_cast<Scene&>(scene).registry().storage<entt::entity>();
+    for (auto it = entities.rbegin(); it != entities.rend(); ++it)
     {
-        Entity e(handle, const_cast<Scene*>(&scene));
+        Entity e(*it, const_cast<Scene*>(&scene));
         if (!e.is_valid())
         {
             continue;

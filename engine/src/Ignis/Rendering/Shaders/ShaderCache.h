@@ -6,11 +6,97 @@
 
 namespace Ignis
 {
-struct ShaderStageOutput;
+enum class ShaderOrigin : uint8_t
+{
+    Compiled,
+    ProjectCache,
+    EngineCache,
+};
+
+enum class ShaderState : uint8_t
+{
+    Ready,
+    Compiling,
+    Failed,
+    Stale,
+};
+
+struct ShaderRecord
+{
+    Path                         source_path;
+    GRIShaderStage               stage = GRIShaderStage::Vertex;
+    Vector<Pair<String, String>> defines;
+    ShaderOrigin                 origin        = ShaderOrigin::Compiled;
+    ShaderState                  state         = ShaderState::Ready;
+    uint64_t                     bytecode_hash = 0;
+    Vector<ShaderDependency>     dependencies;
+    Vector<Path>                 changed_dependencies;
+    uint64_t                     disk_size = 0;
+    String                       last_error;
+    bool                         loaded    = false; // false for blobs that are only on disk
+    bool                         is_inline = false;
+};
 
 class ShaderCache
 {
+private:
+    // Everything needed to compile a variant again.
+    struct Request
+    {
+        Path                  source_path;
+        String                inline_source;
+        bool                  is_inline = false;
+        ShaderCompilerOptions opts;
+    };
+
+    struct CacheEntry
+    {
+        Request                         request;
+        GRIShaderStage                  stage         = GRIShaderStage::Vertex;
+        uint64_t                        variant_hash  = 0;
+        uint64_t                        bytecode_hash = 0; // fnv1a of the backend bytecode
+        SharedPtr<RenderShader>         shader;
+        Vector<SharedPtr<RenderShader>> retired; // replaced by a newer compile but possibly still in use
+        Vector<ShaderDependency>        dependencies;
+        ShaderOrigin                    origin = ShaderOrigin::Compiled;
+        Path                            blob;
+        ShaderReflection                baseline; // bindings the CPU side was built against
+    };
+
 public:
+    // New code for a source, compiled but not yet applied.
+    class PendingRecompile
+    {
+    public:
+        bool ok() const
+        {
+            return m_ok;
+        }
+        // Swaps the new code into the live shaders; calling it again restores the old code.
+        void                        exchange();
+        Vector<const RenderShader*> shaders() const;
+
+    private:
+        friend class ShaderCache;
+
+        struct Swap
+        {
+            SharedPtr<RenderShader> target;
+            GRIShaderPtr            shader;
+            ShaderReflection        reflection;
+        };
+        struct Staged
+        {
+            uint64_t          key = 0;
+            CacheEntry        entry;
+            ShaderStageOutput output;
+        };
+
+        bool           m_ok = false;
+        Vector<Swap>   m_swaps;
+        Vector<Staged> m_staged;
+    };
+
     static ShaderCache& get()
     {
         static ShaderCache instance;
@@ -35,38 +121,62 @@ public:
     SharedPtr<RenderShader> get_or_compile_async(const String& source_text, const String& virtual_name,
                                                  GRIShaderStage stage, const ShaderCompilerOptions& opts = {});
 
+    // Drops every stage and define variant of a source, in memory and in the project cache.
     void remove(const Path& source_path);
+    // Forgets the loaded shaders but keeps the disk cache.
+    void clear_memory();
 
-    struct ShaderCacheStat
+    // Loaded shaders, failed compiles and blobs on disk. Hashes files, so do not call it every frame.
+    Vector<ShaderRecord> records() const;
+    // Bumped whenever the set of loaded shaders or errors changes.
+    uint64_t generation() const
     {
-        Path     source_path;
-        uint64_t variant_hash;
-        uint64_t bytecode_hash;
-    };
-    Vector<ShaderCacheStat> snapshot_stats() const;
+        return m_generation.load();
+    }
+
+    // Recompiling is two steps so the caller can rebuild pipelines before anything is kept.
+    PendingRecompile prepare_recompile(const Path& source_path);
+    void             commit(PendingRecompile& pending);
+    void             reject(const Path& source_path, const String& error);
+
+    bool can_clear_disk_cache() const
+    {
+        return !m_engine_cache_root.empty() && m_cache_root != m_engine_cache_root;
+    }
+    // Deletes the project cache; never the engine cache. Returns the number of blobs removed.
+    uint32_t clear_disk_cache();
 
 private:
     ShaderCache()
-        : m_cache_root("shadercache"),
-          m_engine_cache_root("shadercache")
+        : m_cache_root("shadercache")
     {
     }
 
-    struct CacheEntry
+    struct Failure
     {
-        uint64_t variant_hash;
-        uint64_t bytecode_hash; // fnv1a of the backend bytecode; used to evict MetalShaderLibrary entries
-        SharedPtr<RenderShader> shader;
-        Path                    source_path;
+        Request        request;
+        GRIShaderStage stage = GRIShaderStage::Vertex;
+        String         error;
     };
 
-    Path                                 m_cache_root;
-    Path                                 m_engine_cache_root;
-    Path                                 m_engine_include_dir;
-    mutable SharedMutex                  m_mutex;
-    UnorderedMap<uint64_t, CacheEntry>   m_memory;
-    mutable Mutex                        m_pending_mutex;
-    UnorderedMap<uint64_t, Future<bool>> m_pending;
+    struct Pending
+    {
+        Future<bool>   result;
+        Request        request;
+        GRIShaderStage stage = GRIShaderStage::Vertex;
+    };
+
+    Path                               m_cache_root;
+    Path                               m_engine_cache_root;
+    Path                               m_engine_include_dir;
+    mutable SharedMutex                m_mutex;
+    UnorderedMap<uint64_t, CacheEntry> m_memory;
+    UnorderedMap<uint64_t, Failure>    m_errors; // by variant key
+    mutable Mutex                      m_pending_mutex;
+    UnorderedMap<uint64_t, Pending>    m_pending;
+    // Async compiles that failed, by variant key, holding the stamp of the sources they failed on.
+    UnorderedMap<uint64_t, uint64_t> m_failed;
+    Atomic<uint64_t>                 m_generation{0};
 
     Path cache_file_for(uint64_t variant_key, const Path& source_path, GRIShaderStage stage) const;
 
@@ -74,16 +184,27 @@ private:
     static uint64_t                hash_content(const Path& p);
     static uint64_t                make_stage_key(uint64_t variant_key, GRIShaderStage stage);
     static uint64_t                mix_defines(uint64_t base, const Vector<Pair<String, String>>& defines);
+    static uint64_t                variant_key_of(const Request& request);
+    static uint64_t                variant_hash_of(const Request& request);
     static ShaderTarget            detect_target();
     static SharedPtr<RenderShader> make_render_shader(const ShaderStageOutput& stage);
-    bool try_load_disk(const Path& cache_file, uint64_t expected_variant_hash, SharedPtr<RenderShader>& out);
-    bool write_disk(const Path& cache_file, uint64_t variant_hash, const ShaderStageOutput& stage, ShaderTarget target);
-    bool compile_and_store(const Path& source_path, uint64_t variant_key, uint64_t variant_hash,
-                           GRIShaderStage requested_stage, SharedPtr<RenderShader>& out,
-                           const ShaderCompilerOptions& opts);
-    bool compile_text_and_store(const String& source_text, const Path& virtual_path, uint64_t variant_key,
-                                uint64_t variant_hash, GRIShaderStage requested_stage, SharedPtr<RenderShader>& out,
-                                const ShaderCompilerOptions& opts);
+    static bool                    dependencies_current(const Vector<ShaderDependency>& dependencies);
+    static void                    hash_dependencies(Vector<ShaderStageOutput>& stages);
+
+    SharedPtr<RenderShader> get_shader(const Request& request, GRIShaderStage stage);
+    SharedPtr<RenderShader> get_shader_async(const Request& request, GRIShaderStage stage);
+    SharedPtr<RenderShader> find_current(uint64_t stage_key, uint64_t variant_hash) const;
+    SharedPtr<RenderShader> find_last_good(uint64_t stage_key) const;
+
+    bool     try_load_disk(const Path& cache_file, uint64_t variant_hash, uint64_t stage_key, const Request& request,
+                           SharedPtr<RenderShader>& out);
+    bool     compile(const Request& request, Vector<ShaderStageOutput>& out_stages, String& out_error) const;
+    bool     compile_and_store(const Request& request, GRIShaderStage requested_stage, SharedPtr<RenderShader>& out);
+    void     store(uint64_t stage_key, CacheEntry entry);
+    void     record_failure(const Request& request, GRIShaderStage stage, const String& error);
+    bool     write_disk(const Path& cache_file, uint64_t variant_hash, const Request& request,
+                        const ShaderStageOutput& stage) const;
+    uint64_t failure_stamp(uint64_t variant_hash, const Path& source_path) const;
 };
 
 } // namespace Ignis

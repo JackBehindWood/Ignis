@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/PBRMaterialParams.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
+#include "Ignis/Rendering/PipelineEntry.h"
 
 namespace Ignis
 {
@@ -22,7 +23,13 @@ public:
                                            GRIPixelFormat rt_fmt, GRIPixelFormat depth_fmt,
                                            const GRIDepthStencilDesc& depth_stencil, const GRIRasterDesc& raster,
                                            const GRIBlendDesc& blend, GRIBufferPtr params,
-                                           PBRMaterialParams pbr_params = {});
+                                           PBRMaterialParams       pbr_params = {},
+                                           SharedPtr<RenderShader> depth_ps   = nullptr);
+
+    SharedPtr<ComputePipelineEntry> get_or_create_compute(SharedPtr<RenderShader> cs);
+
+    // Rebuilds every pipeline using one of these shaders. If any fails, all keep their old pipeline.
+    bool rebuild(const Vector<const RenderShader*>& changed);
 
     // Invalidates all PSO and Material entries referencing these shaders.
     void evict(RenderShader* vs, RenderShader* ps);
@@ -41,8 +48,8 @@ public:
 private:
     struct CacheKey
     {
-        GRIShader*          vs;
-        GRIShader*          ps; // nullptr for depth-only PSOs
+        const RenderShader* vs;
+        const RenderShader* ps; // nullptr for depth-only PSOs
         String              layout;
         GRIPixelFormat      rt_format    = GRIPixelFormat::BGRA8Unorm;
         GRIPixelFormat      depth_format = GRIPixelFormat::Depth32Float;
@@ -68,8 +75,8 @@ private:
     {
         size_t operator()(const CacheKey& k) const
         {
-            size_t h = std::hash<void*>{}(k.vs);
-            h ^= std::hash<void*>{}(k.ps) + 0x9e3779b9 + (h << 6) + (h >> 2);
+            size_t h = std::hash<const void*>{}(k.vs);
+            h ^= std::hash<const void*>{}(k.ps) + 0x9e3779b9 + (h << 6) + (h >> 2);
             h ^= std::hash<std::string>{}(k.layout) + 0x9e3779b9 + (h << 6) + (h >> 2);
             h ^= std::hash<uint32_t>{}(static_cast<uint32_t>(k.rt_format)) + 0x9e3779b9 + (h << 6) + (h >> 2);
             h ^= std::hash<uint32_t>{}(static_cast<uint32_t>(k.depth_format)) + 0x9e3779b9 + (h << 6) + (h >> 2);
@@ -89,13 +96,18 @@ private:
         }
     };
 
-    GRIPipelineStatePtr build_pso(const CacheKey& key);
-    GRIPipelineState*   get_depth_pso(const CacheKey& forward_key);
+    static GRIPipelineStatePtr        build_pso(const CacheKey& key);
+    static GRIComputePipelineStatePtr build_compute_pso(const RenderShader& cs);
+    SharedPtr<PipelineEntry>          get_entry(const CacheKey& key, const SharedPtr<RenderShader>& vs,
+                                                const SharedPtr<RenderShader>& ps);
+    SharedPtr<PipelineEntry>          get_depth_entry(const CacheKey& forward_key, const SharedPtr<RenderShader>& vs,
+                                                      const SharedPtr<RenderShader>& ps = nullptr);
 
     GRIPixelFormat m_rt_format    = GRIPixelFormat::BGRA8Unorm;
     GRIPixelFormat m_depth_format = GRIPixelFormat::Depth32Float;
 
-    UnorderedMap<CacheKey, GRIPipelineStatePtr, CacheKeyHash> m_pso_cache;
-    UnorderedMap<CacheKey, SharedPtr<Material>, CacheKeyHash> m_mat_cache;
+    UnorderedMap<CacheKey, SharedPtr<PipelineEntry>, CacheKeyHash>     m_pso_cache;
+    UnorderedMap<CacheKey, SharedPtr<Material>, CacheKeyHash>          m_mat_cache;
+    UnorderedMap<const RenderShader*, SharedPtr<ComputePipelineEntry>> m_compute_cache;
 };
 } // namespace Ignis

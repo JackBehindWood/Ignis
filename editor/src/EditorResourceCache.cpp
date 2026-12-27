@@ -9,7 +9,8 @@
 #include <Ignis/Rendering/RenderSystem.h>
 #include <Ignis/Rendering/MaterialFactory.h>
 #include <Ignis/Rendering/RenderResourceCache.h>
-#include <Ignis/Rendering/RenderTexture2D.h>
+#include <Ignis/Scene/MaterialResolver.h>
+#include <Ignis/Scene/MaterialTextures.h>
 #include <Ignis/Rendering/PBRMaterialParams.h>
 #include <stb/stb_image.h>
 
@@ -98,23 +99,9 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
             {
                 continue;
             }
-            const uint64_t             cache_key = static_cast<uint64_t>(e.asset_id);
-            SharedPtr<RenderTexture2D> cached    = Renderer::get_resource_cache().find_texture(cache_key);
-            if (!cached)
-            {
-                GRITexture2DDesc desc;
-                desc.width             = tex->get_width();
-                desc.height            = tex->get_height();
-                desc.num_mip_levels    = 1;
-                desc.format            = static_cast<GRIPixelFormat>(tex->get_format());
-                desc.initial_data      = tex->get_pixels().data();
-                desc.initial_data_size = static_cast<uint32_t>(tex->get_pixels().size());
-                if (GRITexture2DPtr gri = RenderSystem::get_gri()->create_texture2d(desc))
-                {
-                    cached = create_shared<RenderTexture2D>(std::move(gri), desc.width, desc.height, desc.format);
-                    Renderer::get_resource_cache().register_texture(cache_key, cached);
-                }
-            }
+            // ImGui shows the bytes as they are, so previews always use the linear view.
+            const SharedPtr<RenderTexture2D> cached =
+                get_or_upload_texture(e.asset_id, *tex, TextureColourSpace::Linear);
             if (!cached)
             {
                 e.state = State::Failed;
@@ -146,10 +133,8 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
         }
         else if (e.type_label == "MSH")
         {
-            const uint64_t        key           = static_cast<uint64_t>(e.asset_id);
-            SharedPtr<RenderMesh> render_mesh   = Renderer::get_resource_cache().find_mesh(key);
-            Math::Vec3f           bounds_center = {};
-            float                 bounds_radius = 1.0f;
+            const uint64_t        key         = EditorPrimitives::thumbnail_mesh_key(static_cast<uint64_t>(e.asset_id));
+            SharedPtr<RenderMesh> render_mesh = Renderer::get_resource_cache().find_mesh(key);
 
             if (!render_mesh)
             {
@@ -158,12 +143,10 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
                 {
                     continue;
                 }
-                bounds_center = asset_mesh->get_bounds_center();
-                bounds_radius = asset_mesh->get_bounds_radius();
-                render_mesh   = RenderMesh::create(
+                render_mesh = RenderMesh::create(
                     asset_mesh->get_vertices().data(), static_cast<uint32_t>(asset_mesh->get_vertices().size()),
                     asset_mesh->get_indices().data(), static_cast<uint32_t>(asset_mesh->get_indices().size()),
-                    GRIIndexFormat::Uint32, bounds_center, bounds_radius);
+                    GRIIndexFormat::Uint32, asset_mesh->get_bounds_center(), asset_mesh->get_bounds_radius());
                 Renderer::get_resource_cache().register_mesh(key, render_mesh);
             }
 
@@ -186,8 +169,8 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
             req.mesh          = render_mesh.get();
             req.material      = thumb_mat.get();
             req.output_rt     = e.owned_rt.get();
-            req.bounds_center = bounds_center;
-            req.bounds_radius = bounds_radius;
+            req.bounds_center = render_mesh->get_bounds_center();
+            req.bounds_radius = render_mesh->get_bounds_radius();
             renderer.enqueue(req);
             e.state = State::PendingRender;
         }
@@ -220,12 +203,12 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
             if (mat_vs && mat_ps)
             {
                 GRIDepthStencilDesc ds;
-                ds.depth_test  = false;
-                ds.depth_write = false;
+                ds.depth_test  = true;
+                ds.depth_write = true;
                 GRIRasterDesc raster;
-                raster.cull_mode = asset_mat->is_two_sided() ? GRICullMode::None : GRICullMode::Back;
+                raster.cull_mode = asset_mat->get_desc().two_sided ? GRICullMode::None : GRICullMode::Back;
                 GRIBlendDesc blend;
-                if (asset_mat->is_transparent())
+                if (asset_mat->get_desc().alpha_mode == AlphaMode::Blend)
                 {
                     blend.enable     = true;
                     blend.src_factor = GRIBlendFactor::SrcAlpha;
@@ -236,13 +219,19 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
                     blend.alpha_op   = GRIBlendOp::Add;
                 }
                 compiled_mat = Renderer::get_material_factory().get_or_create(
-                    mat_vs, mat_ps, asset_mat->get_vertex_layout(), GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown,
-                    ds, raster, blend);
+                    mat_vs, mat_ps, asset_mat->get_desc().vertex_layout, GRIPixelFormat::RGBA8Unorm,
+                    GRIPixelFormat::Depth32Float, ds, raster, blend);
             }
+
+            const PBRMaterialParams params = build_material_params(asset_mat->get_desc());
+            GRIBufferDesc           params_desc;
+            params_desc.size  = sizeof(PBRMaterialParams);
+            params_desc.usage = GRIBufferUsage::UniformBuffer;
 
             ThumbnailRenderRequest req;
             req.mesh          = renderer.get_sphere_mesh();
             req.material      = compiled_mat.get();
+            req.params        = RenderSystem::get_gri()->create_buffer(params_desc, &params);
             req.output_rt     = e.owned_rt.get();
             req.bounds_center = {};
             req.bounds_radius = 1.0f;
@@ -444,7 +433,7 @@ void EditorResourceCache::compile_all()
     GRIRasterDesc grid_raster;
     grid_raster.cull_mode                                  = GRICullMode::None;
     m_materials[static_cast<size_t>(EditorMaterial::Grid)] = Renderer::get_material_factory().get_or_create(
-        grid_vs, grid_ps, "", GRIPixelFormat::RGBA16Float, cfg.depth_format, {}, grid_raster, grid_blend);
+        grid_vs, grid_ps, "", cfg.render_target_format, cfg.depth_format, {}, grid_raster, grid_blend);
 
     SharedPtr<RenderShader> outline_vs =
         m_shader_cache.get_or_compile("outline_composite.hlsl", GRIShaderStage::Vertex);
@@ -464,7 +453,7 @@ void EditorResourceCache::compile_all()
     GRIRasterDesc outline_raster;
     outline_raster.cull_mode                                           = GRICullMode::None;
     m_materials[static_cast<size_t>(EditorMaterial::SelectionOutline)] = Renderer::get_material_factory().get_or_create(
-        outline_vs, outline_ps, "", GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown, outline_ds, outline_raster,
+        outline_vs, outline_ps, "", cfg.render_target_format, GRIPixelFormat::Unknown, outline_ds, outline_raster,
         outline_blend);
 
     {
@@ -473,8 +462,8 @@ void EditorResourceCache::compile_all()
         if (thumb_vs && thumb_ps)
         {
             GRIDepthStencilDesc thumb_ds;
-            thumb_ds.depth_test  = false;
-            thumb_ds.depth_write = false;
+            thumb_ds.depth_test  = true;
+            thumb_ds.depth_write = true;
             GRIRasterDesc thumb_raster;
             thumb_raster.cull_mode = GRICullMode::Back;
 
@@ -482,8 +471,8 @@ void EditorResourceCache::compile_all()
             PBRMaterialParams        pmp;
             pmp.albedo_tex    = gec.get_default_white_idx();
             pmp.normal_tex    = gec.get_default_normal_idx();
-            pmp.roughness_tex = gec.get_default_gray_idx();
-            pmp.metallic_tex  = gec.get_default_black_idx();
+            pmp.roughness_tex = gec.get_default_white_idx();
+            pmp.metallic_tex  = gec.get_default_white_idx();
             pmp.ao_tex        = gec.get_default_white_idx();
             pmp.emissive_tex  = gec.get_default_black_idx();
             GRIBufferDesc buf_desc;
@@ -492,9 +481,9 @@ void EditorResourceCache::compile_all()
             GRIBufferPtr params_buf = RenderSystem::get_gri()->create_buffer(buf_desc, &pmp);
 
             m_materials[static_cast<size_t>(EditorMaterial::ThumbnailPreview)] =
-                Renderer::get_material_factory().create_with_params(thumb_vs, thumb_ps, "standard_mesh",
-                                                                    GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown,
-                                                                    thumb_ds, thumb_raster, {}, std::move(params_buf));
+                Renderer::get_material_factory().create_with_params(
+                    thumb_vs, thumb_ps, "standard_mesh", GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float,
+                    thumb_ds, thumb_raster, {}, std::move(params_buf));
         }
     }
 
@@ -533,7 +522,7 @@ void EditorResourceCache::compile_all()
                 rt_desc.format       = GRIPixelFormat::RGBA8Unorm;
                 m_prim_thumbnails[i] = RenderSystem::get_gri()->create_texture2d(rt_desc);
             }
-            const uint64_t        key  = EditorPrimitives::prim_mesh_key(i);
+            const uint64_t        key  = EditorPrimitives::thumbnail_mesh_key(EditorPrimitives::prim_mesh_key(i));
             SharedPtr<RenderMesh> mesh = Renderer::get_resource_cache().find_mesh(key);
             if (m_prim_thumbnails[i] && mesh)
             {
@@ -541,8 +530,8 @@ void EditorResourceCache::compile_all()
                 req.mesh          = mesh.get();
                 req.material      = thumb_mat.get();
                 req.output_rt     = m_prim_thumbnails[i].get();
-                req.bounds_center = {};
-                req.bounds_radius = 0.5f;
+                req.bounds_center = mesh->get_bounds_center();
+                req.bounds_radius = mesh->get_bounds_radius();
                 m_thumb_renderer.enqueue(req);
             }
         }

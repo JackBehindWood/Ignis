@@ -1,6 +1,5 @@
 // space0 — Bindless material resources (unbounded; Metal argument buffer Tier2)
 Texture2D<float4>  g_material_textures[] : register(t0, space0);
-SamplerState       g_material_samplers[] : register(s0, space0);
 
 // space1 — Per-frame uniforms
 struct DirectionalLight
@@ -36,7 +35,7 @@ struct FrameUniforms
     uint             num_directional_lights;
     uint             num_point_lights;
     uint             debug_mode;
-    uint             _pad1;
+    uint             encode_output;
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 
@@ -45,6 +44,7 @@ TextureCube<float4> g_irradiance_cube : register(t0, space2);
 TextureCube<float4> g_prefilter_cube  : register(t1, space2);
 Texture2D<float2>   g_brdf_lut        : register(t2, space2);
 SamplerState        g_ibl_sampler     : register(s0, space2);
+SamplerState        g_material_sampler : register(s1, space2);
 
 // space3 — Per-draw material params (bindless slot references + colour tints)
 struct MaterialIndices
@@ -59,6 +59,9 @@ struct MaterialIndices
     uint   emissive_tex;
     float  alpha_cutoff;
     float  emissive_intensity;
+    float  roughness_factor;
+    float  metallic_factor;
+    float2 _pad;
 };
 ConstantBuffer<MaterialIndices> g_material : register(b0, space3);
 

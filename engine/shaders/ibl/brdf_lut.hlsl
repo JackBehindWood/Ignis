@@ -24,8 +24,8 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         float VdotH = saturate(dot(V, H));
         if (NdotL <= 0.0) { continue; }
 
-        float G     = G_Smith(NdotV, NdotL, roughness);
-        float G_vis = G * VdotH / max(NdotH * NdotV, 1e-4);
+        float a2    = roughness * roughness * roughness * roughness;
+        float G_vis = 4.0 * V_SmithGGXCorrelated(NdotV, NdotL, a2) * NdotL * VdotH / max(NdotH, 1e-4);
         float Fc    = pow(1.0 - VdotH, 5.0);
         scale += (1.0 - Fc) * G_vis;
         bias  += Fc         * G_vis;

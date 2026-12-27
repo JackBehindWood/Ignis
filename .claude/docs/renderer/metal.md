@@ -63,3 +63,13 @@ create_buffer
 create_texture2d
   — MTL::Device::newTexture(MTL::TextureDescriptor*); descriptor released after creation
 ```
+
+## Bindless textures and IBL
+
+`MetalBindlessArray` encodes textures only into the space0 argument buffer; `GRI::register_bindless_texture(texture)` returns the slot. `RenderTexture2D::get_bindless_index()` registers once and its destructor unregisters; freed slots show slot 0 until reused, and each rebuild writes a new argument buffer.
+
+`generate_mips` and `read_texture_sync` wait for submitted work first, since they run on another queue. `GRI::update_texture(tex, face, mip, data, size)` uploads one subresource.
+
+Samplers without a mip filter ignore `SampleLevel`: only `g_material_sampler` and `g_ibl_sampler` are constexpr with one.
+
+`create_cubemap` uploads `initial_data` (6 faces) with a staging blit. `Renderer::bind_ibl` binds black 1x1 fallbacks when there is no environment.

@@ -1,2 +1,2 @@
-/Users/jackagterdenbos/dev/GitHub/Ignis/editor/../engine/shaders/pbr.hlsl
-standard_mesh
+shader: engine:pbr.hlsl
+vertex_layout: standard_mesh
