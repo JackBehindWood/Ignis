@@ -1,6 +1,7 @@
 #include "edpch.h"
 #include "ThumbnailRenderer.h"
 #include "EditorShaderCache.h"
+#include <Ignis/Math/MeshVertex.h>
 #include <Ignis/Rendering/RenderSystem.h>
 #include <Ignis/Rendering/Renderer.h>
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
@@ -44,15 +45,8 @@ SharedPtr<RenderMesh> ThumbnailRenderer::make_sphere_mesh()
     constexpr uint32_t k_lat = 12;
     constexpr uint32_t k_lon = 24;
 
-    struct Vertex
-    {
-        float px, py, pz;
-        float nx, ny, nz;
-        float u, v;
-    };
-
-    Vector<Vertex>   verts;
-    Vector<uint32_t> indices;
+    Vector<MeshVertex> verts;
+    Vector<uint32_t>   indices;
     verts.reserve((k_lat + 1) * (k_lon + 1));
     indices.reserve(k_lat * k_lon * 6);
 
@@ -66,7 +60,7 @@ SharedPtr<RenderMesh> ThumbnailRenderer::make_sphere_mesh()
             const float theta = static_cast<float>(j) / k_lon * Math::tau;
             const float st    = Math::sin(theta);
             const float ct    = Math::cos(theta);
-            Vertex      v;
+            MeshVertex  v{};
             v.px = sp * ct;
             v.py = cp;
             v.pz = sp * st;
@@ -96,7 +90,8 @@ SharedPtr<RenderMesh> ThumbnailRenderer::make_sphere_mesh()
         }
     }
 
-    return RenderMesh::create(verts.data(), static_cast<uint32_t>(verts.size() * sizeof(Vertex)), indices.data(),
+    generate_tangents(verts, indices);
+    return RenderMesh::create(verts.data(), static_cast<uint32_t>(verts.size() * sizeof(MeshVertex)), indices.data(),
                               static_cast<uint32_t>(indices.size()), GRIIndexFormat::Uint32, {0, 0, 0}, 1.0f);
 }
 

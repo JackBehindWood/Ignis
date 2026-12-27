@@ -24,3 +24,21 @@ float3 F_SchlickRoughness(float NdotV, float3 F0, float roughness)
     float3 r = max((float3)(1.0 - roughness), F0);
     return F0 + (r - F0) * pow(saturate(1.0 - NdotV), 5.0);
 }
+
+// Specular anti-aliasing (Tokuyoshi and Kaplanyan): widens the lobe by how much the normal turns across a pixel.
+float filter_roughness(float3 normal, float roughness)
+{
+    float3 du       = ddx(normal);
+    float3 dv       = ddy(normal);
+    float  variance = 0.25 * (dot(du, du) + dot(dv, dv));
+    float  kernel   = min(2.0 * variance, 0.18);
+    float  alpha    = roughness * roughness;
+    return sqrt(sqrt(saturate(alpha * alpha + kernel)));
+}
+
+// Returns the energy single scattering loses between microfacets (as Filament does). dfg: the split-sum table.
+float3 energy_compensation(float3 F0, float2 dfg)
+{
+    float kept = dfg.x + dfg.y;
+    return kept > 1e-3 ? 1.0 + F0 * (1.0 / kept - 1.0) : float3(1.0, 1.0, 1.0);
+}

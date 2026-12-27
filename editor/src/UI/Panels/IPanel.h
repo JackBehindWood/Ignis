@@ -55,6 +55,12 @@ public:
     {
         return false;
     }
+
+    // A floating window outside the dock layout, closed until opened from the Window menu.
+    virtual bool is_popup() const
+    {
+        return false;
+    }
 };
 
 } // namespace Ignis

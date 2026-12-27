@@ -91,4 +91,9 @@ void RenderResourceCache::clear()
     m_next_material_id = 0;
 }
 
+void RenderResourceCache::clear_materials()
+{
+    m_materials.clear();
+}
+
 } // namespace Ignis

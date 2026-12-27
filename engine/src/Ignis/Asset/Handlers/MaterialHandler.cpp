@@ -54,10 +54,10 @@ bool MaterialHandler::compile(const AssetMetadata& metadata)
     }
 
     const Path shader_source = resolve_shader(metadata, desc.shader);
+    // Still a material: it draws with the error shader until the file appears.
     if (!Filesystem::exists(shader_source))
     {
         IG_CORE_ERROR("MaterialHandler: shader not found: '{}'", shader_source.string());
-        return false;
     }
 
     ensure_output_dir(metadata);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Ignis/Asset/Gltf.h>
 #include "CommandDispatcher.h"
 #include "../Workspace/WorkspaceManager.h"
 #include "../SceneEditor/SceneEditorContext.h"
@@ -105,10 +106,11 @@ auto make_property_cmd(Entity e, T before, T after, Setter&& s)
 
 struct CreateEntityCmd : IReversibleCommand
 {
-    Scene*  scene;
-    String  name;
-    Entity* selected_entity;
-    Entity  entity;
+    Scene*       scene;
+    String       name;
+    Entity*      selected_entity;
+    Entity       entity;
+    entt::entity handle = entt::null;
 
     CreateEntityCmd(Scene* s, String n, Entity* sel = nullptr)
         : scene(s),
@@ -119,7 +121,8 @@ struct CreateEntityCmd : IReversibleCommand
 
     void execute() override
     {
-        entity = scene->create_entity(name);
+        entity = scene->create_entity(name, handle);
+        handle = entity;
 
         entity.add_component<TransformComponent>();
 
@@ -141,10 +144,11 @@ struct CreateEntityCmd : IReversibleCommand
 
 struct RemoveEntityCmd : IReversibleCommand
 {
-    Scene*  scene;
-    String  name;
-    Entity  entity;
-    Entity* selected_entity;
+    Scene*       scene;
+    String       name;
+    Entity       entity;
+    entt::entity handle = entt::null;
+    Entity*      selected_entity;
 
     RemoveEntityCmd(Scene* s, Entity e, Entity* sel = nullptr)
         : scene(s),
@@ -163,13 +167,14 @@ struct RemoveEntityCmd : IReversibleCommand
         {
             *selected_entity = {};
         }
+        handle = entity;
         scene->destroy_entity(entity);
         entity = {};
     }
 
     void undo() override
     {
-        entity = scene->create_entity(name);
+        entity = scene->create_entity(name, handle);
         entity.add_component<TransformComponent>();
         if (selected_entity)
         {
@@ -366,11 +371,12 @@ inline String make_unique_entity_name(Scene* scene, const String& stem)
 
 struct SpawnMeshFromAssetCmd : IReversibleCommand
 {
-    Scene*  scene;
-    Path    abs_path;
-    String  name;
-    Entity* selected_entity;
-    Entity  entity;
+    Scene*       scene;
+    Path         abs_path;
+    String       name;
+    Entity*      selected_entity;
+    Entity       entity;
+    entt::entity handle = entt::null;
 
     SpawnMeshFromAssetCmd(Scene* s, Path p, String n, Entity* sel)
         : scene(s),
@@ -384,9 +390,15 @@ struct SpawnMeshFromAssetCmd : IReversibleCommand
     {
         AssetID mesh_id = EditorAssetManager::get().import_asset_at(abs_path, AssetType::Mesh);
         String  unique  = make_unique_entity_name(scene, name);
-        entity          = scene->create_entity(unique);
+        entity          = scene->create_entity(unique, handle);
+        handle          = entity;
         entity.add_component<TransformComponent>();
-        entity.add_component<MeshRendererComponent>().mesh_id = mesh_id;
+        auto& renderer   = entity.add_component<MeshRendererComponent>();
+        renderer.mesh_id = mesh_id;
+        if (is_gltf_path(abs_path))
+        {
+            renderer.materials = import_gltf_materials(abs_path);
+        }
         if (selected_entity)
         {
             *selected_entity = entity;
@@ -409,6 +421,9 @@ struct AssignMeshToEntityCmd : IReversibleCommand
     Entity  entity;
     AssetID before_id;
     AssetID after_id;
+    // Slots belong to a mesh, so they are replaced with it.
+    Vector<AssetID>           before_materials;
+    Optional<Vector<AssetID>> after_materials;
 
     AssignMeshToEntityCmd(Entity e, AssetID b, AssetID a)
         : entity(e),
@@ -419,11 +434,44 @@ struct AssignMeshToEntityCmd : IReversibleCommand
 
     void execute() override
     {
-        entity.get_component<MeshRendererComponent>().mesh_id = after_id;
+        auto& renderer = entity.get_component<MeshRendererComponent>();
+        if (!after_materials)
+        {
+            before_materials  = renderer.materials;
+            const Path source = EditorAssetManager::get().try_get_source_path(after_id);
+            after_materials   = is_gltf_path(source) ? import_gltf_materials(source) : Vector<AssetID>{};
+        }
+        renderer.mesh_id   = after_id;
+        renderer.materials = *after_materials;
     }
     void undo() override
     {
-        entity.get_component<MeshRendererComponent>().mesh_id = before_id;
+        auto& renderer     = entity.get_component<MeshRendererComponent>();
+        renderer.mesh_id   = before_id;
+        renderer.materials = before_materials;
+    }
+};
+
+struct SetMaterialSlotsCmd : IReversibleCommand
+{
+    Entity          entity;
+    Vector<AssetID> before;
+    Vector<AssetID> after;
+
+    SetMaterialSlotsCmd(Entity e, Vector<AssetID> b, Vector<AssetID> a)
+        : entity(e),
+          before(std::move(b)),
+          after(std::move(a))
+    {
+    }
+
+    void execute() override
+    {
+        entity.get_component<MeshRendererComponent>().materials = after;
+    }
+    void undo() override
+    {
+        entity.get_component<MeshRendererComponent>().materials = before;
     }
 };
 

@@ -16,8 +16,9 @@
 namespace Ignis
 {
 
-void EditorSceneOverlay::resize(uint32_t w, uint32_t h)
+void EditorSceneOverlay::resize(uint32_t w, uint32_t h, float pixel_scale)
 {
+    m_pixel_scale = pixel_scale;
     if (w == 0 || h == 0 || (w == m_width && h == m_height))
     {
         return;
@@ -167,6 +168,9 @@ void EditorSceneOverlay::draw_outline_composite(RGTextureHandle color, RGTexture
     {
         return;
     }
+    const OutlineParams params{{0.26f, 0.59f, 1.0f, 1.0f}, m_pixel_scale, {}};
+    RenderSystem::get_gri()->update_buffer(params_buf, &params, sizeof(params));
+
     builder.write_render_target(0, color, RGColorAttachmentDesc::load());
     builder.read_texture(mask_rt);
     builder.add_pass("OutlineComposite", RGPassType::Graphics,

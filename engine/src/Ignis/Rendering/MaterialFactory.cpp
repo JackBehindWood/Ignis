@@ -10,6 +10,12 @@
 
 namespace Ignis
 {
+// Only the HDR scene targets are multisampled.
+uint32_t MaterialFactory::samples_for(GRIPixelFormat rt_fmt)
+{
+    return rt_fmt == GRIPixelFormat::RGBA16Float ? Renderer::get_config().msaa_samples : 1u;
+}
+
 GRIPipelineStatePtr MaterialFactory::build_pso(const CacheKey& key)
 {
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
@@ -25,6 +31,7 @@ GRIPipelineStatePtr MaterialFactory::build_pso(const CacheKey& key)
     desc.depth_stencil        = key.depth_stencil;
     desc.raster               = key.raster;
     desc.blend                = key.blend;
+    desc.sample_count         = key.samples;
 
     return RenderSystem::get_gri()->create_graphics_pipeline_state(desc);
 }
@@ -66,7 +73,8 @@ SharedPtr<PipelineEntry> MaterialFactory::get_depth_entry(const CacheKey&       
                        GRIPixelFormat::Depth32Float,
                        ds,
                        forward_key.raster,
-                       GRIBlendDesc{}};
+                       GRIBlendDesc{},
+                       forward_key.samples};
     return get_entry(depth_key, vs, ps);
 }
 
@@ -143,7 +151,7 @@ SharedPtr<Material> MaterialFactory::get_or_create(SharedPtr<RenderShader> vs, S
                                                    GRIPixelFormat depth_fmt, const GRIDepthStencilDesc& depth_stencil,
                                                    const GRIRasterDesc& raster, const GRIBlendDesc& blend)
 {
-    CacheKey key{vs.get(), ps.get(), layout, rt_fmt, depth_fmt, depth_stencil, raster, blend};
+    CacheKey key{vs.get(), ps.get(), layout, rt_fmt, depth_fmt, depth_stencil, raster, blend, samples_for(rt_fmt)};
 
     auto mat_it = m_mat_cache.find(key);
     if (mat_it != m_mat_cache.end())
@@ -187,11 +195,18 @@ SharedPtr<Material> MaterialFactory::create_with_params(
     {
         pbr_params.emissive_tex = gc.get_default_black_idx();
     }
-    CacheKey key{vs.get(), ps.get(), layout, rt_fmt, depth_fmt, depth_stencil, raster, blend};
+    CacheKey key{vs.get(), ps.get(), layout, rt_fmt, depth_fmt, depth_stencil, raster, blend, samples_for(rt_fmt)};
 
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
-    return create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs, depth_ps), vd, std::move(params),
-                                   raster, blend, pbr_params);
+    auto material = create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs, depth_ps), vd,
+                                            std::move(params), raster, blend, pbr_params);
+    if (rt_fmt == GRIPixelFormat::RGBA16Float)
+    {
+        CacheKey shadow_key = key;
+        shadow_key.samples  = 1;
+        material->set_shadow_pipeline(get_depth_entry(shadow_key, vs, depth_ps));
+    }
+    return material;
 }
 
 void MaterialFactory::clear()

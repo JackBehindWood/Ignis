@@ -9,6 +9,11 @@ namespace Ignis
 
 // SceneExtractor owns a per-view RenderScene and reuses its vector capacity across frames.
 // The returned reference is valid until the next call to extract().
+class AssetMesh;
+
+// Puts a mesh asset into the shared geometry buffers and the resource cache.
+void register_scene_mesh(uint64_t key, const AssetMesh& mesh);
+
 class SceneExtractor
 {
 public:

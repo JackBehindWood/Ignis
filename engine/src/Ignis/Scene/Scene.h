@@ -14,7 +14,8 @@ class Scene
 public:
     Scene();
 
-    Entity create_entity(StringView name = "Entity");
+    // `wanted` brings a destroyed entity back under its old handle, which undo history still holds.
+    Entity create_entity(StringView name = "Entity", entt::entity wanted = entt::null);
     Entity create_entity_raw();
     void   destroy_entity(Entity entity);
     void   clear();

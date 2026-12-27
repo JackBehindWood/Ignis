@@ -60,11 +60,11 @@ TEST_SUITE("AlphaMask")
         params.alpha_cutoff = 0.5f;
 
         // Clockwise on screen, so it faces the camera.
-        const float    vertices[4][8] = {{-1, -1, 0.5f, 0, 0, 1, 0, 1},
-                                         {-1, 1, 0.5f, 0, 0, 1, 0, 0},
-                                         {1, 1, 0.5f, 0, 0, 1, 1, 0},
-                                         {1, -1, 0.5f, 0, 0, 1, 1, 1}};
-        const uint32_t indices[6]     = {0, 1, 2, 0, 2, 3};
+        const float    vertices[4][12] = {{-1, -1, 0.5f, 0, 0, 1, 0, 1},
+                                          {-1, 1, 0.5f, 0, 0, 1, 0, 0},
+                                          {1, 1, 0.5f, 0, 0, 1, 1, 0},
+                                          {1, -1, 0.5f, 0, 0, 1, 1, 1}};
+        const uint32_t indices[6]      = {0, 1, 2, 0, 2, 3};
 
         GPUFrameData frame{};
         frame.view_projection = Math::Mat4f::identity();

@@ -34,6 +34,15 @@ public:
     {
         return m_depth_pipeline ? m_depth_pipeline->pso.get() : nullptr;
     }
+    // Depth only and single-sampled, for shadow atlases.
+    GRIPipelineState* get_shadow_pso() const
+    {
+        return m_shadow_pipeline ? m_shadow_pipeline->pso.get() : nullptr;
+    }
+    void set_shadow_pipeline(SharedPtr<PipelineEntry> shadow)
+    {
+        m_shadow_pipeline = std::move(shadow);
+    }
     RenderShader* get_vertex_shader() const
     {
         return m_pipeline->vs.get();
@@ -89,6 +98,7 @@ public:
 private:
     SharedPtr<PipelineEntry>    m_pipeline;
     SharedPtr<PipelineEntry>    m_depth_pipeline;
+    SharedPtr<PipelineEntry>    m_shadow_pipeline;
     const GRIVertexDeclaration* m_vertex_decl = nullptr; // borrowed from VertexDeclarationRegistry
     GRIBufferPtr                m_params_buffer;
     GRIRasterDesc               m_raster_desc;

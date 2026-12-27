@@ -14,6 +14,13 @@ struct MeshSlot
     uint32_t index_count = 0;
 };
 
+struct RenderSubmesh
+{
+    MeshSlot    slot;
+    Math::Vec3f bounds_center;
+    float       bounds_radius;
+};
+
 class RenderMesh : public RefCounted
 {
 public:
@@ -64,15 +71,25 @@ public:
     {
         return m_slot;
     }
+    void set_submeshes(Vector<RenderSubmesh> submeshes)
+    {
+        m_submeshes = std::move(submeshes);
+    }
+    // Empty: the whole mesh is one draw.
+    const Vector<RenderSubmesh>& get_submeshes() const
+    {
+        return m_submeshes;
+    }
 
 private:
-    GRIBufferPtr   m_vertex_buffer;
-    GRIBufferPtr   m_index_buffer;
-    uint32_t       m_index_count;
-    GRIIndexFormat m_index_format;
-    Math::Vec3f    m_bounds_center;
-    float          m_bounds_radius;
-    MeshSlot       m_slot;
+    GRIBufferPtr          m_vertex_buffer;
+    GRIBufferPtr          m_index_buffer;
+    uint32_t              m_index_count;
+    GRIIndexFormat        m_index_format;
+    Math::Vec3f           m_bounds_center;
+    float                 m_bounds_radius;
+    MeshSlot              m_slot;
+    Vector<RenderSubmesh> m_submeshes;
 };
 
 } // namespace Ignis

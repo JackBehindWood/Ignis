@@ -12,9 +12,9 @@ Scene::Scene()
     m_registry.on_destroy<ScriptComponent>().connect<&Scene::on_script_component_removed>(this);
 }
 
-Entity Scene::create_entity(StringView name)
+Entity Scene::create_entity(StringView name, entt::entity wanted)
 {
-    Entity e(m_registry.create(), this);
+    Entity e(wanted == entt::null ? m_registry.create() : m_registry.create(wanted), this);
     e.add_component<IDComponent>();
     e.add_component<NameComponent>().name = String(name);
     return e;

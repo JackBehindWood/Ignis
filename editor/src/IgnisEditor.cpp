@@ -4,6 +4,7 @@
 #include "IgnisEditor.h"
 #include "EditorLayer.h"
 #include "Asset/EditorAssetManager.h"
+#include "Ignis/Settings/EngineSettingsManager.h"
 #include "EditorSettingsManager.h"
 #include "Project/ProjectManager.h"
 #include "Ignis/Rendering/Renderer.h"
@@ -55,6 +56,7 @@ void Editor::bootstrap(const Path& engine_root, const Path& shaders_root)
     // --- Load persisted settings ---
     EditorSettingsManager::get().load();
     EditorSettingsManager::get().load_engine();
+    Renderer::set_msaa_samples(EngineSettingsManager::get().settings().rendering.msaa_samples);
 
     // --- Reload callback (routed through EditorAssetManager) ---
     EditorAssetManager::get().add_reload_callback(on_asset_reloaded);

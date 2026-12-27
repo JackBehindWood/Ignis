@@ -18,6 +18,14 @@ public:
     }
     void update(float ts, IWorkspaceData* ctx) override;
     void draw(IWorkspaceData* ctx) override;
+    bool is_closeable() const override
+    {
+        return true;
+    }
+    bool is_popup() const override
+    {
+        return true;
+    }
 
 private:
     enum class BakeState

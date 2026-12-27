@@ -28,3 +28,23 @@ float3 surface_normal(float3 world_pos, float3 vertex_normal, float2 uv, float3 
     float  inv  = side * rsqrt(max(max(dot(T, T), dot(B, B)), 1e-30));
     return normalize(mul(normal_ts, float3x3(T * inv, -B * inv, N)));
 }
+
+// The mesh's own tangents where it has them, as a baker expects; screen derivatives otherwise.
+float3 mapped_normal(float3 world_pos, float3 vertex_normal, float4 tangent, float2 uv, float3 normal_ts,
+                     float3 camera_pos)
+{
+    float3 N = normalize(vertex_normal);
+    float3 T = tangent.xyz - N * dot(N, tangent.xyz);
+    float3 screen = surface_normal(world_pos, vertex_normal, uv, normal_ts, camera_pos);
+    if (dot(T, T) < 1e-8)
+    {
+        return screen;
+    }
+    T        = normalize(T);
+    float3 B = cross(N, T) * (tangent.w < 0.0 ? -1.0 : 1.0);
+
+    float3 face = cross(ddx(world_pos), ddy(world_pos));
+    face *= dot(face, camera_pos - world_pos) < 0.0 ? -1.0 : 1.0;
+    N = dot(N, face) < 0.0 ? -N : N;
+    return normalize(normal_ts.x * T + normal_ts.y * B + normal_ts.z * N);
+}

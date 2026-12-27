@@ -13,7 +13,7 @@ class RGBuilder;
 class EditorSceneOverlay
 {
 public:
-    void            resize(uint32_t w, uint32_t h);
+    void            resize(uint32_t w, uint32_t h, float pixel_scale = 1.0f);
     void            draw_grid(RGTextureHandle color, RGTextureHandle depth, RGBuilder& builder);
     RGTextureHandle draw_selection_mask(Entity selected, RGTextureHandle depth, RGBuilder& builder);
     void            draw_outline_composite(RGTextureHandle color, RGTextureHandle mask_rt, RGBuilder& builder);
@@ -35,8 +35,9 @@ private:
     GRITexture2DPtr  m_sel_mask_rt;
     GRIBufferPtr     m_sel_instance_buf;
     SelectionShaders m_sel_shaders[2]; // opaque, masked
-    uint32_t         m_width  = 0;
-    uint32_t         m_height = 0;
+    uint32_t         m_width       = 0;
+    uint32_t         m_height      = 0;
+    float            m_pixel_scale = 1.0f;
 };
 
 } // namespace Ignis

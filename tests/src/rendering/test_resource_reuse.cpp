@@ -41,19 +41,19 @@ TEST_SUITE("ResourceReuse")
     {
         IgnisTests::init_gpu();
         StaticGeometryBatcher& batcher = StaticGeometryBatcher::get();
-        const Vector<uint8_t>  vertices(32 * 8, 0);
+        const Vector<uint8_t>  vertices(48 * 8, 0);
         const Vector<uint32_t> indices(12, 0);
         const uint64_t         first_key  = 0x1111'0001;
         const uint64_t         second_key = 0x1111'0002;
 
-        const MeshSlot first  = batcher.register_mesh(first_key, vertices.data(), 32 * 3, indices.data(), 3);
-        const MeshSlot second = batcher.register_mesh(second_key, vertices.data(), 32 * 3, indices.data(), 3);
-        const MeshSlot bigger = batcher.register_mesh(first_key, vertices.data(), 32 * 8, indices.data(), 12);
+        const MeshSlot first  = batcher.register_mesh(first_key, vertices.data(), 48 * 3, indices.data(), 3);
+        const MeshSlot second = batcher.register_mesh(second_key, vertices.data(), 48 * 3, indices.data(), 3);
+        const MeshSlot bigger = batcher.register_mesh(first_key, vertices.data(), 48 * 8, indices.data(), 12);
         CHECK(bigger.index_count == 12);
         CHECK(bigger.base_vertex > second.base_vertex);
 
         // The space the first version used is filled again.
-        const MeshSlot reused = batcher.register_mesh(0x1111'0003, vertices.data(), 32 * 3, indices.data(), 3);
+        const MeshSlot reused = batcher.register_mesh(0x1111'0003, vertices.data(), 48 * 3, indices.data(), 3);
         CHECK(reused.base_vertex == first.base_vertex);
         CHECK(reused.first_index == first.first_index);
     }

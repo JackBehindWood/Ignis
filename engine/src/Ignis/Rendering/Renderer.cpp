@@ -1,4 +1,5 @@
 #include "igpch.h"
+#include "Ignis/Math/MeshVertex.h"
 #include "Renderer.h"
 
 #include "Ignis/Rendering/RenderSystem.h"
@@ -17,12 +18,13 @@ static void register_builtin_vertex_layouts()
         return;
     }
     auto vd          = create_shared<GRIVertexDeclaration>();
-    vd->num_elements = 3;
+    vd->num_elements = 4;
     vd->elements[0]  = {GRIVertexElementSemantic::Position, GRIVertexElementFormat::Float3, 0, k_default_vb_slot};
     vd->elements[1]  = {GRIVertexElementSemantic::Normal, GRIVertexElementFormat::Float3, 12, k_default_vb_slot};
     vd->elements[2]  = {GRIVertexElementSemantic::TexCoord, GRIVertexElementFormat::Float2, 24, k_default_vb_slot};
+    vd->elements[3]  = {GRIVertexElementSemantic::Tangent, GRIVertexElementFormat::Float4, 32, k_default_vb_slot};
     vd->num_bindings = 1;
-    vd->bindings[0]  = {k_default_vb_slot, 32};
+    vd->bindings[0]  = {k_default_vb_slot, sizeof(MeshVertex)};
     VertexDeclarationRegistry::get().register_layout("standard_mesh", std::move(vd));
 }
 
@@ -41,35 +43,51 @@ void Renderer::init(const RendererConfig& config)
     }
 }
 
+void Renderer::set_msaa_samples(uint32_t samples)
+{
+    samples = samples >= 4 ? 4u : (samples >= 2 ? 2u : 1u);
+    if (samples == s_config.msaa_samples)
+    {
+        return;
+    }
+    s_config.msaa_samples = samples;
+    s_resource_cache.clear_materials();
+    if (!s_config.engine_shaders.empty())
+    {
+        warmup_system_shaders(s_config.engine_shaders);
+    }
+}
+
 void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
 {
-    SharedPtr<RenderShader> tm_vs =
-        ShaderCache::get().get_or_compile(engine_shaders_root / "tonemap.hlsl", GRIShaderStage::Vertex);
-    SharedPtr<RenderShader> tm_ps =
-        ShaderCache::get().get_or_compile(engine_shaders_root / "tonemap.hlsl", GRIShaderStage::Pixel);
-    if (tm_vs && tm_ps)
+    const uint32_t samples = s_config.msaa_samples;
+    for (const bool passthrough : {false, true})
     {
+        ShaderCompilerOptions opts;
+        opts.defines = {{"IG_PASSTHROUGH", passthrough ? "1" : "0"}, {"IG_SAMPLES", std::to_string(samples)}};
+        const Path              source = engine_shaders_root / "tonemap.hlsl";
+        SharedPtr<RenderShader> vs     = ShaderCache::get().get_or_compile(source, GRIShaderStage::Vertex, opts);
+        SharedPtr<RenderShader> ps     = ShaderCache::get().get_or_compile(source, GRIShaderStage::Pixel, opts);
+        if (!vs || !ps)
+        {
+            continue;
+        }
+        // Multisampled scenes resolve depth here too, so the pass writes it unconditionally.
         GRIDepthStencilDesc ds;
-        ds.depth_test           = false;
-        ds.depth_write          = false;
-        SharedPtr<Material> mat = s_material_factory.get_or_create(tm_vs, tm_ps, "", GRIPixelFormat::BGRA8Unorm,
-                                                                   GRIPixelFormat::Unknown, ds, {}, {});
-        s_global_cache.set_tonemap_material(std::move(mat));
-    }
-
-    ShaderCompilerOptions passthrough_opts;
-    passthrough_opts.defines        = {{"IG_PASSTHROUGH", "1"}};
-    SharedPtr<RenderShader> pass_vs = ShaderCache::get().get_or_compile(engine_shaders_root / "tonemap.hlsl",
-                                                                        GRIShaderStage::Vertex, passthrough_opts);
-    SharedPtr<RenderShader> pass_ps = ShaderCache::get().get_or_compile(engine_shaders_root / "tonemap.hlsl",
-                                                                        GRIShaderStage::Pixel, passthrough_opts);
-    if (pass_vs && pass_ps)
-    {
-        GRIDepthStencilDesc ds;
-        ds.depth_test  = false;
-        ds.depth_write = false;
-        s_global_cache.set_passthrough_material(s_material_factory.get_or_create(
-            pass_vs, pass_ps, "", GRIPixelFormat::BGRA8Unorm, GRIPixelFormat::Unknown, ds, {}, {}));
+        ds.depth_test                = samples > 1;
+        ds.depth_write               = samples > 1;
+        ds.depth_func                = GRICompareFunc::Always;
+        SharedPtr<Material> material = s_material_factory.get_or_create(
+            vs, ps, "", GRIPixelFormat::BGRA8Unorm,
+            samples > 1 ? GRIPixelFormat::Depth32Float : GRIPixelFormat::Unknown, ds, {}, {});
+        if (passthrough)
+        {
+            s_global_cache.set_passthrough_material(std::move(material));
+        }
+        else
+        {
+            s_global_cache.set_tonemap_material(std::move(material));
+        }
     }
 
     SharedPtr<Material> sky_materials[2];
@@ -182,6 +200,13 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     black_desc.initial_data_size = 4;
     s_black_texture              = RenderSystem::get_gri()->create_texture2d(black_desc);
 
+    // Stands in for the shadow atlases; no light points into it.
+    GRITexture2DDesc shadow_desc;
+    shadow_desc.width  = 1;
+    shadow_desc.height = 1;
+    shadow_desc.format = GRIPixelFormat::Depth32Float;
+    s_no_shadow        = RenderSystem::get_gri()->create_texture2d(shadow_desc);
+
     black_desc.is_cubemap        = true;
     black_desc.initial_data_size = sizeof(k_black_faces);
     s_black_cube                 = RenderSystem::get_gri()->create_cubemap(black_desc);
@@ -207,6 +232,7 @@ void Renderer::shutdown()
     s_resource_cache.clear();
     s_black_cube.reset();
     s_black_texture.reset();
+    s_no_shadow.reset();
     s_default_material_params.reset();
 }
 
@@ -252,6 +278,8 @@ void Renderer::bind_ibl(GRICommandListBase& cmd_list, const EnvironmentMaps& env
     cmd.set_texture(environment ? environment.irradiance->get_texture() : s_black_cube.get(), 0, GRIShaderStage::Pixel);
     cmd.set_texture(environment ? environment.prefilter->get_texture() : s_black_cube.get(), 1, GRIShaderStage::Pixel);
     cmd.set_texture(lut ? lut->get_texture() : s_black_texture.get(), 2, GRIShaderStage::Pixel);
+    cmd.set_texture(s_no_shadow.get(), 3, GRIShaderStage::Pixel);
+    cmd.set_texture(s_no_shadow.get(), 4, GRIShaderStage::Pixel);
 }
 
 void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,

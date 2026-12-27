@@ -35,7 +35,8 @@ static void remap_static_samplers(spirv_cross::CompilerMSL& msl, const spirv_cro
     for (const auto& resource : resources.separate_samplers)
     {
         const bool is_material = resource.name == "g_material_sampler";
-        if (!is_material && resource.name != "g_ibl_sampler")
+        const bool is_shadow   = resource.name == "g_shadow_sampler";
+        if (!is_material && !is_shadow && resource.name != "g_ibl_sampler")
         {
             continue;
         }
@@ -54,6 +55,12 @@ static void remap_static_samplers(spirv_cross::CompilerMSL& msl, const spirv_cro
         {
             sampler.anisotropy_enable = true;
             sampler.max_anisotropy    = 8;
+        }
+        if (is_shadow)
+        {
+            sampler.mip_filter     = spirv_cross::MSL_SAMPLER_MIP_FILTER_NONE;
+            sampler.compare_enable = true;
+            sampler.compare_func   = spirv_cross::MSL_SAMPLER_COMPARE_FUNC_LESS_EQUAL;
         }
         msl.remap_constexpr_sampler(resource.id, sampler);
     }

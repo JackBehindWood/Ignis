@@ -7,6 +7,16 @@
 namespace Ignis
 {
 
+// A range of a mesh's indices drawn with one material.
+struct MeshSubmesh
+{
+    String      name; // the material name in the source, empty if it named none
+    uint32_t    first_index = 0;
+    uint32_t    index_count = 0;
+    Math::Vec3f bounds_center{};
+    float       bounds_radius = 1.0e30f;
+};
+
 class AssetMesh : public Asset
 {
 public:
@@ -38,6 +48,17 @@ public:
     {
         m_first_index = first_index;
         m_base_vertex = base_vertex;
+    }
+
+    void set_submeshes(Vector<MeshSubmesh> submeshes)
+    {
+        m_submeshes = std::move(submeshes);
+    }
+
+    // Empty for meshes built in code: the whole mesh is then one draw.
+    const Vector<MeshSubmesh>& get_submeshes() const
+    {
+        return m_submeshes;
     }
 
     const Vector<uint8_t>& get_vertices() const
@@ -84,15 +105,16 @@ public:
     }
 
 private:
-    Vector<uint8_t>  m_vertices;
-    Vector<uint32_t> m_indices;
-    uint32_t         m_vertex_stride = 0;
-    uint32_t         m_first_index   = 0;
-    int32_t          m_base_vertex   = 0;
-    Math::Vec3f      m_bounds_center;
-    float            m_bounds_radius = 1.0e30f;
-    Math::Vec3f      m_bounds_min;
-    Math::Vec3f      m_bounds_max;
+    Vector<uint8_t>     m_vertices;
+    Vector<uint32_t>    m_indices;
+    Vector<MeshSubmesh> m_submeshes;
+    uint32_t            m_vertex_stride = 0;
+    uint32_t            m_first_index   = 0;
+    int32_t             m_base_vertex   = 0;
+    Math::Vec3f         m_bounds_center;
+    float               m_bounds_radius = 1.0e30f;
+    Math::Vec3f         m_bounds_min;
+    Math::Vec3f         m_bounds_max;
 };
 
 } // namespace Ignis

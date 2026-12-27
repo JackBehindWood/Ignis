@@ -35,6 +35,9 @@ public:
 
     virtual void set_graphics_pipeline_state(GRIPipelineState* pipeline_state)                              = 0;
     virtual void draw_primitives(uint32_t vertex_count, uint32_t first_vertex)                              = 0;
+    virtual void set_viewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)                      = 0;
+    virtual void set_front_face(bool ccw)                                                                   = 0;
+    virtual void set_depth_bias(float constant, float slope, bool clamp_depth)                              = 0;
     virtual void draw_indexed_primitives(uint32_t index_count, uint32_t first_index, int32_t vertex_offset) = 0;
     virtual void draw_indexed_primitives_instanced(uint32_t index_count, uint32_t instance_count,
                                                    uint32_t base_instance, uint32_t first_index,

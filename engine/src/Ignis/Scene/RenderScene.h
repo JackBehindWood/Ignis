@@ -2,14 +2,18 @@
 
 #include "Ignis/Math/Math.h"
 #include "Ignis/Math/Frustum.h"
+#include "CameraData.h"
 #include "Ignis/Rendering/RenderMesh.h"
 #include "Ignis/Rendering/Renderer.h"
 
 namespace Ignis
 {
 
-inline constexpr uint32_t k_max_instances         = 4096;
-inline constexpr uint32_t k_max_batches           = 512;
+inline constexpr uint32_t k_max_instances = 4096;
+inline constexpr uint32_t k_max_batches   = 512;
+// Camera and shadow views share one index buffer and one argument buffer.
+inline constexpr uint32_t k_max_view_instances    = k_max_instances * 16;
+inline constexpr uint32_t k_max_view_batches      = k_max_batches * 8;
 inline constexpr float    k_depth_range           = 1000.0f;
 inline constexpr uint64_t k_fallback_material_key = 0xFFFF'FFFF'FFFF'FFFEull;
 
@@ -67,6 +71,7 @@ struct DrawProxy
     uint16_t material_id;  // material cache ID (sort key + batch grouping)
     uint16_t depth_pso_id; // material_id ^ 0x8000
     bool     is_transparent;
+    bool     mirrored;       // the transform flips triangle winding
     uint64_t sort_key_depth; // pre-computed front-to-back key
     uint64_t sort_key_fwd;   // pre-computed state-minimised / back-to-front key
     uint64_t mat_key;        // material asset key → Material* via RenderResourceCache
@@ -80,7 +85,10 @@ struct RenderScene
     Vector<DrawProxy>       fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
     GPUFrameData            frame_data;
     Math::Frustum           frustum; // camera frustum for GPU cull pass
-    bool                    has_sky = false;
+    CameraData              camera;
+    Vector<DrawProxy>       caster_proxies; // everything that casts shadows, seen or not
+    float                   shadow_distance = 60.0f;
+    bool                    has_sky         = false;
     SkyCamera               sky_camera;
 };
 

@@ -3,6 +3,7 @@
 #include "EditorSceneOverlay.h"
 
 #include "../Commands/SceneCommands.h"
+#include "../Commands/EditorCommands.h"
 #include "../Panels/SceneTreePanel.h"
 #include "../Panels/ConsolePanel.h"
 #include "../Panels/ViewportPanel.h"
@@ -89,8 +90,8 @@ WorkspaceDefinition SceneEditorWorkspace::make_definition(PanelRegistry&)
     def.id                      = k_workspace_id;
     def.version                 = 1;
     def.name                    = "Scene Editor";
-    def.allowed_panels          = {k_panel_scene_tree,    k_panel_viewport,   k_panel_console,    k_panel_properties,
-                                   k_panel_asset_browser, k_panel_ibl_studio, k_panel_shader_diag};
+    def.allowed_panels          = {k_panel_scene_tree, k_panel_viewport, k_panel_console, k_panel_properties,
+                                   k_panel_asset_browser};
     def.policies.allow_closing  = false;
     def.policies.allow_floating = false;
     def.theme_id                = 0;
@@ -109,8 +110,6 @@ WorkspaceDefinition SceneEditorWorkspace::make_definition(PanelRegistry&)
     center_bottom->child_a   = create_unique<LayoutNode>();
     center_bottom->child_a->panel_ids.push_back(k_panel_console);
     center_bottom->child_a->panel_ids.push_back(k_panel_asset_browser);
-    center_bottom->child_a->panel_ids.push_back(k_panel_ibl_studio);
-    center_bottom->child_a->panel_ids.push_back(k_panel_shader_diag);
     center_bottom->child_b = create_unique<LayoutNode>();
     center_bottom->child_b->panel_ids.push_back(k_panel_viewport);
     center_bottom->child_b->hide_tab_bar = true;
@@ -273,6 +272,15 @@ void SceneEditorWorkspace::draw_menu_bar()
         ImGui::MenuItem("Console", nullptr, nullptr);
         ImGui::MenuItem("Properties", nullptr, nullptr);
         ImGui::Separator();
+        if (ImGui::MenuItem("IBL Studio..."))
+        {
+            m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(k_panel_ibl_studio));
+        }
+        if (ImGui::MenuItem("Shader Cache..."))
+        {
+            m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(k_panel_shader_diag));
+        }
+        ImGui::Separator();
         if (ImGui::MenuItem("Reset Layout"))
         {
         }
@@ -281,9 +289,20 @@ void SceneEditorWorkspace::draw_menu_bar()
 
     if (ImGui::BeginMenu("View"))
     {
-        static constexpr const char* k_debug_labels[] = {"None", "Albedo", "Normals", "Roughness", "Metallic"};
+        static constexpr const char* k_debug_labels[] = {"None",
+                                                         "Albedo",
+                                                         "Normals",
+                                                         "Roughness",
+                                                         "Metallic",
+                                                         "Occlusion",
+                                                         "Emissive",
+                                                         "Direct diffuse",
+                                                         "Direct specular",
+                                                         "Indirect diffuse",
+                                                         "Indirect specular",
+                                                         "Shadow cascades"};
         uint32_t                     current          = m_data.scene_renderer->get_debug_mode();
-        for (uint32_t i = 0; i < 5u; ++i)
+        for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
         {
             bool selected = (current == i);
             if (ImGui::MenuItem(k_debug_labels[i], nullptr, selected))

@@ -33,7 +33,7 @@ float4 PSMain(VSOut input) : SV_TARGET
                               + g_camera.up.xyz * input.ndc.y);
     float3 colour = g_sky.SampleLevel(g_sampler, dir, 0.0).rgb;
 #if IG_ENCODE
-    colour = linear_to_srgb(aces_filmic(colour));
+    colour = linear_to_srgb(aces_filmic(colour * exp2(g_camera.right.w)));
 #endif
     return float4(colour, 1.0);
 }

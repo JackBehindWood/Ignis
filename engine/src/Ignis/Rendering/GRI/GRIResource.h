@@ -157,6 +157,7 @@ struct GRITexture2DDesc
     uint32_t       height                 = 0;
     uint32_t       num_mip_levels         = 1;
     uint32_t       array_layers           = 1;
+    uint32_t       sample_count           = 1; // > 1: a multisample render target
     GRIPixelFormat format                 = GRIPixelFormat::BGRA8Unorm;
     bool           is_cubemap             = false;
     bool           allow_unordered_access = false;
@@ -327,6 +328,7 @@ struct GRIPipelineStateDesc
     GRIDepthStencilDesc   depth_stencil;
     GRIRasterDesc         raster;
     GRIBlendDesc          blend;
+    uint32_t              sample_count = 1;
 };
 
 class GRIPipelineState : public GRIResource

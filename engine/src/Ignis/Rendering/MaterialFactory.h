@@ -56,10 +56,11 @@ private:
         GRIDepthStencilDesc depth_stencil;
         GRIRasterDesc       raster;
         GRIBlendDesc        blend;
+        uint32_t            samples = 1;
 
         bool operator==(const CacheKey& o) const
         {
-            return vs == o.vs && ps == o.ps && layout == o.layout && rt_format == o.rt_format &&
+            return samples == o.samples && vs == o.vs && ps == o.ps && layout == o.layout && rt_format == o.rt_format &&
                    depth_format == o.depth_format && depth_stencil.depth_test == o.depth_stencil.depth_test &&
                    depth_stencil.depth_write == o.depth_stencil.depth_write &&
                    depth_stencil.depth_func == o.depth_stencil.depth_func && raster.cull_mode == o.raster.cull_mode &&
@@ -75,7 +76,7 @@ private:
     {
         size_t operator()(const CacheKey& k) const
         {
-            size_t h = std::hash<const void*>{}(k.vs);
+            size_t h = std::hash<const void*>{}(k.vs) ^ (size_t(k.samples) << 1);
             h ^= std::hash<const void*>{}(k.ps) + 0x9e3779b9 + (h << 6) + (h >> 2);
             h ^= std::hash<std::string>{}(k.layout) + 0x9e3779b9 + (h << 6) + (h >> 2);
             h ^= std::hash<uint32_t>{}(static_cast<uint32_t>(k.rt_format)) + 0x9e3779b9 + (h << 6) + (h >> 2);
@@ -96,6 +97,7 @@ private:
         }
     };
 
+    static uint32_t                   samples_for(GRIPixelFormat rt_fmt);
     static GRIPipelineStatePtr        build_pso(const CacheKey& key);
     static GRIComputePipelineStatePtr build_compute_pso(const RenderShader& cs);
     SharedPtr<PipelineEntry>          get_entry(const CacheKey& key, const SharedPtr<RenderShader>& vs,

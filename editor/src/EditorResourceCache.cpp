@@ -512,15 +512,10 @@ void EditorResourceCache::compile_all()
 
     if (!m_outline_params)
     {
-        struct OutlineParams
-        {
-            float color[4];
-        };
-        const OutlineParams outline_params = {0.26f, 0.59f, 1.0f, 1.0f};
-        GRIBufferDesc       desc;
+        GRIBufferDesc desc;
         desc.size        = sizeof(OutlineParams);
-        desc.usage       = GRIBufferUsage::UniformBuffer;
-        m_outline_params = RenderSystem::get_gri()->create_buffer(desc, &outline_params);
+        desc.usage       = GRIBufferUsage::UniformBuffer | GRIBufferUsage::Dynamic;
+        m_outline_params = RenderSystem::get_gri()->create_buffer(desc);
     }
 
     EditorPrimitives::init();

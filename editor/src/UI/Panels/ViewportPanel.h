@@ -3,6 +3,7 @@
 #include "IPanel.h"
 #include <Ignis/Scene/FlyCamera.h>
 #include <Ignis/Math/Transform.h>
+#include <Ignis/UI/RenderExtent.h>
 
 namespace Ignis
 {
@@ -34,11 +35,13 @@ public:
 private:
     FlyCamera m_fly_camera;
     bool      m_hovered        = false;
-    uint32_t  m_last_w         = 0;
-    uint32_t  m_last_h         = 0;
-    uint32_t  m_pending_w      = 0;
-    uint32_t  m_pending_h      = 0;
     bool      m_resize_pending = false;
+
+    // Targets are in display pixels; the image is laid out in ImGui points.
+    RenderExtent m_extent;
+    RenderExtent m_pending_extent;
+    float        m_pixel_scale         = 1.0f;
+    float        m_pending_pixel_scale = 1.0f;
 
     // Orient widget snap state (set in draw(), consumed in update())
     int   m_orient_clicked    = -1;

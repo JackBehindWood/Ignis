@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "VertexDeclarationRegistry.h"
+#include "Ignis/Math/MeshVertex.h"
 
 namespace Ignis
 {
@@ -12,13 +13,14 @@ VertexDeclarationRegistry& VertexDeclarationRegistry::get()
 
 VertexDeclarationRegistry::VertexDeclarationRegistry()
 {
-    // pos(12) nrm(12) uv(8), stride 32 — matches IGAM cook output
+    // MeshVertex: the layout the mesh cook writes.
     auto vd                    = create_shared<GRIVertexDeclaration>();
     vd->elements[0]            = {GRIVertexElementSemantic::Position, GRIVertexElementFormat::Float3, 0, 29};
     vd->elements[1]            = {GRIVertexElementSemantic::Normal, GRIVertexElementFormat::Float3, 12, 29};
     vd->elements[2]            = {GRIVertexElementSemantic::TexCoord, GRIVertexElementFormat::Float2, 24, 29};
-    vd->num_elements           = 3;
-    vd->bindings[0]            = {29, 32};
+    vd->elements[3]            = {GRIVertexElementSemantic::Tangent, GRIVertexElementFormat::Float4, 32, 29};
+    vd->num_elements           = 4;
+    vd->bindings[0]            = {29, sizeof(MeshVertex)};
     vd->num_bindings           = 1;
     m_layouts["standard_mesh"] = std::move(vd);
 }

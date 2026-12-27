@@ -2,12 +2,14 @@
 #include "MeshHandler.h"
 #include "Ignis/Asset/AssetMesh.h"
 #include "Ignis/Asset/AssetBinaryStream.h"
+#include "Ignis/Asset/Gltf.h"
+#include "Ignis/Math/MeshVertex.h"
 
 namespace Ignis
 {
 
-static constexpr AssetBlobHeader k_mesh_header   = {{'I', 'G', 'A', 'M'}, 5};
-static constexpr uint32_t        k_vertex_stride = 12 + 12 + 8; // pos(3f) nrm(3f) uv(2f)
+static constexpr AssetBlobHeader k_mesh_header   = {{'I', 'G', 'A', 'M'}, 8};
+static constexpr uint32_t        k_vertex_stride = sizeof(MeshVertex);
 
 // ---------------------------------------------------------------------------
 // OBJ parsing helpers
@@ -90,6 +92,66 @@ static void generate_normals(const Vector<Array<float, 3>>& positions, const Vec
     }
 }
 
+// Reorders the indices so each material's triangles are contiguous, in the order the materials first appear.
+static void add_tangents(Vector<uint8_t>& bytes, Vector<uint32_t>& indices)
+{
+    Vector<MeshVertex> vertices(bytes.size() / k_vertex_stride);
+    std::memcpy(vertices.data(), bytes.data(), bytes.size());
+    generate_tangents(vertices, indices);
+    bytes.resize(vertices.size() * k_vertex_stride);
+    std::memcpy(bytes.data(), vertices.data(), bytes.size());
+}
+
+static Vector<MeshSubmesh> group_by_material(const Vector<String>& names, const Vector<uint32_t>& triangle_material,
+                                             const Vector<uint8_t>& vertices, Vector<uint32_t>& indices)
+{
+    Vector<MeshSubmesh> submeshes;
+    Vector<uint32_t>    grouped;
+    grouped.reserve(indices.size());
+    for (uint32_t material = 0; material < names.size(); ++material)
+    {
+        MeshSubmesh submesh;
+        submesh.name        = names[material];
+        submesh.first_index = static_cast<uint32_t>(grouped.size());
+        for (size_t triangle = 0; triangle < triangle_material.size(); ++triangle)
+        {
+            if (triangle_material[triangle] == material)
+            {
+                grouped.insert(grouped.end(), indices.begin() + triangle * 3, indices.begin() + triangle * 3 + 3);
+            }
+        }
+        submesh.index_count = static_cast<uint32_t>(grouped.size()) - submesh.first_index;
+        if (submesh.index_count == 0)
+        {
+            continue;
+        }
+
+        const auto position = [&](uint32_t i)
+        {
+            Math::Vec3f p;
+            std::memcpy(&p, &vertices[grouped[i] * k_vertex_stride], 12);
+            return p;
+        };
+        Math::Vec3f low  = position(submesh.first_index);
+        Math::Vec3f high = low;
+        for (uint32_t i = submesh.first_index; i < grouped.size(); ++i)
+        {
+            const Math::Vec3f p = position(i);
+            low                 = {Math::min(low.x, p.x), Math::min(low.y, p.y), Math::min(low.z, p.z)};
+            high                = {Math::max(high.x, p.x), Math::max(high.y, p.y), Math::max(high.z, p.z)};
+        }
+        submesh.bounds_center = (low + high) * 0.5f;
+        submesh.bounds_radius = 0.0f;
+        for (uint32_t i = submesh.first_index; i < grouped.size(); ++i)
+        {
+            submesh.bounds_radius = Math::max(submesh.bounds_radius, (position(i) - submesh.bounds_center).length());
+        }
+        submeshes.push_back(std::move(submesh));
+    }
+    indices = std::move(grouped);
+    return submeshes;
+}
+
 // Reads packed vertex/index data from a reader already positioned at the mesh payload.
 template <typename R>
 static SharedPtr<Asset> parse_mesh_payload(AssetID id, R& r)
@@ -108,6 +170,19 @@ static SharedPtr<Asset> parse_mesh_payload(AssetID id, R& r)
     Vector<uint32_t> indices(index_count);
     r.read_bytes(indices.data(), index_count * sizeof(uint32_t));
 
+    Vector<MeshSubmesh> submeshes(r.good() ? r.read_u32() : 0);
+    for (MeshSubmesh& submesh : submeshes)
+    {
+        submesh.first_index = r.read_u32();
+        submesh.index_count = r.read_u32();
+        float sphere[4];
+        r.read_bytes(sphere, sizeof(sphere));
+        submesh.bounds_center = {sphere[0], sphere[1], sphere[2]};
+        submesh.bounds_radius = sphere[3];
+        submesh.name.resize(r.read_u32());
+        r.read_bytes(submesh.name.data(), submesh.name.size());
+    }
+
     if (!r.good())
     {
         IG_CORE_ERROR("MeshHandler: corrupted payload for asset {0}", static_cast<uint64_t>(id));
@@ -117,35 +192,38 @@ static SharedPtr<Asset> parse_mesh_payload(AssetID id, R& r)
     SharedPtr<AssetMesh> mesh = create_shared<AssetMesh>(id, vertices, indices, vertex_stride);
     mesh->set_bounds({bd[6], bd[7], bd[8]}, bd[9]);
     mesh->set_aabb({bd[0], bd[1], bd[2]}, {bd[3], bd[4], bd[5]});
+    mesh->set_submeshes(std::move(submeshes));
 
     return mesh;
 }
 
 // ---------------------------------------------------------------------------
 
-bool MeshHandler::compile(const AssetMetadata& metadata)
+// What a source format parses to, before bounds and submeshes.
+struct SourceGeometry
 {
-    String content;
-    if (!read_source_text(metadata, content))
-    {
-        return false;
-    }
+    Vector<Array<float, 3>> positions; // for the bounds
+    Vector<uint8_t>         vertices;
+    Vector<uint32_t>        indices;
+    Vector<String>          material_names;
+    Vector<uint32_t>        triangle_material;
+};
 
-    if (content.empty())
-    {
-        IG_CORE_ERROR("MeshHandler: empty source for '{}'", metadata.source_path.string());
-        return false;
-    }
-
+static SourceGeometry parse_obj(const String& content)
+{
     Stringstream file_stream(content);
 
-    Vector<Array<float, 3>>                        positions;
+    SourceGeometry                                 geometry;
+    Vector<Array<float, 3>>&                       positions         = geometry.positions;
+    Vector<uint8_t>&                               vertices          = geometry.vertices;
+    Vector<uint32_t>&                              indices           = geometry.indices;
+    Vector<String>&                                material_names    = geometry.material_names;
+    Vector<uint32_t>&                              triangle_material = geometry.triangle_material;
     Vector<Array<float, 3>>                        normals;
     Vector<Array<float, 2>>                        uvs;
-    Vector<uint8_t>                                vertices;
-    Vector<uint32_t>                               indices;
     Vector<ObjIndex>                               corners;
     UnorderedMap<ObjIndex, uint32_t, ObjIndexHash> index_cache;
+    String                                         material;
 
     static constexpr float k_zero3[3] = {};
     static constexpr float k_zero2[2] = {};
@@ -162,20 +240,28 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
         String       token;
         ss >> token;
 
+        // OBJ is right-handed and the world is left-handed: X is mirrored and each triangle rewound.
         if (token == "v")
         {
             auto& p = positions.emplace_back();
             ss >> p[0] >> p[1] >> p[2];
+            p[0] = -p[0];
         }
         else if (token == "vn")
         {
             auto& n = normals.emplace_back();
             ss >> n[0] >> n[1] >> n[2];
+            n[0] = -n[0];
         }
         else if (token == "vt")
         {
             auto& uv = uvs.emplace_back();
             ss >> uv[0] >> uv[1];
+        }
+        else if (token == "usemtl")
+        {
+            material.clear();
+            ss >> material;
         }
         else if (token == "f")
         {
@@ -186,9 +272,17 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
                 face_verts.push_back(parse_face_vertex(vert_token, positions.size(), uvs.size(), normals.size()));
             }
 
+            auto           named          = std::find(material_names.begin(), material_names.end(), material);
+            const uint32_t material_index = static_cast<uint32_t>(named - material_names.begin());
+            if (named == material_names.end())
+            {
+                material_names.push_back(material);
+            }
+
             for (size_t i = 1; i + 1 < face_verts.size(); ++i)
             {
-                ObjIndex tri[3] = {face_verts[0], face_verts[i], face_verts[i + 1]};
+                triangle_material.push_back(material_index);
+                ObjIndex tri[3] = {face_verts[0], face_verts[i + 1], face_verts[i]};
                 for (const ObjIndex& oi : tri)
                 {
                     corners.push_back(oi);
@@ -222,13 +316,74 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
         }
     }
 
+    generate_normals(positions, corners, indices, vertices);
+    return geometry;
+}
+
+static SourceGeometry from_gltf(const GltfScene& scene)
+{
+    SourceGeometry geometry;
+    geometry.positions         = scene.positions;
+    geometry.indices           = scene.indices;
+    geometry.triangle_material = scene.triangle_material;
+    for (const GltfMaterial& material : scene.materials)
+    {
+        geometry.material_names.push_back(material.name);
+    }
+    geometry.vertices.resize(scene.positions.size() * k_vertex_stride);
+    for (size_t i = 0; i < scene.positions.size(); ++i)
+    {
+        uint8_t* vertex = &geometry.vertices[i * k_vertex_stride];
+        std::memcpy(vertex + 0, scene.positions[i].data(), 12);
+        std::memcpy(vertex + 12, scene.normals[i].data(), 12);
+        std::memcpy(vertex + 24, scene.uvs[i].data(), 8);
+    }
+    return geometry;
+}
+
+bool MeshHandler::compile(const AssetMetadata& metadata)
+{
+    SourceGeometry geometry;
+    if (is_gltf_path(metadata.source_path))
+    {
+        GltfScene scene;
+        String    error;
+        if (!load_gltf(metadata.source_path, scene, error))
+        {
+            IG_CORE_ERROR("MeshHandler: glTF '{}': {}", metadata.source_path.string(), error);
+            return false;
+        }
+        geometry = from_gltf(scene);
+    }
+    else
+    {
+        String content;
+        if (!read_source_text(metadata, content))
+        {
+            return false;
+        }
+        if (content.empty())
+        {
+            IG_CORE_ERROR("MeshHandler: empty source for '{}'", metadata.source_path.string());
+            return false;
+        }
+        geometry = parse_obj(content);
+    }
+
+    add_tangents(geometry.vertices, geometry.indices);
+
+    const Vector<Array<float, 3>>& positions = geometry.positions;
+    const Vector<uint8_t>&         vertices  = geometry.vertices;
+    Vector<uint32_t>&              indices   = geometry.indices;
+
     if (vertices.empty() || positions.empty())
     {
         IG_CORE_ERROR("MeshHandler: no geometry in '{}'", metadata.source_path.string());
         return false;
     }
 
-    generate_normals(positions, corners, indices, vertices);
+    const Vector<MeshSubmesh> submeshes =
+        group_by_material(geometry.material_names, geometry.triangle_material, vertices, indices);
 
     // AABB — exact min/max over all declared positions
     Math::Vec3f bounds_min{positions[0][0], positions[0][1], positions[0][2]};
@@ -318,6 +473,17 @@ bool MeshHandler::compile(const AssetMetadata& metadata)
     w.write_bytes(vertices.data(), vertices.size());
     w.write_u32(index_count);
     w.write_bytes(indices.data(), index_count * sizeof(uint32_t));
+    w.write_u32(static_cast<uint32_t>(submeshes.size()));
+    for (const MeshSubmesh& submesh : submeshes)
+    {
+        const float sphere[4] = {submesh.bounds_center.x, submesh.bounds_center.y, submesh.bounds_center.z,
+                                 submesh.bounds_radius};
+        w.write_u32(submesh.first_index);
+        w.write_u32(submesh.index_count);
+        w.write_bytes(sphere, sizeof(sphere));
+        w.write_u32(static_cast<uint32_t>(submesh.name.size()));
+        w.write_bytes(submesh.name.data(), submesh.name.size());
+    }
 
     return w.finalize();
 }
@@ -340,32 +506,11 @@ SharedPtr<Asset> MeshHandler::load(const AssetMetadata& metadata)
         }
     }
 
-    float bd[10];
-    r.read_bytes(bd, sizeof(bd));
-    const Math::Vec3f bounds_min{bd[0], bd[1], bd[2]};
-    const Math::Vec3f bounds_max{bd[3], bd[4], bd[5]};
-    const Math::Vec3f sphere_center{bd[6], bd[7], bd[8]};
-    const float       sphere_radius = bd[9];
-
-    const uint32_t vertex_stride = r.read_u32();
-    const uint32_t vertex_count  = r.read_u32();
-
-    Vector<uint8_t> vertices(vertex_count * vertex_stride);
-    r.read_bytes(vertices.data(), vertices.size());
-
-    const uint32_t   index_count = r.read_u32();
-    Vector<uint32_t> indices(index_count);
-    r.read_bytes(indices.data(), index_count * sizeof(uint32_t));
-
-    if (!r.good())
+    SharedPtr<Asset> mesh = parse_mesh_payload(metadata.ID, r);
+    if (!mesh)
     {
         IG_CORE_ERROR("MeshHandler: corrupted binary for '{}'", metadata.compiled_path.string());
-        return nullptr;
     }
-
-    auto mesh = create_shared<AssetMesh>(metadata.ID, vertices, indices, vertex_stride);
-    mesh->set_bounds(sphere_center, sphere_radius);
-    mesh->set_aabb(bounds_min, bounds_max);
     return mesh;
 }
 
@@ -392,32 +537,30 @@ AssetType MeshHandler::get_type() const
 
 SharedPtr<Asset> MeshHandler::create_default_fallback() const
 {
-    struct CubeVert
-    {
-        float px, py, pz, nx, ny, nz, u, v;
-    };
-    static const CubeVert k_verts[24] = {
-        {-0.5f, -0.5f, 0.5f, 0, 0, 1, 0, 1},   {0.5f, -0.5f, 0.5f, 0, 0, 1, 1, 1},
-        {0.5f, 0.5f, 0.5f, 0, 0, 1, 1, 0},     {-0.5f, 0.5f, 0.5f, 0, 0, 1, 0, 0},
-        {0.5f, -0.5f, -0.5f, 0, 0, -1, 0, 1},  {-0.5f, -0.5f, -0.5f, 0, 0, -1, 1, 1},
-        {-0.5f, 0.5f, -0.5f, 0, 0, -1, 1, 0},  {0.5f, 0.5f, -0.5f, 0, 0, -1, 0, 0},
-        {0.5f, -0.5f, 0.5f, 1, 0, 0, 0, 1},    {0.5f, -0.5f, -0.5f, 1, 0, 0, 1, 1},
-        {0.5f, 0.5f, -0.5f, 1, 0, 0, 1, 0},    {0.5f, 0.5f, 0.5f, 1, 0, 0, 0, 0},
-        {-0.5f, -0.5f, -0.5f, -1, 0, 0, 0, 1}, {-0.5f, -0.5f, 0.5f, -1, 0, 0, 1, 1},
-        {-0.5f, 0.5f, 0.5f, -1, 0, 0, 1, 0},   {-0.5f, 0.5f, -0.5f, -1, 0, 0, 0, 0},
-        {-0.5f, 0.5f, 0.5f, 0, 1, 0, 0, 1},    {0.5f, 0.5f, 0.5f, 0, 1, 0, 1, 1},
-        {0.5f, 0.5f, -0.5f, 0, 1, 0, 1, 0},    {-0.5f, 0.5f, -0.5f, 0, 1, 0, 0, 0},
-        {-0.5f, -0.5f, -0.5f, 0, -1, 0, 0, 1}, {0.5f, -0.5f, -0.5f, 0, -1, 0, 1, 1},
-        {0.5f, -0.5f, 0.5f, 0, -1, 0, 1, 0},   {-0.5f, -0.5f, 0.5f, 0, -1, 0, 0, 0},
+    static const MeshVertex k_verts[24] = {
+        {-0.5f, -0.5f, 0.5f, 0, 0, 1, 1, 1},   {0.5f, -0.5f, 0.5f, 0, 0, 1, 0, 1},
+        {0.5f, 0.5f, 0.5f, 0, 0, 1, 0, 0},     {-0.5f, 0.5f, 0.5f, 0, 0, 1, 1, 0},
+        {0.5f, -0.5f, -0.5f, 0, 0, -1, 1, 1},  {-0.5f, -0.5f, -0.5f, 0, 0, -1, 0, 1},
+        {-0.5f, 0.5f, -0.5f, 0, 0, -1, 0, 0},  {0.5f, 0.5f, -0.5f, 0, 0, -1, 1, 0},
+        {0.5f, -0.5f, 0.5f, 1, 0, 0, 1, 1},    {0.5f, -0.5f, -0.5f, 1, 0, 0, 0, 1},
+        {0.5f, 0.5f, -0.5f, 1, 0, 0, 0, 0},    {0.5f, 0.5f, 0.5f, 1, 0, 0, 1, 0},
+        {-0.5f, -0.5f, -0.5f, -1, 0, 0, 1, 1}, {-0.5f, -0.5f, 0.5f, -1, 0, 0, 0, 1},
+        {-0.5f, 0.5f, 0.5f, -1, 0, 0, 0, 0},   {-0.5f, 0.5f, -0.5f, -1, 0, 0, 1, 0},
+        {-0.5f, 0.5f, 0.5f, 0, 1, 0, 1, 1},    {0.5f, 0.5f, 0.5f, 0, 1, 0, 0, 1},
+        {0.5f, 0.5f, -0.5f, 0, 1, 0, 0, 0},    {-0.5f, 0.5f, -0.5f, 0, 1, 0, 1, 0},
+        {-0.5f, -0.5f, -0.5f, 0, -1, 0, 1, 1}, {0.5f, -0.5f, -0.5f, 0, -1, 0, 0, 1},
+        {0.5f, -0.5f, 0.5f, 0, -1, 0, 0, 0},   {-0.5f, -0.5f, 0.5f, 0, -1, 0, 1, 0},
     };
     static const uint32_t k_idx[36] = {
         0,  1,  2,  0,  2,  3,  4,  5,  6,  4,  6,  7,  8,  9,  10, 8,  10, 11,
         12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23,
     };
-    Vector<uint8_t> verts(sizeof(k_verts));
-    std::memcpy(verts.data(), k_verts, sizeof(k_verts));
-    Vector<uint32_t> idx(k_idx, k_idx + 36);
-    auto             mesh = create_shared<AssetMesh>(UUID{UUID::s_invalid}, verts, idx, 32u);
+    Vector<MeshVertex> corners(std::begin(k_verts), std::end(k_verts));
+    Vector<uint32_t>   idx(k_idx, k_idx + 36);
+    generate_tangents(corners, idx);
+    Vector<uint8_t> verts(corners.size() * k_vertex_stride);
+    std::memcpy(verts.data(), corners.data(), verts.size());
+    auto mesh = create_shared<AssetMesh>(UUID{UUID::s_invalid}, verts, idx, k_vertex_stride);
     mesh->set_bounds({0.0f, 0.0f, 0.0f}, 0.866f);
     mesh->set_aabb({-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f});
     return mesh;

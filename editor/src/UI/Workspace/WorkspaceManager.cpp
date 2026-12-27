@@ -151,6 +151,14 @@ void WorkspaceManager::draw_imgui()
         bool  open   = true;
         bool* p_open = panel->is_closeable() ? &open : nullptr;
 
+        if (panel->is_popup())
+        {
+            const ImGuiViewport* main = ImGui::GetMainViewport();
+            ImGui::SetNextWindowDockID(0, ImGuiCond_Appearing);
+            ImGui::SetNextWindowPos(main->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
+            ImGui::SetNextWindowSize({main->Size.x * 0.5f, main->Size.y * 0.65f}, ImGuiCond_Appearing);
+        }
+
         panel->push_window_style();
         ImGui::Begin(panel->get_title(), p_open, panel->get_window_flags());
         panel->draw(active_ws.data());

@@ -285,6 +285,8 @@ GRIPipelineStatePtr MetalGRI::create_graphics_pipeline_state(const GRIPipelineSt
         vtx_desc->release();
     }
 
+    pipeline_desc->setRasterSampleCount(desc.sample_count);
+
     MTL::DepthStencilState* depth_stencil_state = nullptr;
     if (desc.depth_stencil_format != GRIPixelFormat::Unknown)
     {

@@ -240,6 +240,101 @@ static void draw_light_icons(Scene& scene, const CameraData& camera, ImVec2 vp_m
     draw_list->PopClipRect();
 }
 
+// Range and shape of the selected light, drawn over the scene.
+static void draw_light_shapes(Entity entity, const CameraData& camera, ImVec2 vp_min, ImVec2 vp_size)
+{
+    if (!entity.has_component<TransformComponent>())
+    {
+        return;
+    }
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    draw_list->PushClipRect(vp_min, {vp_min.x + vp_size.x, vp_min.y + vp_size.y}, true);
+
+    constexpr ImU32 k_outer = IM_COL32(255, 210, 90, 220);
+    constexpr ImU32 k_inner = IM_COL32(255, 210, 90, 110);
+
+    const auto line = [&](const Math::Vec3f& a, const Math::Vec3f& b, ImU32 colour)
+    {
+        const Math::Vec4f ca = camera.view_projection * Math::Vec4f(a, 1.0f);
+        const Math::Vec4f cb = camera.view_projection * Math::Vec4f(b, 1.0f);
+        if (ca.w <= 0.01f || cb.w <= 0.01f)
+        {
+            return;
+        }
+        const auto screen = [&](const Math::Vec4f& c)
+        {
+            return ImVec2{vp_min.x + (c.x / c.w * 0.5f + 0.5f) * vp_size.x,
+                          vp_min.y + (0.5f - c.y / c.w * 0.5f) * vp_size.y};
+        };
+        draw_list->AddLine(screen(ca), screen(cb), colour, 1.5f);
+    };
+    const auto circle =
+        [&](const Math::Vec3f& centre, const Math::Vec3f& x, const Math::Vec3f& y, float radius, ImU32 colour)
+    {
+        constexpr int k_segments = 48;
+        const auto    point      = [&](int i)
+        {
+            const float a = static_cast<float>(i) / k_segments * Math::tau;
+            return centre + (x * Math::cos(a) + y * Math::sin(a)) * radius;
+        };
+        for (int i = 0; i < k_segments; ++i)
+        {
+            line(point(i), point(i + 1), colour);
+        }
+    };
+    // Two axes perpendicular to a direction.
+    const auto basis = [](const Math::Vec3f& d)
+    {
+        const Math::Vec3f up = Math::abs(d.y) < 0.99f ? Math::Vec3f{0, 1, 0} : Math::Vec3f{1, 0, 0};
+        Math::Vec3f       x  = up.cross(d);
+        Math::normalize(x);
+        return Pair<Math::Vec3f, Math::Vec3f>{x, d.cross(x)};
+    };
+
+    const Math::Vec3f origin = entity.get_component<TransformComponent>().position;
+    if (entity.has_component<PointLightComponent>())
+    {
+        const float r = entity.get_component<PointLightComponent>().radius;
+        circle(origin, {1, 0, 0}, {0, 1, 0}, r, k_outer);
+        circle(origin, {1, 0, 0}, {0, 0, 1}, r, k_outer);
+        circle(origin, {0, 1, 0}, {0, 0, 1}, r, k_outer);
+    }
+    if (entity.has_component<SpotLightComponent>())
+    {
+        const SpotLightComponent& spot = entity.get_component<SpotLightComponent>();
+        Math::Vec3f               d    = spot.direction;
+        Math::normalize(d);
+        const auto [x, y] = basis(d);
+        const auto cone   = [&](float degrees, ImU32 colour)
+        {
+            const float angle = Math::radians(Math::clamp(degrees, 0.0f, 90.0f));
+            const float depth = spot.radius * Math::cos(angle);
+            const float width = spot.radius * Math::sin(angle);
+            circle(origin + d * depth, x, y, width, colour);
+            for (const Math::Vec3f& side : {x, x * -1.0f, y, y * -1.0f})
+            {
+                line(origin, origin + d * depth + side * width, colour);
+            }
+        };
+        cone(spot.outer_cone_angle, k_outer);
+        cone(spot.inner_cone_angle, k_inner);
+    }
+    if (entity.has_component<DirectionalLightComponent>())
+    {
+        Math::Vec3f d = entity.get_component<DirectionalLightComponent>().direction;
+        Math::normalize(d);
+        const auto [x, y]      = basis(d);
+        const Math::Vec3f tip  = origin + d * 2.0f;
+        const Math::Vec3f neck = origin + d * 1.6f;
+        line(origin, tip, k_outer);
+        for (const Math::Vec3f& side : {x, x * -1.0f, y, y * -1.0f})
+        {
+            line(tip, neck + side * 0.2f, k_outer);
+        }
+    }
+    draw_list->PopClipRect();
+}
+
 void ViewportPanel::push_window_style()
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
@@ -355,16 +450,19 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     EditorSceneOverlay& overlay   = *data->overlay;
     RGBuilder&          builder   = *data->builder;
 
-    ImVec2   avail = ImGui::GetContentRegionAvail();
-    uint32_t aw    = static_cast<uint32_t>(avail.x);
-    uint32_t ah    = static_cast<uint32_t>(avail.y);
+    const ImVec2       avail = ImGui::GetContentRegionAvail();
+    const ImVec2       scale = ImGui::GetIO().DisplayFramebufferScale;
+    const RenderExtent want  = to_pixel_extent(avail.x, avail.y, scale.x, scale.y);
 
-    if (aw > 0 && ah > 0 && (aw != m_last_w || ah != m_last_h))
+    if (want.width > 0 && want.height > 0 && (want != m_extent || scale.x != m_pixel_scale))
     {
-        m_pending_w      = aw;
-        m_pending_h      = ah;
-        m_resize_pending = true;
+        m_pending_extent      = want;
+        m_pending_pixel_scale = scale.x;
+        m_resize_pending      = true;
     }
+    const ImVec2 image_size = m_extent.width ? ImVec2{static_cast<float>(m_extent.width) / scale.x,
+                                                      static_cast<float>(m_extent.height) / scale.y}
+                                             : avail;
 
     GRIViewport* viewport = Application::get().get_window().get_viewport();
 
@@ -375,9 +473,9 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     Entity selected = (data->selected_entity && data->selected_entity->is_valid()) ? *data->selected_entity : Entity{};
     const RenderScene& rs = extractor.extract(*data->scene, data->camera_data);
 
-    auto [color_handle, depth_handle] = sr.render_scene(rs, builder);
+    const SceneRenderHandles scene_handles = sr.render_scene(rs, builder);
     // Overlays draw after the tonemap, so their colours reach the screen unchanged.
-    const RGTextureHandle ldr_handle = sr.render_tonemap(color_handle, builder);
+    const auto [ldr_handle, depth_handle] = sr.render_tonemap(scene_handles, builder);
     overlay.draw_grid(ldr_handle, depth_handle, builder);
 
     if (selected.is_valid())
@@ -396,8 +494,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     if (color_rt)
     {
         ImTextureID tex_id = reinterpret_cast<ImTextureID>(color_rt->get_native_handle());
-        ImGui::Image(tex_id,
-                     {static_cast<float>(m_last_w ? m_last_w : aw), static_cast<float>(m_last_h ? m_last_h : ah)});
+        ImGui::Image(tex_id, image_size);
     }
 
     if (auto target = ImExt::DragDrop::Target<AssetDragPayload>())
@@ -493,9 +590,9 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     m_hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup);
 
     // Viewport bounds — valid after ImGui::Image above
-    const ImVec2 vp_min  = ImGui::GetItemRectMin();
-    const ImVec2 vp_sz   = {static_cast<float>(m_last_w ? m_last_w : aw), static_cast<float>(m_last_h ? m_last_h : ah)};
-    const CameraData& cd = data->camera_data;
+    const ImVec2      vp_min = ImGui::GetItemRectMin();
+    const ImVec2      vp_sz  = image_size;
+    const CameraData& cd     = data->camera_data;
 
     bool gizmo_intercepted = false;
 
@@ -508,6 +605,8 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
 
     if (data->selected_entity && data->selected_entity->is_valid())
     {
+        draw_light_shapes(*data->selected_entity, cd, vp_min, vp_sz);
+
         ImExt::GizmoCtx gctx;
         gctx.vp_min    = vp_min;
         gctx.vp_size   = vp_sz;
@@ -582,11 +681,11 @@ void ViewportPanel::flush_resize(IWorkspaceData* ctx)
     }
 
     SceneEditorData* data = static_cast<SceneEditorData*>(ctx);
-    data->scene_renderer->resize(m_pending_w, m_pending_h);
-    data->overlay->resize(m_pending_w, m_pending_h);
-    m_fly_camera.set_aspect(static_cast<float>(m_pending_w) / static_cast<float>(m_pending_h));
-    m_last_w         = m_pending_w;
-    m_last_h         = m_pending_h;
+    data->scene_renderer->resize(m_pending_extent.width, m_pending_extent.height);
+    data->overlay->resize(m_pending_extent.width, m_pending_extent.height, m_pending_pixel_scale);
+    m_fly_camera.set_aspect(static_cast<float>(m_pending_extent.width) / static_cast<float>(m_pending_extent.height));
+    m_extent         = m_pending_extent;
+    m_pixel_scale    = m_pending_pixel_scale;
     m_resize_pending = false;
 }
 

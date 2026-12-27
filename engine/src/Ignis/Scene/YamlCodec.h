@@ -337,6 +337,29 @@ struct YamlCodec<UUID>
     }
 };
 
+template <>
+struct YamlCodec<Vector<AssetID>>
+{
+    static YAML::Node Encode(const Vector<AssetID>& val)
+    {
+        YAML::Node node(YAML::NodeType::Sequence);
+        for (const AssetID id : val)
+        {
+            node.push_back(YamlCodec<UUID>::Encode(id));
+        }
+        return node;
+    }
+    static Vector<AssetID> Decode(const YAML::Node& node)
+    {
+        Vector<AssetID> ids;
+        for (const YAML::Node& item : node)
+        {
+            ids.push_back(YamlCodec<UUID>::Decode(item));
+        }
+        return ids;
+    }
+};
+
 enum class MeshCategory : uint8_t;
 
 template <>

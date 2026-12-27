@@ -19,7 +19,7 @@ scene:
         DirectionalLightComponent:
           color: [1, 0.72, 0.45]
           intensity: 2
-          direction: [-0.587, -0.208, 0.782]
+          direction: [0.587, -0.208, 0.782]
         IDComponent:
           id: 1772987684134382374
         NameComponent:

@@ -45,6 +45,10 @@ struct MeshRendererComponent
     IG_PROPERTY(EditAnywhere, SaveGame)
     MeshCategory category = MeshCategory::Static;
 
+    // One per submesh. A missing or null entry takes the entity's MaterialComponent.
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    Vector<AssetID> materials;
+
     IG_PROPERTY(EditAnywhere, SaveGame)
     bool is_visible = true;
 };
@@ -100,6 +104,9 @@ struct DirectionalLightComponent
 
     IG_PROPERTY(EditAnywhere, SaveGame)
     Math::Vec3f direction = Math::Vec3f(0.0f, -1.0f, 0.0f);
+
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    bool cast_shadows = true;
 };
 
 // The sky belongs to the scene: without one there is no background and no sky light.
@@ -109,6 +116,17 @@ struct SkyComponent
     // Equirectangular .hdr, relative to the project's asset folder; empty draws the procedural sky.
     IG_PROPERTY(EditAnywhere, SaveGame)
     String environment;
+};
+
+// How the scene's image is developed; without one the exposure is 0.
+IG_CLASS(Component)
+struct PostProcessComponent
+{
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    float exposure = 0.0f; // in EV: each step doubles the brightness
+
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    float shadow_distance = 60.0f; // how far from the camera the sun casts shadows
 };
 
 IG_CLASS(Component)
@@ -122,6 +140,9 @@ struct PointLightComponent
 
     IG_PROPERTY(EditAnywhere, SaveGame)
     float radius = 10.0f;
+
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    bool cast_shadows = true;
 };
 
 IG_CLASS(Component)
@@ -144,6 +165,9 @@ struct SpotLightComponent
 
     IG_PROPERTY(EditAnywhere, SaveGame)
     float outer_cone_angle = 30.0f;
+
+    IG_PROPERTY(EditAnywhere, SaveGame)
+    bool cast_shadows = true;
 };
 
 } // namespace Ignis

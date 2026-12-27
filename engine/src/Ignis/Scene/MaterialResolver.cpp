@@ -186,7 +186,6 @@ PBRMaterialParams build_material_params(const MaterialDesc& desc)
     using Slot                     = MaterialTextureSlot;
     const GlobalEngineCache& gec   = Renderer::get_global_cache();
     const uint32_t           white = gec.get_default_white_idx();
-    const uint32_t           black = gec.get_default_black_idx();
 
     PBRMaterialParams p;
     p.albedo_colour      = Math::srgb_to_linear(desc.albedo_colour);
@@ -200,7 +199,7 @@ PBRMaterialParams build_material_params(const MaterialDesc& desc)
     p.roughness_tex      = resolve_texture(desc.roughness_tex, Slot::Roughness, white);
     p.metallic_tex       = resolve_texture(desc.metallic_tex, Slot::Metallic, white);
     p.ao_tex             = resolve_texture(desc.ao_tex, Slot::AmbientOcclusion, white);
-    p.emissive_tex       = resolve_texture(desc.emissive_tex, Slot::Emissive, black);
+    p.emissive_tex       = resolve_texture(desc.emissive_tex, Slot::Emissive, white);
     return p;
 }
 
@@ -256,7 +255,8 @@ SharedPtr<Material> resolve_material(AssetID id)
                                     shaders.depth_ps =
                                         compile(GRIShaderStage::Pixel, {{"IG_MASKED", "1"}, {"IG_DEPTH_ONLY", "1"}});
                                 }
-                                shaders.failed = ShaderCache::get().has_error(asset->get_shader_source());
+                                shaders.failed = ShaderCache::get().has_error(asset->get_shader_source()) ||
+                                                 !Filesystem::exists(asset->get_shader_source());
                                 return shaders;
                             });
 }

@@ -20,6 +20,14 @@ enum class EditorMaterial : uint16_t
     Count
 };
 
+// Mirrors outline_composite.hlsl.
+struct OutlineParams
+{
+    float color[4];
+    float width; // in pixels
+    float padding[3];
+};
+
 class EditorResourceCache : public IProjectObserver
 {
 public:

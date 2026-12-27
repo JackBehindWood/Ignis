@@ -116,3 +116,6 @@ RenderSystem::init(GRIRenderAPI api) / shutdown()
 RenderSystem::get_GRI() → GRI*
 RenderSystem::submit()  // temporary — TODO remove
 ```
+
+## Added state
+`sample_count` on texture and pipeline descs; `set_viewport`, `set_depth_bias(constant, slope, clamp)` and `set_front_face(ccw)` (overrides the pipeline's winding, so call it after binding).

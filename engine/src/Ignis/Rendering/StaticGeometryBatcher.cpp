@@ -1,11 +1,12 @@
 #include "igpch.h"
+#include "Ignis/Math/MeshVertex.h"
 #include "StaticGeometryBatcher.h"
 #include "RenderSystem.h"
 
 namespace Ignis
 {
 
-static constexpr uint32_t k_vertex_stride = 32u;
+static constexpr uint32_t k_vertex_stride = sizeof(MeshVertex);
 
 MeshSlot StaticGeometryBatcher::register_mesh(uint64_t key, const void* vertex_data, uint32_t vertex_byte_size,
                                               const uint32_t* index_data, uint32_t index_count)

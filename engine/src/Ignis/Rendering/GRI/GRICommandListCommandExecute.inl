@@ -41,6 +41,21 @@ namespace Ignis
 		INTERNAL_DECORATOR(set_graphics_pipeline_state)(pipeline_state);
 	}
 
+	void GRICommandSetViewport::execute(GRICommandListBase& cmd_list)
+	{
+		INTERNAL_DECORATOR(set_viewport)(x, y, width, height);
+	}
+
+	void GRICommandSetFrontFace::execute(GRICommandListBase& cmd_list)
+	{
+		INTERNAL_DECORATOR(set_front_face)(ccw);
+	}
+
+	void GRICommandSetDepthBias::execute(GRICommandListBase& cmd_list)
+	{
+		INTERNAL_DECORATOR(set_depth_bias)(constant, slope, clamp_depth);
+	}
+
 	void GRICommandDrawPrimitive::execute(GRICommandListBase& cmd_list)
 	{
 		INTERNAL_DECORATOR(draw_primitives)(vertex_count, first_vertex);

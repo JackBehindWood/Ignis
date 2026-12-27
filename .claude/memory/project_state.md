@@ -1,7 +1,7 @@
 # Project State
 
 ## Current Focus
-**PBR is not signed off.** 2026-12-27: fixed normal-map X, OBJ UV flip and missing normals, back-face and scaled normals (tests only, not yet seen on screen), and shader cache roots. Open features and limits are in `design.md`. The main PBR work is committed on PBR-Material (`75c481e`, on origin); later work is uncommitted and `main` has none of it.
+**PBR feature-complete, awaiting Jack's sign-off.** 2026-12-27: handedness, Retina, spot lights, AO/emissive views, exposure, MSAA 4x, shadows, submeshes, glTF, multiscatter, specular AA, falloff and the three known limits are done, committed on PBR-Material and fast-forwarded into dev (not pushed). Click and drag checks are still open. No IHT/pyforge rework until Jack says PBR is done.
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
@@ -57,7 +57,7 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 - Initial scene system and scene renderer
 
 ## Upcoming
-- PBR: open features and known limits in `design.md`
+- PBR: status and known limits in `design.md` (PBR completion)
 - After PBR sign-off: rework IHT and make it its own package (e.g. `tools/iht/` with its own `pyproject.toml` and tests), with the plugin as a thin caller
 - With the IHT rework: pyforge dependency entries gain source lists, excludes, C/C++ standard and per-platform files, replacing `engine/vendor/premake/{glfw,imgui}.lua` and the SPIRV-Cross callback in `premake5.lua`
 - SPIR-V audit: verify HLSL→SPIR-V→MSL round-trip for PBR shader permutations

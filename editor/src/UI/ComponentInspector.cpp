@@ -5,6 +5,7 @@
 #include "EditorResourceCache.h"
 #include "Asset/EditorAssetManager.h"
 
+#include <Ignis/Asset/AssetMesh.h>
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Scene/Components/CameraComponent.h>
 
@@ -249,6 +250,42 @@ static void remove_mesh_renderer(Entity& e)
 {
     e.remove_component<MeshRendererComponent>();
 }
+// One row per material the mesh names; an empty one takes the Material component.
+static void draw_material_slots(Entity& e)
+{
+    auto&                      m    = e.get_component<MeshRendererComponent>();
+    const SharedPtr<AssetMesh> mesh = EditorAssetManager::get().try_get_mesh(m.mesh_id);
+    if (!mesh || (mesh->get_submeshes().size() < 2 && m.materials.empty()))
+    {
+        return;
+    }
+
+    const Vector<MeshSubmesh>& submeshes = mesh->get_submeshes();
+    for (size_t i = 0; i < submeshes.size(); ++i)
+    {
+        ImGui::PushID(static_cast<int>(i));
+        const String    label   = submeshes[i].name.empty() ? "Slot " + std::to_string(i) : submeshes[i].name;
+        const AssetID   current = i < m.materials.size() ? m.materials[i] : AssetID{0};
+        AssetPickResult r       = draw_asset_thumbnail_property(label.c_str(), current, "MAT", AssetType::Material,
+                                                                EditorResourceCache::get().get_type_icon("MAT"));
+        if (r.assigned)
+        {
+            Vector<AssetID> after = m.materials;
+            after.resize(std::max(after.size(), submeshes.size()), AssetID{0});
+            after[i] = r.new_id;
+            if (auto* d = CommandDispatcher::active())
+            {
+                d->commit(create_unique<SetMaterialSlotsCmd>(e, m.materials, after));
+            }
+            else
+            {
+                m.materials = after;
+            }
+        }
+        ImGui::PopID();
+    }
+}
+
 static void draw_mesh_renderer(Entity& e)
 {
     if (!ImGui::CollapsingHeader("Mesh Renderer", ImGuiTreeNodeFlags_DefaultOpen))
@@ -276,6 +313,8 @@ static void draw_mesh_renderer(Entity& e)
             m.mesh_id = r.new_id;
         }
     }
+
+    draw_material_slots(e);
 }
 
 // ---------- Material ----------
@@ -593,6 +632,8 @@ static void draw_directional_light(Entity& e)
     draw_field("Direction", e, light.direction,
                [](Entity& ent, const Math::Vec3f& v) { ent.get_component<DirectionalLightComponent>().direction = v; });
 
+    ImGui::Checkbox("Cast Shadows", &e.get_component<DirectionalLightComponent>().cast_shadows);
+
     ImGui::PopStyleVar();
     ImGui::PopItemWidth();
 }
@@ -632,6 +673,8 @@ static void draw_point_light(Entity& e)
     draw_field(
         "Radius", e, light.radius,
         [](Entity& ent, const float& v) { ent.get_component<PointLightComponent>().radius = v; }, 0.1f);
+
+    ImGui::Checkbox("Cast Shadows", &e.get_component<PointLightComponent>().cast_shadows);
 
     ImGui::PopStyleVar();
     ImGui::PopItemWidth();
@@ -684,8 +727,35 @@ static void draw_spot_light(Entity& e)
         "Outer Angle", e, light.outer_cone_angle,
         [](Entity& ent, const float& v) { ent.get_component<SpotLightComponent>().outer_cone_angle = v; }, 0.5f);
 
+    ImGui::Checkbox("Cast Shadows", &e.get_component<SpotLightComponent>().cast_shadows);
+
     ImGui::PopStyleVar();
     ImGui::PopItemWidth();
+}
+
+// ---------- Post Process ----------
+
+static bool has_post_process(Entity& e)
+{
+    return e.has_component<PostProcessComponent>();
+}
+static void add_post_process(Entity& e)
+{
+    e.add_component<PostProcessComponent>();
+}
+static void remove_post_process(Entity& e)
+{
+    e.remove_component<PostProcessComponent>();
+}
+static void draw_post_process(Entity& e)
+{
+    if (!ImGui::CollapsingHeader("Post Process", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        return;
+    }
+    auto& post = e.get_component<PostProcessComponent>();
+    ImGui::SliderFloat("Exposure (EV)", &post.exposure, -8.0f, 8.0f, "%.2f");
+    ImGui::DragFloat("Shadow Distance", &post.shadow_distance, 1.0f, 5.0f, 500.0f, "%.0f");
 }
 
 // ---------- Sky ----------
@@ -734,6 +804,8 @@ void ComponentInspector::register_defaults()
     register_component(
         {"Camera", "Scene", Utils::has_camera, Utils::add_camera, Utils::remove_camera, Utils::draw_camera});
     register_component({"Sky", "Scene", Utils::has_sky, Utils::add_sky, Utils::remove_sky, Utils::draw_sky});
+    register_component({"Post Process", "Scene", Utils::has_post_process, Utils::add_post_process,
+                        Utils::remove_post_process, Utils::draw_post_process});
 
     // Light Components Registration
     register_component({"Directional Light", "Lighting", Utils::has_directional_light, Utils::add_directional_light,

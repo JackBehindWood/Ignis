@@ -25,7 +25,8 @@ VertexOut VSMain(VertexIn input, uint instance_id : SV_InstanceID)
 float4 PSMain(VertexOut input) : SV_TARGET
 {
 #if IG_MASKED
-    clip_material_alpha(g_material_textures[g_material.albedo_tex].Sample(g_material_sampler, input.uv).a);
+    clip_material_alpha(g_material_textures[g_material.albedo_tex].Sample(g_material_sampler, input.uv).a,
+                        input.uv);
 #endif
     return float4(1.0, 0.0, 0.0, 1.0);
 }

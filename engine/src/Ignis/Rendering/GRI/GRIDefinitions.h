@@ -120,6 +120,7 @@ enum class GRIVertexElementSemantic
     Normal,
     TexCoord,
     Color,
+    Tangent,
 };
 
 enum class GRIBufferUsage : uint32_t

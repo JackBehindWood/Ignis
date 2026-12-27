@@ -84,9 +84,17 @@ MetalTexture2D::MetalTexture2D(MetalDevice* device, const GRITexture2DDesc& desc
     MTL::TextureDescriptor* tex_desc =
         MTL::TextureDescriptor::texture2DDescriptor(mtl_format, desc.width, desc.height, desc.num_mip_levels > 1);
 
+    if (desc.sample_count > 1)
+    {
+        tex_desc->setTextureType(MTL::TextureType2DMultisample);
+        tex_desc->setSampleCount(desc.sample_count);
+        tex_desc->setStorageMode(MTL::StorageModePrivate);
+    }
+
     if (is_depth_format(desc.format))
     {
-        tex_desc->setUsage(MTL::TextureUsageRenderTarget);
+        tex_desc->setStorageMode(MTL::StorageModePrivate);
+        tex_desc->setUsage(MTL::TextureUsageRenderTarget | MTL::TextureUsageShaderRead);
     }
     else
     {

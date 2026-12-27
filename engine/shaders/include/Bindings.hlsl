@@ -7,7 +7,7 @@ struct DirectionalLight
     float3 direction;
     float  intensity;
     float3 color;
-    float  _pad;
+    int    shadow_index;
 };
 
 struct PointLight
@@ -16,14 +16,43 @@ struct PointLight
     float  radius;
     float3 color;
     float  intensity;
+    int    shadow_index;
+    float3 _pad;
 };
 
-// debug_mode values — mirror DebugVisualiseMode in SceneRenderer.h
+struct SpotLight
+{
+    float3 position;
+    float  radius;
+    float3 color;
+    float  intensity;
+    float3 direction;
+    float  angle_scale;
+    float  angle_offset;
+    int    shadow_index;
+    float2 _pad;
+};
+
+struct ShadowView
+{
+    float4x4 view_projection;
+    float4   atlas_rect;
+    float4   params;
+};
+
+// debug_mode values — mirror the View menu in SceneEditorWorkspace.cpp
 #define DEBUG_MODE_NONE      0u
 #define DEBUG_MODE_ALBEDO    1u
 #define DEBUG_MODE_NORMALS   2u
 #define DEBUG_MODE_ROUGHNESS 3u
 #define DEBUG_MODE_METALLIC  4u
+#define DEBUG_MODE_OCCLUSION 5u
+#define DEBUG_MODE_EMISSIVE  6u
+#define DEBUG_MODE_DIRECT_DIFFUSE    7u
+#define DEBUG_MODE_DIRECT_SPECULAR   8u
+#define DEBUG_MODE_INDIRECT_DIFFUSE  9u
+#define DEBUG_MODE_INDIRECT_SPECULAR 10u
+#define DEBUG_MODE_CASCADES          11u
 
 struct FrameUniforms
 {
@@ -36,6 +65,15 @@ struct FrameUniforms
     uint             num_point_lights;
     uint             debug_mode;
     uint             encode_output;
+    SpotLight        spot_lights[32];
+    uint             num_spot_lights;
+    float            exposure;
+    uint             sample_count;
+    float            _pad1;
+    float4           cascade_ends;
+    float3           camera_forward;
+    uint             num_cascades;
+    ShadowView       shadow_views[36];
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 

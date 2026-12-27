@@ -15,6 +15,25 @@
 namespace Ignis
 {
 
+void register_scene_mesh(uint64_t key, const AssetMesh& mesh)
+{
+    const MeshSlot slot = StaticGeometryBatcher::get().register_mesh(
+        key, mesh.get_vertices().data(), static_cast<uint32_t>(mesh.get_vertices().size()), mesh.get_indices().data(),
+        static_cast<uint32_t>(mesh.get_indices().size()));
+
+    SharedPtr<RenderMesh> render_mesh =
+        RenderMesh::create_batched(mesh.get_bounds_center(), mesh.get_bounds_radius(), slot);
+    Vector<RenderSubmesh> submeshes;
+    for (const MeshSubmesh& submesh : mesh.get_submeshes())
+    {
+        submeshes.push_back({{slot.first_index + submesh.first_index, slot.base_vertex, submesh.index_count},
+                             submesh.bounds_center,
+                             submesh.bounds_radius});
+    }
+    render_mesh->set_submeshes(std::move(submeshes));
+    Renderer::get_resource_cache().register_mesh(key, std::move(render_mesh));
+}
+
 void SceneExtractor::prepare(Scene& scene)
 {
     AssetManager&        am        = AssetManager::get();
@@ -63,15 +82,20 @@ void SceneExtractor::prepare(Scene& scene)
                 continue;
             }
 
-            const MeshSlot slot = StaticGeometryBatcher::get().register_mesh(
-                key, asset_mesh->get_vertices().data(), static_cast<uint32_t>(asset_mesh->get_vertices().size()),
-                asset_mesh->get_indices().data(), static_cast<uint32_t>(asset_mesh->get_indices().size()));
-
-            SharedPtr<RenderMesh> render_mesh =
-                RenderMesh::create_batched(asset_mesh->get_bounds_center(), asset_mesh->get_bounds_radius(), slot);
-            Renderer::get_resource_cache().register_mesh(key, std::move(render_mesh));
+            register_scene_mesh(key, *asset_mesh);
         }
         StaticGeometryBatcher::get().flush_to_gpu();
+    }
+
+    for (auto [entity, mesh_comp] : scene.registry().view<MeshRendererComponent>().each())
+    {
+        for (const AssetID material : mesh_comp.materials)
+        {
+            if (material)
+            {
+                resolve_material(material);
+            }
+        }
     }
 
     // Material and PSO compilation — file-backed and inline PBR paths.
@@ -94,6 +118,7 @@ void SceneExtractor::prepare(Scene& scene)
 const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData& camera)
 {
     m_scene.instance_data.clear();
+    m_scene.shadow_distance = 60.0f;
     m_scene.cull_proxies.clear();
     m_vis_scratch.clear();
 
@@ -107,12 +132,6 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         {
             continue;
         }
-        if (m_vis_scratch.size() >= k_max_instances)
-        {
-            IG_CORE_ASSERT(false, "SceneExtractor: k_max_instances exceeded");
-            break;
-        }
-
         const uint64_t        mesh_key    = static_cast<uint64_t>(mesh_comp.mesh_id);
         SharedPtr<RenderMesh> cached_mesh = cache.find_mesh(mesh_key);
         if (!cached_mesh)
@@ -130,71 +149,92 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             mat_key = material_cache_key(*mat_comp, id_comp ? id_comp->id : UUID{UUID::s_invalid});
         }
 
-        SharedPtr<Material> cached_mat   = mat_key ? cache.find_material(mat_key) : nullptr;
-        const uint64_t      used_mat_key = cached_mat ? mat_key : k_fallback_material_key;
-        if (!cached_mat)
+        const Vector<RenderSubmesh>& submeshes = cached_mesh->get_submeshes();
+        const RenderSubmesh          whole{cached_mesh->get_mesh_slot(), cached_mesh->get_bounds_center(),
+                                           cached_mesh->get_bounds_radius()};
+        const uint32_t               submesh_count = submeshes.empty() ? 1u : static_cast<uint32_t>(submeshes.size());
+        for (uint32_t submesh_index = 0; submesh_index < submesh_count; ++submesh_index)
         {
-            cached_mat = cache.find_material(k_fallback_material_key);
-        }
-        if (!cached_mat)
-        {
-            continue;
-        }
-
-        const uint16_t material_id  = cache.find_material_id(used_mat_key);
-        const uint16_t depth_pso_id = material_id ^ 0x8000u;
-
-        const Math::Mat4f  world        = transform.to_mat4();
-        const Math::Vec3f  world_center = (world * Math::Vec4f(cached_mesh->get_bounds_center(), 1.0f)).xyz();
-        const Math::Vec3f& s            = transform.scale;
-        const float        world_radius = cached_mesh->get_bounds_radius() * Math::max(s.x, Math::max(s.y, s.z));
-
-        const float    raw_z     = camera.view.row(2).x * world_center.x + camera.view.row(2).y * world_center.y +
-                                   camera.view.row(2).z * world_center.z + camera.view.row(2).w;
-        const float    view_z    = Math::max(0.0f, Math::min(raw_z, k_depth_range));
-        const uint32_t depth_u32 = static_cast<uint32_t>(view_z / k_depth_range * float(UINT32_MAX));
-
-        // Masked draws go last: the opaque depth already there lets them skip hidden fragments.
-        const uint64_t depth_key = (uint64_t(cached_mat->is_masked()) << 63) | (uint64_t(depth_u32) << 31) |
-                                   (uint64_t(buffer_id) << 15) | uint64_t(depth_pso_id & 0x7FFFu);
-
-        const bool     transparent = cached_mat->is_transparent();
-        const uint64_t fwd_key     = [&]() -> uint64_t
-        {
-            if (transparent)
+            if (m_vis_scratch.size() >= k_max_instances)
             {
-                return (uint64_t(1) << 63) | (uint64_t(~depth_u32) & ((uint64_t(1) << 63) - 1u));
+                IG_CORE_ASSERT(false, "SceneExtractor: k_max_instances exceeded");
+                break;
             }
-            const uint32_t z17 = depth_u32 >> 15;
-            return (uint64_t(buffer_id & 0x7FFFu) << 48) | (uint64_t(material_id & 0x7FFFu) << 33) |
-                   (uint64_t(material_id) << 17) | uint64_t(z17 & 0x1FFFFu);
-        }();
+            const RenderSubmesh& submesh = submeshes.empty() ? whole : submeshes[submesh_index];
 
-        const uint32_t entity_index = static_cast<uint32_t>(m_scene.instance_data.size());
+            // A slot the list leaves empty takes the entity's material.
+            const AssetID listed =
+                submesh_index < mesh_comp.materials.size() ? mesh_comp.materials[submesh_index] : AssetID{0};
+            const uint64_t slot_key = listed ? static_cast<uint64_t>(listed) : mat_key;
 
-        GPUInstanceData gid;
-        gid.world_matrix   = world;
-        gid.material_index = 0;
-        gid.padding[0] = gid.padding[1] = gid.padding[2] = 0;
-        m_scene.instance_data.push_back(gid);
+            SharedPtr<Material> cached_mat   = slot_key ? cache.find_material(slot_key) : nullptr;
+            const uint64_t      used_mat_key = cached_mat ? slot_key : k_fallback_material_key;
+            if (!cached_mat)
+            {
+                cached_mat = cache.find_material(k_fallback_material_key);
+            }
+            if (!cached_mat)
+            {
+                continue;
+            }
 
-        CullProxy cull;
-        cull.world_center = world_center;
-        cull.world_radius = world_radius;
-        cull.entity_index = entity_index;
-        m_scene.cull_proxies.push_back(cull);
+            const uint16_t material_id  = cache.find_material_id(used_mat_key);
+            const uint16_t depth_pso_id = material_id ^ 0x8000u;
 
-        DrawProxy dp;
-        dp.slot           = cached_mesh->get_mesh_slot();
-        dp.entity_index   = entity_index;
-        dp.buffer_id      = buffer_id;
-        dp.material_id    = material_id;
-        dp.depth_pso_id   = depth_pso_id;
-        dp.is_transparent = transparent;
-        dp.sort_key_depth = depth_key;
-        dp.sort_key_fwd   = fwd_key;
-        dp.mat_key        = used_mat_key;
-        m_vis_scratch.push_back(dp);
+            const Math::Mat4f  world        = transform.to_mat4();
+            const Math::Vec3f  world_center = (world * Math::Vec4f(submesh.bounds_center, 1.0f)).xyz();
+            const Math::Vec3f& s            = transform.scale;
+            const float        world_radius =
+                submesh.bounds_radius * Math::max(Math::abs(s.x), Math::max(Math::abs(s.y), Math::abs(s.z)));
+
+            const float    raw_z     = camera.view.row(2).x * world_center.x + camera.view.row(2).y * world_center.y +
+                                       camera.view.row(2).z * world_center.z + camera.view.row(2).w;
+            const float    view_z    = Math::max(0.0f, Math::min(raw_z, k_depth_range));
+            const uint32_t depth_u32 = static_cast<uint32_t>(view_z / k_depth_range * float(UINT32_MAX));
+
+            // Masked draws go last: the opaque depth already there lets them skip hidden fragments.
+            const uint64_t depth_key = (uint64_t(cached_mat->is_masked()) << 63) | (uint64_t(depth_u32) << 31) |
+                                       (uint64_t(buffer_id) << 15) | uint64_t(depth_pso_id & 0x7FFFu);
+
+            const bool     transparent = cached_mat->is_transparent();
+            const uint64_t fwd_key     = [&]() -> uint64_t
+            {
+                if (transparent)
+                {
+                    return (uint64_t(1) << 63) | (uint64_t(~depth_u32) & ((uint64_t(1) << 63) - 1u));
+                }
+                const uint32_t z17 = depth_u32 >> 15;
+                return (uint64_t(buffer_id & 0x7FFFu) << 48) | (uint64_t(material_id & 0x7FFFu) << 33) |
+                       (uint64_t(submesh_index & 0xFFFFu) << 17) | uint64_t(z17 & 0x1FFFFu);
+            }();
+
+            const uint32_t entity_index = static_cast<uint32_t>(m_scene.instance_data.size());
+
+            GPUInstanceData gid;
+            gid.world_matrix   = world;
+            gid.material_index = 0;
+            gid.padding[0] = gid.padding[1] = gid.padding[2] = 0;
+            m_scene.instance_data.push_back(gid);
+
+            CullProxy cull;
+            cull.world_center = world_center;
+            cull.world_radius = world_radius;
+            cull.entity_index = entity_index;
+            m_scene.cull_proxies.push_back(cull);
+
+            DrawProxy dp;
+            dp.slot           = submesh.slot;
+            dp.entity_index   = entity_index;
+            dp.buffer_id      = buffer_id;
+            dp.material_id    = material_id;
+            dp.depth_pso_id   = depth_pso_id;
+            dp.is_transparent = transparent;
+            dp.mirrored       = s.x * s.y * s.z < 0.0f;
+            dp.sort_key_depth = depth_key;
+            dp.sort_key_fwd   = fwd_key;
+            dp.mat_key        = used_mat_key;
+            m_vis_scratch.push_back(dp);
+        }
     }
 
     // CPU frustum cull — split visible candidates into depth (opaques) and fwd lists.
@@ -225,6 +265,22 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     std::sort(m_scene.fwd_proxies.begin(), m_scene.fwd_proxies.end(),
               [](const DrawProxy& a, const DrawProxy& b) { return a.sort_key_fwd < b.sort_key_fwd; });
 
+    m_scene.camera = camera;
+    m_scene.caster_proxies.clear();
+    for (const DrawProxy& proxy : m_vis_scratch)
+    {
+        if (!proxy.is_transparent)
+        {
+            m_scene.caster_proxies.push_back(proxy);
+        }
+    }
+    std::sort(m_scene.caster_proxies.begin(), m_scene.caster_proxies.end(),
+              [](const DrawProxy& a, const DrawProxy& b)
+              {
+                  return std::tie(a.buffer_id, a.slot.first_index, a.depth_pso_id) <
+                         std::tie(b.buffer_id, b.slot.first_index, b.depth_pso_id);
+              });
+
     // Gather lights.
     GPUFrameData fd{};
     fd.view_projection  = camera.view_projection;
@@ -240,8 +296,9 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         GPUDirectionalLight& gl = fd.directional_lights[fd.num_directional_lights++];
         gl.direction            = lc.direction;
         Math::normalize(gl.direction);
-        gl.intensity = lc.intensity;
-        gl.color     = lc.color;
+        gl.intensity    = lc.intensity;
+        gl.color        = lc.color;
+        gl.shadow_index = lc.cast_shadows ? 0 : -1;
     }
 
     auto pt_view = scene.registry().view<PointLightComponent>();
@@ -257,11 +314,45 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         gl.radius                    = lc.radius;
         gl.color                     = lc.color;
         gl.intensity                 = lc.intensity;
+        gl.shadow_index              = lc.cast_shadows ? 0 : -1;
     }
 
-    m_scene.frame_data = fd;
-    m_scene.has_sky    = !scene.registry().view<SkyComponent>().empty();
-    m_scene.sky_camera = SkyCamera::from_matrices(camera.view, camera.projection);
+    auto spot_view = scene.registry().view<SpotLightComponent>();
+    for (auto [e, lc] : spot_view.each())
+    {
+        if (fd.num_spot_lights >= k_max_spot_lights)
+        {
+            break;
+        }
+        GPUSpotLight&             gl = fd.spot_lights[fd.num_spot_lights++];
+        const TransformComponent* tc = scene.registry().try_get<TransformComponent>(e);
+        gl.position                  = tc ? tc->position : Math::Vec3f::zero();
+        gl.radius                    = lc.radius;
+        gl.color                     = lc.color;
+        gl.intensity                 = lc.intensity;
+        gl.direction                 = lc.direction;
+        Math::normalize(gl.direction);
+
+        // Half angles in degrees, 0 <= inner < outer <= 90 (KHR_lights_punctual).
+        const float outer     = Math::clamp(lc.outer_cone_angle, 0.1f, 90.0f);
+        const float inner     = Math::clamp(lc.inner_cone_angle, 0.0f, outer);
+        const float cos_outer = Math::cos(Math::radians(outer));
+        gl.angle_scale        = 1.0f / Math::max(0.001f, Math::cos(Math::radians(inner)) - cos_outer);
+        gl.angle_offset       = -cos_outer * gl.angle_scale;
+        gl.shadow_index       = lc.cast_shadows ? 0 : -1;
+    }
+
+    for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
+    {
+        fd.exposure             = post.exposure;
+        m_scene.shadow_distance = post.shadow_distance;
+        break;
+    }
+
+    m_scene.frame_data         = fd;
+    m_scene.has_sky            = !scene.registry().view<SkyComponent>().empty();
+    m_scene.sky_camera         = SkyCamera::from_matrices(camera.view, camera.projection);
+    m_scene.sky_camera.right.w = fd.exposure;
 
     return m_scene;
 }

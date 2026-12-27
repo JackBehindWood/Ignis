@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
+#include "Ignis/Settings/EngineSettings.h"
 #include "Ignis/Math/Math.h"
 #include "Ignis/Rendering/GRI/GRICommandList.h"
 #include "Ignis/Rendering/RenderResourceCache.h"
@@ -14,24 +15,51 @@ class GRIViewport;
 
 static constexpr uint32_t k_max_directional_lights = 4;
 static constexpr uint32_t k_max_point_lights       = 64;
+static constexpr uint32_t k_max_spot_lights        = 32;
+static constexpr uint32_t k_shadow_cascades        = 4;
+static constexpr uint32_t k_max_local_shadows      = 32;
 
 struct GPUDirectionalLight
 {
     Math::Vec3f direction;
-    float       intensity = 1.0f;
-    Math::Vec3f color     = {1.0f, 1.0f, 1.0f};
-    float       _pad      = 0.0f;
+    float       intensity    = 1.0f;
+    Math::Vec3f color        = {1.0f, 1.0f, 1.0f};
+    int32_t     shadow_index = -1; // -1: none
 };
 static_assert(sizeof(GPUDirectionalLight) == 32);
 
 struct GPUPointLight
 {
     Math::Vec3f position;
-    float       radius    = 10.0f;
-    Math::Vec3f color     = {1.0f, 1.0f, 1.0f};
-    float       intensity = 1.0f;
+    float       radius       = 10.0f;
+    Math::Vec3f color        = {1.0f, 1.0f, 1.0f};
+    float       intensity    = 1.0f;
+    int32_t     shadow_index = -1;
+    float       _pad[3]      = {};
 };
-static_assert(sizeof(GPUPointLight) == 32);
+static_assert(sizeof(GPUPointLight) == 48);
+
+struct GPUSpotLight
+{
+    Math::Vec3f position;
+    float       radius       = 10.0f;
+    Math::Vec3f color        = {1.0f, 1.0f, 1.0f};
+    float       intensity    = 1.0f;
+    Math::Vec3f direction    = {0.0f, -1.0f, 0.0f};
+    float       angle_scale  = 1.0f;
+    float       angle_offset = 0.0f;
+    int32_t     shadow_index = -1;
+    float       _pad[2]      = {};
+};
+static_assert(sizeof(GPUSpotLight) == 64);
+
+struct GPUShadowView
+{
+    Math::Mat4f view_projection;
+    Math::Vec4f atlas_rect; // offset and size in atlas uv
+    Math::Vec4f params;     // x: texel size in world units (per unit distance when y is set)
+};
+static_assert(sizeof(GPUShadowView) == 96);
 
 struct GPUFrameData
 {
@@ -44,7 +72,16 @@ struct GPUFrameData
     uint32_t            num_point_lights       = 0;
     uint32_t            debug_mode             = 0;
     // Set by passes without a tonemap step, so the material shader writes display colours itself.
-    uint32_t encode_output = 0;
+    uint32_t      encode_output = 0;
+    GPUSpotLight  spot_lights[k_max_spot_lights];
+    uint32_t      num_spot_lights = 0;
+    float         exposure        = 0.0f; // in EV
+    uint32_t      sample_count    = 1;
+    float         _pad1           = 0.0f;
+    float         cascade_ends[4] = {}; // view depth where each cascade stops
+    Math::Vec3f   camera_forward;
+    uint32_t      num_cascades = 0;
+    GPUShadowView shadow_views[k_shadow_cascades + k_max_local_shadows];
 };
 
 struct RendererConfig
@@ -52,14 +89,18 @@ struct RendererConfig
     GRIPixelFormat render_target_format = GRIPixelFormat::BGRA8Unorm;
     GRIPixelFormat depth_format         = GRIPixelFormat::Depth32Float;
     uint32_t       max_frames_in_flight = 1;
-    uint32_t       uniform_buffer_size  = 4 * 1024 * 1024;
-    Path           engine_shaders;
+    // The HDR scene targets and every pipeline that draws into them; fixed at init.
+    uint32_t msaa_samples        = RenderSettings{}.msaa_samples;
+    uint32_t uniform_buffer_size = 4 * 1024 * 1024;
+    Path     engine_shaders;
 };
 class Renderer
 {
 public:
     static void init(const RendererConfig& config = {});
     static void shutdown();
+    // 1, 2 or 4. Cached materials are dropped, so their owners build them again.
+    static void set_msaa_samples(uint32_t samples);
 
     static void begin_frame(GRIViewport* viewport);
     static void end_frame();
@@ -130,6 +171,7 @@ private:
     inline static GlobalEngineCache                 s_global_cache;
     inline static GRITexture2DPtr                   s_black_cube;
     inline static GRITexture2DPtr                   s_black_texture;
+    inline static GRITexture2DPtr                   s_no_shadow;
     inline static GRIBufferPtr                      s_default_material_params;
 };
 } // namespace Ignis

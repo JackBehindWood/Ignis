@@ -156,10 +156,10 @@ void AssetManager::load_registry()
     {
         return;
     }
-    const UnorderedMap<String, AssetType> types = {{".obj", AssetType::Mesh},      {".png", AssetType::Texture2D},
-                                                   {".jpg", AssetType::Texture2D}, {".jpeg", AssetType::Texture2D},
-                                                   {".tga", AssetType::Texture2D}, {".bmp", AssetType::Texture2D},
-                                                   {".mat", AssetType::Material}};
+    const UnorderedMap<String, AssetType> types = {
+        {".obj", AssetType::Mesh},      {".gltf", AssetType::Mesh},     {".glb", AssetType::Mesh},
+        {".png", AssetType::Texture2D}, {".jpg", AssetType::Texture2D}, {".jpeg", AssetType::Texture2D},
+        {".tga", AssetType::Texture2D}, {".bmp", AssetType::Texture2D}, {".mat", AssetType::Material}};
     for (const auto& file : Filesystem::recursive_directory_iterator(m_config.asset_root))
     {
         String extension = file.path().extension().string();

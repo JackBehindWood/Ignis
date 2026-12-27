@@ -6,6 +6,8 @@
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Rendering/StaticGeometryBatcher.h"
 
+#include <numeric>
+
 namespace Ignis
 {
 
@@ -29,7 +31,7 @@ void SceneRenderer::ensure_gpu_buffers()
     if (!m_visible_indices_buffer)
     {
         GRIBufferDesc d;
-        d.size                   = k_max_instances * 2u * static_cast<uint32_t>(sizeof(uint32_t));
+        d.size                   = k_max_view_instances * static_cast<uint32_t>(sizeof(uint32_t));
         d.usage                  = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
                                                                static_cast<uint32_t>(GRIBufferUsage::Dynamic));
         m_visible_indices_buffer = RenderSystem::get_gri()->create_buffer(d);
@@ -53,7 +55,7 @@ void SceneRenderer::ensure_gpu_buffers()
     if (!m_draw_args_buffer)
     {
         GRIBufferDesc d;
-        d.size             = k_max_batches * static_cast<uint32_t>(sizeof(DrawIndexedArguments));
+        d.size             = k_max_view_batches * static_cast<uint32_t>(sizeof(DrawIndexedArguments));
         d.usage            = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
                                                          static_cast<uint32_t>(GRIBufferUsage::IndirectBuffer) |
                                                          static_cast<uint32_t>(GRIBufferUsage::Dynamic));
@@ -74,7 +76,7 @@ void SceneRenderer::build_commands(const RenderScene& rs)
     m_depth_batches.clear();
     m_fwd_batches.clear();
 
-    if (rs.depth_proxies.empty() && rs.fwd_proxies.empty())
+    if (rs.depth_proxies.empty() && rs.fwd_proxies.empty() && rs.caster_proxies.empty())
     {
         return;
     }
@@ -103,7 +105,9 @@ void SceneRenderer::build_commands(const RenderScene& rs)
         GRIPipelineState* depth_pso = mat->get_depth_pso();
 
         const bool merge = !m_depth_batches.empty() && m_depth_batches.back().pso_id == proxy.depth_pso_id &&
-                           m_depth_batches.back().buffer_id == proxy.buffer_id;
+                           m_depth_batches.back().buffer_id == proxy.buffer_id &&
+                           m_depth_batches.back().args.first_index == proxy.slot.first_index &&
+                           m_depth_batches.back().mirrored == proxy.mirrored;
         if (!merge)
         {
             DrawBatch batch;
@@ -116,6 +120,7 @@ void SceneRenderer::build_commands(const RenderScene& rs)
             batch.pso                 = depth_pso;
             batch.material            = mat->is_masked() ? mat.get() : nullptr;
             batch.buffer_id           = proxy.buffer_id;
+            batch.mirrored            = proxy.mirrored;
             batch.pso_id              = proxy.depth_pso_id;
             batch.material_id         = 0;
             m_depth_batches.push_back(batch);
@@ -143,7 +148,9 @@ void SceneRenderer::build_commands(const RenderScene& rs)
         const bool transparent = proxy.is_transparent;
         const bool merge =
             !transparent && !m_fwd_batches.empty() && m_fwd_batches.back().buffer_id == proxy.buffer_id &&
-            m_fwd_batches.back().pso_id == proxy.material_id && m_fwd_batches.back().material_id == proxy.material_id;
+            m_fwd_batches.back().args.first_index == proxy.slot.first_index &&
+            m_fwd_batches.back().mirrored == proxy.mirrored && m_fwd_batches.back().pso_id == proxy.material_id &&
+            m_fwd_batches.back().material_id == proxy.material_id;
         if (!merge)
         {
             DrawBatch batch;
@@ -156,6 +163,7 @@ void SceneRenderer::build_commands(const RenderScene& rs)
             batch.pso                 = mat->get_pipeline_state();
             batch.material            = mat.get();
             batch.buffer_id           = proxy.buffer_id;
+            batch.mirrored            = proxy.mirrored;
             batch.pso_id              = proxy.material_id;
             batch.material_id         = proxy.material_id;
             m_fwd_batches.push_back(batch);
@@ -164,6 +172,8 @@ void SceneRenderer::build_commands(const RenderScene& rs)
         cpu_visible_indices.push_back(proxy.entity_index);
         total_visible++;
     }
+
+    build_shadow_commands(rs, cpu_visible_indices);
 
     if (cpu_visible_indices.empty())
     {
@@ -175,8 +185,9 @@ void SceneRenderer::build_commands(const RenderScene& rs)
     RenderSystem::get_gri()->update_buffer(m_visible_indices_buffer.get(), cpu_visible_indices.data(),
                                            static_cast<uint32_t>(cpu_visible_indices.size() * sizeof(uint32_t)));
 
-    const uint32_t total_batches = static_cast<uint32_t>(m_depth_batches.size() + m_fwd_batches.size());
-    IG_CORE_ASSERT(total_batches <= k_max_batches, "SceneRenderer: k_max_batches exceeded");
+    const uint32_t total_batches =
+        static_cast<uint32_t>(m_depth_batches.size() + m_fwd_batches.size() + m_shadow_batches.size());
+    IG_CORE_ASSERT(total_batches <= k_max_view_batches, "SceneRenderer: k_max_batches exceeded");
 
     Vector<DrawIndexedArguments> all_args;
     all_args.reserve(total_batches);
@@ -188,9 +199,122 @@ void SceneRenderer::build_commands(const RenderScene& rs)
     {
         all_args.push_back(b.args);
     }
+    for (const DrawBatch& b : m_shadow_batches)
+    {
+        all_args.push_back(b.args);
+    }
 
     RenderSystem::get_gri()->update_buffer(m_draw_args_buffer.get(), all_args.data(),
                                            static_cast<uint32_t>(total_batches * sizeof(DrawIndexedArguments)));
+}
+
+void SceneRenderer::build_shadow_commands(const RenderScene& rs, Vector<uint32_t>& visible_indices)
+{
+    RenderResourceCache& cache = Renderer::get_resource_cache();
+    for (ShadowDraw& draw : m_shadow_draws)
+    {
+        draw.first_batch = static_cast<uint32_t>(m_shadow_batches.size());
+        for (const DrawProxy& proxy : rs.caster_proxies)
+        {
+            const CullProxy& bounds = rs.cull_proxies[proxy.entity_index];
+            if (!casts_into(draw.view, bounds.world_center, bounds.world_radius))
+            {
+                continue;
+            }
+            if (visible_indices.size() >= k_max_view_instances || m_shadow_batches.size() >= k_max_view_batches / 2)
+            {
+                IG_CORE_WARN("SceneRenderer: too many shadow casters, some shadows are missing");
+                break;
+            }
+            SharedPtr<Material> mat = cache.find_material(proxy.mat_key);
+            if (!mat || !mat->get_shadow_pso())
+            {
+                continue;
+            }
+
+            const bool merge = m_shadow_batches.size() > draw.first_batch &&
+                               m_shadow_batches.back().pso_id == proxy.depth_pso_id &&
+                               m_shadow_batches.back().buffer_id == proxy.buffer_id &&
+                               m_shadow_batches.back().args.first_index == proxy.slot.first_index &&
+                               m_shadow_batches.back().mirrored == proxy.mirrored;
+            if (!merge)
+            {
+                DrawBatch batch{};
+                batch.args.index_count   = proxy.slot.index_count;
+                batch.args.first_index   = proxy.slot.first_index;
+                batch.args.base_vertex   = proxy.slot.base_vertex;
+                batch.args.base_instance = static_cast<uint32_t>(visible_indices.size());
+                batch.pso                = mat->get_shadow_pso();
+                batch.material           = mat->is_masked() ? mat.get() : nullptr;
+                batch.buffer_id          = proxy.buffer_id;
+                batch.mirrored           = proxy.mirrored;
+                batch.pso_id             = proxy.depth_pso_id;
+                m_shadow_batches.push_back(batch);
+            }
+            m_shadow_batches.back().args.instance_count++;
+            visible_indices.push_back(proxy.entity_index);
+        }
+        draw.batch_count = static_cast<uint32_t>(m_shadow_batches.size()) - draw.first_batch;
+    }
+}
+
+void SceneRenderer::add_shadow_pass(RGBuilder& builder, RGTextureHandle atlas, bool cascade, RGBufferHandle indices,
+                                    RGBufferHandle args)
+{
+    if (indices.is_valid())
+    {
+        builder.read_storage_buffer(indices);
+    }
+    if (args.is_valid())
+    {
+        builder.read_buffer(args);
+    }
+    builder.write_depth_stencil(atlas, {GRILoadAction::Clear, GRIStoreAction::Store, 1.0f});
+    builder.add_pass(
+        cascade ? "ShadowCascades" : "ShadowLocal", RGPassType::Graphics,
+        [this, cascade](GRICommandList& cmd)
+        {
+            GRIBuffer* global_vb = StaticGeometryBatcher::get().get_global_vb();
+            GRIBuffer* global_ib = StaticGeometryBatcher::get().get_global_ib();
+            if (!global_vb || !global_ib || m_shadow_batches.empty())
+            {
+                return;
+            }
+            cmd.set_vertex_buffer(m_entity_data_buffer.get(), 0, k_entity_buffer_slot);
+            cmd.set_vertex_buffer(m_visible_indices_buffer.get(), 0, k_instance_buffer_slot);
+            cmd.set_vertex_buffer(global_vb);
+            cmd.set_index_buffer(global_ib, GRIIndexFormat::Uint32);
+
+            const uint32_t offset = static_cast<uint32_t>(m_depth_batches.size() + m_fwd_batches.size());
+            for (const ShadowDraw& draw : m_shadow_draws)
+            {
+                if (draw.view.cascade != cascade)
+                {
+                    continue;
+                }
+                cmd.set_viewport(draw.view.x, draw.view.y, draw.view.size, draw.view.size);
+                for (const GRIShaderStage stage : {GRIShaderStage::Vertex, GRIShaderStage::Pixel})
+                {
+                    cmd.set_uniform_buffer(draw.frame.buffer, static_cast<uint32_t>(DefaultBindings::FrameData), stage,
+                                           draw.frame.offset);
+                }
+                for (uint32_t i = draw.first_batch; i < draw.first_batch + draw.batch_count; ++i)
+                {
+                    const DrawBatch& batch = m_shadow_batches[i];
+                    cmd.set_graphics_pipeline_state(batch.pso);
+                    cmd.set_front_face(batch.mirrored);
+                    cmd.set_depth_bias(1.0f, 1.5f, cascade);
+                    if (batch.material)
+                    {
+                        cmd.set_uniform_buffer(batch.material->get_params_buffer(),
+                                               static_cast<uint32_t>(DefaultBindings::MaterialArgs),
+                                               GRIShaderStage::Pixel);
+                    }
+                    cmd.draw_indexed_primitives_indirect(
+                        m_draw_args_buffer.get(), (offset + i) * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
+                }
+            }
+        });
 }
 
 void SceneRenderer::resize(uint32_t w, uint32_t h)
@@ -203,7 +327,10 @@ void SceneRenderer::resize(uint32_t w, uint32_t h)
     m_rt_width  = w;
     m_rt_height = h;
 
+    m_samples = Renderer::get_config().msaa_samples;
+
     GRITexture2DDesc color_desc;
+    color_desc.sample_count   = m_samples;
     color_desc.width          = w;
     color_desc.height         = h;
     color_desc.num_mip_levels = 1;
@@ -222,6 +349,8 @@ void SceneRenderer::resize(uint32_t w, uint32_t h)
     depth_desc.height         = h;
     depth_desc.num_mip_levels = 1;
     depth_desc.format         = GRIPixelFormat::Depth32Float;
+    m_resolved_depth_rt       = m_samples > 1 ? RenderSystem::get_gri()->create_texture2d(depth_desc) : nullptr;
+    depth_desc.sample_count   = m_samples;
     m_depth_rt                = RenderSystem::get_gri()->create_texture2d(depth_desc);
 }
 
@@ -232,7 +361,23 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
 
     GPUFrameData fd = rs.frame_data;
     fd.debug_mode   = m_debug_mode;
+    m_exposure      = fd.exposure;
+    fd.sample_count = m_samples;
+
+    m_shadow_batches.clear();
+    m_shadow_draws.clear();
+    for (const ShadowView& view : build_shadow_views(rs.camera, rs.shadow_distance, fd))
+    {
+        m_shadow_draws.push_back({view, {}, 0, 0});
+    }
     Renderer::upload_frame_data(fd);
+    for (ShadowDraw& draw : m_shadow_draws)
+    {
+        GPUFrameData light_frame    = fd;
+        light_frame.view_projection = draw.view.view_projection;
+        light_frame.sample_count    = 1;
+        draw.frame                  = Renderer::get_frame_allocator().allocate(&light_frame, sizeof(light_frame));
+    }
 
     // Upload instance data and cull proxies to persistent GPU buffers.
     const uint32_t entity_count = static_cast<uint32_t>(rs.instance_data.size());
@@ -321,6 +466,29 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
                                  });
     }
 
+    // --- Shadow atlases ---
+    RGTextureHandle atlases[2];
+    for (const bool cascade : {true, false})
+    {
+        const bool needed = has_draws && std::any_of(m_shadow_draws.begin(), m_shadow_draws.end(),
+                                                     [&](const ShadowDraw& d) { return d.view.cascade == cascade; });
+        if (!needed)
+        {
+            continue;
+        }
+        GRITexture2DPtr& atlas = cascade ? m_cascade_atlas : m_local_atlas;
+        if (!atlas)
+        {
+            GRITexture2DDesc desc;
+            desc.width  = k_shadow_atlas;
+            desc.height = k_shadow_atlas;
+            desc.format = GRIPixelFormat::Depth32Float;
+            atlas       = RenderSystem::get_gri()->create_texture2d(desc);
+        }
+        atlases[cascade] = builder.import_texture(cascade ? "shadow_cascades" : "shadow_local", atlas.get());
+        add_shadow_pass(builder, atlases[cascade], cascade, vis_h, draw_args_h);
+    }
+
     // --- Depth pre-pass ---
     if (gpu_vis_h.is_valid())
     {
@@ -363,6 +531,7 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
                                  cmd.set_graphics_pipeline_state(batch.pso);
                                  current_pso = batch.pso;
                              }
+                             cmd.set_front_face(batch.mirrored);
                              if (batch.material)
                              {
                                  cmd.set_uniform_buffer(batch.material->get_params_buffer(),
@@ -375,6 +544,13 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
                      });
 
     builder.read_texture(depth);
+    for (const RGTextureHandle atlas : atlases)
+    {
+        if (atlas.is_valid())
+        {
+            builder.read_texture(atlas);
+        }
+    }
 
     // --- Forward scene pass ---
     if (vis_h.is_valid())
@@ -392,7 +568,8 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
         rs.has_sky ? Renderer::get_global_cache().get_scene_environment() : EnvironmentMaps{};
     builder.add_pass(
         "ForwardScene", RGPassType::Graphics,
-        [this, draw_sky, environment, sky_camera = rs.sky_camera](GRICommandList& cmd)
+        [this, draw_sky, environment, sky_camera = rs.sky_camera, cascades = atlases[1].is_valid(),
+         local = atlases[0].is_valid()](GRICommandList& cmd)
         {
             if (draw_sky)
             {
@@ -405,6 +582,14 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
             Renderer::bind_frame_data(cmd);
 
             Renderer::bind_ibl(cmd, environment);
+            if (cascades)
+            {
+                cmd.set_texture(m_cascade_atlas.get(), 3, GRIShaderStage::Pixel);
+            }
+            if (local)
+            {
+                cmd.set_texture(m_local_atlas.get(), 4, GRIShaderStage::Pixel);
+            }
 
             cmd.set_vertex_buffer(m_entity_data_buffer.get(), 0, k_entity_buffer_slot);
             cmd.set_vertex_buffer(m_visible_indices_buffer.get(), 0, k_instance_buffer_slot);
@@ -428,6 +613,7 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
                     cmd.set_graphics_pipeline_state(batch.pso);
                     current_pso = batch.pso;
                 }
+                cmd.set_front_face(batch.mirrored);
                 if (batch.material != current_mat)
                 {
                     GRIBuffer* params = batch.material->get_params_buffer() ? batch.material->get_params_buffer()
@@ -444,12 +630,19 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
     return {color, depth};
 }
 
-RGTextureHandle SceneRenderer::render_tonemap(RGTextureHandle hdr_color, RGBuilder& builder)
+SceneRenderHandles SceneRenderer::render_tonemap(const SceneRenderHandles& scene, RGBuilder& builder)
 {
     const GlobalEngineCache& gec    = Renderer::get_global_cache();
     SharedPtr<Material> tonemap_mat = m_debug_mode == 0 ? gec.get_tonemap_material() : gec.get_passthrough_material();
     RGTextureHandle     ldr         = builder.import_texture("scene_ldr", m_ldr_rt.get());
-    builder.read_texture(hdr_color);
+    RGTextureHandle     depth       = scene.depth;
+    builder.read_texture(scene.color);
+    if (m_resolved_depth_rt)
+    {
+        builder.read_texture(scene.depth);
+        depth = builder.import_texture("scene_depth_resolved", m_resolved_depth_rt.get());
+        builder.write_depth_stencil(depth, {GRILoadAction::DontCare, GRIStoreAction::Store, 1.0f});
+    }
     builder.write_render_target(0, ldr, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.add_pass("Tonemap", RGPassType::Graphics,
                      [this, tonemap_mat](GRICommandList& cmd)
@@ -459,10 +652,18 @@ RGTextureHandle SceneRenderer::render_tonemap(RGTextureHandle hdr_color, RGBuild
                              return;
                          }
                          cmd.set_graphics_pipeline_state(tonemap_mat->get_pipeline_state());
+                         const float params[4] = {m_exposure, 0.0f, 0.0f, 0.0f};
+                         const auto  uniforms  = Renderer::get_frame_allocator().allocate(params, sizeof(params));
+                         cmd.set_uniform_buffer(uniforms.buffer, static_cast<uint32_t>(DefaultBindings::MaterialArgs),
+                                                GRIShaderStage::Pixel, uniforms.offset);
                          cmd.set_texture(m_color_rt.get(), 0, GRIShaderStage::Pixel);
+                         if (m_resolved_depth_rt)
+                         {
+                             cmd.set_texture(m_depth_rt.get(), 1, GRIShaderStage::Pixel);
+                         }
                          cmd.draw_primitives(3);
                      });
-    return ldr;
+    return {ldr, depth};
 }
 
 } // namespace Ignis

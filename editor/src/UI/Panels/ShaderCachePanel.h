@@ -20,6 +20,10 @@ public:
     {
         return true;
     }
+    bool is_popup() const override
+    {
+        return true;
+    }
 
 private:
     void refresh();

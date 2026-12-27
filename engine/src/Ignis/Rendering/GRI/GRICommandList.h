@@ -295,6 +295,46 @@ GRICOMMAND_MACRO(GRICommandSetGraphicsPipelineState)
     void execute(GRICommandListBase & cmd_list);
 };
 
+GRICOMMAND_MACRO(GRICommandSetViewport)
+{
+    uint32_t x, y, width, height;
+    GRICommandSetViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+        : x(x),
+          y(y),
+          width(width),
+          height(height)
+    {
+    }
+
+    void execute(GRICommandListBase & cmd_list);
+};
+
+GRICOMMAND_MACRO(GRICommandSetFrontFace)
+{
+    bool ccw;
+    GRICommandSetFrontFace(bool ccw)
+        : ccw(ccw)
+    {
+    }
+
+    void execute(GRICommandListBase & cmd_list);
+};
+
+GRICOMMAND_MACRO(GRICommandSetDepthBias)
+{
+    float constant;
+    float slope;
+    bool  clamp_depth;
+    GRICommandSetDepthBias(float constant, float slope, bool clamp_depth)
+        : constant(constant),
+          slope(slope),
+          clamp_depth(clamp_depth)
+    {
+    }
+
+    void execute(GRICommandListBase & cmd_list);
+};
+
 GRICOMMAND_MACRO(GRICommandDrawPrimitive)
 {
     uint32_t vertex_count;
@@ -502,6 +542,23 @@ public:
     inline void set_graphics_pipeline_state(GRIPipelineState* pipeline_state)
     {
         ALLOC_COMMAND(GRICommandSetGraphicsPipelineState)(pipeline_state);
+    }
+
+    inline void set_viewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+    {
+        ALLOC_COMMAND(GRICommandSetViewport)(x, y, width, height);
+    }
+
+    // Overrides the pipeline's winding, for instances whose transform mirrors them.
+    inline void set_front_face(bool ccw)
+    {
+        ALLOC_COMMAND(GRICommandSetFrontFace)(ccw);
+    }
+
+    // clamp_depth keeps geometry in front of the near plane instead of clipping it.
+    inline void set_depth_bias(float constant, float slope, bool clamp_depth)
+    {
+        ALLOC_COMMAND(GRICommandSetDepthBias)(constant, slope, clamp_depth);
     }
 
     inline void draw_primitives(uint32_t vertex_count, uint32_t first_vertex = 0)

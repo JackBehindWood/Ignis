@@ -290,6 +290,27 @@ void MetalCommandContext::set_graphics_pipeline_state(GRIPipelineState* pipeline
     m_state_cache.set_primitive_type(pso->get_primitive_type());
 }
 
+void MetalCommandContext::set_viewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+{
+    IG_CORE_ASSERT(m_render_encoder, "set_viewport called with no active render encoder");
+    m_render_encoder->get()->setViewport({static_cast<double>(x), static_cast<double>(y), static_cast<double>(width),
+                                          static_cast<double>(height), 0.0, 1.0});
+    m_render_encoder->get()->setScissorRect({x, y, width, height});
+}
+
+void MetalCommandContext::set_front_face(bool ccw)
+{
+    IG_CORE_ASSERT(m_render_encoder, "set_front_face called with no active render encoder");
+    m_render_encoder->get()->setFrontFacingWinding(ccw ? MTL::WindingCounterClockwise : MTL::WindingClockwise);
+}
+
+void MetalCommandContext::set_depth_bias(float constant, float slope, bool clamp_depth)
+{
+    IG_CORE_ASSERT(m_render_encoder, "set_depth_bias called with no active render encoder");
+    m_render_encoder->get()->setDepthBias(constant, slope, 0.0f);
+    m_render_encoder->get()->setDepthClipMode(clamp_depth ? MTL::DepthClipModeClamp : MTL::DepthClipModeClip);
+}
+
 void MetalCommandContext::draw_primitives(uint32_t vertex_count, uint32_t first_vertex)
 {
     IG_CORE_ASSERT(m_render_encoder, "draw_primitives called with no active render encoder");

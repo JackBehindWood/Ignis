@@ -29,6 +29,7 @@ public:
 
     void evict(uint64_t key);
     void clear();
+    void clear_materials();
 
 private:
     static constexpr uint16_t k_invalid_id = 0xFFFFu;
