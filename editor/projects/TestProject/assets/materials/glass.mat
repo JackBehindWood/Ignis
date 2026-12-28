@@ -1,0 +1,7 @@
+shader: engine:pbr.hlsl
+vertex_layout: standard_mesh
+alpha_mode: blend
+two_sided: false
+albedo_colour: [0.55, 0.85, 1, 0.4]
+roughness_factor: 0.1
+metallic_factor: 0

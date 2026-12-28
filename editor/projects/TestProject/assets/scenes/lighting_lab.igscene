@@ -1,0 +1,757 @@
+scene:
+  entities:
+    - components:
+        CameraComponent:
+          camera:
+            projection: Perspective
+            fov: 60
+            near_clip: 0.1
+            far_clip: 200
+            ortho_size: 10
+          is_primary: true
+        TransformComponent:
+          position: [0, 5.5, -12]
+          rotation: [0.173648, 0, -0, 0.984808]
+          scale: [1, 1, 1]
+        IDComponent:
+          id: 7001000000000000001
+        NameComponent:
+          name: Camera
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        SkyComponent:
+          environment: environments/test_sunset.hdr
+        IDComponent:
+          id: 7001000000000000002
+        NameComponent:
+          name: Sky
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        PostProcessComponent:
+          exposure: -0.5
+          shadow_distance: 60
+        IDComponent:
+          id: 7001000000000000003
+        NameComponent:
+          name: Post Process
+    - components:
+        TransformComponent:
+          position: [0, -0.1, 0]
+          rotation: [0, 0, -0, 1]
+          scale: [20, 0.2, 16]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.5, 0.5, 0.5, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.8
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000004
+        NameComponent:
+          name: Floor
+    - components:
+        TransformComponent:
+          position: [0, 2, 6]
+          rotation: [0, 0, -0, 1]
+          scale: [20, 4, 0.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.65, 0.62, 0.58, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.9
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000005
+        NameComponent:
+          name: Back Wall
+    - components:
+        TransformComponent:
+          position: [-3.2, 0.6, -2.5]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [1, 0.78, 0.35, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.05
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000006
+        NameComponent:
+          name: Metal 0
+    - components:
+        TransformComponent:
+          position: [-3.2, 0.6, -0.8]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.12, 0.1, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.05
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000007
+        NameComponent:
+          name: Dielectric 0
+    - components:
+        TransformComponent:
+          position: [-1.6, 0.6, -2.5]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [1, 0.78, 0.35, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.25
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000008
+        NameComponent:
+          name: Metal 1
+    - components:
+        TransformComponent:
+          position: [-1.6, 0.6, -0.8]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.12, 0.1, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.25
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000009
+        NameComponent:
+          name: Dielectric 1
+    - components:
+        TransformComponent:
+          position: [0, 0.6, -2.5]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [1, 0.78, 0.35, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000010
+        NameComponent:
+          name: Metal 2
+    - components:
+        TransformComponent:
+          position: [0, 0.6, -0.8]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.12, 0.1, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000011
+        NameComponent:
+          name: Dielectric 2
+    - components:
+        TransformComponent:
+          position: [1.6, 0.6, -2.5]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [1, 0.78, 0.35, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.75
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000012
+        NameComponent:
+          name: Metal 3
+    - components:
+        TransformComponent:
+          position: [1.6, 0.6, -0.8]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.12, 0.1, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.75
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000013
+        NameComponent:
+          name: Dielectric 3
+    - components:
+        TransformComponent:
+          position: [3.2, 0.6, -2.5]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [1, 0.78, 0.35, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000014
+        NameComponent:
+          name: Metal 4
+    - components:
+        TransformComponent:
+          position: [3.2, 0.6, -0.8]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.12, 0.1, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000015
+        NameComponent:
+          name: Dielectric 4
+    - components:
+        TransformComponent:
+          position: [-6, 2.2, 0]
+          rotation: [0, 0, -0, 1]
+          scale: [3, 0.05, 3]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0.5
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 6001000000000000001
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000016
+        NameComponent:
+          name: Cutout Canopy
+    - components:
+        TransformComponent:
+          position: [-6, 0.6, 0]
+          rotation: [0, 0, -0, 1]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000017
+        NameComponent:
+          name: Under Canopy
+    - components:
+        TransformComponent:
+          position: [5.8, 1, -2]
+          rotation: [0, 0, -0, 1]
+          scale: [2, 2, 2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 6001000000000000002
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000018
+        NameComponent:
+          name: Glass Sphere
+    - components:
+        TransformComponent:
+          position: [6.4, 0.6, 0]
+          rotation: [0, 0.258819, -0, 0.965926]
+          scale: [1.2, 1.2, 1.2]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.1, 0.5, 0.9, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000019
+        NameComponent:
+          name: Behind Glass
+    - components:
+        TransformComponent:
+          position: [-3.5, 0.5, 3]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0.2, 1, 0.5, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 4
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000020
+        NameComponent:
+          name: Emissive Cube
+    - components:
+        TransformComponent:
+          position: [0, 0.8, 3]
+          rotation: [0, 0.258819, -0, 0.965926]
+          scale: [-1.6, 1.6, 1.6]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265926
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.3, 0.7, 0.3, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000021
+        NameComponent:
+          name: Mirrored Pyramid
+    - components:
+        TransformComponent:
+          position: [3.5, 1.2, 3]
+          rotation: [0, 0.382683, -0, 0.92388]
+          scale: [0.5, 2.4, 1.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.3
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000022
+        NameComponent:
+          name: Stretched Cube
+    - components:
+        TransformComponent:
+          position: [8, 1.5, 2]
+          rotation: [0, 0, -0, 1]
+          scale: [0.15, 3, 0.15]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000023
+        NameComponent:
+          name: Thin Post
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        DirectionalLightComponent:
+          color: [1, 0.85, 0.65]
+          intensity: 1.5
+          direction: [0.4511, -0.7018, 0.5514]
+          cast_shadows: true
+        IDComponent:
+          id: 7001000000000000024
+        NameComponent:
+          name: Sun
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        DirectionalLightComponent:
+          color: [0.45, 0.6, 1]
+          intensity: 0.3
+          direction: [-0.6667, -0.6667, 0.3333]
+          cast_shadows: false
+        IDComponent:
+          id: 7001000000000000025
+        NameComponent:
+          name: Sky Fill
+    - components:
+        TransformComponent:
+          position: [-7, 1.8, 3]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        PointLightComponent:
+          color: [1, 0.15, 0.1]
+          intensity: 8
+          radius: 8
+          cast_shadows: true
+        IDComponent:
+          id: 7001000000000000026
+        NameComponent:
+          name: Point Red
+    - components:
+        TransformComponent:
+          position: [-1.5, 1.6, 4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        PointLightComponent:
+          color: [0.2, 1, 0.3]
+          intensity: 6
+          radius: 8
+          cast_shadows: true
+        IDComponent:
+          id: 7001000000000000027
+        NameComponent:
+          name: Point Green
+    - components:
+        TransformComponent:
+          position: [6.5, 2, 3.5]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        PointLightComponent:
+          color: [0.2, 0.4, 1]
+          intensity: 8
+          radius: 8
+          cast_shadows: true
+        IDComponent:
+          id: 7001000000000000028
+        NameComponent:
+          name: Point Blue
+    - components:
+        TransformComponent:
+          position: [2, 0.4, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        PointLightComponent:
+          color: [1, 0.2, 0.9]
+          intensity: 3
+          radius: 8
+          cast_shadows: false
+        IDComponent:
+          id: 7001000000000000029
+        NameComponent:
+          name: Point Magenta
+    - components:
+        TransformComponent:
+          position: [-6, 5, -2]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        SpotLightComponent:
+          color: [1, 0.9, 0.5]
+          intensity: 40
+          radius: 14
+          direction: [0.0517, -0.9308, 0.362]
+          inner_cone_angle: 18
+          outer_cone_angle: 28
+          cast_shadows: true
+        IDComponent:
+          id: 7001000000000000030
+        NameComponent:
+          name: Spot Warm
+    - components:
+        TransformComponent:
+          position: [6, 5, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        SpotLightComponent:
+          color: [0.4, 1, 1]
+          intensity: 40
+          radius: 14
+          direction: [-0.0506, -0.8608, 0.5064]
+          inner_cone_angle: 18
+          outer_cone_angle: 28
+          cast_shadows: true
+        IDComponent:
+          id: 7001000000000000031
+        NameComponent:
+          name: Spot Cyan
+    - components:
+        TransformComponent:
+          position: [0, 4.5, 1]
+          rotation: [0, 0, -0, 1]
+          scale: [1, 1, 1]
+        SpotLightComponent:
+          color: [1, 1, 1]
+          intensity: 40
+          radius: 14
+          direction: [0, -0.4472, 0.8944]
+          inner_cone_angle: 18
+          outer_cone_angle: 28
+          cast_shadows: false
+        IDComponent:
+          id: 7001000000000000032
+        NameComponent:
+          name: Spot Wall
