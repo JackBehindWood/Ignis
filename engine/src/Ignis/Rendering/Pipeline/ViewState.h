@@ -44,6 +44,7 @@ struct ViewState
         GRIBufferPtr draw_args;        // DrawIndexedArguments[k_max_view_batches]
         GRIBufferPtr cull_constants;   // GPUCullConstants
         GRIBufferPtr entity_data;      // GPUInstanceData[k_max_instances]
+        GRIBufferPtr lights;           // GPULightData, directional then punctual
     };
 
     FrameBuffers& frame_buffers()

@@ -8,10 +8,10 @@ namespace Ignis
 {
 
 inline constexpr uint32_t k_max_directional_lights = 4;
-inline constexpr uint32_t k_max_point_lights       = 64;
-inline constexpr uint32_t k_max_spot_lights        = 32;
-inline constexpr uint32_t k_shadow_cascades        = 4;
-inline constexpr uint32_t k_max_local_shadows      = 32;
+// Point and spot lights together, per view, after frustum culling.
+inline constexpr uint32_t k_max_punctual_lights = 4096;
+inline constexpr uint32_t k_shadow_cascades     = 4;
+inline constexpr uint32_t k_max_local_shadows   = 32;
 
 enum class LightType : uint32_t
 {

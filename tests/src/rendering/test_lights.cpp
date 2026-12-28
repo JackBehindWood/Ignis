@@ -110,6 +110,88 @@ TEST_SUITE("Lights")
         CHECK(unreached.y == two.y);
     }
 
+    TEST_CASE("a_hundred_point_lights_add_up_to_one_a_hundred_times_as_bright")
+    {
+        const auto lit = [](int count, float intensity)
+        {
+            Scene scene;
+            add_wall(scene);
+            for (int i = 0; i < count; ++i)
+            {
+                Entity light                                         = scene.create_entity("point");
+                light.add_component<TransformComponent>().position   = {0.0f, 0.0f, -2.0f};
+                light.add_component<PointLightComponent>().intensity = intensity;
+            }
+            return view(scene).at(0.0f, 0.0f).x;
+        };
+        const float one = lit(1, 10.0f);
+        CHECK(one > 50.0f);
+        CHECK(lit(100, 0.1f) == doctest::Approx(one).epsilon(0.02));
+    }
+
+    TEST_CASE("lights_outside_the_view_are_not_extracted")
+    {
+        Scene      scene;
+        const auto add = [&](Math::Vec3f position, float radius)
+        {
+            Entity light                                       = scene.create_entity("point");
+            light.add_component<TransformComponent>().position = position;
+            light.add_component<PointLightComponent>().radius  = radius;
+        };
+        add({0.0f, 0.0f, 0.0f}, 1.0f);
+        add({0.0f, 0.0f, -20.0f}, 1.0f); // behind the camera
+        add({50.0f, 0.0f, 0.0f}, 1.0f);
+        add({0.0f, 0.0f, -6.0f}, 3.0f); // behind it, but reaching into view
+
+        SceneExtractor     extractor;
+        const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
+        CHECK(rs.frame_data.num_punctual_lights == 2);
+        CHECK(rs.lights.size() == 2);
+    }
+
+    TEST_CASE("punctual_lights_are_ordered_by_importance")
+    {
+        Scene      scene;
+        const auto add_point = [&](float z, float intensity)
+        {
+            Entity light                                       = scene.create_entity("point");
+            light.add_component<TransformComponent>().position = {0.0f, 0.0f, z};
+            auto& point                                        = light.add_component<PointLightComponent>();
+            point.radius                                       = 2.0f;
+            point.intensity                                    = intensity;
+        };
+        add_point(0.0f, 1.0f);
+        add_point(20.0f, 5.0f); // brighter, but small on screen
+        Entity spot                                       = scene.create_entity("spot");
+        spot.add_component<TransformComponent>().position = {0.0f, 0.0f, -4.0f};
+        auto& cone                                        = spot.add_component<SpotLightComponent>();
+        cone.radius                                       = 2.0f;
+        cone.intensity                                    = 3.0f;
+
+        SceneExtractor     extractor;
+        const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
+        REQUIRE(rs.lights.size() == 3);
+        CHECK(rs.lights[0].type == LightType::Spot);
+        CHECK(rs.lights[1].position.z == 0.0f);
+        CHECK(rs.lights[2].position.z == 20.0f);
+    }
+
+    TEST_CASE("the_least_important_lights_are_dropped_past_the_limit")
+    {
+        Scene scene;
+        for (uint32_t i = 0; i < k_max_punctual_lights + 10; ++i)
+        {
+            Entity light = scene.create_entity("point");
+            light.add_component<TransformComponent>();
+            light.add_component<PointLightComponent>().intensity = i < 10 ? 0.5f : 1.0f;
+        }
+
+        SceneExtractor     extractor;
+        const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
+        REQUIRE(rs.lights.size() == k_max_punctual_lights);
+        CHECK(rs.lights.back().intensity == 1.0f);
+    }
+
     TEST_CASE("a_scene_without_lights_draws_black")
     {
         Scene scene;

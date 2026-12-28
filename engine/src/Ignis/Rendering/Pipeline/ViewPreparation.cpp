@@ -69,6 +69,26 @@ void ensure_gpu_buffers(ViewState& state)
     }
 }
 
+// Lights can outgrow the frame ring, so each view has its own buffers for them.
+void upload_view_lights(ViewState& state)
+{
+    GRIBufferPtr& buffer = state.frame_buffers().lights;
+    if (!buffer)
+    {
+        GRIBufferDesc d;
+        d.size  = (k_max_directional_lights + k_max_punctual_lights) * static_cast<uint32_t>(sizeof(GPULightData));
+        d.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
+                                              static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+        buffer  = RenderSystem::get_gri()->create_buffer(d);
+    }
+    if (!state.light_data.empty())
+    {
+        RenderSystem::get_gri()->update_buffer(buffer.get(), state.light_data.data(),
+                                               static_cast<uint32_t>(state.light_data.size() * sizeof(GPULightData)));
+    }
+    state.lights = {buffer.get(), 0};
+}
+
 void build_shadow_commands(ViewState& state, const RenderScene& rs, Vector<uint32_t>& visible_indices)
 {
     RenderResourceCache& cache = Renderer::get_resource_cache();
@@ -278,8 +298,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     {
         state.shadow_draws.push_back({shadow, {}, 0, 0});
     }
-    state.frame  = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
-    state.lights = upload_lights(Renderer::get_frame_allocator(), state.light_data);
+    state.frame = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
+    upload_view_lights(state);
     for (ShadowDraw& draw : state.shadow_draws)
     {
         GPUFrameData light_frame    = fd;

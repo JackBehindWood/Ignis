@@ -115,6 +115,74 @@ void SceneExtractor::prepare(Scene& scene)
     }
 }
 
+void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& camera)
+{
+    m_light_scratch.clear();
+
+    const auto add = [&](entt::entity e, GPULightData light)
+    {
+        if (!Math::frustum_contains_sphere(camera.frustum, light.position, light.radius))
+        {
+            return;
+        }
+        const float distance  = (light.position - camera.position).length();
+        const float coverage  = light.radius / Math::max(Math::max(distance, light.radius), 1e-4f);
+        const float luminance = 0.2126f * light.color.x + 0.7152f * light.color.y + 0.0722f * light.color.z;
+        m_light_scratch.push_back({luminance * light.intensity * coverage * coverage, static_cast<uint32_t>(e), light});
+    };
+
+    for (auto [e, lc] : scene.registry().view<PointLightComponent>().each())
+    {
+        GPULightData gl;
+        gl.position     = scene.registry().get<TransformComponent>(e).position;
+        gl.radius       = lc.radius;
+        gl.color        = lc.color;
+        gl.intensity    = lc.intensity;
+        gl.shadow_index = lc.cast_shadows ? 0 : -1;
+        add(e, gl);
+    }
+
+    for (auto [e, lc] : scene.registry().view<SpotLightComponent>().each())
+    {
+        GPULightData gl;
+        gl.type                      = LightType::Spot;
+        const TransformComponent& tc = scene.registry().get<TransformComponent>(e);
+        gl.position                  = tc.position;
+        gl.radius                    = lc.radius;
+        gl.color                     = lc.color;
+        gl.intensity                 = lc.intensity;
+        gl.direction                 = tc.light_direction();
+
+        // Half angles in degrees, 0 <= inner < outer <= 90 (KHR_lights_punctual).
+        const float outer     = Math::clamp(lc.outer_cone_angle, 0.1f, 90.0f);
+        const float inner     = Math::clamp(lc.inner_cone_angle, 0.0f, outer);
+        const float cos_outer = Math::cos(Math::radians(outer));
+        gl.angle_scale        = 1.0f / Math::max(0.001f, Math::cos(Math::radians(inner)) - cos_outer);
+        gl.angle_offset       = -cos_outer * gl.angle_scale;
+        gl.shadow_index       = lc.cast_shadows ? 0 : -1;
+        add(e, gl);
+    }
+
+    std::stable_sort(m_light_scratch.begin(), m_light_scratch.end(), [](const RankedLight& a, const RankedLight& b)
+                     { return a.score != b.score ? a.score > b.score : a.id < b.id; });
+
+    if (m_light_scratch.size() > k_max_punctual_lights)
+    {
+        if (!m_warned_lights)
+        {
+            IG_CORE_WARN("SceneExtractor: {} lights in view, the least important past {} are dropped",
+                         m_light_scratch.size(), k_max_punctual_lights);
+            m_warned_lights = true;
+        }
+        m_light_scratch.resize(k_max_punctual_lights);
+    }
+
+    for (const RankedLight& ranked : m_light_scratch)
+    {
+        m_scene.lights.push_back(ranked.light);
+    }
+}
+
 const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData& camera)
 {
     m_scene.instance_data.clear();
@@ -317,51 +385,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         }
     }
 
-    uint32_t num_points = 0;
-    auto     pt_view    = scene.registry().view<PointLightComponent>();
-    for (auto [e, lc] : pt_view.each())
-    {
-        if (num_points >= k_max_point_lights)
-        {
-            break;
-        }
-        ++num_points;
-        GPULightData& gl = m_scene.lights.emplace_back();
-        gl.position      = scene.registry().get<TransformComponent>(e).position;
-        gl.radius        = lc.radius;
-        gl.color         = lc.color;
-        gl.intensity     = lc.intensity;
-        gl.shadow_index  = lc.cast_shadows ? 0 : -1;
-    }
-
-    uint32_t num_spots = 0;
-    auto     spot_view = scene.registry().view<SpotLightComponent>();
-    for (auto [e, lc] : spot_view.each())
-    {
-        if (num_spots >= k_max_spot_lights)
-        {
-            break;
-        }
-        ++num_spots;
-        GPULightData& gl             = m_scene.lights.emplace_back();
-        gl.type                      = LightType::Spot;
-        const TransformComponent& tc = scene.registry().get<TransformComponent>(e);
-        gl.position                  = tc.position;
-        gl.radius                    = lc.radius;
-        gl.color                     = lc.color;
-        gl.intensity                 = lc.intensity;
-        gl.direction                 = tc.light_direction();
-
-        // Half angles in degrees, 0 <= inner < outer <= 90 (KHR_lights_punctual).
-        const float outer     = Math::clamp(lc.outer_cone_angle, 0.1f, 90.0f);
-        const float inner     = Math::clamp(lc.inner_cone_angle, 0.0f, outer);
-        const float cos_outer = Math::cos(Math::radians(outer));
-        gl.angle_scale        = 1.0f / Math::max(0.001f, Math::cos(Math::radians(inner)) - cos_outer);
-        gl.angle_offset       = -cos_outer * gl.angle_scale;
-        gl.shadow_index       = lc.cast_shadows ? 0 : -1;
-    }
-
-    fd.num_punctual_lights = num_points + num_spots;
+    add_punctual_lights(scene, camera);
+    fd.num_punctual_lights = static_cast<uint32_t>(m_scene.lights.size()) - fd.num_directional_lights;
 
     for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
     {

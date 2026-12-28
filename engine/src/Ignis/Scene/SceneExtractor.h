@@ -29,6 +29,19 @@ public:
     const RenderScene& extract(const Scene& scene, const CameraData& camera);
 
 private:
+    struct RankedLight
+    {
+        float        score;
+        uint32_t     id;
+        GPULightData light;
+    };
+
+    // Appends the point and spot lights the camera can see, most important first.
+    void add_punctual_lights(const Scene& scene, const CameraData& camera);
+
+    Vector<RankedLight> m_light_scratch;
+    bool                m_warned_lights = false;
+
     RenderScene       m_scene;       // reused each frame — capacity retained in its vectors
     Vector<DrawProxy> m_vis_scratch; // pre-frustum-cull all-candidate list
 };
