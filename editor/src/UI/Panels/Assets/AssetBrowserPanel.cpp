@@ -6,7 +6,7 @@
 #include "Commands/EditorActions.h"
 #include "UI/ImExt/ActionMenu.h"
 #include "Project/ProjectManager.h"
-#include "Assets/Browser/AssetBrowserCommands.h"
+#include "Assets/Browser/AssetFileCommands.h"
 #include "Assets/Browser/AssetDrag.h"
 #include <Ignis/Core/Shell.h>
 #include <Ignis/Core/KeyCodes.h>
@@ -39,7 +39,6 @@ Vector<Path> get_asset_references(const Path&)
 AssetBrowserPanel::AssetBrowserPanel(SceneEditorContext& context)
     : m_context(context)
 {
-    m_dispatcher = &context.dispatcher;
     register_actions();
 }
 
@@ -71,7 +70,7 @@ void AssetBrowserPanel::register_actions()
         has_selection);
     add(
         "AssetBrowser.Paste", "Paste", {Key::V, Modifier::Super},
-        [this] { m_clipboard.paste_into(m_model.current_dir(), m_dispatcher, &m_model); },
+        [this] { m_clipboard.paste_into(m_model.current_dir(), m_context.dispatcher, m_files); },
         [this] { return m_clipboard.has_content(); });
     add("AssetBrowser.Delete", "Delete", {Key::Delete}, [this] { m_open_delete_confirm = true; }, has_selection);
 
@@ -253,7 +252,7 @@ void AssetBrowserPanel::draw_paste_confirm_modal()
 
         if (ImGui::Button("Overwrite", {120.0f, 0.0f}))
         {
-            m_clipboard.overwrite_pending(m_dispatcher, &m_model);
+            m_clipboard.overwrite_pending(m_context.dispatcher, m_files);
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
@@ -282,20 +281,7 @@ void AssetBrowserPanel::draw_delete_confirm_modal()
         if (ImGui::Button("Delete", {120.0f, 0.0f}))
         {
             Path trash = m_model.assets_root().parent_path() / ".ignis_trash";
-            if (m_dispatcher)
-            {
-                m_dispatcher->commit(create_unique<DeleteAssetsCmd>(&m_model, m_selection.paths(), trash));
-            }
-            else
-            {
-                std::error_code ec;
-                Filesystem::create_directories(trash, ec);
-                for (const auto& p : m_selection.paths())
-                {
-                    Filesystem::remove_all(p, ec);
-                }
-                m_model.refresh();
-            }
+            m_context.dispatcher.commit(create_unique<DeleteAssetsCmd>(m_files, m_selection.paths(), trash));
             m_selection.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -969,7 +955,7 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
     if (ImGui::MenuItem("Paste", paste_keys.empty() ? nullptr : paste_keys.c_str(), false,
                         e.is_dir && m_clipboard.has_content()))
     {
-        m_clipboard.paste_into(e.path, m_dispatcher, &m_model);
+        m_clipboard.paste_into(e.path, m_context.dispatcher, m_files);
     }
 
     ImGui::Separator();
@@ -978,28 +964,14 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
     {
         if (ImGui::MenuItem("Unpin from Favorites"))
         {
-            if (m_dispatcher)
-            {
-                m_dispatcher->commit(create_unique<UnpinFavoriteCmd>(&m_favorites, e.path));
-            }
-            else
-            {
-                m_favorites.erase(fav_it);
-            }
+            m_context.dispatcher.commit(create_unique<UnpinFavoriteCmd>(&m_favorites, e.path));
         }
     }
     else
     {
         if (ImGui::MenuItem("Pin to Favorites"))
         {
-            if (m_dispatcher)
-            {
-                m_dispatcher->commit(create_unique<PinFavoriteCmd>(&m_favorites, e.path));
-            }
-            else
-            {
-                m_favorites.push_back(e.path);
-            }
+            m_context.dispatcher.commit(create_unique<PinFavoriteCmd>(&m_favorites, e.path));
         }
     }
 
@@ -1022,14 +994,7 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
             if (ImGui::MenuItem(label.c_str()))
             {
                 String removed_tag = tag_it->second[i];
-                if (m_dispatcher)
-                {
-                    m_dispatcher->commit(create_unique<RemoveTagCmd>(&m_asset_tags, e.path.string(), removed_tag));
-                }
-                else
-                {
-                    tag_it->second.erase(tag_it->second.begin() + i);
-                }
+                m_context.dispatcher.commit(create_unique<RemoveTagCmd>(&m_asset_tags, e.path.string(), removed_tag));
                 ImGui::PopID();
                 break;
             }
@@ -1091,16 +1056,7 @@ void AssetBrowserPanel::draw_background_context_menu()
         if (confirm && s_new_folder_buf[0] != '\0')
         {
             Path new_dir = m_model.current_dir() / s_new_folder_buf;
-            if (m_dispatcher)
-            {
-                m_dispatcher->commit(create_unique<CreateFolderCmd>(&m_model, new_dir));
-            }
-            else
-            {
-                std::error_code ec;
-                Filesystem::create_directory(new_dir, ec);
-                m_model.refresh();
-            }
+            m_context.dispatcher.commit(create_unique<CreateFolderCmd>(m_files, new_dir));
             s_new_folder_buf[0] = '\0';
             ImGui::CloseCurrentPopup();
         }
@@ -1131,14 +1087,7 @@ void AssetBrowserPanel::draw_add_tag_modal()
     confirm |= ImGui::Button("Add");
     if (confirm && m_tag_buf[0] != '\0')
     {
-        if (m_dispatcher)
-        {
-            m_dispatcher->commit(create_unique<AddTagCmd>(&m_asset_tags, m_tag_target.string(), String(m_tag_buf)));
-        }
-        else
-        {
-            m_asset_tags[m_tag_target.string()].push_back(m_tag_buf);
-        }
+        m_context.dispatcher.commit(create_unique<AddTagCmd>(&m_asset_tags, m_tag_target.string(), String(m_tag_buf)));
         m_tag_buf[0] = '\0';
         ImGui::CloseCurrentPopup();
     }
@@ -1533,28 +1482,7 @@ void AssetBrowserPanel::drop_into_dir(const AssetDragPayload* p, const Path& des
         return;
     }
 
-    if (m_dispatcher)
-    {
-        m_dispatcher->commit(create_unique<PasteAssetsCmd>(&m_model, srcs, dest, !is_copy, false));
-    }
-    else
-    {
-        std::error_code ec;
-        for (const auto& src : srcs)
-        {
-            Path dst = dest / src.filename();
-            if (is_copy)
-            {
-                Filesystem::copy(
-                    src, dst, Filesystem::copy_options::recursive | Filesystem::copy_options::overwrite_existing, ec);
-            }
-            else
-            {
-                EditorAssetManager::get().move_file(src, dst, ec);
-            }
-        }
-        m_model.refresh();
-    }
+    m_context.dispatcher.commit(create_unique<PasteAssetsCmd>(m_files, srcs, dest, !is_copy, false));
 }
 
 void AssetBrowserPanel::draw_background_drop_target()
@@ -1611,16 +1539,7 @@ void AssetBrowserPanel::commit_rename()
     Path new_path = m_renaming_path.parent_path() / m_rename_buf;
     if (new_path != m_renaming_path)
     {
-        if (m_dispatcher)
-        {
-            m_dispatcher->commit(create_unique<RenameAssetCmd>(&m_model, m_renaming_path, new_path));
-        }
-        else
-        {
-            std::error_code ec;
-            EditorAssetManager::get().move_file(m_renaming_path, new_path, ec);
-            m_model.refresh();
-        }
+        m_context.dispatcher.commit(create_unique<RenameAssetCmd>(m_files, m_renaming_path, new_path));
     }
     m_renaming_path.clear();
 }

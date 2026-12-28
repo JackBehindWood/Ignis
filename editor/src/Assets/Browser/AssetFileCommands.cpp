@@ -1,7 +1,5 @@
 #include "edpch.h"
-#include "Assets/EditorAssetManager.h"
-#include "AssetBrowserCommands.h"
-#include "Assets/AssetDirectoryModel.h"
+#include "Assets/Browser/AssetFileCommands.h"
 
 #include <chrono>
 
@@ -13,8 +11,8 @@ namespace Ignis
 void RenameAssetCmd::apply(const Path& src, const Path& dst)
 {
     std::error_code ec;
-    EditorAssetManager::get().move_file(src, dst, ec);
-    model->refresh();
+    files->move(src, dst, ec);
+    files->changed();
 }
 
 // ---- CreateFolderCmd -------------------------------------------------------
@@ -23,14 +21,14 @@ void CreateFolderCmd::execute()
 {
     std::error_code ec;
     Filesystem::create_directory(folder_path, ec);
-    model->refresh();
+    files->changed();
 }
 
 void CreateFolderCmd::undo()
 {
     std::error_code ec;
     Filesystem::remove(folder_path, ec);
-    model->refresh();
+    files->changed();
 }
 
 // ---- MoveAssetCmd ----------------------------------------------------------
@@ -38,8 +36,8 @@ void CreateFolderCmd::undo()
 void MoveAssetCmd::apply(const Path& from, const Path& to)
 {
     std::error_code ec;
-    EditorAssetManager::get().move_file(from, to, ec);
-    model->refresh();
+    files->move(from, to, ec);
+    files->changed();
 }
 
 // ---- PasteAssetsCmd --------------------------------------------------------
@@ -64,7 +62,7 @@ void PasteAssetsCmd::execute()
 
         if (is_cut)
         {
-            EditorAssetManager::get().move_file(src, dst, ec);
+            files->move(src, dst, ec);
         }
         else
         {
@@ -72,7 +70,7 @@ void PasteAssetsCmd::execute()
                              Filesystem::copy_options::recursive | Filesystem::copy_options::overwrite_existing, ec);
         }
     }
-    model->refresh();
+    files->changed();
 }
 
 void PasteAssetsCmd::undo()
@@ -83,14 +81,14 @@ void PasteAssetsCmd::undo()
         Path dst = dest_dir / src.filename();
         if (is_cut)
         {
-            EditorAssetManager::get().move_file(dst, src, ec); // restore to original location
+            files->move(dst, src, ec); // restore to original location
         }
         else
         {
             Filesystem::remove_all(dst, ec);
         }
     }
-    model->refresh();
+    files->changed();
 }
 
 // ---- DeleteAssetsCmd -------------------------------------------------------
@@ -104,8 +102,8 @@ static String make_trash_name(const Path& p)
     return stem + "_" + std::to_string(us) + ext;
 }
 
-DeleteAssetsCmd::DeleteAssetsCmd(AssetDirectoryModel* m, const Vector<Path>& paths, Path trash)
-    : model(m),
+DeleteAssetsCmd::DeleteAssetsCmd(IAssetFiles& f, const Vector<Path>& paths, Path trash)
+    : files(&f),
       trash_root(std::move(trash))
 {
     records.reserve(paths.size());
@@ -123,10 +121,10 @@ void DeleteAssetsCmd::execute()
     {
         if (Filesystem::exists(rec.original))
         {
-            EditorAssetManager::get().move_file(rec.original, rec.trashed, ec);
+            files->move(rec.original, rec.trashed, ec);
         }
     }
-    model->refresh();
+    files->changed();
 }
 
 void DeleteAssetsCmd::undo()
@@ -136,10 +134,10 @@ void DeleteAssetsCmd::undo()
     {
         if (Filesystem::exists(rec.trashed))
         {
-            EditorAssetManager::get().move_file(rec.trashed, rec.original, ec);
+            files->move(rec.trashed, rec.original, ec);
         }
     }
-    model->refresh();
+    files->changed();
 }
 
 } // namespace Ignis

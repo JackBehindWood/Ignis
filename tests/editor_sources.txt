@@ -35,3 +35,6 @@ Assets/Thumbnails/PreviewSphere.h
 Commands/LoadSceneCmd.h
 Assets/Browser/AssetSelection.*
 Assets/Browser/AssetDrag*
+Assets/Browser/IAssetFiles.h
+Assets/Browser/AssetFileCommands.*
+Assets/Browser/AssetClipboard.*

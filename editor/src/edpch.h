@@ -18,4 +18,4 @@
 #include "Assets/EditorAssetManager.h"
 #include "Assets/AssetDirectoryModel.h"
 #include "Assets/Browser/AssetClipboard.h"
-#include "Assets/Browser/AssetBrowserCommands.h"
+#include "Assets/Browser/AssetFileCommands.h"

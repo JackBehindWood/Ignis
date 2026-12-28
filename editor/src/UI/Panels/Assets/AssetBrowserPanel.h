@@ -3,13 +3,12 @@
 #include "UI/Workspace/IPanel.h"
 #include "Editing/SceneEditorContext.h"
 #include "Assets/AssetDirectoryModel.h"
+#include "Assets/EditorAssetFiles.h"
 #include "Assets/Browser/AssetClipboard.h"
 #include "Assets/Browser/AssetSelection.h"
 
 namespace Ignis
 {
-
-class CommandDispatcher;
 
 class AssetBrowserPanel : public IPanel
 {
@@ -57,11 +56,11 @@ private:
 
     // ---- Extracted sub-systems ----
     AssetDirectoryModel m_model;
+    EditorAssetFiles    m_files{m_model};
     AssetClipboard      m_clipboard;
 
     // ---- UI-local state ----
-    NavRequest         m_nav        = NavRequest::None;
-    CommandDispatcher* m_dispatcher = nullptr;
+    NavRequest m_nav = NavRequest::None;
 
     Path m_renaming_path;
     // Created but not named yet.

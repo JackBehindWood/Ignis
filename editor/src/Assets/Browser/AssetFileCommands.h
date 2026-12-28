@@ -1,23 +1,22 @@
 #pragma once
 
 #include <Ignis/Foundation/Foundation.h>
+#include "Assets/Browser/IAssetFiles.h"
 #include "Commands/CommandDispatcher.h"
 
 namespace Ignis
 {
 
-class AssetDirectoryModel;
-
 // ---- File operations -------------------------------------------------------
 
 struct RenameAssetCmd : IReversibleCommand
 {
-    AssetDirectoryModel* model;
-    Path                 old_path;
-    Path                 new_path;
+    IAssetFiles* files;
+    Path         old_path;
+    Path         new_path;
 
-    RenameAssetCmd(AssetDirectoryModel* m, Path o, Path n)
-        : model(m),
+    RenameAssetCmd(IAssetFiles& f, Path o, Path n)
+        : files(&f),
           old_path(std::move(o)),
           new_path(std::move(n))
     {
@@ -38,11 +37,11 @@ private:
 
 struct CreateFolderCmd : IReversibleCommand
 {
-    AssetDirectoryModel* model;
-    Path                 folder_path;
+    IAssetFiles* files;
+    Path         folder_path;
 
-    CreateFolderCmd(AssetDirectoryModel* m, Path fp)
-        : model(m),
+    CreateFolderCmd(IAssetFiles& f, Path fp)
+        : files(&f),
           folder_path(std::move(fp))
     {
     }
@@ -53,12 +52,12 @@ struct CreateFolderCmd : IReversibleCommand
 
 struct MoveAssetCmd : IReversibleCommand
 {
-    AssetDirectoryModel* model;
-    Path                 src;
-    Path                 dst;
+    IAssetFiles* files;
+    Path         src;
+    Path         dst;
 
-    MoveAssetCmd(AssetDirectoryModel* m, Path s, Path d)
-        : model(m),
+    MoveAssetCmd(IAssetFiles& f, Path s, Path d)
+        : files(&f),
           src(std::move(s)),
           dst(std::move(d))
     {
@@ -81,14 +80,14 @@ private:
 
 struct PasteAssetsCmd : IReversibleCommand
 {
-    AssetDirectoryModel* model;
-    Vector<Path>         src_paths; // original source locations (NOT staging paths)
-    Path                 dest_dir;
-    bool                 is_cut;
-    bool                 overwrite;
+    IAssetFiles* files;
+    Vector<Path> src_paths; // original source locations (NOT staging paths)
+    Path         dest_dir;
+    bool         is_cut;
+    bool         overwrite;
 
-    PasteAssetsCmd(AssetDirectoryModel* m, Vector<Path> srcs, Path dest, bool cut, bool ovr)
-        : model(m),
+    PasteAssetsCmd(IAssetFiles& f, Vector<Path> srcs, Path dest, bool cut, bool ovr)
+        : files(&f),
           src_paths(std::move(srcs)),
           dest_dir(std::move(dest)),
           is_cut(cut),
@@ -106,8 +105,8 @@ struct PasteAssetsCmd : IReversibleCommand
 // identically-named files do not collide and undo() can locate each one.
 struct DeleteAssetsCmd : IReversibleCommand
 {
-    AssetDirectoryModel* model;
-    Path                 trash_root;
+    IAssetFiles* files;
+    Path         trash_root;
 
     struct TrashRecord
     {
@@ -116,7 +115,7 @@ struct DeleteAssetsCmd : IReversibleCommand
     };
     Vector<TrashRecord> records;
 
-    DeleteAssetsCmd(AssetDirectoryModel* m, const Vector<Path>& paths, Path trash);
+    DeleteAssetsCmd(IAssetFiles& f, const Vector<Path>& paths, Path trash);
 
     void execute() override;
     void undo() override;

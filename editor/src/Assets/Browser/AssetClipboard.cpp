@@ -1,8 +1,6 @@
 #include "edpch.h"
-#include "Assets/EditorAssetManager.h"
 #include "AssetClipboard.h"
-#include "Assets/AssetDirectoryModel.h"
-#include "AssetBrowserCommands.h"
+#include "AssetFileCommands.h"
 
 namespace Ignis
 {
@@ -20,7 +18,7 @@ void AssetClipboard::cut(const Vector<Path>& paths)
     // No filesystem ops — the move happens at paste time so undo can restore to origin.
 }
 
-void AssetClipboard::paste_into(const Path& dest, CommandDispatcher* dispatcher, AssetDirectoryModel* model)
+void AssetClipboard::paste_into(const Path& dest, CommandDispatcher& dispatcher, IAssetFiles& files)
 {
     if (m_clipboard.empty())
     {
@@ -46,53 +44,20 @@ void AssetClipboard::paste_into(const Path& dest, CommandDispatcher* dispatcher,
     }
     else
     {
-        execute_paste(m_clipboard, dest, m_is_cut, false, dispatcher, model);
+        execute_paste(m_clipboard, dest, m_is_cut, false, dispatcher, files);
     }
 }
 
-void AssetClipboard::overwrite_pending(CommandDispatcher* dispatcher, AssetDirectoryModel* model)
+void AssetClipboard::overwrite_pending(CommandDispatcher& dispatcher, IAssetFiles& files)
 {
-    execute_paste(m_pending_srcs, m_pending_dest, m_pending_is_cut, true, dispatcher, model);
+    execute_paste(m_pending_srcs, m_pending_dest, m_pending_is_cut, true, dispatcher, files);
     m_pending_srcs.clear();
 }
 
 void AssetClipboard::execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool overwrite,
-                                   CommandDispatcher* dispatcher, AssetDirectoryModel* model)
+                                   CommandDispatcher& dispatcher, IAssetFiles& files)
 {
-    if (dispatcher)
-    {
-        dispatcher->commit(create_unique<PasteAssetsCmd>(model, srcs, dest, is_cut, overwrite));
-    }
-    else
-    {
-        std::error_code ec;
-        for (const auto& src : srcs)
-        {
-            if (!Filesystem::exists(src))
-            {
-                continue;
-            }
-            Path dst = dest / src.filename();
-            if (overwrite && Filesystem::exists(dst))
-            {
-                Filesystem::remove_all(dst, ec);
-                ec.clear();
-            }
-            if (is_cut)
-            {
-                EditorAssetManager::get().move_file(src, dst, ec);
-            }
-            else
-            {
-                Filesystem::copy(
-                    src, dst, Filesystem::copy_options::recursive | Filesystem::copy_options::overwrite_existing, ec);
-            }
-        }
-        if (model)
-        {
-            model->refresh();
-        }
-    }
+    dispatcher.commit(create_unique<PasteAssetsCmd>(files, srcs, dest, is_cut, overwrite));
 
     if (is_cut)
     {

@@ -6,7 +6,7 @@ namespace Ignis
 {
 
 class CommandDispatcher;
-class AssetDirectoryModel;
+class IAssetFiles;
 
 class AssetClipboard
 {
@@ -14,16 +14,14 @@ public:
     void copy(const Vector<Path>& paths);
     void cut(const Vector<Path>& paths); // records intent; no filesystem op at cut time
 
-    // Call once per frame from the panel's draw(). Handles conflict detection and
-    // dispatches PasteAssetsCmd through dispatcher (may be null → direct filesystem op).
-    void paste_into(const Path& dest, CommandDispatcher* dispatcher, AssetDirectoryModel* model);
+    void paste_into(const Path& dest, CommandDispatcher& dispatcher, IAssetFiles& files);
 
     // A paste that would replace files waits for the UI to confirm it.
     bool take_confirm_request()
     {
         return std::exchange(m_open_confirm, false);
     }
-    void overwrite_pending(CommandDispatcher* dispatcher, AssetDirectoryModel* model);
+    void overwrite_pending(CommandDispatcher& dispatcher, IAssetFiles& files);
     void cancel_pending()
     {
         m_pending_srcs.clear();
@@ -49,7 +47,7 @@ public:
 
 private:
     void execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool overwrite,
-                       CommandDispatcher* dispatcher, AssetDirectoryModel* model);
+                       CommandDispatcher& dispatcher, IAssetFiles& files);
 
     Vector<Path> m_clipboard;
     bool         m_is_cut = false;
