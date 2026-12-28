@@ -28,6 +28,8 @@ public:
     }
 
 private:
+    static constexpr float k_thumbnail_size = 80.0f;
+
     SceneEditorContext& m_context;
     void                handle_keyboard_nav();
     void                register_actions();
