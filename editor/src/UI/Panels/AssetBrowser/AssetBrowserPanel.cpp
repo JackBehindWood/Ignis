@@ -4,11 +4,11 @@
 #include <Ignis/Core/Shell.h>
 #include "AssetBrowserPanel.h"
 #include "Actions/EditorActions.h"
+#include "UI/Menus/ActionMenu.h"
 #include "Project/ProjectManager.h"
 #include "Asset/AssetBrowserCommands.h"
 #include <Ignis/Core/Shell.h>
 #include <Ignis/Core/KeyCodes.h>
-#include <Ignis/Input/InputSystem.h>
 
 #ifdef ENGINE_IMGUI
 #include "UI/ImExt/ImExt.h"
@@ -22,32 +22,10 @@ namespace
 
 constexpr float k_thumbnail_size = 80.0f;
 
-static constexpr InputMapping k_nav_mappings[] = {
-    {AssetBrowserActions::k_nav_left, {Key::Left}},
-    {AssetBrowserActions::k_nav_right, {Key::Right}},
-    {AssetBrowserActions::k_nav_up, {Key::Up}},
-    {AssetBrowserActions::k_nav_down, {Key::Down}},
-    {AssetBrowserActions::k_activate, {Key::Enter}},
-    {AssetBrowserActions::k_clipboard_copy, {Key::C, Modifier::Super}},
-    {AssetBrowserActions::k_clipboard_cut, {Key::X, Modifier::Super}},
-    {AssetBrowserActions::k_clipboard_paste, {Key::V, Modifier::Super}},
-    {AssetBrowserActions::k_delete, {Key::Delete}},
-};
-
-struct ShortcutText
-{
-    FixedInputString<32> value;
-
-    operator const char*() const
-    {
-        return value.empty() ? nullptr : value.c_str();
-    }
-};
-
-ShortcutText get_shortcut(ActionID id)
-{
-    return {InputSystem::get_action_label(id)};
-}
+constexpr ActionID k_copy   = action_id("AssetBrowser.Copy");
+constexpr ActionID k_cut    = action_id("AssetBrowser.Cut");
+constexpr ActionID k_paste  = action_id("AssetBrowser.Paste");
+constexpr ActionID k_delete = action_id("AssetBrowser.Delete");
 
 Vector<Path> get_asset_dependencies(const Path&)
 {
@@ -92,17 +70,49 @@ String derive_type_label_for(const Path& path)
 } // namespace
 
 AssetBrowserPanel::AssetBrowserPanel(SceneEditorContext& context)
-    : m_context(context),
-      m_input_ctx("AssetBrowser", k_nav_mappings, std::size(k_nav_mappings), 50)
+    : m_context(context)
 {
     m_dispatcher = &context.dispatcher;
-    InputSystem::register_context(&m_input_ctx);
+    register_actions();
 }
 
 AssetBrowserPanel::~AssetBrowserPanel()
 {
-    InputSystem::unregister_context(&m_input_ctx);
+    m_context.actions.remove(this);
     m_model.shutdown();
+}
+
+void AssetBrowserPanel::register_actions()
+{
+    const auto add =
+        [this](const char* name, const char* label, KeyChord chord, Function<void()> run, Function<bool()> enabled = {})
+    {
+        m_context.actions.add(this, {.name          = name,
+                                     .label         = label,
+                                     .scope         = ActionScope::AssetBrowser,
+                                     .default_chord = chord,
+                                     .run           = std::move(run),
+                                     .enabled       = std::move(enabled)});
+    };
+    const auto has_selection = [this] { return !m_selected_paths.empty(); };
+
+    add(
+        "AssetBrowser.Copy", "Copy", {Key::C, Modifier::Super}, [this] { m_clipboard.copy(m_selected_paths); },
+        has_selection);
+    add(
+        "AssetBrowser.Cut", "Cut", {Key::X, Modifier::Super}, [this] { m_clipboard.cut(m_selected_paths); },
+        has_selection);
+    add(
+        "AssetBrowser.Paste", "Paste", {Key::V, Modifier::Super},
+        [this] { m_clipboard.paste_into(m_model.current_dir(), m_dispatcher, &m_model); },
+        [this] { return m_clipboard.has_content(); });
+    add("AssetBrowser.Delete", "Delete", {Key::Delete}, [this] { m_open_delete_confirm = true; }, has_selection);
+
+    add("AssetBrowser.SelectLeft", "Select Left", {Key::Left}, [this] { m_nav = NavRequest::Left; });
+    add("AssetBrowser.SelectRight", "Select Right", {Key::Right}, [this] { m_nav = NavRequest::Right; });
+    add("AssetBrowser.SelectUp", "Select Up", {Key::Up}, [this] { m_nav = NavRequest::Up; });
+    add("AssetBrowser.SelectDown", "Select Down", {Key::Down}, [this] { m_nav = NavRequest::Down; });
+    add("AssetBrowser.Open", "Open", {Key::Enter}, [this] { m_nav = NavRequest::Activate; }, has_selection);
 }
 
 void AssetBrowserPanel::update(float ts)
@@ -274,36 +284,10 @@ void AssetBrowserPanel::draw()
         filtered.push_back(i);
     }
 
-    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows))
+    const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows);
+    m_context.shortcuts.set_active(ActionScope::AssetBrowser, focused);
+    if (focused)
     {
-        ImGuiIO& io        = ImGui::GetIO();
-        bool     mod       = io.KeySuper || io.KeyCtrl;
-        bool     do_copy   = InputSystem::was_action_started(AssetBrowserActions::k_clipboard_copy) ||
-                             (mod && ImGui::IsKeyPressed(ImGuiKey_C, false) && !io.WantTextInput);
-        bool     do_cut    = InputSystem::was_action_started(AssetBrowserActions::k_clipboard_cut) ||
-                             (mod && ImGui::IsKeyPressed(ImGuiKey_X, false) && !io.WantTextInput);
-        bool     do_paste  = InputSystem::was_action_started(AssetBrowserActions::k_clipboard_paste) ||
-                             (mod && ImGui::IsKeyPressed(ImGuiKey_V, false) && !io.WantTextInput);
-        bool     do_delete = InputSystem::was_action_started(AssetBrowserActions::k_delete) ||
-                             (ImGui::IsKeyPressed(ImGuiKey_Delete, false) && !io.WantTextInput);
-
-        if (do_copy)
-        {
-            m_clipboard.copy(m_selected_paths);
-        }
-        else if (do_cut)
-        {
-            m_clipboard.cut(m_selected_paths);
-        }
-        else if (do_paste)
-        {
-            m_clipboard.paste_into(m_model.current_dir(), m_dispatcher, &m_model);
-        }
-        else if (do_delete && !m_selected_paths.empty())
-        {
-            m_open_delete_confirm = true;
-        }
-
         handle_keyboard_nav(filtered);
     }
 
@@ -1207,24 +1191,13 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
         m_rename_buf[sizeof(m_rename_buf) - 1] = '\0';
         ImGui::SetKeyboardFocusHere(-1);
     }
-    if (ImGui::MenuItem("Delete", get_shortcut(AssetBrowserActions::k_delete)))
-    {
-        if (!m_selected_paths.empty())
-        {
-            m_open_delete_confirm = true;
-        }
-    }
+    action_menu_item(m_context.actions, k_delete);
 
     ImGui::Separator();
-    if (ImGui::MenuItem("Copy", get_shortcut(AssetBrowserActions::k_clipboard_copy)))
-    {
-        m_clipboard.copy(m_selected_paths);
-    }
-    if (ImGui::MenuItem("Cut", get_shortcut(AssetBrowserActions::k_clipboard_cut)))
-    {
-        m_clipboard.cut(m_selected_paths);
-    }
-    if (ImGui::MenuItem("Paste", get_shortcut(AssetBrowserActions::k_clipboard_paste), false,
+    action_menu_item(m_context.actions, k_copy);
+    action_menu_item(m_context.actions, k_cut);
+    const FixedInputString<32> paste_keys = chord_label(m_context.actions.find(k_paste)->default_chord);
+    if (ImGui::MenuItem("Paste", paste_keys.empty() ? nullptr : paste_keys.c_str(), false,
                         e.is_dir && m_clipboard.has_content()))
     {
         m_clipboard.paste_into(e.path, m_dispatcher, &m_model);
@@ -1328,9 +1301,9 @@ void AssetBrowserPanel::draw_background_context_menu()
         {
             begin_new_script(true);
         }
-        if (m_clipboard.has_content() && ImGui::MenuItem("Paste", get_shortcut(AssetBrowserActions::k_clipboard_paste)))
+        if (m_clipboard.has_content())
         {
-            m_clipboard.paste_into(m_model.current_dir(), m_dispatcher, &m_model);
+            action_menu_item(m_context.actions, k_paste);
         }
         ImGui::EndPopup();
     }
@@ -1593,6 +1566,7 @@ void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) 
 
 void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
 {
+    const NavRequest nav = std::exchange(m_nav, NavRequest::None);
     if (filtered.empty())
     {
         return;
@@ -1610,22 +1584,22 @@ void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
         {
             cols = 1;
         }
-        if (InputSystem::was_action_started(AssetBrowserActions::k_nav_right))
+        if (nav == NavRequest::Right)
         {
             next  = (prev < 0) ? 0 : std::min(prev + 1, n - 1);
             moved = true;
         }
-        if (InputSystem::was_action_started(AssetBrowserActions::k_nav_left))
+        if (nav == NavRequest::Left)
         {
             next  = (prev < 0) ? 0 : std::max(prev - 1, 0);
             moved = true;
         }
-        if (InputSystem::was_action_started(AssetBrowserActions::k_nav_down))
+        if (nav == NavRequest::Down)
         {
             next  = (prev < 0) ? 0 : std::min(prev + cols, n - 1);
             moved = true;
         }
-        if (InputSystem::was_action_started(AssetBrowserActions::k_nav_up))
+        if (nav == NavRequest::Up)
         {
             next  = (prev < 0) ? 0 : std::max(prev - cols, 0);
             moved = true;
@@ -1633,12 +1607,12 @@ void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
     }
     else
     {
-        if (InputSystem::was_action_started(AssetBrowserActions::k_nav_down))
+        if (nav == NavRequest::Down)
         {
             next  = (prev < 0) ? 0 : std::min(prev + 1, n - 1);
             moved = true;
         }
-        if (InputSystem::was_action_started(AssetBrowserActions::k_nav_up))
+        if (nav == NavRequest::Up)
         {
             next  = (prev < 0) ? 0 : std::max(prev - 1, 0);
             moved = true;
@@ -1650,7 +1624,7 @@ void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
         select_single(next, filtered);
     }
 
-    if (InputSystem::was_action_started(AssetBrowserActions::k_activate) && m_selected_paths.size() == 1)
+    if (nav == NavRequest::Activate && m_selected_paths.size() == 1)
     {
         for (const auto& e : m_model.entries())
         {

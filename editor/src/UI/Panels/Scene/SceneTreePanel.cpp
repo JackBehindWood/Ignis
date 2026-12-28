@@ -12,9 +12,30 @@
 namespace Ignis
 {
 
+namespace
+{
+constexpr ActionID k_destroy = action_id("SceneTree.Destroy");
+} // namespace
+
 SceneTreePanel::SceneTreePanel(SceneEditorContext& context)
     : m_context(context)
 {
+    m_context.actions.add(this, {.name          = "SceneTree.Destroy",
+                                 .label         = "Destroy Entity",
+                                 .scope         = ActionScope::SceneTree,
+                                 .default_chord = {Key::Delete},
+                                 .run =
+                                     [this]
+                                 {
+                                     m_context.dispatcher.commit(create_unique<RemoveEntityCmd>(
+                                         m_context.scene, m_context.selected_entity, &m_context.selected_entity));
+                                 },
+                                 .enabled = [this] { return m_context.selected_entity.is_valid(); }});
+}
+
+SceneTreePanel::~SceneTreePanel()
+{
+    m_context.actions.remove(this);
 }
 
 void SceneTreePanel::draw()
@@ -94,10 +115,7 @@ void SceneTreePanel::draw()
         data->selected_entity = Entity{};
     }
 
-    if (data->selected_entity.is_valid() && ImGui::IsWindowFocused() && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
-    {
-        data->dispatcher.commit(create_unique<RemoveEntityCmd>(&scene, data->selected_entity, &data->selected_entity));
-    }
+    m_context.shortcuts.set_active(ActionScope::SceneTree, ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows));
 
     if (ImGui::BeginPopupContextWindow("##SceneTreeCtx",
                                        ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
@@ -118,8 +136,6 @@ void SceneTreePanel::draw()
 
 void SceneTreePanel::draw_entity_node(SceneEditorContext* data, Entity& e)
 {
-    Scene& scene = *data->scene;
-
     String label = "Entity##" + std::to_string(static_cast<uint32_t>(e));
     if (e.has_component<NameComponent>())
     {
@@ -147,24 +163,16 @@ void SceneTreePanel::draw_entity_node(SceneEditorContext* data, Entity& e)
         }
     }
 
-    bool destroy = false;
     if (ImGui::BeginPopupContextItem())
     {
-        if (ImGui::MenuItem("Destroy Entity"))
-        {
-            destroy = true;
-        }
+        data->selected_entity = e;
+        action_menu_item(data->actions, k_destroy);
         ImGui::EndPopup();
     }
 
     if (open)
     {
         ImGui::TreePop();
-    }
-
-    if (destroy)
-    {
-        data->dispatcher.commit(create_unique<RemoveEntityCmd>(&scene, e, &data->selected_entity));
     }
 }
 

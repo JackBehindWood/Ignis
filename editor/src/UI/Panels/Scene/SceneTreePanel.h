@@ -12,6 +12,7 @@ public:
     static constexpr PanelInfo k_info{1, "Scene Tree", PanelKind::Docked};
 
     explicit SceneTreePanel(SceneEditorContext& context);
+    ~SceneTreePanel();
 
     void draw() override;
 

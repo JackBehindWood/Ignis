@@ -2,7 +2,6 @@
 
 #include "UI/Panels/IPanel.h"
 #include "Workspace/SceneEditorContext.h"
-#include <Ignis/Input/InputContext.h>
 #include "Asset/AssetDirectoryModel.h"
 #include "Asset/AssetClipboard.h"
 
@@ -29,6 +28,7 @@ public:
 private:
     SceneEditorContext& m_context;
     void                handle_keyboard_nav(const Vector<int32_t>& filtered);
+    void                register_actions();
     void                draw_directory_tree();
     void                draw_directory_tree_node(const Path& dir);
     void                draw_breadcrumb();
@@ -63,8 +63,19 @@ private:
     AssetDirectoryModel m_model;
     AssetClipboard      m_clipboard;
 
+    // Set by an action, applied in draw where the grid width is known.
+    enum class NavRequest : uint8_t
+    {
+        None,
+        Left,
+        Right,
+        Up,
+        Down,
+        Activate
+    };
+
     // ---- UI-local state ----
-    InputContext       m_input_ctx;
+    NavRequest         m_nav        = NavRequest::None;
     CommandDispatcher* m_dispatcher = nullptr;
 
     Path m_renaming_path;
