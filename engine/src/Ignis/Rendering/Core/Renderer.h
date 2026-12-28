@@ -102,6 +102,11 @@ public:
     static void set_msaa_samples(uint32_t samples);
 
     static void begin_frame(GRIViewport* viewport);
+    // Holds a replaced buffer until the next frame: recorded commands keep raw pointers until submit.
+    static void retire(GRIBufferPtr buffer)
+    {
+        s_retired.push_back(std::move(buffer));
+    }
     static void end_frame();
 
     static void upload_frame_data(const GPUFrameData& data);
@@ -162,6 +167,7 @@ private:
     static void warmup_system_shaders(const Path& engine_shaders_root);
 
     inline static RendererConfig                    s_config;
+    inline static Vector<GRIBufferPtr>              s_retired;
     inline static GRITexture2D*                     s_depth_texture = nullptr;
     inline static FrameUniformAllocator::Allocation s_frame_data_alloc{};
     inline static RenderResourceCache               s_resource_cache;

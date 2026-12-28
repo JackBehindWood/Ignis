@@ -227,6 +227,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
 
 void Renderer::shutdown()
 {
+    s_retired.clear();
     s_frame_alloc.shutdown();
     s_material_factory.clear();
     s_resource_cache.clear();
@@ -239,6 +240,7 @@ void Renderer::shutdown()
 void Renderer::begin_frame(GRIViewport* viewport)
 {
     s_frame_alloc.begin_frame();
+    s_retired.clear();
     s_depth_texture = viewport ? RenderSystem::get_gri()->get_viewport_depth_texture(viewport) : nullptr;
 
     GRICommandList& cmd = RenderSystem::get_command_list();
