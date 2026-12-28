@@ -21,6 +21,12 @@ struct DiskFiles : IAssetFiles
     void changed() override
     {
     }
+    Path trash_dir() const override
+    {
+        return root / ".trash";
+    }
+
+    Path root;
 };
 
 void write(const Path& file, const String& text)
@@ -45,8 +51,9 @@ Path fresh(const char* name)
 
 TEST_CASE("asset files: copy and cut paste, and undo")
 {
-    const Path        root = fresh("asset_paste");
-    DiskFiles         files;
+    const Path root = fresh("asset_paste");
+    DiskFiles  files;
+    files.root = root;
     CommandDispatcher dispatcher;
     AssetClipboard    clipboard;
 
@@ -68,8 +75,9 @@ TEST_CASE("asset files: copy and cut paste, and undo")
 
 TEST_CASE("asset files: a paste onto an existing file waits for confirmation")
 {
-    const Path        root = fresh("asset_conflict");
-    DiskFiles         files;
+    const Path root = fresh("asset_conflict");
+    DiskFiles  files;
+    files.root = root;
     CommandDispatcher dispatcher;
     AssetClipboard    clipboard;
     write(root / "dest" / "a.txt", "old");
@@ -85,8 +93,9 @@ TEST_CASE("asset files: a paste onto an existing file waits for confirmation")
 
 TEST_CASE("asset files: folders, rename and delete undo")
 {
-    const Path        root = fresh("asset_commands");
-    DiskFiles         files;
+    const Path root = fresh("asset_commands");
+    DiskFiles  files;
+    files.root = root;
     CommandDispatcher dispatcher;
 
     dispatcher.commit(create_unique<CreateFolderCmd>(files, root / "new"));
@@ -103,4 +112,73 @@ TEST_CASE("asset files: folders, rename and delete undo")
     CHECK_FALSE(Filesystem::exists(root / "a.txt"));
     dispatcher.undo();
     CHECK(read(root / "a.txt") == "a");
+}
+
+TEST_CASE("asset files: pasting something onto itself keeps it, for copy and cut")
+{
+    const Path        root = fresh("asset_self");
+    DiskFiles         files;
+    CommandDispatcher dispatcher;
+    AssetClipboard    clipboard;
+    files.root = root;
+    write(root / "dest" / "inner.txt", "inner");
+
+    for (const bool cut : {false, true})
+    {
+        cut ? clipboard.cut({root / "a.txt", root / "dest"}) : clipboard.copy({root / "a.txt", root / "dest"});
+        clipboard.paste_into(root, dispatcher, files);
+        CHECK_FALSE(clipboard.take_confirm_request());
+        CHECK(read(root / "a.txt") == "a");
+        CHECK(read(root / "dest" / "inner.txt") == "inner");
+        dispatcher.undo();
+        CHECK(read(root / "a.txt") == "a");
+        CHECK(read(root / "dest" / "inner.txt") == "inner");
+    }
+
+    clipboard.copy({root / "dest"});
+    clipboard.paste_into(root / "dest", dispatcher, files);
+    CHECK_FALSE(Filesystem::exists(root / "dest" / "dest"));
+}
+
+TEST_CASE("asset files: a drop onto an existing name waits, and undo brings the replaced file back")
+{
+    for (const bool cut : {false, true})
+    {
+        const Path        root = fresh("asset_replace");
+        DiskFiles         files;
+        CommandDispatcher dispatcher;
+        AssetClipboard    clipboard;
+        files.root = root;
+        write(root / "dest" / "a.txt", "old");
+        clipboard.copy({root / "other"});
+
+        clipboard.transfer({root / "a.txt"}, root / "dest", cut, dispatcher, files);
+        CHECK(clipboard.take_confirm_request());
+        CHECK(read(root / "dest" / "a.txt") == "old");
+
+        clipboard.overwrite_pending(dispatcher, files);
+        CHECK(read(root / "dest" / "a.txt") == "a");
+        CHECK(Filesystem::exists(root / "a.txt") != cut);
+        CHECK(clipboard.paths() == Vector<Path>{root / "other"});
+
+        dispatcher.undo();
+        CHECK(read(root / "dest" / "a.txt") == "old");
+        CHECK(read(root / "a.txt") == "a");
+
+        dispatcher.redo();
+        CHECK(read(root / "dest" / "a.txt") == "a");
+        dispatcher.undo();
+        CHECK(read(root / "dest" / "a.txt") == "old");
+    }
+}
+
+TEST_CASE("asset files: creating a folder that exists does not let undo remove it")
+{
+    const Path        root = fresh("asset_folder");
+    DiskFiles         files;
+    CommandDispatcher dispatcher;
+
+    dispatcher.commit(create_unique<CreateFolderCmd>(files, root / "dest"));
+    dispatcher.undo();
+    CHECK(Filesystem::is_directory(root / "dest"));
 }

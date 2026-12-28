@@ -1,6 +1,10 @@
 #include <doctest/doctest.h>
 
+#include <Ignis.h>
+
 #include "Assets/Browser/AssetRename.h"
+#include "../support/gpu.h"
+#include <fstream>
 
 using namespace Ignis;
 using Kind = RenameOutcome::Kind;
@@ -64,4 +68,21 @@ TEST_CASE("asset rename: leaving the folder names the new script as typed")
     CHECK(left.kind == Kind::FinishScript);
     CHECK(left.name == "NewScript");
     CHECK(rename.leave_folder("other").kind == Kind::None);
+}
+
+TEST_CASE("asset rename: an existing name is refused, a change of case is not")
+{
+    IgnisTests::init_log();
+    const Path root = IgnisTests::make_temp_dir("asset_rename_taken");
+    std::ofstream(root / "a.txt") << "a";
+    std::ofstream(root / "b.txt") << "b";
+
+    AssetRename rename;
+    rename.begin(root / "a.txt", "a.txt");
+    type(rename, "b.txt");
+    CHECK(rename.commit().kind == Kind::None);
+
+    rename.begin(root / "a.txt", "a.txt");
+    type(rename, "A.txt");
+    CHECK(rename.commit().kind == Kind::Rename);
 }

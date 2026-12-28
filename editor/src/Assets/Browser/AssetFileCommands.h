@@ -48,6 +48,9 @@ struct CreateFolderCmd : IReversibleCommand
 
     void execute() override;
     void undo() override;
+
+private:
+    bool m_created = false;
 };
 
 struct MoveAssetCmd : IReversibleCommand
@@ -97,6 +100,15 @@ struct PasteAssetsCmd : IReversibleCommand
 
     void execute() override;
     void undo() override;
+
+private:
+    struct Placed
+    {
+        Path src;
+        Path dst;
+        Path replaced; // empty: nothing was there
+    };
+    Vector<Placed> m_placed;
 };
 
 // ---- Delete ----------------------------------------------------------------

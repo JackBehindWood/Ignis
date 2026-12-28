@@ -1,6 +1,7 @@
 #include "edpch.h"
 #include "AssetClipboard.h"
 #include "AssetFileCommands.h"
+#include "Assets/Browser/AssetDrag.h"
 
 namespace Ignis
 {
@@ -20,46 +21,52 @@ void AssetClipboard::cut(const Vector<Path>& paths)
 
 void AssetClipboard::paste_into(const Path& dest, CommandDispatcher& dispatcher, IAssetFiles& files)
 {
-    if (m_clipboard.empty())
+    if (!m_clipboard.empty())
     {
+        request(m_clipboard, dest, m_is_cut, true, dispatcher, files);
+    }
+}
+
+void AssetClipboard::transfer(const Vector<Path>& srcs, const Path& dest, bool move, CommandDispatcher& dispatcher,
+                              IAssetFiles& files)
+{
+    request(srcs, dest, move, false, dispatcher, files);
+}
+
+void AssetClipboard::request(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool from_clipboard,
+                             CommandDispatcher& dispatcher, IAssetFiles& files)
+{
+    const bool conflict =
+        std::ranges::any_of(srcs,
+                            [&dest](const Path& src)
+                            {
+                                const Path dst = dest / src.filename();
+                                return Filesystem::exists(dst) && !is_within(dst, src) && !is_within(src, dst);
+                            });
+    if (!conflict)
+    {
+        execute_paste(srcs, dest, is_cut, false, from_clipboard, dispatcher, files);
         return;
     }
-
-    bool conflict = false;
-    for (const auto& src : m_clipboard)
-    {
-        if (Filesystem::exists(dest / src.filename()))
-        {
-            conflict = true;
-            break;
-        }
-    }
-
-    if (conflict)
-    {
-        m_pending_srcs   = m_clipboard;
-        m_pending_dest   = dest;
-        m_pending_is_cut = m_is_cut;
-        m_open_confirm   = true;
-    }
-    else
-    {
-        execute_paste(m_clipboard, dest, m_is_cut, false, dispatcher, files);
-    }
+    m_pending_srcs           = srcs;
+    m_pending_dest           = dest;
+    m_pending_is_cut         = is_cut;
+    m_pending_from_clipboard = from_clipboard;
+    m_open_confirm           = true;
 }
 
 void AssetClipboard::overwrite_pending(CommandDispatcher& dispatcher, IAssetFiles& files)
 {
-    execute_paste(m_pending_srcs, m_pending_dest, m_pending_is_cut, true, dispatcher, files);
+    execute_paste(m_pending_srcs, m_pending_dest, m_pending_is_cut, true, m_pending_from_clipboard, dispatcher, files);
     m_pending_srcs.clear();
 }
 
 void AssetClipboard::execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool overwrite,
-                                   CommandDispatcher& dispatcher, IAssetFiles& files)
+                                   bool from_clipboard, CommandDispatcher& dispatcher, IAssetFiles& files)
 {
     dispatcher.commit(create_unique<PasteAssetsCmd>(files, srcs, dest, is_cut, overwrite));
 
-    if (is_cut)
+    if (is_cut && from_clipboard)
     {
         clear();
     }

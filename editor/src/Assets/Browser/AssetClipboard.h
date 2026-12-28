@@ -16,6 +16,10 @@ public:
 
     void paste_into(const Path& dest, CommandDispatcher& dispatcher, IAssetFiles& files);
 
+    // Puts `srcs` into `dest`, asking first when something there would be replaced.
+    void transfer(const Vector<Path>& srcs, const Path& dest, bool move, CommandDispatcher& dispatcher,
+                  IAssetFiles& files);
+
     // A paste that would replace files waits for the UI to confirm it.
     bool take_confirm_request()
     {
@@ -46,7 +50,9 @@ public:
     }
 
 private:
-    void execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool overwrite,
+    void request(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool from_clipboard,
+                 CommandDispatcher& dispatcher, IAssetFiles& files);
+    void execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool overwrite, bool from_clipboard,
                        CommandDispatcher& dispatcher, IAssetFiles& files);
 
     Vector<Path> m_clipboard;
@@ -55,7 +61,9 @@ private:
     Vector<Path> m_pending_srcs;
     Path         m_pending_dest;
     bool         m_pending_is_cut = false;
-    bool         m_open_confirm   = false;
+    // The waiting transfer came from the clipboard, which a cut then empties.
+    bool m_pending_from_clipboard = false;
+    bool m_open_confirm           = false;
 };
 
 } // namespace Ignis

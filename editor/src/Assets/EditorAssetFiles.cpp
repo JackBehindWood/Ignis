@@ -16,4 +16,9 @@ void EditorAssetFiles::changed()
     m_model.refresh();
 }
 
+Path EditorAssetFiles::trash_dir() const
+{
+    return m_model.assets_root().parent_path() / ".ignis_trash";
+}
+
 } // namespace Ignis

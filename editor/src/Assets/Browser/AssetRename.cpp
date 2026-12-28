@@ -31,8 +31,14 @@ RenameOutcome AssetRename::commit()
     }
     else if (!m_path.empty() && m_buffer[0] != '\0')
     {
-        const Path target = m_path.parent_path() / m_buffer;
-        if (target != m_path)
+        const Path      target = m_path.parent_path() / m_buffer;
+        std::error_code ec;
+        // A change of letter case finds the file itself on a case-insensitive disk.
+        if (target != m_path && Filesystem::exists(target, ec) && !Filesystem::equivalent(m_path, target, ec))
+        {
+            IG_WARN("Cannot rename to '{}': it already exists", target.filename().string());
+        }
+        else if (target != m_path)
         {
             outcome = {Kind::Rename, m_path, target, {}};
         }

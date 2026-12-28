@@ -1,10 +1,20 @@
 #include "edpch.h"
 #include "Assets/Browser/AssetFileCommands.h"
+#include "Assets/Browser/AssetDrag.h"
 
 #include <chrono>
 
 namespace Ignis
 {
+
+static String make_trash_name(const Path& p)
+{
+    auto   now  = std::chrono::steady_clock::now().time_since_epoch();
+    auto   us   = std::chrono::duration_cast<std::chrono::microseconds>(now).count();
+    String stem = p.stem().string();
+    String ext  = p.extension().string();
+    return stem + "_" + std::to_string(us) + ext;
+}
 
 // ---- RenameAssetCmd --------------------------------------------------------
 
@@ -20,12 +30,16 @@ void RenameAssetCmd::apply(const Path& src, const Path& dst)
 void CreateFolderCmd::execute()
 {
     std::error_code ec;
-    Filesystem::create_directory(folder_path, ec);
+    m_created = Filesystem::create_directory(folder_path, ec);
     files->changed();
 }
 
 void CreateFolderCmd::undo()
 {
+    if (!m_created)
+    {
+        return;
+    }
     std::error_code ec;
     Filesystem::remove(folder_path, ec);
     files->changed();
@@ -45,19 +59,30 @@ void MoveAssetCmd::apply(const Path& from, const Path& to)
 void PasteAssetsCmd::execute()
 {
     std::error_code ec;
+    m_placed.clear();
     for (const auto& src : src_paths)
     {
-        if (!Filesystem::exists(src))
+        const Path dst = dest_dir / src.filename();
+        if (!Filesystem::exists(src) || is_within(dst, src) || is_within(src, dst))
         {
             continue;
         }
 
-        Path dst = dest_dir / src.filename();
-
-        if (overwrite && Filesystem::exists(dst))
+        Placed placed{src, dst, {}};
+        if (Filesystem::exists(dst))
         {
-            Filesystem::remove_all(dst, ec);
-            ec.clear();
+            if (!overwrite)
+            {
+                IG_WARN("'{}' already exists", dst.string());
+                continue;
+            }
+            Filesystem::create_directories(files->trash_dir(), ec);
+            placed.replaced = files->trash_dir() / make_trash_name(dst);
+            if (!files->move(dst, placed.replaced, ec))
+            {
+                IG_ERROR("Could not replace '{}': {}", dst.string(), ec.message());
+                continue;
+            }
         }
 
         if (is_cut)
@@ -69,6 +94,7 @@ void PasteAssetsCmd::execute()
             Filesystem::copy(src, dst,
                              Filesystem::copy_options::recursive | Filesystem::copy_options::overwrite_existing, ec);
         }
+        m_placed.push_back(std::move(placed));
     }
     files->changed();
 }
@@ -76,31 +102,25 @@ void PasteAssetsCmd::execute()
 void PasteAssetsCmd::undo()
 {
     std::error_code ec;
-    for (const auto& src : src_paths)
+    for (auto it = m_placed.rbegin(); it != m_placed.rend(); ++it)
     {
-        Path dst = dest_dir / src.filename();
         if (is_cut)
         {
-            files->move(dst, src, ec); // restore to original location
+            files->move(it->dst, it->src, ec);
         }
         else
         {
-            Filesystem::remove_all(dst, ec);
+            Filesystem::remove_all(it->dst, ec);
+        }
+        if (!it->replaced.empty())
+        {
+            files->move(it->replaced, it->dst, ec);
         }
     }
     files->changed();
 }
 
 // ---- DeleteAssetsCmd -------------------------------------------------------
-
-static String make_trash_name(const Path& p)
-{
-    auto   now  = std::chrono::steady_clock::now().time_since_epoch();
-    auto   us   = std::chrono::duration_cast<std::chrono::microseconds>(now).count();
-    String stem = p.stem().string();
-    String ext  = p.extension().string();
-    return stem + "_" + std::to_string(us) + ext;
-}
 
 DeleteAssetsCmd::DeleteAssetsCmd(IAssetFiles& f, const Vector<Path>& paths, Path trash)
     : files(&f),

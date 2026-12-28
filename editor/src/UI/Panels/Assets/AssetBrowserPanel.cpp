@@ -1474,7 +1474,7 @@ void AssetBrowserPanel::drop_into_dir(const AssetDragPayload* p, const Path& des
         return;
     }
 
-    m_context.dispatcher.commit(create_unique<PasteAssetsCmd>(m_files, srcs, dest, !is_copy, false));
+    m_clipboard.transfer(srcs, dest, !is_copy, m_context.dispatcher, m_files);
 }
 
 void AssetBrowserPanel::draw_background_drop_target()
