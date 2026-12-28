@@ -24,6 +24,7 @@
 #include "UI/Panels/Inspector/PropertyPanel.h"
 #include "UI/Panels/AssetBrowser/AssetBrowserPanel.h"
 #include "UI/Panels/Lighting/IBLStudioPanel.h"
+#include "UI/Panels/Palette/CommandPalettePanel.h"
 #include "UI/Panels/Settings/ShortcutsPanel.h"
 #include "UI/Panels/Diagnostics/ShaderCachePanel.h"
 #include "UI/Panels/Diagnostics/GpuTimingsPanel.h"
@@ -66,6 +67,7 @@ void EditorLayer::attach()
     m_panel_registry.add<ShaderCachePanel>();
     m_panel_registry.add<GpuTimingsPanel>();
     m_panel_registry.add<ShortcutsPanel>(m_context);
+    m_panel_registry.add<CommandPalettePanel>(m_context);
 
     m_workspace_manager.register_workspace(create_unique<SceneEditorWorkspace>(m_context, m_panel_registry));
 
