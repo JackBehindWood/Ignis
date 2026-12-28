@@ -173,3 +173,22 @@ TEST_CASE("light handles: each says what it changes and its value")
     CHECK(handle_label(scene, entity, arrow) == "Light direction");
 }
 
+TEST_CASE("light handles: an area light is resized by its edges and undone as one step")
+{
+    Fixture f;
+    f.entity.add_component<RectLightComponent>();
+    f.transform().scale = {2.0f, 1.0f, -4.0f};
+    CHECK(light_handles(f.entity, 2.0f).size() == 5);
+    REQUIRE(f.handle(LightHandleKind::RectSize, 2));
+    CHECK(f.handle(LightHandleKind::RectSize, 2)->position.z == doctest::Approx(2.0f));
+
+    f.drag(LightHandleKind::RectSize, {3.0f, 5.0f, 0.0f}, {3.0f, 0.0f, 0.0f});
+    CHECK(f.transform().scale.x == doctest::Approx(6.0f));
+    f.drag(LightHandleKind::RectSize, {0.0f, 5.0f, 1.0f}, {0.0f, 0.0f, 1.0f}, 2);
+    CHECK(f.transform().scale.z == doctest::Approx(-2.0f));
+    f.dispatcher.undo();
+    CHECK(f.transform().scale.z == doctest::Approx(-4.0f));
+
+    f.drag(LightHandleKind::RectRange, {5.0f, -3.0f, 0.0f}, {0.0f, -3.0f, 0.0f});
+    CHECK(f.entity.get_component<RectLightComponent>().radius == doctest::Approx(3.0f));
+}

@@ -12,7 +12,9 @@ enum class LightHandleKind : uint8_t
     SpotRange,
     SpotOuter,
     SpotInner,
-    Direction
+    Direction,
+    RectSize,
+    RectRange
 };
 
 struct LightHandle

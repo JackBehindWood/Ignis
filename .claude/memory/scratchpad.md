@@ -2,6 +2,6 @@
 - [x] 1 LTC tables, textures, GPULightData swap
 - [x] 2 RectLightComponent and extraction
 - [x] 3 Shading, clusters, tests (checkpoint A: boundaries, compile, test, commit)
-- [ ] 4 Editor: create, shapes, icon, picking, align
-- [ ] 5 Handles
-- [ ] 6 Lab and docs (checkpoint B)
+- [x] 4 Editor: create, shapes, icon, picking, align
+- [x] 5 Handles
+- [x] 6 Lab and docs (checkpoint B)

@@ -20,6 +20,8 @@ GRITexture2D* texture_of(IconKind kind)
             return cache.get_camera_icon();
         case IconKind::Sky:
             return cache.get_sky_icon();
+        case IconKind::AreaLight:
+            return cache.get_area_light_icon();
         default:
             return cache.get_light_icon();
     }

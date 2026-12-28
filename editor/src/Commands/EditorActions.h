@@ -25,6 +25,7 @@ constexpr ActionID k_create_sky               = action_id("Create.Sky");
 constexpr ActionID k_create_directional_light = action_id("Create.DirectionalLight");
 constexpr ActionID k_create_point_light       = action_id("Create.PointLight");
 constexpr ActionID k_create_spot_light        = action_id("Create.SpotLight");
+constexpr ActionID k_create_rect_light        = action_id("Create.RectLight");
 constexpr ActionID k_create_camera            = action_id("Create.Camera");
 constexpr ActionID k_create_cube              = action_id("Create.Cube");
 constexpr ActionID k_create_sphere            = action_id("Create.Sphere");

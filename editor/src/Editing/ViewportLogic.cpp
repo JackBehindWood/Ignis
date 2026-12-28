@@ -199,6 +199,21 @@ Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspe
         circle(origin, {1, 0, 0}, {0, 0, 1}, r, false);
         circle(origin, {0, 1, 0}, {0, 0, 1}, r, false);
     }
+    if (entity.has_component<RectLightComponent>())
+    {
+        const Math::Vec3f x = cone_side(transform, 0) * (0.5f * Math::abs(transform.scale.x));
+        const Math::Vec3f z = cone_side(transform, 2) * (0.5f * Math::abs(transform.scale.z));
+        const std::array  corners{origin - x - z, origin + x - z, origin + x + z, origin - x + z};
+        for (size_t i = 0; i < 4; ++i)
+        {
+            lines.push_back({corners[i], corners[(i + 1) % 4]});
+        }
+        lines.push_back({origin, origin + d * (arrow_length * 0.5f)});
+        const float r = entity.get_component<RectLightComponent>().radius;
+        circle(origin, {1, 0, 0}, {0, 1, 0}, r, true);
+        circle(origin, {1, 0, 0}, {0, 0, 1}, r, true);
+        circle(origin, {0, 1, 0}, {0, 0, 1}, r, true);
+    }
     if (entity.has_component<SpotLightComponent>())
     {
         const SpotLightComponent& spot = entity.get_component<SpotLightComponent>();

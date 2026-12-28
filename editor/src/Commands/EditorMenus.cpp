@@ -30,6 +30,7 @@ void register_editor_menus(MenuRegistry& menus)
         menus.add(menu, "light", k_create_directional_light);
         menus.add(menu, "light", k_create_point_light);
         menus.add(menu, "light", k_create_spot_light);
+        menus.add(menu, "light", k_create_rect_light);
     }
     for (const char* menu : {"MenuBar/Create", "SceneTree/Primitive"})
     {

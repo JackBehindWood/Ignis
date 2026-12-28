@@ -59,7 +59,8 @@ TEST_CASE("lights and cameras can be created from the menu bar and the scene tre
                 listed.push_back(entry.action);
             }
         }
-        for (const char* action : {"Create.DirectionalLight", "Create.PointLight", "Create.SpotLight", "Create.Camera"})
+        for (const char* action :
+             {"Create.DirectionalLight", "Create.PointLight", "Create.SpotLight", "Create.RectLight", "Create.Camera"})
         {
             CHECK(std::ranges::find(listed, action_id(action)) != listed.end());
         }

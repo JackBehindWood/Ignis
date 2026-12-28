@@ -185,6 +185,7 @@ void register_editor_actions(SceneEditorContext& context)
     create_light("Create.DirectionalLight", "Directional Light", std::type_identity<DirectionalLightComponent>{});
     create_light("Create.PointLight", "Point Light", std::type_identity<PointLightComponent>{});
     create_light("Create.SpotLight", "Spot Light", std::type_identity<SpotLightComponent>{});
+    create_light("Create.RectLight", "Area Light", std::type_identity<RectLightComponent>{});
     add({.name  = "Create.Camera",
          .label = "Camera",
          .run   = [c] { create(*c, "Camera", [](Entity entity) { entity.add_component<CameraComponent>(); }); }});

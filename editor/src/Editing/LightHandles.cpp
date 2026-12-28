@@ -13,6 +13,7 @@ namespace
 constexpr float k_min_radius = 0.01f;
 constexpr float k_max_cone   = 89.0f;
 constexpr float k_min_gap    = 0.5f; // degrees between the inner and outer cone
+constexpr float k_min_side   = 0.05f;
 
 const Reflect::TypeInfo& component_of(LightHandleKind kind)
 {
@@ -21,7 +22,10 @@ const Reflect::TypeInfo& component_of(LightHandleKind kind)
         case LightHandleKind::PointRadius:
             return Reflect::TypeOf<PointLightComponent>::get();
         case LightHandleKind::Direction:
+        case LightHandleKind::RectSize:
             return Reflect::TypeOf<TransformComponent>::get();
+        case LightHandleKind::RectRange:
+            return Reflect::TypeOf<RectLightComponent>::get();
         default:
             return Reflect::TypeOf<SpotLightComponent>::get();
     }
@@ -106,6 +110,17 @@ Vector<LightHandle> light_handles(Entity entity, float arrow_length)
             handles.push_back({LightHandleKind::PointRadius, side, origin + point_axis(side) * radius});
         }
     }
+    if (entity.has_component<RectLightComponent>())
+    {
+        // The middle of each edge: +X, -X, +Z, -Z.
+        for (uint8_t side = 0; side < 4; ++side)
+        {
+            const float half = 0.5f * Math::abs(side < 2 ? transform.scale.x : transform.scale.z);
+            handles.push_back({LightHandleKind::RectSize, side, origin + cone_side(transform, side) * half});
+        }
+        handles.push_back(
+            {LightHandleKind::RectRange, 0, origin + axis * entity.get_component<RectLightComponent>().radius});
+    }
     if (entity.has_component<SpotLightComponent>())
     {
         const SpotLightComponent& spot = entity.get_component<SpotLightComponent>();
@@ -143,6 +158,14 @@ String handle_label(const Scene& scene, Entity entity, const LightHandle& handle
     {
         case LightHandleKind::PointRadius:
             return value("Radius %.1f m", entity.get_component<PointLightComponent>().radius);
+        case LightHandleKind::RectSize:
+        {
+            const Math::Vec3f& scale = entity.get_component<TransformComponent>().scale;
+            return handle.side < 2 ? value("Width %.2f m", Math::abs(scale.x))
+                                   : value("Depth %.2f m", Math::abs(scale.z));
+        }
+        case LightHandleKind::RectRange:
+            return value("Range %.1f m", entity.get_component<RectLightComponent>().radius);
         case LightHandleKind::SpotRange:
             return value("Range %.1f m", entity.get_component<SpotLightComponent>().radius);
         case LightHandleKind::SpotOuter:
@@ -228,6 +251,20 @@ void LightHandleDrag::update(Scene& scene, const Ray& ray, float arrow_length)
                     spot.inner_cone_angle =
                         Math::clamp(*angle, 0.0f, Math::max(spot.outer_cone_angle - k_min_gap, 0.0f));
                 }
+            }
+            break;
+        case LightHandleKind::RectSize:
+            // The centre stays, so both edges move.
+            if (const auto t = along_axis(ray, origin, cone_side(transform, m_handle.side)))
+            {
+                float& side = m_handle.side < 2 ? transform.scale.x : transform.scale.z;
+                side        = std::copysign(Math::max(2.0f * *t, k_min_side), side);
+            }
+            break;
+        case LightHandleKind::RectRange:
+            if (const auto t = along_axis(ray, origin, axis))
+            {
+                entity.get_component<RectLightComponent>().radius = Math::max(*t, k_min_radius);
             }
             break;
         case LightHandleKind::Direction:
