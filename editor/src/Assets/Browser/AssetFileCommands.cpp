@@ -1,6 +1,7 @@
 #include "edpch.h"
 #include "Assets/Browser/AssetFileCommands.h"
 #include "Assets/Browser/AssetDrag.h"
+#include "Assets/Browser/AssetFilter.h"
 
 #include <chrono>
 
@@ -116,6 +117,35 @@ void PasteAssetsCmd::undo()
         {
             files->move(it->replaced, it->dst, ec);
         }
+    }
+    files->changed();
+}
+
+// ---- DuplicateAssetsCmd ----------------------------------------------------
+
+void DuplicateAssetsCmd::execute()
+{
+    std::error_code ec;
+    m_copies.clear();
+    for (const Path& source : sources)
+    {
+        if (!Filesystem::exists(source))
+        {
+            continue;
+        }
+        const Path copy = unique_path(source);
+        Filesystem::copy(source, copy, Filesystem::copy_options::recursive, ec);
+        m_copies.push_back(copy);
+    }
+    files->changed();
+}
+
+void DuplicateAssetsCmd::undo()
+{
+    std::error_code ec;
+    for (const Path& copy : m_copies)
+    {
+        Filesystem::remove_all(copy, ec);
     }
     files->changed();
 }

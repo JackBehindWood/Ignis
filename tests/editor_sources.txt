@@ -49,3 +49,4 @@ Editing/ViewportLogic.*
 Core/ConsoleSink.*
 Core/ConsoleView.*
 Utils/UIUtils.h
+Assets/Browser/AssetFilter.*

@@ -113,9 +113,9 @@ void AssetDirectoryModel::set_search(const char* text)
     rebuild_entries();
 }
 
-void AssetDirectoryModel::set_filter_type(int32_t type)
+void AssetDirectoryModel::toggle_kind(AssetKind kind)
 {
-    m_filter_type = type;
+    m_filter.toggle(kind);
     rebuild_entries();
 }
 
@@ -201,36 +201,7 @@ void AssetDirectoryModel::rebuild_entries()
         }
     }
 
-    // Type + tag filtering
-    if (m_filter_type != 0 || m_filter_tag[0] != '\0')
-    {
-        auto it = std::remove_if(m_entries.begin(), m_entries.end(),
-                                 [this](const Entry& e)
-                                 {
-                                     if (m_filter_type == 1 && !e.is_dir)
-                                     {
-                                         return true;
-                                     }
-                                     if (m_filter_type == 2 && e.kind != AssetKind::Texture)
-                                     {
-                                         return true;
-                                     }
-                                     if (m_filter_type == 3 && e.kind != AssetKind::Shader)
-                                     {
-                                         return true;
-                                     }
-                                     if (m_filter_type == 4 && e.kind != AssetKind::Mesh)
-                                     {
-                                         return true;
-                                     }
-                                     if (m_filter_type == 5 && e.kind != AssetKind::Scene)
-                                     {
-                                         return true;
-                                     }
-                                     return false;
-                                 });
-        m_entries.erase(it, m_entries.end());
-    }
+    std::erase_if(m_entries, [this](const Entry& e) { return !m_filter.passes(e.kind); });
 
     std::sort(m_entries.begin(), m_entries.end(),
               [](const Entry& a, const Entry& b)

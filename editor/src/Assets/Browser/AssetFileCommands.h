@@ -111,6 +111,26 @@ private:
     Vector<Placed> m_placed;
 };
 
+// ---- Duplicate -------------------------------------------------------------
+
+struct DuplicateAssetsCmd : IReversibleCommand
+{
+    IAssetFiles* files;
+    Vector<Path> sources;
+
+    DuplicateAssetsCmd(IAssetFiles& f, Vector<Path> paths)
+        : files(&f),
+          sources(std::move(paths))
+    {
+    }
+
+    void execute() override;
+    void undo() override;
+
+private:
+    Vector<Path> m_copies;
+};
+
 // ---- Delete ----------------------------------------------------------------
 
 // Moves files to .ignis_trash/<stem>_<timestamp><ext> so multiple deletes of

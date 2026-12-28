@@ -2,6 +2,7 @@
 
 #include <Ignis/Foundation/Foundation.h>
 #include "Assets/AssetKind.h"
+#include "Assets/Browser/AssetFilter.h"
 #include "IAssetEventObserver.h"
 
 namespace Ignis
@@ -51,15 +52,15 @@ public:
     }
 
     void        set_search(const char* text);
-    void        set_filter_type(int32_t type);
+    void        toggle_kind(AssetKind kind);
     void        set_filter_tag(const char* tag);
     const char* search_buf() const
     {
         return m_search_buf;
     }
-    int32_t filter_type() const
+    const AssetFilter& filter() const
     {
-        return m_filter_type;
+        return m_filter;
     }
     const char* filter_tag() const
     {
@@ -103,9 +104,9 @@ private:
     Deque<Path>   m_history_back;
     Deque<Path>   m_history_forward;
 
-    char    m_search_buf[256] = {};
-    int32_t m_filter_type     = 0;
-    char    m_filter_tag[64]  = {};
+    char        m_search_buf[256] = {};
+    AssetFilter m_filter;
+    char        m_filter_tag[64] = {};
 
     RelaxedAtomic<bool>        m_needs_refresh{false};
     float                      m_poll_timer = 0.0f;
