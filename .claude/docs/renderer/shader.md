@@ -191,4 +191,6 @@ While a source is broken, `get_or_compile*` returns the last good shader. CPU st
 ## Failed shaders
 A material whose shader is null and `ShaderCache::has_error(source)` draws `geometry/error.hlsl` (magenta, `Material::is_placeholder()`) until every stage compiles. A shader that compiled before keeps its last good version; one still compiling uses the fallback material.
 
+`include/Shading.hlsl` is the only surface shading (`SurfaceData`, `material_debug_view`, `shade_surface`). `Bindings.hlsl` has an include guard, since both it and `Ignis.hlsl` pull it in.
+
 `include/AlphaClip.hlsl` is the only opacity test: `pbr.hlsl` depth and colour, and `selection_mask.hlsl`.
