@@ -4,6 +4,7 @@
 #include "UI/Panels/Editing/PropertyWidgets.h"
 #include "UI/Panels/Editing/ScriptSection.h"
 #include "UI/ImExt/ImExt.h"
+#include "UI/ImExt/Widgets.h"
 #include "Commands/SceneCommands.h"
 #include "Editing/AssetAssignment.h"
 #include "Editing/ComponentList.h"
@@ -57,12 +58,13 @@ void draw_sky(SkyComponent& sky)
 
 struct Section
 {
-    Entity              entity;
-    const TypeInfo&     type;
-    void*               component;
-    CommandDispatcher&  dispatcher;
-    SceneEditorContext& context;
-    bool                locked;
+    Entity                           entity;
+    const TypeInfo&                  type;
+    void*                            component;
+    CommandDispatcher&               dispatcher;
+    SceneEditorContext&              context;
+    bool                             locked;
+    const InspectorUI::PropertyView& view;
 };
 
 using SectionDrawer = void (*)(const Section&);
@@ -71,15 +73,15 @@ SectionDrawer section_drawer(const TypeInfo& type)
 {
     static const UnorderedMap<const TypeInfo*, SectionDrawer> s_drawers = {
         {&Reflect::TypeOf<MeshRendererComponent>::get(), [](const Section& s)
-         { InspectorUI::draw_mesh_renderer(s.type, *static_cast<MeshRendererComponent*>(s.component)); }},
+         { InspectorUI::draw_mesh_renderer(s.view, s.type, *static_cast<MeshRendererComponent*>(s.component)); }},
         {&Reflect::TypeOf<MaterialComponent>::get(),
          [](const Section& s)
          {
-             InspectorUI::draw_material(s.entity, s.type, *static_cast<MaterialComponent*>(s.component), s.dispatcher,
-                                        s.context);
+             InspectorUI::draw_material(s.view, s.entity, s.type, *static_cast<MaterialComponent*>(s.component),
+                                        s.dispatcher, s.context);
          }},
-        {&Reflect::TypeOf<ScriptComponent>::get(),
-         [](const Section& s) { InspectorUI::draw_script(*static_cast<ScriptComponent*>(s.component), s.locked); }},
+        {&Reflect::TypeOf<ScriptComponent>::get(), [](const Section& s)
+         { InspectorUI::draw_script(s.view.filter, *static_cast<ScriptComponent*>(s.component), s.locked); }},
         {&Reflect::TypeOf<SkyComponent>::get(),
          [](const Section& s) { draw_sky(*static_cast<SkyComponent*>(s.component)); }},
     };
@@ -87,7 +89,91 @@ SectionDrawer section_drawer(const TypeInfo& type)
     return it == s_drawers.end() ? nullptr : it->second;
 }
 
+// A coloured square with the type's asset icon, or its initial when it has none.
+void draw_component_icon(ImDrawList* draw, const TypeInfo& type, const String& title, ImVec2 min, float size)
+{
+    const ImVec2    max     = {min.x + size, min.y + size};
+    const AssetKind kind    = is_type<MeshRendererComponent>(type) ? AssetKind::Mesh
+                              : is_type<MaterialComponent>(type)   ? AssetKind::Material
+                                                                   : AssetKind::Script;
+    const bool      has_art = kind != AssetKind::Script || is_type<ScriptComponent>(type);
+    if (GRITexture2D* icon = has_art ? EditorResourceCache::get().get_type_icon(kind) : nullptr)
+    {
+        draw->AddImage(reinterpret_cast<ImTextureID>(icon->get_native_handle()), min, max);
+        return;
+    }
+    const float hue = static_cast<float>(std::hash<String>{}(type.name) % 360) / 360.0f;
+    draw->AddRectFilled(min, max, ImColor::HSV(hue, 0.45f, 0.65f), 3.0f);
+    const char   initial[2] = {title.empty() ? '?' : title.front(), '\0'};
+    const ImVec2 text       = ImGui::CalcTextSize(initial);
+    draw->AddText({min.x + (size - text.x) * 0.5f, min.y + (size - text.y) * 0.5f}, IM_COL32_WHITE, initial);
+}
+
 } // namespace
+
+void ComponentInspector::draw_search()
+{
+    char buffer[128];
+    std::snprintf(buffer, sizeof(buffer), "%s", m_filter.query.c_str());
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::InputTextWithHint("##property_search", "Search properties", buffer, sizeof(buffer)))
+    {
+        m_filter.query = buffer;
+    }
+}
+
+const String& ComponentInspector::defaults_of(const TypeInfo& type)
+{
+    String& defaults = m_defaults[&type];
+    if (defaults.empty())
+    {
+        defaults = default_values(type, EditorResourceCache::get().get_fallback_mesh_id());
+    }
+    return defaults;
+}
+
+void ComponentInspector::draw_menu(const TypeInfo& type)
+{
+    if (!ImGui::BeginPopup("##component_menu"))
+    {
+        return;
+    }
+    // What a script is cannot change under a running scene.
+    const bool frozen = m_locked && is_type<ScriptComponent>(type);
+    const auto item   = [&](const char* label, Action action, bool enabled)
+    {
+        if (ImGui::MenuItem(label, nullptr, false, enabled))
+        {
+            m_request = Request{&type, action};
+        }
+    };
+    item("Reset", Action::Reset, !frozen);
+    item("Copy values", Action::Copy, true);
+    item("Paste values", Action::Paste, !frozen && m_clipboard.can_paste(type));
+    ImGui::Separator();
+    item("Remove component", Action::Remove, !is_type<TransformComponent>(type));
+    ImGui::EndPopup();
+}
+
+void ComponentInspector::apply(Scene& scene, Entity entity, const Request& request, CommandDispatcher& dispatcher)
+{
+    switch (request.action)
+    {
+        case Action::Reset:
+            reset_component(scene, entity, *request.type, EditorResourceCache::get().get_fallback_mesh_id(),
+                            dispatcher);
+            break;
+        case Action::Copy:
+            m_clipboard.copy(entity, *request.type);
+            break;
+        case Action::Paste:
+            m_clipboard.paste(scene, entity, *request.type, dispatcher);
+            break;
+        case Action::Remove:
+            remove_component(scene, entity, *request.type, dispatcher);
+            break;
+    }
+}
 
 void ComponentInspector::draw_name(Entity entity)
 {
@@ -110,40 +196,87 @@ void ComponentInspector::draw_name(Entity entity)
 
 void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, CommandDispatcher& dispatcher)
 {
+    const String title     = component_title(type);
+    bool         searching = !m_filter.query.empty();
+    if (searching && !m_filter.shows_any(title, type))
+    {
+        const TypeInfo* script = nullptr;
+        if (is_type<ScriptComponent>(type))
+        {
+            const String& name = static_cast<ScriptComponent*>(type.component->get(entity))->script_class;
+            script             = Reflect::TypeRegistry::find(name, TypeKind::Script);
+        }
+        if (!script || !m_filter.shows_any("Script", *script))
+        {
+            return;
+        }
+    }
+
     ImGui::PushID(type.name);
-    bool       keep     = true;
-    const bool closable = !is_type<TransformComponent>(type);
-    String     header   = component_title(type);
-    if (is_type<ScriptComponent>(type))
-    {
-        const String& script = static_cast<ScriptComponent*>(type.component->get(entity))->script_class;
-        // The part after ### keeps the header's open state while the class changes.
-        header = (script.empty() ? header : script + " (Script)") + "###header";
-    }
-    const bool open =
-        ImGui::CollapsingHeader(header.c_str(), closable ? &keep : nullptr, ImGuiTreeNodeFlags_DefaultOpen);
-    Optional<String> before = snapshot_component(entity, type);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, IM_COL32(255, 255, 255, 10));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
+    const bool visible =
+        ImGui::BeginChild("##card", {0.0f, 0.0f}, ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
 
-    if (!keep)
+    if (visible)
     {
-        type.component->remove(entity);
-    }
-    else if (open)
-    {
-        void* component = type.component->get(entity);
-        ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.65f);
-        if (const SectionDrawer drawer = section_drawer(type))
+        // A search opens every match without touching the header's remembered state.
+        if (searching)
         {
-            drawer({entity, type, component, dispatcher, m_context, m_locked});
+            ImGui::SetNextItemOpen(true);
         }
-        else
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        const bool   open  = ImGui::CollapsingHeader(searching ? "###found" : "###header",
+                                                     ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_AllowOverlap);
+        if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
         {
-            InspectorUI::draw_properties(type, component);
+            ImGui::OpenPopup("##component_menu");
         }
-        ImGui::PopItemWidth();
+
+        String heading = title;
+        if (is_type<ScriptComponent>(type))
+        {
+            const String& script = static_cast<ScriptComponent*>(type.component->get(entity))->script_class;
+            heading              = script.empty() ? title : script + " (Script)";
+        }
+        const float  size = ImGui::GetFontSize();
+        const float  pad  = ImGui::GetStyle().FramePadding.y;
+        const ImVec2 icon = {start.x + ImGui::GetTreeNodeToLabelSpacing(), start.y + pad};
+        ImDrawList*  draw = ImGui::GetWindowDrawList();
+        draw_component_icon(draw, type, title, icon, size);
+        draw->AddText({icon.x + size + ImGui::GetStyle().ItemInnerSpacing.x, icon.y}, ImGui::GetColorU32(ImGuiCol_Text),
+                      heading.c_str());
+
+        ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::GetFrameHeight());
+        if (ImExt::IconButton("##more", ImExt::Icon::More, "Component actions"))
+        {
+            ImGui::OpenPopup("##component_menu");
+        }
+        draw_menu(type);
+
+        Optional<String> before = snapshot_component(entity, type);
+        if (open)
+        {
+            void*                           component = type.component->get(entity);
+            const InspectorUI::PropertyView view{m_filter, title, defaults_of(type)};
+            ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.65f);
+            if (const SectionDrawer drawer = section_drawer(type))
+            {
+                drawer({entity, type, component, dispatcher, m_context, m_locked, view});
+            }
+            else if (InspectorUI::begin_property_table())
+            {
+                InspectorUI::draw_property_rows(view, type, component);
+                InspectorUI::end_property_table();
+            }
+            ImGui::PopItemWidth();
+        }
+        m_edits.track(entity, type, std::move(before));
     }
 
-    m_edits.track(entity, type, std::move(before));
+    ImGui::EndChild();
     ImGui::PopID();
 }
 
@@ -152,6 +285,7 @@ void ComponentInspector::draw(Scene& scene, Entity entity, CommandDispatcher& di
     m_locked = playing;
     ImGui::PushID(static_cast<int>(static_cast<uint32_t>(entity)));
     draw_name(entity);
+    draw_search();
     ImGui::Separator();
 
     const TypeInfo& transform = Reflect::TypeOf<TransformComponent>::get();
@@ -172,6 +306,11 @@ void ComponentInspector::draw(Scene& scene, Entity entity, CommandDispatcher& di
     if (!ImGui::IsAnyItemActive())
     {
         m_edits.flush(scene, dispatcher);
+    }
+    if (m_request)
+    {
+        apply(scene, entity, *m_request, dispatcher);
+        m_request.reset();
     }
 }
 

@@ -49,7 +49,7 @@ GRITexture2D* asset_icon(AssetType type, AssetID id)
 }
 
 // One row per material the mesh names; an empty one takes the Material component.
-void draw_material_slots(MeshRendererComponent& renderer)
+void draw_material_slots(const PropertyView& view, MeshRendererComponent& renderer)
 {
     const SharedPtr<AssetMesh> mesh = EditorAssetManager::get().try_get_mesh(renderer.mesh_id);
     if (!mesh || (mesh->get_submeshes().size() < 2 && renderer.materials.empty()))
@@ -62,8 +62,13 @@ void draw_material_slots(MeshRendererComponent& renderer)
     {
         const String label = submeshes[i].name.empty() ? "Slot " + std::to_string(i) : submeshes[i].name;
         AssetID      id    = i < renderer.materials.size() ? renderer.materials[i] : AssetID{0};
+        if (!view.filter.shows_property(view.component, label, "Materials"))
+        {
+            continue;
+        }
         ImGui::PushID(static_cast<int>(i));
-        if (draw_asset(label.c_str(), id, AssetType::Material))
+        property_row(label.c_str());
+        if (draw_asset("##slot", id, AssetType::Material))
         {
             set_material_slot(renderer.materials, submeshes.size(), i, id);
         }
@@ -129,7 +134,10 @@ bool draw_asset(const char* label, AssetID& id, AssetType asset_type)
 
     ImGui::SameLine();
     ImGui::BeginGroup();
-    ImGui::TextUnformatted(label);
+    if (const char* shown = ImGui::FindRenderedTextEnd(label); shown != label)
+    {
+        ImGui::TextUnformatted(label, shown);
+    }
     ImGui::TextDisabled("%s", source.empty() ? "None" : source.stem().string().c_str());
     if (id && ImGui::SmallButton("Clear"))
     {
@@ -142,37 +150,41 @@ bool draw_asset(const char* label, AssetID& id, AssetType asset_type)
     return changed;
 }
 
-void draw_mesh_renderer(const TypeInfo& type, MeshRendererComponent& renderer)
+void draw_mesh_renderer(const PropertyView& view, const TypeInfo& type, MeshRendererComponent& renderer)
 {
-    const AssetID mesh_before = renderer.mesh_id;
-    for (const Property& property : type.properties)
+    if (!begin_property_table())
     {
-        if (std::strcmp(property.name, "materials") != 0)
-        {
-            draw_property(type, property, &renderer);
-        }
+        return;
     }
+    const AssetID mesh_before = renderer.mesh_id;
+    draw_property_rows(view, type, &renderer, [](const Property& property, const void*)
+                       { return std::strcmp(property.name, "materials") != 0; });
     replace_material_slots(renderer, mesh_before,
                            [](AssetID mesh)
                            {
                                const Path source = EditorAssetManager::get().try_get_source_path(mesh);
                                return is_gltf_path(source) ? import_gltf_materials(source) : Vector<AssetID>{};
                            });
-    draw_material_slots(renderer);
+    draw_material_slots(view, renderer);
+    end_property_table();
 }
 
-void draw_material(Entity entity, const TypeInfo& type, MaterialComponent& material, CommandDispatcher& dispatcher,
-                   SceneEditorContext& context)
+void draw_material(const PropertyView& view, Entity entity, const TypeInfo& type, MaterialComponent& material,
+                   CommandDispatcher& dispatcher, SceneEditorContext& context)
 {
-    for (const Property& property : type.properties)
+    if (begin_property_table())
     {
-        const bool is_texture = property.meta.asset_type == AssetType::Texture2D;
-        const bool is_asset   = property.meta.asset_type == AssetType::Material;
-        // Inline factors and maps apply only without a material asset; maps are edited in the Material Editor.
-        if (!is_texture && (is_asset || !material.material_id))
-        {
-            draw_property(type, property, &material);
-        }
+        draw_property_rows(view, type, &material,
+                           [](const Property& property, const void* object)
+                           {
+                               const bool is_texture = property.meta.asset_type == AssetType::Texture2D;
+                               const bool is_asset   = property.meta.asset_type == AssetType::Material;
+                               // Inline factors and maps apply only without a material asset; maps are edited in
+                               // the Material Editor.
+                               return !is_texture &&
+                                      (is_asset || !static_cast<const MaterialComponent*>(object)->material_id);
+                           });
+        end_property_table();
     }
 
     ImGui::Spacing();

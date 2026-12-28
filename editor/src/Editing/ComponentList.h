@@ -11,6 +11,8 @@ namespace Ignis
 // "cast_shadows" becomes "Cast Shadows".
 String prettify(StringView name);
 
+String property_label(const Reflect::Property& property);
+
 // Whether the inspector offers and shows this component type.
 bool   is_listed(const Reflect::TypeInfo& type);
 String component_title(const Reflect::TypeInfo& type);

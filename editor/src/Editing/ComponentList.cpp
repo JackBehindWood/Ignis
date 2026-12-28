@@ -39,6 +39,11 @@ String prettify(StringView name)
     return label;
 }
 
+String property_label(const Reflect::Property& property)
+{
+    return property.meta.display_name ? String(property.meta.display_name) : prettify(property.name);
+}
+
 bool is_listed(const TypeInfo& type)
 {
     return !is_type<IDComponent>(type) && !is_type<NameComponent>(type);

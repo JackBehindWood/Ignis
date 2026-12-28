@@ -52,14 +52,24 @@ TEST_CASE("component defaults: a changed property is found and restored")
     const String        defaults = default_values(type);
     PointLightComponent light;
 
-    CHECK(is_default(type, "radius", &light, defaults));
+    CHECK(changed_properties(type, &light, defaults).empty());
     light.radius += 1.0f;
     light.intensity += 1.0f;
-    CHECK_FALSE(is_default(type, "radius", &light, defaults));
+    CHECK(changed_properties(type, &light, defaults) == Vector<String>{"intensity", "radius"});
 
     reset_property(type, "radius", &light, defaults);
-    CHECK(is_default(type, "radius", &light, defaults));
-    CHECK_FALSE(is_default(type, "intensity", &light, defaults));
+    CHECK(changed_properties(type, &light, defaults) == Vector<String>{"intensity"});
+}
+
+TEST_CASE("component defaults: a new mesh renderer holds the fallback mesh")
+{
+    Reflect::register_all_scene_components();
+    const auto&           type = Reflect::TypeOf<MeshRendererComponent>::get();
+    MeshRendererComponent renderer;
+    renderer.mesh_id = AssetID{7};
+
+    CHECK(changed_properties(type, &renderer, default_values(type, AssetID{7})).empty());
+    CHECK_FALSE(changed_properties(type, &renderer, default_values(type)).empty());
 }
 
 TEST_CASE("property filter: a component name shows everything, else matching properties")
@@ -76,4 +86,14 @@ TEST_CASE("property filter: a component name shows everything, else matching pro
     CHECK(field.shows_property("Point Light", "Radius", ""));
     CHECK(field.shows_property("Point Light", "Size", "Radiance"));
     CHECK_FALSE(field.shows_property("Point Light", "Intensity", ""));
+}
+
+TEST_CASE("property filter: a component is shown when any of its properties matches")
+{
+    Reflect::register_all_scene_components();
+    const auto& type = Reflect::TypeOf<PointLightComponent>::get();
+
+    CHECK(PropertyFilter{"point"}.shows_any("Point Light", type));
+    CHECK(PropertyFilter{"radius"}.shows_any("Point Light", type));
+    CHECK_FALSE(PropertyFilter{"zzz"}.shows_any("Point Light", type));
 }

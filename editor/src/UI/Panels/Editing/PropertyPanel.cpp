@@ -46,9 +46,17 @@ void PropertyPanel::draw_add_component_popup(SceneEditorContext* data, Entity* s
     ImGui::SetNextWindowSize({280.0f, 0.0f});
     if (ImGui::BeginPopup("##AddComponent"))
     {
+        if (ImGui::IsWindowAppearing())
+        {
+            m_component_search[0] = '\0';
+        }
         ImGui::TextDisabled("Search:");
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::IsWindowAppearing())
+        {
+            ImGui::SetKeyboardFocusHere();
+        }
         ImGui::InputText("##CompSearch", m_component_search, sizeof(m_component_search));
 
         ImGui::Separator();

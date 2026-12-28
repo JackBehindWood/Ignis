@@ -2,6 +2,7 @@
 #include "UI/Panels/Editing/PropertyWidgets.h"
 #include "UI/Panels/Editing/AssetSlot.h"
 #include "UI/ImExt/ImExt.h"
+#include "UI/ImExt/Widgets.h"
 #include "Commands/SceneCommands.h"
 #include "Editing/AssetAssignment.h"
 #include "Editing/ComponentList.h"
@@ -48,6 +49,34 @@ void draw_float(const char* label, float& value, const PropertyMeta& meta)
     }
 }
 
+bool drag_axes(const char* label, float* values, float speed)
+{
+    static constexpr const char* k_formats[] = {"X %.3f", "Y %.3f", "Z %.3f"};
+    static constexpr ImU32       k_colours[] = {IM_COL32(200, 70, 70, 255), IM_COL32(90, 165, 70, 255),
+                                                IM_COL32(70, 120, 210, 255)};
+
+    const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+    const float width   = std::max((ImGui::GetContentRegionAvail().x - 2.0f * spacing) / 3.0f, 1.0f);
+    bool        changed = false;
+
+    ImGui::PushID(label);
+    for (int i = 0; i < 3; ++i)
+    {
+        if (i > 0)
+        {
+            ImGui::SameLine(0.0f, spacing);
+        }
+        ImGui::PushID(i);
+        ImGui::SetNextItemWidth(width);
+        changed |= ImGui::DragFloat("##axis", &values[i], speed, 0.0f, 0.0f, k_formats[i]);
+        const ImVec2 min = ImGui::GetItemRectMin();
+        ImGui::GetWindowDrawList()->AddRectFilled(min, {min.x + 3.0f, ImGui::GetItemRectMax().y}, k_colours[i]);
+        ImGui::PopID();
+    }
+    ImGui::PopID();
+    return changed;
+}
+
 void draw_quat(const char* label, Math::Quatf& rotation)
 {
     // Euler angles are not unique, so the ones being dragged are kept rather than read back.
@@ -60,13 +89,14 @@ void draw_quat(const char* label, Math::Quatf& rotation)
     }
     Math::Vec3f& euler      = s_euler[id];
     float        degrees[3] = {Math::degrees(euler.x), Math::degrees(euler.y), Math::degrees(euler.z)};
-    if (ImGui::DragFloat3(label, degrees, 0.5f))
+    if (drag_axes(label, degrees, 0.5f))
     {
         euler    = {Math::radians(degrees[0]), Math::radians(degrees[1]), Math::radians(degrees[2])};
         rotation = Math::Quatf::from_euler(euler).normalized();
     }
 }
 
+// Rows of its own, so it needs the table that is already open.
 void draw_camera(SceneCamera& camera)
 {
     const bool perspective = camera.projection_type() == SceneCamera::ProjectionType::Perspective;
@@ -75,11 +105,14 @@ void draw_camera(SceneCamera& camera)
     float      far_clip    = camera.far_clip();
     bool       changed     = false;
 
-    ImGui::Text("Projection: %s", perspective ? "Perspective" : "Orthographic");
-    changed |= perspective ? ImGui::DragFloat("FOV", &size, 0.5f, 1.0f, 175.0f)
-                           : ImGui::DragFloat("Size", &size, 0.1f, 0.01f, 10000.0f);
-    changed |= ImGui::DragFloat("Near", &near_clip, 0.01f, 0.001f, far_clip - 0.01f);
-    changed |= ImGui::DragFloat("Far", &far_clip, 1.0f, near_clip + 0.01f, 100000.0f);
+    ImGui::TextUnformatted(perspective ? "Perspective" : "Orthographic");
+    property_row(perspective ? "FOV" : "Size");
+    changed |= perspective ? ImGui::DragFloat("##size", &size, 0.5f, 1.0f, 175.0f)
+                           : ImGui::DragFloat("##size", &size, 0.1f, 0.01f, 10000.0f);
+    property_row("Near");
+    changed |= ImGui::DragFloat("##near", &near_clip, 0.01f, 0.001f, far_clip - 0.01f);
+    property_row("Far");
+    changed |= ImGui::DragFloat("##far", &far_clip, 1.0f, near_clip + 0.01f, 100000.0f);
 
     if (!changed)
     {
@@ -139,7 +172,7 @@ void draw_scalar(const char* label, const TypeInfo& type, void* value, const Pro
         case ValueKind::Vec3:
         {
             float* data = &static_cast<Math::Vec3f*>(value)->x;
-            colour ? ImGui::ColorEdit3(label, data) : ImGui::DragFloat3(label, data, drag);
+            colour ? ImGui::ColorEdit3(label, data) : drag_axes(label, data, drag);
             break;
         }
         case ValueKind::Vec4:
@@ -161,22 +194,52 @@ void draw_scalar(const char* label, const TypeInfo& type, void* value, const Pro
             }
             else
             {
-                ImGui::LabelText(label, "%llu", static_cast<uint64_t>(*static_cast<UUID*>(value)));
+                ImGui::Text("%llu", static_cast<uint64_t>(*static_cast<UUID*>(value)));
             }
             break;
         case ValueKind::EntityRef:
-            ImGui::LabelText(label, "%llu", static_cast<uint64_t>(static_cast<EntityRef*>(value)->id));
+            ImGui::Text("%llu", static_cast<uint64_t>(static_cast<EntityRef*>(value)->id));
             break;
         case ValueKind::Camera:
             draw_camera(*static_cast<SceneCamera*>(value));
             break;
         case ValueKind::None:
-            ImGui::LabelText(label, "%s", type.name);
+            ImGui::TextUnformatted(type.name);
             break;
     }
 }
 
-void draw_value(const char* label, const TypeInfo& type, void* value, const PropertyMeta& meta)
+// Draws into the value column of the current row; arrays and structs add rows beneath it.
+void draw_value(const char* name, const TypeInfo& type, void* value, const PropertyMeta& meta);
+
+// A row whose label opens the rows beneath it.
+bool tree_row(const char* label)
+{
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    const bool open = ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_SpanAvailWidth);
+    ImGui::TableNextColumn();
+    return open;
+}
+
+void draw_entry(const char* label, const TypeInfo& type, void* value, const PropertyMeta& meta)
+{
+    if (type.kind == TypeKind::Array || type.kind == TypeKind::Struct)
+    {
+        if (!tree_row(label))
+        {
+            return;
+        }
+        draw_value("##value", type, value, meta);
+        ImGui::TreePop();
+        return;
+    }
+    property_row(label, meta.tooltip);
+    draw_value("##value", type, value, meta);
+}
+
+void draw_value(const char* name, const TypeInfo& type, void* value, const PropertyMeta& meta)
 {
     switch (type.kind)
     {
@@ -191,7 +254,7 @@ void draw_value(const char* label, const TypeInfo& type, void* value, const Prop
                     preview = entry.name;
                 }
             }
-            if (ImGui::BeginCombo(label, preview))
+            if (ImGui::BeginCombo(name, preview))
             {
                 for (const Reflect::EnumEntry& entry : type.entries)
                 {
@@ -206,18 +269,8 @@ void draw_value(const char* label, const TypeInfo& type, void* value, const Prop
         }
         case TypeKind::Array:
         {
-            if (!ImGui::TreeNode(label))
-            {
-                break;
-            }
             const TypeInfo& element = type.array->element();
             size_t          size    = type.array->size(value);
-            for (size_t i = 0; i < size; ++i)
-            {
-                ImGui::PushID(static_cast<int>(i));
-                draw_value(std::to_string(i).c_str(), element, type.array->at(value, i), meta);
-                ImGui::PopID();
-            }
             if (ImGui::SmallButton("+"))
             {
                 type.array->resize(value, size + 1);
@@ -227,77 +280,78 @@ void draw_value(const char* label, const TypeInfo& type, void* value, const Prop
             {
                 type.array->resize(value, size - 1);
             }
-            ImGui::TreePop();
+            size = type.array->size(value);
+            for (size_t i = 0; i < size; ++i)
+            {
+                ImGui::PushID(static_cast<int>(i));
+                draw_entry(std::to_string(i).c_str(), element, type.array->at(value, i), meta);
+                ImGui::PopID();
+            }
             break;
         }
         case TypeKind::Struct:
-            if (ImGui::TreeNode(label))
-            {
-                draw_properties(type, value);
-                ImGui::TreePop();
-            }
+        {
+            const PropertyFilter everything{};
+            draw_property_rows({everything, "", ""}, type, value);
             break;
+        }
         default:
-            draw_scalar(label, type, value, meta);
+            draw_scalar(name, type, value, meta);
             break;
     }
 }
 
 } // namespace
 
-void draw_property(const TypeInfo& type, const Property& property, void* object)
+bool begin_property_table()
 {
-    const String label = property.meta.display_name ? String(property.meta.display_name) : prettify(property.name);
-    const bool   disabled =
-        Reflect::has_flag(property.flags, PropertyFlags::ReadOnly) || !is_enabled(type, property, object);
-
-    ImGui::BeginDisabled(disabled);
-    draw_value(label.c_str(), property.type(), property.get(object), property.meta);
-    ImGui::EndDisabled();
-
-    if (property.meta.tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    if (!ImGui::BeginTable("##properties", 3, ImGuiTableFlags_SizingStretchProp))
     {
-        ImGui::SetTooltip("%s", property.meta.tooltip);
-    }
-}
-
-void draw_properties(const TypeInfo& type, void* object)
-{
-    const char* category = "";
-    for (const Property& property : type.properties)
-    {
-        if (!Reflect::has_flag(property.flags, PropertyFlags::Edit))
-        {
-            continue;
-        }
-        const char* next = property.meta.category ? property.meta.category : "";
-        if (std::strcmp(next, category) != 0)
-        {
-            category = next;
-            ImGui::SeparatorText(category);
-        }
-        draw_property(type, property, object);
-    }
-}
-
-// Labels on the left, values filling the rest.
-void draw_script_properties(const TypeInfo& type, void* object)
-{
-    if (!ImGui::BeginTable("##properties", 2, ImGuiTableFlags_SizingStretchProp))
-    {
-        return;
+        return false;
     }
     ImGui::TableSetupColumn("label", ImGuiTableColumnFlags_WidthStretch, 0.38f);
     ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthStretch, 0.62f);
+    ImGui::TableSetupColumn("reset", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFrameHeight());
+    return true;
+}
+
+void end_property_table()
+{
+    ImGui::EndTable();
+}
+
+void property_row(const char* label, const char* tooltip)
+{
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    if (tooltip && ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("%s", tooltip);
+    }
+    ImGui::TableNextColumn();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+}
+
+void draw_property_rows(const PropertyView& view, const TypeInfo& type, void* object, PropertyPredicate keep)
+{
+    const Vector<String> changed =
+        view.defaults.empty() ? Vector<String>{} : changed_properties(type, object, view.defaults);
 
     const char* category = "";
     for (const Property& property : type.properties)
     {
-        if (!Reflect::has_flag(property.flags, PropertyFlags::Edit))
+        if (!Reflect::has_flag(property.flags, PropertyFlags::Edit) || (keep && !keep(property, object)))
         {
             continue;
         }
-        const char* next = property.meta.category ? property.meta.category : "";
+        const String label = property_label(property);
+        const char*  next  = property.meta.category ? property.meta.category : "";
+        if (!view.filter.shows_property(view.component, label, next))
+        {
+            continue;
+        }
         if (std::strcmp(next, category) != 0)
         {
             category = next;
@@ -306,24 +360,23 @@ void draw_script_properties(const TypeInfo& type, void* object)
             ImGui::TextDisabled("%s", category);
         }
 
-        const String label = property.meta.display_name ? String(property.meta.display_name) : prettify(property.name);
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(label.c_str());
-        if (property.meta.tooltip && ImGui::IsItemHovered())
-        {
-            ImGui::SetTooltip("%s", property.meta.tooltip);
-        }
-
-        ImGui::TableNextColumn();
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        ImGui::BeginDisabled(Reflect::has_flag(property.flags, PropertyFlags::ReadOnly) ||
-                             !is_enabled(type, property, object));
-        draw_value(("##" + String(property.name)).c_str(), property.type(), property.get(object), property.meta);
+        const bool disabled =
+            Reflect::has_flag(property.flags, PropertyFlags::ReadOnly) || !is_enabled(type, property, object);
+        ImGui::PushID(property.name);
+        ImGui::BeginDisabled(disabled);
+        draw_entry(label.c_str(), property.type(), property.get(object), property.meta);
         ImGui::EndDisabled();
+
+        if (!disabled && std::find(changed.begin(), changed.end(), property.name) != changed.end())
+        {
+            ImGui::TableSetColumnIndex(2);
+            if (ImExt::IconButton("##reset", ImExt::Icon::Reset, "Reset to default"))
+            {
+                reset_property(type, property.name, object, view.defaults);
+            }
+        }
+        ImGui::PopID();
     }
-    ImGui::EndTable();
 }
 
 } // namespace Ignis::InspectorUI

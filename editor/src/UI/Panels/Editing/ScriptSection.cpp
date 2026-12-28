@@ -190,21 +190,30 @@ void draw_script_card(ScriptComponent& component, bool locked)
     draw_script_list(component, full);
 }
 
+void draw_script_rows(const PropertyView& view, const TypeInfo& type, void* object)
+{
+    if (begin_property_table())
+    {
+        draw_property_rows(view, type, object);
+        end_property_table();
+    }
+}
+
 // Without a running instance the values are edited through a temporary one and written back.
-void draw_saved_script(const TypeInfo& type, ScriptComponent& component)
+void draw_saved_script(const PropertyView& view, const TypeInfo& type, ScriptComponent& component)
 {
     const auto temporary = type.script->create();
     void*      object    = type.script->object(*temporary);
     load_values(type, object, component.saved_properties);
 
     const String before = save_values(type, object);
-    draw_script_properties(type, object);
+    draw_script_rows(view, type, object);
     merge_values(type, object, before, component.saved_properties);
 }
 
 } // namespace
 
-void draw_script(ScriptComponent& component, bool locked)
+void draw_script(const PropertyFilter& filter, ScriptComponent& component, bool locked)
 {
     draw_script_card(component, locked);
     ImGui::Spacing();
@@ -224,13 +233,17 @@ void draw_script(ScriptComponent& component, bool locked)
     {
         ImGui::TextWrapped("'%s' is not in the script library. Its values are kept.", component.script_class.c_str());
     }
-    else if (component.instance)
-    {
-        draw_script_properties(*script, script->script->object(*component.instance));
-    }
     else
     {
-        draw_saved_script(*script, component);
+        const PropertyView view{filter, "Script", default_values(*script)};
+        if (component.instance)
+        {
+            draw_script_rows(view, *script, script->script->object(*component.instance));
+        }
+        else
+        {
+            draw_saved_script(view, *script, component);
+        }
     }
 }
 
