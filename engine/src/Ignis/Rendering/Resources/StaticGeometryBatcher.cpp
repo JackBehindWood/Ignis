@@ -31,9 +31,23 @@ MeshSlot StaticGeometryBatcher::register_mesh(uint64_t key, const void* vertex_d
                 vertex_byte_size);
     std::memcpy(m_indices.data() + slot.first_index, index_data, index_count * sizeof(uint32_t));
 
-    m_slots[key] = {slot, vertex_count};
+    const MeshGeometry geometry =
+        make_geometry(static_cast<const MeshVertex*>(vertex_data), vertex_count, index_data, index_count);
+    m_slots[key] = {slot, vertex_count, geometry.min, geometry.max};
     m_dirty      = true;
     return slot;
+}
+
+Optional<MeshGeometry> StaticGeometryBatcher::get_geometry(uint64_t key) const
+{
+    const auto it = m_slots.find(key);
+    if (it == m_slots.end())
+    {
+        return NullOpt;
+    }
+    const Entry& entry = it->second;
+    return MeshGeometry{reinterpret_cast<const MeshVertex*>(m_vertices.data()) + entry.slot.base_vertex,
+                        m_indices.data() + entry.slot.first_index, entry.slot.index_count, entry.min, entry.max};
 }
 
 void StaticGeometryBatcher::flush_to_gpu()

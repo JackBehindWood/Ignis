@@ -14,7 +14,7 @@
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Rendering/Core/Renderer.h>
-#include <Ignis/Rendering/Resources/RenderMesh.h>
+#include <Ignis/Rendering/Resources/StaticGeometryBatcher.h>
 #include <Ignis/Core/Application.h>
 
 namespace Ignis
@@ -267,7 +267,7 @@ void ViewportPanel::draw()
     float  dy                 = mouse_pos.y - orient_center.y;
     bool   over_orient_widget = (dx * dx + dy * dy) <= (50.0f * 50.0f);
 
-    if (m_hovered && ImGui::IsMouseClicked(0) && !gizmo_intercepted && !over_orient_widget)
+    if (scene_click() && !gizmo_intercepted && !over_orient_widget)
     {
         ImVec2      win_pos      = ImGui::GetWindowPos();
         const float tb_half_w    = (2.0f * 28.0f + 4.0f) * 0.5f + 8.0f; // half total width + slop
@@ -277,17 +277,20 @@ void ViewportPanel::draw()
 
         if (!over_toolbar)
         {
-            const ImExt::WorldRay ray    = ImExt::screen_to_world_ray(mouse_pos, vp_min, vp_sz, cd);
-            const auto            radius = [](AssetID id) -> Optional<float>
-            {
-                const auto mesh = Renderer::get_resource_cache().find_mesh(static_cast<uint64_t>(id));
-                return mesh ? Optional<float>{mesh->get_bounds_radius()} : NullOpt;
-            };
-            Entity hit_entity = pick_entity(*data->scene, {ray.origin, ray.dir}, radius);
+            const Ray  ray = screen_to_ray(cd, {mouse_pos.x, mouse_pos.y}, {vp_min.x, vp_min.y}, {vp_sz.x, vp_sz.y});
+            const auto geometry = [](AssetID id)
+            { return StaticGeometryBatcher::get().get_geometry(static_cast<uint64_t>(id)); };
+            Entity hit_entity = pick_entity(*data->scene, ray, geometry);
 
             data->selected_entity = hit_entity;
         }
     }
+}
+
+bool ViewportPanel::scene_click() const
+{
+    const bool popup_open = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
+    return m_hovered && ImGui::IsMouseClicked(0) && !popup_open;
 }
 
 bool ViewportPanel::light_handle_input(float arrow_length, ImVec2 vp_min, ImVec2 vp_size)
@@ -307,15 +310,15 @@ bool ViewportPanel::light_handle_input(float arrow_length, ImVec2 vp_min, ImVec2
         }
         else
         {
-            const ImExt::WorldRay ray = ImExt::screen_to_world_ray(mouse, vp_min, vp_size, camera);
-            m_handle_drag.update(*data.scene, {ray.origin, ray.dir}, arrow_length);
+            const Ray ray = screen_to_ray(camera, {mouse.x, mouse.y}, {vp_min.x, vp_min.y}, {vp_size.x, vp_size.y});
+            m_handle_drag.update(*data.scene, ray, arrow_length);
         }
     }
     else if (m_hovered && !ImExt::IsGizmoActive())
     {
         hot = pick_handle(handles, camera.view_projection, {vp_min.x, vp_min.y}, {vp_size.x, vp_size.y},
                           {mouse.x, mouse.y}, 8.0f);
-        if (hot && ImGui::IsMouseClicked(0))
+        if (hot && scene_click())
         {
             m_handle_drag.begin(data.selected_entity, *hot);
         }

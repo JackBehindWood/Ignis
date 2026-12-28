@@ -1,3 +1,4 @@
+#include <Ignis/Rendering/Resources/PrimitiveMeshes.h>
 #include <doctest/doctest.h>
 
 #include <Ignis.h>
@@ -7,24 +8,123 @@
 
 using namespace Ignis;
 
-TEST_CASE("viewport: the nearest entity the ray meets is picked")
+namespace
 {
-    Scene      scene;
-    const auto place = [&](const char* name, float z, AssetID mesh)
+
+// A primitive as the geometry batcher would hold it, optionally moved off its origin.
+struct PickMesh
+{
+    Vector<MeshVertex> vertices;
+    Vector<uint32_t>   indices;
+    MeshGeometry       geometry;
+
+    explicit PickMesh(PrimitiveShape shape, Math::Vec3f offset = {})
     {
-        Entity entity                                         = scene.create_entity(name);
-        entity.add_component<TransformComponent>().position   = {0.0f, 0.0f, z};
+        const PrimitiveGeometry made = make_primitive(shape);
+        for (const PrimitiveVertex& v : made.vertices)
+        {
+            MeshVertex vertex{};
+            vertex.px = v.px + offset.x;
+            vertex.py = v.py + offset.y;
+            vertex.pz = v.pz + offset.z;
+            vertices.push_back(vertex);
+        }
+        indices  = made.indices;
+        geometry = make_geometry(vertices.data(), static_cast<uint32_t>(vertices.size()), indices.data(),
+                                 static_cast<uint32_t>(indices.size()));
+    }
+};
+
+struct PickScene
+{
+    Scene    scene;
+    PickMesh cube{PrimitiveShape::Cube};
+    PickMesh sphere{PrimitiveShape::Sphere};
+    PickMesh offset{PrimitiveShape::Cube, {5.0f, 0.0f, 0.0f}};
+
+    Entity place(AssetID mesh, Math::Vec3f position, Math::Vec3f scale = {1.0f, 1.0f, 1.0f})
+    {
+        Entity entity                                         = scene.create_entity("mesh");
+        auto&  transform                                      = entity.add_component<TransformComponent>();
+        transform.position                                    = position;
+        transform.scale                                       = scale;
         entity.add_component<MeshRendererComponent>().mesh_id = mesh;
         return entity;
-    };
-    const Entity near_one = place("near", 5.0f, AssetID{1});
-    place("far", 10.0f, AssetID{1});
-    place("unloaded", 2.0f, AssetID{2});
-    const auto radius = [](AssetID mesh) { return mesh == AssetID{1} ? Optional<float>{1.0f} : NullOpt; };
+    }
 
-    CHECK(pick_entity(scene, {{0, 0, 0}, {0, 0, 2}}, radius) == near_one);
-    CHECK(pick_entity(scene, {{0, 0, 5}, {0, 0, 1}}, radius) == near_one);
-    CHECK_FALSE(pick_entity(scene, {{0, 0, 0}, {0, 1, 0}}, radius).is_valid());
+    Entity pick(Math::Vec3f origin, Math::Vec3f dir)
+    {
+        return pick_entity(scene, {origin, dir},
+                           [&](AssetID id) -> Optional<MeshGeometry>
+                           {
+                               if (id == AssetID{1})
+                               {
+                                   return cube.geometry;
+                               }
+                               if (id == AssetID{2})
+                               {
+                                   return sphere.geometry;
+                               }
+                               return id == AssetID{3} ? Optional<MeshGeometry>{offset.geometry} : NullOpt;
+                           });
+    }
+};
+
+} // namespace
+
+TEST_CASE("viewport: the nearest mesh the ray meets is picked")
+{
+    PickScene    s;
+    const Entity near_one = s.place(AssetID{1}, {0.0f, 0.0f, 5.0f});
+    s.place(AssetID{1}, {0.0f, 0.0f, 10.0f});
+    s.place(AssetID{9}, {0.0f, 0.0f, 2.0f}); // not loaded
+
+    CHECK(s.pick({0, 0, 0}, {0, 0, 2}) == near_one);
+    CHECK(s.pick({0, 0, 5}, {0, 0, 1}) == near_one);
+    CHECK_FALSE(s.pick({0, 0, 0}, {0, 1, 0}).is_valid());
+}
+
+TEST_CASE("viewport: a large floor does not take the clicks around it")
+{
+    PickScene         s;
+    const Entity      floor  = s.place(AssetID{1}, {0.0f, -0.1f, 0.0f}, {20.0f, 0.2f, 16.0f});
+    const Entity      sphere = s.place(AssetID{2}, {0.0f, 0.5f, 0.0f});
+    const Math::Vec3f eye{0.0f, 5.0f, -10.0f};
+
+    CHECK(s.pick(eye, Math::Vec3f{0.0f, 0.5f, 0.0f} - eye) == sphere);
+    CHECK(s.pick(eye, Math::Vec3f{4.0f, 0.0f, 0.0f} - eye) == floor);
+    CHECK_FALSE(s.pick(eye, {0.0f, 1.0f, 0.2f}).is_valid());
+}
+
+TEST_CASE("viewport: a turned, mirrored or off-centre mesh is picked where it is drawn")
+{
+    PickScene s;
+    Entity    plank                                    = s.place(AssetID{1}, {0.0f, 0.0f, 0.0f}, {6.0f, 0.2f, 0.2f});
+    plank.get_component<TransformComponent>().rotation = Math::Quatf{0.0f, 0.0f, 0.70710678f, 0.70710678f};
+    CHECK(s.pick({0.0f, 2.5f, -5.0f}, {0, 0, 1}) == plank);
+    CHECK_FALSE(s.pick({2.5f, 0.0f, -5.0f}, {0, 0, 1}).is_valid());
+
+    const Entity mirrored = s.place(AssetID{3}, {0.0f, 10.0f, 0.0f}, {-1.0f, 1.0f, 1.0f});
+    CHECK(s.pick({-5.0f, 10.0f, -5.0f}, {0, 0, 1}) == mirrored);
+    CHECK_FALSE(s.pick({0.0f, 10.0f, -5.0f}, {0, 0, 1}).is_valid());
+
+    Entity hidden                                            = s.place(AssetID{1}, {0.0f, 20.0f, 0.0f});
+    hidden.get_component<MeshRendererComponent>().is_visible = false;
+    CHECK_FALSE(s.pick({0.0f, 20.0f, -5.0f}, {0, 0, 1}).is_valid());
+}
+
+TEST_CASE("viewport: the ray through a pixel passes through what projects there")
+{
+    const Math::Vec3f eye{1.0f, 2.0f, -6.0f};
+    const CameraData  camera = CameraData::from_matrices(Math::look_at(eye, Math::Vec3f{}, {0.0f, 1.0f, 0.0f}),
+                                                         Math::perspective_reversed(1.0f, 1.5f, 0.1f, 100.0f), eye);
+    const Math::Vec3f point{0.7f, -0.3f, 1.2f};
+    const auto        screen = project_to_screen(camera.view_projection, point, {10, 20}, {300, 200}, 0.0f);
+    REQUIRE(screen);
+
+    const Ray         ray   = screen_to_ray(camera, *screen, {10, 20}, {300, 200});
+    const Math::Vec3f along = Math::normalized(point - ray.origin);
+    CHECK(Math::normalized(ray.dir).dot(along) == doctest::Approx(1.0f));
 }
 
 TEST_CASE("viewport: each light has its own outline")

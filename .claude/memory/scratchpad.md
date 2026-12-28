@@ -4,7 +4,7 @@
 - [x] 2. play camera + eject
 - [x] 3. handle logic + drag undo
 - [x] 4. handles in the viewport
-- [ ] 5. mesh picking
+- [x] 5. mesh picking
 - [ ] 6. scene icons, picking, camera drawing
 - [ ] 7. Create menu entries, Align With View
 - [ ] 8. debug views

@@ -32,6 +32,8 @@ public:
     ImGuiWindowFlags get_window_flags() const override;
 
 private:
+    // A left click meant for the scene, not for closing a popup.
+    bool scene_click() const;
     // Runs and draws the selected light's handles; true when one has the mouse.
     bool light_handle_input(float arrow_length, ImVec2 vp_min, ImVec2 vp_size);
 

@@ -3,6 +3,7 @@
 #include "Assets/AssetKindRegistry.h"
 #include "Assets/Browser/AssetDragPayload.h"
 #include <Ignis/Math/Mat4.h>
+#include <Ignis/Math/MeshVertex.h>
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Scene.h>
@@ -16,8 +17,8 @@ struct Ray
     Math::Vec3f dir;
 };
 
-// The nearest mesh whose bounding sphere the ray meets. `bounds_radius` knows loaded meshes only.
-Entity pick_entity(Scene& scene, const Ray& ray, const Function<Optional<float>(AssetID)>& bounds_radius);
+// The nearest visible mesh with a triangle the ray meets. `geometry` knows loaded meshes only.
+Entity pick_entity(Scene& scene, const Ray& ray, const Function<Optional<MeshGeometry>(AssetID)>& geometry);
 
 // Screen position of a world point; none when it is not further than `near_w` in front of the camera.
 Optional<Math::Vec2f> project_to_screen(const Math::Mat4f& view_projection, const Math::Vec3f& point,
@@ -37,6 +38,9 @@ Math::Vec3f cone_side(const TransformComponent& transform, uint8_t side);
 Vector<LightSegment> light_shapes(Entity entity, float arrow_length = 2.0f);
 
 // The turn of the camera after a click on the orientation widget.
+// The ray from the camera through a screen position, the inverse of project_to_screen.
+Ray screen_to_ray(const CameraData& camera, const Math::Vec2f& screen, const Math::Vec2f& min, const Math::Vec2f& size);
+
 class CameraSnap
 {
 public:

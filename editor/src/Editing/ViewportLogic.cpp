@@ -6,41 +6,112 @@
 namespace Ignis
 {
 
-Entity pick_entity(Scene& scene, const Ray& ray, const Function<Optional<float>(AssetID)>& bounds_radius)
+namespace
 {
-    float       best = std::numeric_limits<float>::max();
-    Entity      hit  = {};
-    Math::Vec3f dir  = ray.dir;
-    dir.normalize();
+
+bool meets_box(const Ray& ray, const Math::Vec3f& min, const Math::Vec3f& max)
+{
+    float      enter = 0.0f;
+    float      leave = std::numeric_limits<float>::max();
+    const auto slab  = [&](float origin, float dir, float low, float high)
+    {
+        if (Math::abs(dir) < 1e-12f)
+        {
+            return origin >= low && origin <= high;
+        }
+        const float a = (low - origin) / dir;
+        const float b = (high - origin) / dir;
+        enter         = Math::max(enter, Math::min(a, b));
+        leave         = Math::min(leave, Math::max(a, b));
+        return enter <= leave;
+    };
+    return slab(ray.origin.x, ray.dir.x, min.x, max.x) && slab(ray.origin.y, ray.dir.y, min.y, max.y) &&
+           slab(ray.origin.z, ray.dir.z, min.z, max.z);
+}
+
+// Ray parameter of the hit on either side of the triangle (Moller and Trumbore).
+Optional<float> meets_triangle(const Ray& ray, const Math::Vec3f& a, const Math::Vec3f& b, const Math::Vec3f& c)
+{
+    const Math::Vec3f ab  = b - a;
+    const Math::Vec3f ac  = c - a;
+    const Math::Vec3f p   = ray.dir.cross(ac);
+    const float       det = ab.dot(p);
+    if (Math::abs(det) < 1e-12f)
+    {
+        return NullOpt;
+    }
+    const Math::Vec3f from = ray.origin - a;
+    const float       u    = from.dot(p) / det;
+    const Math::Vec3f q    = from.cross(ab);
+    const float       v    = ray.dir.dot(q) / det;
+    const float       t    = ac.dot(q) / det;
+    if (u < 0.0f || v < 0.0f || u + v > 1.0f || t <= 0.0f)
+    {
+        return NullOpt;
+    }
+    return t;
+}
+
+} // namespace
+
+Entity pick_entity(Scene& scene, const Ray& ray, const Function<Optional<MeshGeometry>(AssetID)>& geometry)
+{
+    float             best = std::numeric_limits<float>::max();
+    Entity            hit  = {};
+    const Math::Vec3f dir  = Math::normalized(ray.dir);
 
     for (auto [handle, transform, mesh] : scene.registry().view<TransformComponent, MeshRendererComponent>().each())
     {
-        const Optional<float> mesh_radius = bounds_radius(mesh.mesh_id);
-        if (!mesh_radius)
+        const Math::Vec3f& s = transform.scale;
+        if (!mesh.is_visible || s.x == 0.0f || s.y == 0.0f || s.z == 0.0f)
         {
             continue;
         }
-        const float scale  = Math::max(Math::abs(transform.scale.x),
-                                       Math::max(Math::abs(transform.scale.y), Math::abs(transform.scale.z)));
-        const float radius = *mesh_radius * scale;
-
-        const Math::Vec3f oc   = ray.origin - transform.position;
-        const float       b    = oc.dot(dir);
-        const float       disc = b * b - (oc.dot(oc) - radius * radius);
-        if (disc < 0.0f)
+        const Optional<MeshGeometry> shape = geometry(mesh.mesh_id);
+        if (!shape)
         {
             continue;
         }
-        const float root = Math::sqrt(disc);
-        // Inside the sphere the far side is the one ahead.
-        const float t = -b - root < 0.0f ? -b + root : -b - root;
-        if (t > 0.0f && t < best)
+        // Into the mesh's space. The ray parameter stays the world distance, so hits compare across meshes.
+        const Math::Quatf inverse = transform.rotation.normalized().conjugate();
+        const auto        local   = [&](const Math::Vec3f& v)
         {
-            best = t;
-            hit  = Entity{handle, &scene};
+            const Math::Vec3f turned = inverse.rotate(v);
+            return Math::Vec3f{turned.x / s.x, turned.y / s.y, turned.z / s.z};
+        };
+        const Ray in_mesh{local(ray.origin - transform.position), local(dir)};
+        if (!meets_box(in_mesh, shape->min, shape->max))
+        {
+            continue;
+        }
+        const auto corner = [&](uint32_t i)
+        {
+            const MeshVertex& v = shape->vertices[shape->indices[i]];
+            return Math::Vec3f{v.px, v.py, v.pz};
+        };
+        for (uint32_t i = 0; i + 2 < shape->index_count; i += 3)
+        {
+            const Optional<float> t = meets_triangle(in_mesh, corner(i), corner(i + 1), corner(i + 2));
+            if (t && *t < best)
+            {
+                best = *t;
+                hit  = Entity{handle, &scene};
+            }
         }
     }
     return hit;
+}
+
+Ray screen_to_ray(const CameraData& camera, const Math::Vec2f& screen, const Math::Vec2f& min, const Math::Vec2f& size)
+{
+    const float x = (screen.x - min.x) / size.x * 2.0f - 1.0f;
+    const float y = 1.0f - (screen.y - min.y) / size.y * 2.0f;
+
+    const Math::ViewBasis         basis    = Math::extract_view_basis(camera.view);
+    const Math::PerspectiveParams lens     = Math::extract_perspective_params(camera.projection);
+    const float                   half_tan = Math::tan(lens.fov_y * 0.5f);
+    const Math::Vec3f dir = basis.forward + basis.right * (x * lens.aspect * half_tan) + basis.up * (y * half_tan);
+    return {camera.position, Math::normalized(dir)};
 }
 
 Optional<Math::Vec2f> project_to_screen(const Math::Mat4f& view_projection, const Math::Vec3f& point,

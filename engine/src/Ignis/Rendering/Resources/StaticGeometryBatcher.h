@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RenderMesh.h"
+#include "Ignis/Math/MeshVertex.h"
 #include "RangeAllocator.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
@@ -21,6 +22,8 @@ public:
     MeshSlot register_mesh(uint64_t key, const void* vertex_data, uint32_t vertex_byte_size, const uint32_t* index_data,
                            uint32_t index_count);
     void     flush_to_gpu();
+    // Valid until the next register_mesh.
+    Optional<MeshGeometry> get_geometry(uint64_t key) const;
 
     bool has_mesh(uint64_t key) const
     {
@@ -40,8 +43,10 @@ private:
 
     struct Entry
     {
-        MeshSlot slot;
-        uint32_t vertex_count;
+        MeshSlot    slot;
+        uint32_t    vertex_count;
+        Math::Vec3f min;
+        Math::Vec3f max;
     };
 
     UnorderedMap<uint64_t, Entry> m_slots;

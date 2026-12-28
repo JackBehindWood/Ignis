@@ -79,4 +79,21 @@ void generate_tangents(Vector<MeshVertex>& vertices, Vector<uint32_t>& indices)
     }
 }
 
+MeshGeometry make_geometry(const MeshVertex* vertices, uint32_t vertex_count, const uint32_t* indices,
+                           uint32_t index_count)
+{
+    MeshGeometry geometry{vertices, indices, index_count, {}, {}};
+    for (uint32_t i = 0; i < vertex_count; ++i)
+    {
+        const Math::Vec3f p{vertices[i].px, vertices[i].py, vertices[i].pz};
+        if (i == 0)
+        {
+            geometry.min = geometry.max = p;
+        }
+        geometry.min = {Math::min(geometry.min.x, p.x), Math::min(geometry.min.y, p.y), Math::min(geometry.min.z, p.z)};
+        geometry.max = {Math::max(geometry.max.x, p.x), Math::max(geometry.max.y, p.y), Math::max(geometry.max.z, p.z)};
+    }
+    return geometry;
+}
+
 } // namespace Ignis

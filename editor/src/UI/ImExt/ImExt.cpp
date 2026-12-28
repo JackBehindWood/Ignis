@@ -648,19 +648,6 @@ int DrawCameraOrientation(const Math::Mat4f& view, ImVec2 center, float size)
     return clicked;
 }
 
-WorldRay screen_to_world_ray(ImVec2 screen_px, ImVec2 vp_min, ImVec2 vp_size, const CameraData& cam)
-{
-    const float ndcx = (screen_px.x - vp_min.x) / vp_size.x * 2.0f - 1.0f;
-    const float ndcy = 1.0f - (screen_px.y - vp_min.y) / vp_size.y * 2.0f;
-
-    const Math::ViewBasis         basis    = Math::extract_view_basis(cam.view);
-    const Math::PerspectiveParams pp       = Math::extract_perspective_params(cam.projection);
-    const float                   half_tan = Math::tan(pp.fov_y * 0.5f);
-    const Math::Vec3f dir = basis.forward + basis.right * (ndcx * pp.aspect * half_tan) + basis.up * (ndcy * half_tan);
-
-    return {cam.position, dir.normalized()};
-}
-
 bool IsGizmoActive()
 {
     return g_drag.axis != -1;
