@@ -38,3 +38,12 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ```
+
+## Tonemapping curves
+
+`engine/shaders/include/Tonemap.hlsl` contains:
+
+- Khronos PBR Neutral, from https://github.com/KhronosGroup/ToneMapping, licensed under CC-BY-4.0
+  (https://creativecommons.org/licenses/by/4.0/). Translated to HLSL.
+- AgX, following `ToneMapper.cpp` of https://github.com/google/filament, licensed under the Apache License 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0). Translated to HLSL.

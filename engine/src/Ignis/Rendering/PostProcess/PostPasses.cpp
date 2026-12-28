@@ -46,8 +46,9 @@ void add_post_passes(SceneView& view, const PostSettings& settings, RGBuilder& b
     const RGTextureHandle developed =
         sharpen ? builder.create_texture("developed", {state.width, state.height, GRIPixelFormat::RGBA16Float})
                 : target;
-    add_image_pass(builder, "Develop", cache.get_develop_material(passthrough, sharpen), "g_hdr", color, developed,
-                   {settings.exposure, dither, 0.0f, 0.0f});
+    add_image_pass(
+        builder, "Develop", cache.get_develop_material(passthrough, sharpen), "g_hdr", color, developed,
+        {settings.exposure, dither, static_cast<float>(settings.tonemapper), static_cast<float>(settings.agx_look)});
     if (sharpen)
     {
         add_image_pass(builder, "Output", cache.get_output_material(passthrough), "g_image", developed, target,

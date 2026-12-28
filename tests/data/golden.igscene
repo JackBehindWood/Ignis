@@ -53,6 +53,8 @@ scene:
           sun_disc_angle: 0.545
         PostProcessComponent:
           exposure: -1.5
+          tonemapper: 2
+          agx_look: 2
           shadow_distance: 90
         PointLightComponent:
           color: [0.2, 0.4, 0.6]

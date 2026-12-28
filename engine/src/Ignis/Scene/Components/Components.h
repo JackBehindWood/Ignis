@@ -153,6 +153,23 @@ struct SkyComponent
     float sun_disc_angle = 0.545f;
 };
 
+// The curve that brings the scene's light into the display's range.
+IG_ENUM()
+enum class Tonemapper : uint8_t
+{
+    ACES,
+    PBRNeutral,
+    AgX,
+};
+
+IG_ENUM()
+enum class AgXLook : uint8_t
+{
+    None,
+    Punchy,
+    Golden,
+};
+
 // How the scene's image is developed; without one the exposure is 0.
 IG_CLASS(Component, Category = "Scene")
 struct PostProcessComponent
@@ -160,6 +177,13 @@ struct PostProcessComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Exposure (EV)", Min = -8, Max = 8,
                 Tooltip = "In EV: each step doubles the brightness")
     float exposure = 0.0f; // in EV: each step doubles the brightness
+
+    IG_PROPERTY(Edit, Save,
+                Tooltip = "ACES: filmic contrast. PBR Neutral: true material colours. AgX: soft, natural highlights")
+    Tonemapper tonemapper = Tonemapper::ACES;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "AgX Look", Tooltip = "A grade on top of AgX")
+    AgXLook agx_look = AgXLook::None;
 
     IG_PROPERTY(Edit, Save, Min = 5, Max = 500, Tooltip = "How far from the camera the sun casts shadows")
     float shadow_distance = 60.0f; // how far from the camera the sun casts shadows

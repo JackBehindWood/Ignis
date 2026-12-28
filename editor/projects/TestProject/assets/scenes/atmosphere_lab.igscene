@@ -42,6 +42,8 @@ scene:
           scale: [1, 1, 1]
         PostProcessComponent:
           exposure: 0
+          tonemapper: 0
+          agx_look: 0
           shadow_distance: 60
         IDComponent:
           id: 7002000000000000003

@@ -437,6 +437,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     {
         fd.exposure             = post.exposure;
         m_scene.post.exposure   = post.exposure;
+        m_scene.post.tonemapper = static_cast<uint32_t>(post.tonemapper);
+        m_scene.post.agx_look   = static_cast<uint32_t>(post.agx_look);
         m_scene.shadow_distance = post.shadow_distance;
         break;
     }

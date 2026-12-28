@@ -7,7 +7,8 @@ struct DevelopParams
 {
     float exposure; // in EV
     float dither;   // on or off
-    float2 _pad;
+    float tonemapper;
+    float agx_look;
 };
 ConstantBuffer<DevelopParams> g_params : register(b0, space3);
 Texture2D<float4> g_hdr : register(t0);
@@ -24,7 +25,7 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
 #if IG_PASSTHROUGH
     float3 colour = saturate(hdr);
 #else
-    float3 colour = aces_filmic(hdr * exp2(g_params.exposure));
+    float3 colour = tonemap(hdr * exp2(g_params.exposure), uint(g_params.tonemapper), uint(g_params.agx_look));
 #endif
 #if IG_LINEAR_OUT
     return float4(colour, 1.0);
