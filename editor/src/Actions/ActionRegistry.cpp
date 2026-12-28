@@ -46,4 +46,20 @@ bool ActionRegistry::run(ActionID id) const
     return true;
 }
 
+Vector<const Action*> ActionRegistry::conflicts(const Action& action, KeyChord chord) const
+{
+    Vector<const Action*> result;
+    for (const Entry& entry : m_entries)
+    {
+        const Action& other = entry.action;
+        const bool    overlap =
+            other.scope == action.scope || other.scope == ActionScope::Global || action.scope == ActionScope::Global;
+        if (&other != &action && chord && overlap && this->chord(other) == chord)
+        {
+            result.push_back(&other);
+        }
+    }
+    return result;
+}
+
 } // namespace Ignis

@@ -12,7 +12,7 @@ void action_menu_item(const ActionRegistry& actions, ActionID id)
     {
         return;
     }
-    const FixedInputString<32> shortcut = chord_label(action->default_chord);
+    const FixedInputString<32> shortcut = chord_label(actions.chord(*action));
     if (ImGui::MenuItem(action->label, shortcut.empty() ? nullptr : shortcut.c_str(),
                         action->checked && action->checked(), actions.can_run(id)))
     {

@@ -6,6 +6,7 @@ namespace Ignis
 
 void ShortcutRouter::reset_scopes()
 {
+    m_suspended = false;
     for (bool& active : m_active)
     {
         active = false;
@@ -19,7 +20,10 @@ void ShortcutRouter::set_active(ActionScope scope, bool active)
 
 void ShortcutRouter::key_pressed(KeyChord chord, bool repeat)
 {
-    m_pressed.push_back({chord, repeat});
+    if (!m_suspended)
+    {
+        m_pressed.push_back({chord, repeat});
+    }
 }
 
 void ShortcutRouter::dispatch()
@@ -34,7 +38,7 @@ void ShortcutRouter::dispatch()
         {
             const ActionScope scope  = entry.action.scope;
             const bool        active = scope == ActionScope::Global || m_active[static_cast<size_t>(scope)];
-            if (active && entry.action.default_chord == press.chord && (!match || scope < match->action.scope))
+            if (active && m_actions.chord(entry.action) == press.chord && (!match || scope < match->action.scope))
             {
                 match = &entry;
             }

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <Ignis/Foundation/Foundation.h>
-#include "Actions/KeyChord.h"
+#include "Actions/Keymap.h"
 
 namespace Ignis
 {
@@ -47,6 +47,28 @@ public:
     bool          can_run(ActionID id) const;
     const Action* find(ActionID id) const;
 
+    Keymap& keymap()
+    {
+        return m_keymap;
+    }
+    // The chord in effect: the user's, else the default.
+    KeyChord chord(const Action& action) const
+    {
+        return m_keymap.chord(action);
+    }
+    // Other actions a chord would collide with: same scope, or either one Global.
+    Vector<const Action*> conflicts(const Action& action, KeyChord chord) const;
+
+    void set_keymap_file(Path file)
+    {
+        m_keymap_file = std::move(file);
+        m_keymap.load(m_keymap_file);
+    }
+    void save_keymap() const
+    {
+        m_keymap.save(m_keymap_file);
+    }
+
     const Vector<Entry>& entries() const
     {
         return m_entries;
@@ -54,6 +76,8 @@ public:
 
 private:
     Vector<Entry> m_entries;
+    Keymap        m_keymap;
+    Path          m_keymap_file;
 };
 
 } // namespace Ignis

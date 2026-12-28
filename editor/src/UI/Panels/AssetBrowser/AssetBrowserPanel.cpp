@@ -1189,7 +1189,7 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
         ImGui::SetKeyboardFocusHere(-1);
     }
     draw_menu(m_context.menus, m_context.actions, "Asset/Context");
-    const FixedInputString<32> paste_keys = chord_label(m_context.actions.find(k_paste)->default_chord);
+    const FixedInputString<32> paste_keys = chord_label(m_context.actions.chord(*m_context.actions.find(k_paste)));
     if (ImGui::MenuItem("Paste", paste_keys.empty() ? nullptr : paste_keys.c_str(), false,
                         e.is_dir && m_clipboard.has_content()))
     {

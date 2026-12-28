@@ -24,6 +24,7 @@
 #include "UI/Panels/Inspector/PropertyPanel.h"
 #include "UI/Panels/AssetBrowser/AssetBrowserPanel.h"
 #include "UI/Panels/Lighting/IBLStudioPanel.h"
+#include "UI/Panels/Settings/ShortcutsPanel.h"
 #include "UI/Panels/Diagnostics/ShaderCachePanel.h"
 #include "UI/Panels/Diagnostics/GpuTimingsPanel.h"
 #include "UI/Panels/Materials/MaterialEditorPanel.h"
@@ -49,6 +50,7 @@ void EditorLayer::attach()
     m_viewport.view.resize(init_w, init_h);
 
     register_editor_actions(m_context);
+    m_actions.set_keymap_file(EditorSettingsManager::keymap_path());
     register_editor_menus(m_menus);
     m_scene_ready = true;
 
@@ -63,6 +65,7 @@ void EditorLayer::attach()
     m_panel_registry.add<IBLStudioPanel>(m_context);
     m_panel_registry.add<ShaderCachePanel>();
     m_panel_registry.add<GpuTimingsPanel>();
+    m_panel_registry.add<ShortcutsPanel>(m_context);
 
     m_workspace_manager.register_workspace(create_unique<SceneEditorWorkspace>(m_context, m_panel_registry));
 

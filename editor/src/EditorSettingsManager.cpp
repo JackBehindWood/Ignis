@@ -16,6 +16,11 @@ Path EditorSettingsManager::engine_prefs_path()
     return Filesystem::current_path() / "resources" / ".ignis" / "engine.cfg";
 }
 
+Path EditorSettingsManager::keymap_path()
+{
+    return Filesystem::current_path() / "resources" / ".ignis" / "keymap.yaml";
+}
+
 void EditorSettingsManager::push_recent(const Path& p)
 {
     auto& projects = m_settings.recent_projects;

@@ -17,6 +17,7 @@ public:
 
     static Path editor_prefs_path();
     static Path engine_prefs_path();
+    static Path keymap_path();
 
     EditorSettings& settings()
     {

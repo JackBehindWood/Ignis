@@ -8,3 +8,4 @@ Actions/ActionRegistry.*
 Actions/ShortcutRouter.*
 Commands/CreateEntityCmd.h
 Menus/*
+Actions/Keymap.*

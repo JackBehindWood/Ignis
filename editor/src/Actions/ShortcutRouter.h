@@ -17,6 +17,12 @@ public:
     void reset_scopes();
     void set_active(ActionScope scope, bool active);
 
+    // While the UI reads a new chord, presses are not shortcuts.
+    void suspend()
+    {
+        m_suspended = true;
+    }
+
     void key_pressed(KeyChord chord, bool repeat);
     // Runs what was pressed since the last call.
     void dispatch();
@@ -30,6 +36,7 @@ private:
 
     const ActionRegistry& m_actions;
     Vector<Press>         m_pressed;
+    bool                  m_suspended                                       = false;
     bool                  m_active[static_cast<size_t>(ActionScope::Count)] = {};
 };
 
