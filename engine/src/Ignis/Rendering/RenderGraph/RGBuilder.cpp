@@ -4,6 +4,7 @@
 #include <Ignis/Rendering/GRI/GRI.h>
 #include <Ignis/Rendering/GRI/GRICommandList.h>
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
 
 namespace Ignis
 {
@@ -64,6 +65,49 @@ RGBufferHandle RGBuilder::import_buffer(const char* name, GRIBuffer* physical, G
     vb.ref_count   = 1;
     vb.desc.usage  = usage;
     return m_graph.register_buffer(std::move(vb));
+}
+
+RGHistoryTextureHandles RGBuilder::import_history(const char* name, RGHistoryTexture& history,
+                                                  const RGTextureDesc& desc)
+{
+    const RGTextureDesc& old = history.m_desc;
+    if (!history.m_textures[0] || old.width != desc.width || old.height != desc.height || old.format != desc.format ||
+        old.num_mip_levels != desc.num_mip_levels || old.sample_count != desc.sample_count ||
+        old.allow_unordered_access != desc.allow_unordered_access)
+    {
+        for (GRITexture2DPtr& texture : history.m_textures)
+        {
+            texture = RenderSystem::get_gri()->create_texture2d(to_gri_desc(desc));
+        }
+        history.m_desc = desc;
+        history.invalidate();
+    }
+    const RGHistoryTextureHandles handles{import_texture(name, history.m_textures[history.m_current].get()),
+                                          import_texture(name, history.m_textures[history.m_current ^ 1].get()),
+                                          history.m_valid};
+    m_texture_histories.push_back({&history, handles.current});
+    return handles;
+}
+
+RGHistoryBufferHandles RGBuilder::import_history(const char* name, RGHistoryBuffer& history, const RGBufferDesc& desc)
+{
+    if (!history.m_buffers[0] || history.m_desc.size != desc.size || history.m_desc.usage != desc.usage)
+    {
+        GRIBufferDesc buffer_desc;
+        buffer_desc.size  = desc.size;
+        buffer_desc.usage = desc.usage;
+        for (GRIBufferPtr& buffer : history.m_buffers)
+        {
+            buffer = RenderSystem::get_gri()->create_buffer(buffer_desc);
+        }
+        history.m_desc = desc;
+        history.invalidate();
+    }
+    const RGHistoryBufferHandles handles{
+        import_buffer(name, history.m_buffers[history.m_current].get(), desc.usage),
+        import_buffer(name, history.m_buffers[history.m_current ^ 1].get(), desc.usage), history.m_valid};
+    m_buffer_histories.push_back({&history, handles.current});
+    return handles;
 }
 
 // --- Stateful Dependency Bindings ---
@@ -343,6 +387,22 @@ void RGBuilder::execute(GRICommandList& cmd)
 
     IG_CORE_ASSERT(!compute_chain_open, "RenderGraph: compute chain still open at end of frame");
 
+    for (const auto& [history, handle] : m_texture_histories)
+    {
+        if (m_graph.get_virtual_texture(handle.id).writer_pass_idx != k_rg_invalid_id)
+        {
+            history->advance();
+        }
+    }
+    for (const auto& [history, handle] : m_buffer_histories)
+    {
+        if (m_graph.get_virtual_buffer(handle.id).writer_pass_idx != k_rg_invalid_id)
+        {
+            history->advance();
+        }
+    }
+    m_texture_histories.clear();
+    m_buffer_histories.clear();
     m_graph.reset();
 }
 

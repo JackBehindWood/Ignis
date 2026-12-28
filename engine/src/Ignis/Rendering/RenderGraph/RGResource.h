@@ -38,6 +38,18 @@ struct RGTextureDesc
     bool           allow_unordered_access = false;
 };
 
+inline GRITexture2DDesc to_gri_desc(const RGTextureDesc& desc)
+{
+    GRITexture2DDesc out;
+    out.width                  = desc.width;
+    out.height                 = desc.height;
+    out.format                 = desc.format;
+    out.num_mip_levels         = desc.num_mip_levels;
+    out.sample_count           = desc.sample_count;
+    out.allow_unordered_access = desc.allow_unordered_access;
+    return out;
+}
+
 struct RGColorAttachmentDesc
 {
     GRILoadAction  load_action  = GRILoadAction::Clear;

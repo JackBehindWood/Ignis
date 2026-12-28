@@ -70,6 +70,45 @@ void add_chain(RGBuilder& builder, const Material& copy, GRIClearValue colour, G
                               });
 }
 
+struct HistoryFrame
+{
+    bool            previous_valid = false;
+    Vector<uint8_t> previous;
+};
+
+// Writes one colour into the history and copies out what the frame before it left there.
+HistoryFrame run_history_frame(RGHistoryTexture& history, const Material& copy, uint32_t size, GRIClearValue colour)
+{
+    const GRITexture2DPtr output = make_output();
+    GRICommandList&       cmd    = RenderSystem::get_command_list();
+    cmd.begin_frame();
+    RGBuilder     builder;
+    RGTextureDesc desc;
+    desc.width = desc.height              = size;
+    const RGHistoryTextureHandles handles = builder.import_history("history", history, desc);
+
+    builder.write_render_target(0, handles.current, RGColorAttachmentDesc::clear(colour));
+    builder.add_graphics_pass("Write", [](const RGResources&, GRICommandList&) {});
+
+    const RGTextureHandle target = builder.import_texture("output", output.get());
+    builder.read_texture(handles.previous);
+    builder.write_render_target(0, target, RGColorAttachmentDesc::clear());
+    builder.add_graphics_pass("Copy",
+                              [&copy, handles](const RGResources& resources, GRICommandList& cmd)
+                              {
+                                  ShaderBinder binder(cmd, *copy.get_pipeline_entry());
+                                  binder.texture("g_source", resources.get(handles.previous));
+                                  cmd.draw_primitives(3);
+                              });
+    builder.execute(cmd);
+    cmd.end_frame();
+    RenderSystem::submit();
+
+    HistoryFrame frame{handles.previous_valid, {}};
+    RenderSystem::get_gri()->read_texture_sync(output.get(), 0, 0, frame.previous);
+    return frame;
+}
+
 } // namespace
 
 TEST_SUITE("RenderGraph")
@@ -97,5 +136,59 @@ TEST_SUITE("RenderGraph")
         CHECK(int(red[0]) == 255);
         CHECK(int(red[1]) == 0);
         CHECK(int(green[1]) == 255);
+    }
+    TEST_CASE("a_history_holds_what_the_last_frame_wrote")
+    {
+        IgnisTests::init_renderer();
+        const SharedPtr<Material> copy  = copy_material();
+        const GRIClearValue       red   = {1.0f, 0.0f, 0.0f, 1.0f};
+        const GRIClearValue       green = {0.0f, 1.0f, 0.0f, 1.0f};
+        RGHistoryTexture          history;
+
+        CHECK_FALSE(run_history_frame(history, *copy, 4, red).previous_valid);
+
+        const HistoryFrame second = run_history_frame(history, *copy, 4, green);
+        CHECK(second.previous_valid);
+        CHECK(int(second.previous[0]) == 255);
+        CHECK(int(second.previous[1]) == 0);
+
+        CHECK(int(run_history_frame(history, *copy, 4, red).previous[1]) == 255);
+
+        history.invalidate();
+        CHECK_FALSE(run_history_frame(history, *copy, 4, red).previous_valid);
+        CHECK_FALSE(run_history_frame(history, *copy, 8, red).previous_valid);
+        CHECK(run_history_frame(history, *copy, 8, red).previous_valid);
+    }
+
+    TEST_CASE("a_history_nothing_writes_does_not_advance")
+    {
+        IgnisTests::init_renderer();
+        RGHistoryBuffer    history;
+        const RGBufferDesc desc{16, GRIBufferUsage::StorageBuffer};
+        GRICommandList&    cmd = RenderSystem::get_command_list();
+
+        const auto run = [&](bool write)
+        {
+            cmd.begin_frame();
+            RGBuilder                    builder;
+            const RGHistoryBufferHandles handles = builder.import_history("history", history, desc);
+            GRIBuffer*                   current = nullptr;
+            if (write)
+            {
+                builder.write_storage_buffer(handles.current);
+                builder.add_compute_pass("Write", [&current, handles](const RGResources& resources, GRICommandList&)
+                                         { current = resources.get(handles.current); });
+            }
+            builder.execute(cmd);
+            cmd.end_frame();
+            RenderSystem::submit();
+            return Pair<bool, GRIBuffer*>{handles.previous_valid, current};
+        };
+
+        const auto first = run(true);
+        CHECK(run(false).first);
+        const auto third = run(true);
+        CHECK(third.first == true);
+        CHECK(third.second != first.second);
     }
 }

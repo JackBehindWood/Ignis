@@ -583,14 +583,7 @@ void RenderGraph::compile()
             continue;
         }
 
-        GRITexture2DDesc desc;
-        desc.width                  = vt.desc.width;
-        desc.height                 = vt.desc.height;
-        desc.format                 = vt.desc.format;
-        desc.num_mip_levels         = vt.desc.num_mip_levels;
-        desc.sample_count           = vt.desc.sample_count;
-        desc.allow_unordered_access = vt.desc.allow_unordered_access;
-        vt.physical                 = m_pool.acquire(desc, vt.first_used_pass, vt.last_used_pass, m_frame_index);
+        vt.physical = m_pool.acquire(to_gri_desc(vt.desc), vt.first_used_pass, vt.last_used_pass, m_frame_index);
     }
 
     for (size_t i = 0; i < m_buffers.size(); ++i)

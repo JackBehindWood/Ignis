@@ -3,6 +3,7 @@
 #include "RGResource.h"
 #include "RGPass.h"
 #include "RGResources.h"
+#include "RGHistory.h"
 #include "RenderGraph.h"
 #include <Ignis/Foundation/Vector.h>
 #include <Ignis/Foundation/TypeTraits.h>
@@ -31,6 +32,10 @@ public:
     RGBufferHandle create_buffer(const char* name, const RGBufferDesc& desc);
     RGBufferHandle import_buffer(const char* name, GRIBuffer* physical,
                                  GRIBufferUsage usage = GRIBufferUsage::UniformBuffer);
+
+    // Recreated, with nothing to read, when the description changes. A history is imported once per graph.
+    RGHistoryTextureHandles import_history(const char* name, RGHistoryTexture& history, const RGTextureDesc& desc);
+    RGHistoryBufferHandles  import_history(const char* name, RGHistoryBuffer& history, const RGBufferDesc& desc);
 
     // --- Stateful Dependency Bindings ---
     void read_texture(RGTextureHandle h);
@@ -119,6 +124,10 @@ private:
     }
 
     RenderGraph m_graph;
+
+    // The histories imported into this graph, to advance those it wrote.
+    Vector<Pair<RGHistory*, RGTextureHandle>> m_texture_histories;
+    Vector<Pair<RGHistory*, RGBufferHandle>>  m_buffer_histories;
 
     struct PassDependencies
     {
