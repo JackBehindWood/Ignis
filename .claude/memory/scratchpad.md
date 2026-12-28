@@ -1,13 +1,10 @@
-# Renderer V2 step 7 (design.md "step 7: lighting gizmos")
-- [x] 0. lab intensity check: correct (sRGB albedo)
-- [x] 1. aim by rotation + conversion
-- [x] 2. play camera + eject
-- [x] 3. handle logic + drag undo
-- [x] 4. handles in the viewport
-- [x] 5. mesh picking
-- [x] 6. scene icons, picking, camera drawing
-- [x] 7. Create menu entries, Align With View
-- [ ] 8. debug views
-- [ ] 9. sun and sky
-- [x] 10. docs and memory
+# Renderer V2 step 7b (design.md "step 7b: sky atmosphere")
+- [x] 0. HDR yaw reflection test
+- [ ] 0b. SceneView::resize MSAA change
+- [ ] 1. SkyComponent fields, scene files, model, CPU transmittance, sun tint
+- [ ] 2. transmittance and multiscatter LUTs
+- [ ] 3. sky-view and sky on screen
+- [ ] 4. image-based light, time sliced
+- [ ] 5. editor: black sky, inspector, IBL Studio, New Scene, gradient sun removed
+- [ ] 6. atmosphere lab scene, docs, roadmap
 - [ ] audit diff vs design; editor with Metal validation; hand-check list

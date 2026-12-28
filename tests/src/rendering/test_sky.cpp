@@ -43,6 +43,12 @@ float red_ahead(Scene& scene, Math::Vec3f forward)
     return IgnisTests::render(scene, IgnisTests::look_from({}, forward), 64).at(0.0f, 0.0f).x;
 }
 
+// What the middle of a sphere shows of the sky behind a camera on the given side.
+float red_off_sphere(Scene& scene, float eye_z)
+{
+    return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, eye_z}), 64).at(0.0f, 0.0f).x;
+}
+
 } // namespace
 
 TEST_SUITE("Sky")
@@ -85,5 +91,38 @@ TEST_SUITE("Sky")
         REQUIRE(transform.rotation.rotate(ahead).x == doctest::Approx(1.0f));
         CHECK(red_ahead(scene, ahead) == minus_x);
         CHECK(red_ahead(scene, ahead) != plus_z);
+    }
+
+    TEST_CASE("an_hdr_skys_yaw_turns_reflections_and_image_based_light")
+    {
+        const FaceSky      faces(40);
+        constexpr uint16_t k_table[2] = {0x3A66, 0x0000};
+        GRITexture2DDesc   lut;
+        lut.width = lut.height = 1;
+        lut.format             = GRIPixelFormat::RG16Float;
+        lut.initial_data       = k_table;
+        lut.initial_data_size  = sizeof(k_table);
+        Renderer::get_global_cache().set_brdf_lut(
+            create_shared<RenderTexture2D>(RenderSystem::get_gri()->create_texture2d(lut), 1u, 1u, lut.format));
+
+        for (const float metallic : {1.0f, 0.0f})
+        {
+            INFO("metallic " << metallic);
+            Scene  scene;
+            Entity sky                                    = scene.create_entity("sky");
+            sky.add_component<SkyComponent>().environment = "any.hdr";
+            auto& transform                               = sky.add_component<TransformComponent>();
+            auto& material = IgnisTests::add_shape(scene, PrimitiveShape::Sphere).get_component<MaterialComponent>();
+            material.metallic_factor  = metallic;
+            material.roughness_factor = metallic > 0.0f ? 0.0f : 1.0f;
+
+            const float facing_minus_z = red_off_sphere(scene, -3.0f);
+            const float facing_plus_z  = red_off_sphere(scene, 3.0f);
+            REQUIRE(facing_minus_z > facing_plus_z);
+
+            transform.rotation = Math::Quatf::from_axis_angle({0.0f, 1.0f, 0.0f}, Math::pi);
+            CHECK(red_off_sphere(scene, -3.0f) == doctest::Approx(facing_plus_z).epsilon(0.02));
+        }
+        Renderer::get_global_cache().set_brdf_lut(nullptr);
     }
 }
