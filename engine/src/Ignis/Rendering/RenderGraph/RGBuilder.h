@@ -26,7 +26,6 @@ public:
     // --- Resource Declaration ---
     RGTextureHandle create_texture(const char* name, const RGTextureDesc& desc);
     RGTextureHandle import_backbuffer();
-    RGTextureHandle import_viewport_depth();
     RGTextureHandle import_texture(const char* name, GRITexture2D* physical);
 
     RGBufferHandle create_buffer(const char* name, const RGBufferDesc& desc);

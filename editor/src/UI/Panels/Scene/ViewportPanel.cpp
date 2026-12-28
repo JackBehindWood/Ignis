@@ -441,6 +441,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     SceneEditorData*    data      = static_cast<SceneEditorData*>(ctx);
     SceneExtractor&     extractor = *data->extractor;
     SceneRenderer&      sr        = *data->scene_renderer;
+    SceneView&          view      = *data->scene_view;
     EditorSceneOverlay& overlay   = *data->overlay;
     RGBuilder&          builder   = *data->builder;
 
@@ -467,14 +468,14 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     Entity selected = (data->selected_entity && data->selected_entity->is_valid()) ? *data->selected_entity : Entity{};
     const RenderScene& rs = extractor.extract(*data->scene, data->camera_data);
 
-    const SceneRenderHandles scene_handles = sr.render_scene(rs, builder);
+    const SceneRenderHandles scene_handles = sr.render_scene(view, rs, builder);
     // Overlays draw after the tonemap, so their colours reach the screen unchanged.
-    const auto [ldr_handle, depth_handle] = sr.render_tonemap(scene_handles, builder);
-    overlay.draw_grid(ldr_handle, depth_handle, builder);
+    const auto [ldr_handle, depth_handle] = sr.render_tonemap(view, scene_handles, builder);
+    overlay.draw_grid(view, ldr_handle, depth_handle, builder);
 
     if (selected.is_valid())
     {
-        RGTextureHandle mask_rt = overlay.draw_selection_mask(selected, depth_handle, builder);
+        RGTextureHandle mask_rt = overlay.draw_selection_mask(view, selected, depth_handle, builder);
         if (mask_rt.is_valid())
         {
             overlay.draw_outline_composite(ldr_handle, mask_rt, builder);
@@ -484,7 +485,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     builder.execute(cmd);
     Renderer::end_frame();
 
-    GRITexture2D* color_rt = sr.get_ldr_rt();
+    GRITexture2D* color_rt = view.get_output();
     if (color_rt)
     {
         ImTextureID tex_id = reinterpret_cast<ImTextureID>(color_rt->get_native_handle());
@@ -681,7 +682,7 @@ void ViewportPanel::flush_resize(IWorkspaceData* ctx)
     }
 
     SceneEditorData* data = static_cast<SceneEditorData*>(ctx);
-    data->scene_renderer->resize(m_pending_extent.width, m_pending_extent.height);
+    data->scene_view->resize(m_pending_extent.width, m_pending_extent.height);
     data->overlay->resize(m_pending_extent.width, m_pending_extent.height, m_pending_pixel_scale);
     m_fly_camera.set_aspect(static_cast<float>(m_pending_extent.width) / static_cast<float>(m_pending_extent.height));
     m_extent         = m_pending_extent;

@@ -70,19 +70,20 @@ inline Image render(Ignis::Scene& scene, const Ignis::CameraData& camera, uint32
 
     SceneExtractor extractor;
     SceneRenderer  renderer;
+    SceneView      view;
     extractor.prepare(scene);
-    renderer.resize(size, size);
-    renderer.set_debug_mode(debug_mode);
+    view.resize(size, size);
+    view.debug_mode = debug_mode;
 
     Renderer::begin_frame(nullptr);
     RGBuilder builder;
-    renderer.render_tonemap(renderer.render_scene(extractor.extract(scene, camera), builder), builder);
+    renderer.render_tonemap(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
     builder.execute(RenderSystem::get_command_list());
     Renderer::end_frame();
 
     Image image;
     image.size = size;
-    RenderSystem::get_gri()->read_texture_sync(renderer.get_ldr_rt(), 0, 0, image.bgra);
+    RenderSystem::get_gri()->read_texture_sync(view.get_output(), 0, 0, image.bgra);
     return image;
 }
 

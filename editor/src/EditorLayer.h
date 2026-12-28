@@ -18,6 +18,7 @@ private:
     Scene          m_active_scene;
     SceneExtractor m_extractor;
     SceneRenderer  m_scene_renderer;
+    SceneView      m_scene_view;
     bool           m_scene_ready = false;
     // A copy of the edit scene, alive from Play to Stop.
     UniquePtr<Scene> m_play_scene;

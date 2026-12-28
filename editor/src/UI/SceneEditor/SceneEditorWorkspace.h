@@ -11,8 +11,8 @@ namespace Ignis
 class SceneEditorWorkspace : public WorkspaceBase
 {
 public:
-    SceneEditorWorkspace(Scene& scene, SceneExtractor& extractor, SceneRenderer& sr, EditorSceneOverlay& overlay,
-                         PanelRegistry& registry, CommandDispatcher& dispatcher);
+    SceneEditorWorkspace(Scene& scene, SceneExtractor& extractor, SceneRenderer& sr, SceneView& view,
+                         EditorSceneOverlay& overlay, PanelRegistry& registry, CommandDispatcher& dispatcher);
     ~SceneEditorWorkspace();
 
     const WorkspaceDefinition& definition() const override

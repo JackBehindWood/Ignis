@@ -5,6 +5,7 @@
 #include "CameraData.h"
 #include "Ignis/Rendering/Resources/RenderMesh.h"
 #include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Pipeline/FrameData.h"
 
 namespace Ignis
 {

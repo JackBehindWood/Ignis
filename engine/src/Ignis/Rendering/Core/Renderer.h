@@ -15,29 +15,6 @@ namespace Ignis
 class GRIViewport;
 class ShaderBinder;
 
-struct GPUFrameData
-{
-    Math::Mat4f         view_projection;
-    Math::Vec3f         camera_world_pos;
-    float               _pad0 = 0.0f;
-    GPUDirectionalLight directional_lights[k_max_directional_lights];
-    GPUPointLight       point_lights[k_max_point_lights];
-    uint32_t            num_directional_lights = 0;
-    uint32_t            num_point_lights       = 0;
-    uint32_t            debug_mode             = 0;
-    // Set by passes without a tonemap step, so the material shader writes display colours itself.
-    uint32_t      encode_output = 0;
-    GPUSpotLight  spot_lights[k_max_spot_lights];
-    uint32_t      num_spot_lights = 0;
-    float         exposure        = 0.0f; // in EV
-    uint32_t      sample_count    = 1;
-    float         _pad1           = 0.0f;
-    float         cascade_ends[4] = {}; // view depth where each cascade stops
-    Math::Vec3f   camera_forward;
-    uint32_t      num_cascades = 0;
-    GPUShadowView shadow_views[k_shadow_cascades + k_max_local_shadows];
-};
-
 struct RendererConfig
 {
     GRIPixelFormat render_target_format = GRIPixelFormat::BGRA8Unorm;
@@ -67,9 +44,6 @@ public:
         s_retired.push_back(std::move(buffer));
     }
     static void end_frame();
-
-    static void upload_frame_data(const GPUFrameData& data);
-    static void bind_frame_data(ShaderBinder& binder);
 
     // Binds the IBL textures at their pixel slots, with black stand-ins until an environment is baked.
     // An empty environment binds black: nothing lights the scene.
@@ -117,25 +91,19 @@ public:
     {
         return s_config;
     }
-    static GRITexture2D* get_depth_texture()
-    {
-        return s_depth_texture;
-    }
 
 private:
     static void warmup_system_shaders(const Path& engine_shaders_root);
 
-    inline static RendererConfig                    s_config;
-    inline static Vector<GRIBufferPtr>              s_retired;
-    inline static GRITexture2D*                     s_depth_texture = nullptr;
-    inline static FrameUniformAllocator::Allocation s_frame_data_alloc{};
-    inline static RenderResourceCache               s_resource_cache;
-    inline static MaterialFactory                   s_material_factory;
-    inline static FrameUniformAllocator             s_frame_alloc;
-    inline static GlobalEngineCache                 s_global_cache;
-    inline static GRITexture2DPtr                   s_black_cube;
-    inline static GRITexture2DPtr                   s_black_texture;
-    inline static GRITexture2DPtr                   s_no_shadow;
-    inline static GRIBufferPtr                      s_default_material_params;
+    inline static RendererConfig        s_config;
+    inline static Vector<GRIBufferPtr>  s_retired;
+    inline static RenderResourceCache   s_resource_cache;
+    inline static MaterialFactory       s_material_factory;
+    inline static FrameUniformAllocator s_frame_alloc;
+    inline static GlobalEngineCache     s_global_cache;
+    inline static GRITexture2DPtr       s_black_cube;
+    inline static GRITexture2DPtr       s_black_texture;
+    inline static GRITexture2DPtr       s_no_shadow;
+    inline static GRIBufferPtr          s_default_material_params;
 };
 } // namespace Ignis

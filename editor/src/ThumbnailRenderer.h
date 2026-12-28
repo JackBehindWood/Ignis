@@ -5,6 +5,7 @@
 #include <Ignis/Rendering/Core/FrameUniformAllocator.h>
 #include <Ignis/Rendering/Resources/Material.h>
 #include <Ignis/Math/Math.h>
+#include <Ignis/Rendering/Pipeline/FrameData.h>
 
 namespace Ignis
 {

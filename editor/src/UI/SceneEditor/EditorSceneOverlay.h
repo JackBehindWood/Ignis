@@ -9,13 +9,15 @@
 namespace Ignis
 {
 class RGBuilder;
+class SceneView;
 
 class EditorSceneOverlay
 {
 public:
     void            resize(uint32_t w, uint32_t h, float pixel_scale = 1.0f);
-    void            draw_grid(RGTextureHandle color, RGTextureHandle depth, RGBuilder& builder);
-    RGTextureHandle draw_selection_mask(Entity selected, RGTextureHandle depth, RGBuilder& builder);
+    void            draw_grid(const SceneView& view, RGTextureHandle color, RGTextureHandle depth, RGBuilder& builder);
+    RGTextureHandle draw_selection_mask(const SceneView& view, Entity selected, RGTextureHandle depth,
+                                        RGBuilder& builder);
     void            draw_outline_composite(RGTextureHandle color, RGTextureHandle mask_rt, RGBuilder& builder);
 
     GRITexture2D* get_sel_mask_rt() const

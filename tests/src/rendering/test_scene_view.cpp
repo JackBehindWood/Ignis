@@ -1,0 +1,49 @@
+#include "igpch.h"
+#include "doctest/doctest.h"
+#include "../support/scene.h"
+
+using namespace Ignis;
+
+TEST_SUITE("SceneView")
+{
+    TEST_CASE("two_views_in_one_graph_match_each_rendered_alone")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 1.0f, 0.0f}, {0.8f, 0.2f, 0.8f});
+        auto& sun     = scene.create_entity("sun").add_component<DirectionalLightComponent>();
+        sun.direction = {-0.3f, -0.8f, 0.5f};
+        sun.intensity = 2.0f;
+
+        const CameraData        front       = IgnisTests::look_from({0.0f, 4.0f, -6.0f});
+        const CameraData        side        = IgnisTests::look_from({5.0f, 2.0f, -1.0f});
+        const IgnisTests::Image front_alone = IgnisTests::render(scene, front);
+        const IgnisTests::Image side_alone  = IgnisTests::render(scene, side);
+        REQUIRE(front_alone.bgra != side_alone.bgra);
+
+        SceneRenderer  renderer;
+        SceneExtractor front_extractor;
+        SceneExtractor side_extractor;
+        SceneView      front_view;
+        SceneView      side_view;
+        front_view.resize(64, 64);
+        side_view.resize(64, 64);
+
+        Renderer::begin_frame(nullptr);
+        RGBuilder builder;
+        renderer.render_tonemap(
+            front_view, renderer.render_scene(front_view, front_extractor.extract(scene, front), builder), builder);
+        renderer.render_tonemap(
+            side_view, renderer.render_scene(side_view, side_extractor.extract(scene, side), builder), builder);
+        builder.execute(RenderSystem::get_command_list());
+        Renderer::end_frame();
+
+        Vector<uint8_t> front_together;
+        Vector<uint8_t> side_together;
+        RenderSystem::get_gri()->read_texture_sync(front_view.get_output(), 0, 0, front_together);
+        RenderSystem::get_gri()->read_texture_sync(side_view.get_output(), 0, 0, side_together);
+        CHECK(front_together == front_alone.bgra);
+        CHECK(side_together == side_alone.bgra);
+    }
+}

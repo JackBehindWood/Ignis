@@ -4,7 +4,6 @@
 #include <Ignis/Rendering/GRI/GRI.h>
 #include <Ignis/Rendering/GRI/GRICommandList.h>
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
-#include <Ignis/Rendering/Core/Renderer.h>
 
 namespace Ignis
 {
@@ -33,13 +32,6 @@ RGTextureHandle RGBuilder::import_backbuffer()
     vt.is_imported = true;
     vt.ref_count   = 1;
     return m_graph.register_texture(std::move(vt));
-}
-
-RGTextureHandle RGBuilder::import_viewport_depth()
-{
-    GRITexture2D* depth = Renderer::get_depth_texture();
-    IG_CORE_ASSERT(depth, "import_viewport_depth: no viewport depth texture — call after Renderer::begin_frame");
-    return import_texture("ViewportDepth", depth);
 }
 
 RGTextureHandle RGBuilder::import_texture(const char* name, GRITexture2D* physical)

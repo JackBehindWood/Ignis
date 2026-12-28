@@ -56,7 +56,7 @@ void EditorLayer::attach()
     GRIViewport*   viewport = Application::get().get_window().get_viewport();
     const uint32_t init_w   = viewport ? viewport->get_width() : 1280u;
     const uint32_t init_h   = viewport ? viewport->get_height() : 720u;
-    m_scene_renderer.resize(init_w, init_h);
+    m_scene_view.resize(init_w, init_h);
     m_overlay.resize(init_w, init_h);
 
     m_scene_ready = true;
@@ -74,7 +74,7 @@ void EditorLayer::attach()
     m_panel_registry.add<GpuTimingsPanel>();
 
     m_workspace_manager.register_workspace(create_unique<SceneEditorWorkspace>(
-        m_active_scene, m_extractor, m_scene_renderer, m_overlay, m_panel_registry, m_dispatcher));
+        m_active_scene, m_extractor, m_scene_renderer, m_scene_view, m_overlay, m_panel_registry, m_dispatcher));
 
     m_workspace_manager.activate(1);
 

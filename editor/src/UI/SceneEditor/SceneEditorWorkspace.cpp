@@ -42,7 +42,7 @@ inline constexpr ImGuiShortcutString get_shortcut_name(ActionID id)
 }
 } // namespace Utils
 
-SceneEditorWorkspace::SceneEditorWorkspace(Scene& scene, SceneExtractor& extractor, SceneRenderer& sr,
+SceneEditorWorkspace::SceneEditorWorkspace(Scene& scene, SceneExtractor& extractor, SceneRenderer& sr, SceneView& view,
                                            EditorSceneOverlay& overlay, PanelRegistry& registry,
                                            CommandDispatcher& dispatcher)
     : m_viewport_ctx("EditorViewport", k_viewport_mappings, std::size(k_viewport_mappings), 200)
@@ -50,6 +50,7 @@ SceneEditorWorkspace::SceneEditorWorkspace(Scene& scene, SceneExtractor& extract
     m_data.scene           = &scene;
     m_data.extractor       = &extractor;
     m_data.scene_renderer  = &sr;
+    m_data.scene_view      = &view;
     m_data.overlay         = &overlay;
     m_data.selected_entity = &m_selected_entity;
     m_data.sim_state       = &m_sim_state;
@@ -342,13 +343,13 @@ void SceneEditorWorkspace::draw_menu_bar()
                                                          "Indirect diffuse",
                                                          "Indirect specular",
                                                          "Shadow cascades"};
-        uint32_t                     current          = m_data.scene_renderer->get_debug_mode();
+        uint32_t                     current          = m_data.scene_view->debug_mode;
         for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
         {
             bool selected = (current == i);
             if (ImGui::MenuItem(k_debug_labels[i], nullptr, selected))
             {
-                m_data.scene_renderer->set_debug_mode(i);
+                m_data.scene_view->debug_mode = i;
             }
         }
         ImGui::EndMenu();

@@ -13,6 +13,7 @@
 #include <Ignis/Rendering/GRI/GRICommandList.h>
 #include <Ignis/Rendering/Pipeline/RenderScene.h>
 #include <Ignis/Scene/MaterialResolver.h>
+#include <Ignis/Rendering/Pipeline/SceneView.h>
 
 namespace Ignis
 {
@@ -60,7 +61,8 @@ SharedPtr<Material> EditorSceneOverlay::selection_material(bool masked, GRICullM
         RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, Renderer::get_config().depth_format), ds, raster, {});
 }
 
-void EditorSceneOverlay::draw_grid(RGTextureHandle color, RGTextureHandle depth, RGBuilder& builder)
+void EditorSceneOverlay::draw_grid(const SceneView& view, RGTextureHandle color, RGTextureHandle depth,
+                                   RGBuilder& builder)
 {
     Material* grid_mat = EditorResourceCache::get().get_material(EditorMaterial::Grid).get();
     if (!grid_mat)
@@ -70,15 +72,16 @@ void EditorSceneOverlay::draw_grid(RGTextureHandle color, RGTextureHandle depth,
     builder.write_render_target(0, color, RGColorAttachmentDesc::load());
     builder.read_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, k_far_depth});
     builder.add_pass("EditorGrid", RGPassType::Graphics,
-                     [grid_mat](const RGResources&, GRICommandList& cmd)
+                     [grid_mat, &view](const RGResources&, GRICommandList& cmd)
                      {
                          ShaderBinder binder(cmd, *grid_mat->get_pipeline_entry());
-                         Renderer::bind_frame_data(binder);
+                         view.bind_frame(binder);
                          cmd.draw_primitives(6);
                      });
 }
 
-RGTextureHandle EditorSceneOverlay::draw_selection_mask(Entity selected, RGTextureHandle depth, RGBuilder& builder)
+RGTextureHandle EditorSceneOverlay::draw_selection_mask(const SceneView& view, Entity selected, RGTextureHandle depth,
+                                                        RGBuilder& builder)
 {
     if (!selected.is_valid() || !m_sel_mask_rt)
     {
@@ -126,7 +129,7 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(Entity selected, RGTextu
 
     const MeshSlot slot = mesh->get_mesh_slot();
     builder.add_pass("SelectionMask", RGPassType::Graphics,
-                     [slot, sel_mat, surface, masked, instance](const RGResources&, GRICommandList& cmd)
+                     [&view, slot, sel_mat, surface, masked, instance](const RGResources&, GRICommandList& cmd)
                      {
                          GRIBuffer* global_vb = StaticGeometryBatcher::get().get_global_vb();
                          GRIBuffer* global_ib = StaticGeometryBatcher::get().get_global_ib();
@@ -135,7 +138,7 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(Entity selected, RGTextu
                              return;
                          }
                          ShaderBinder binder(cmd, *sel_mat->get_pipeline_entry());
-                         Renderer::bind_frame_data(binder);
+                         view.bind_frame(binder);
                          binder.storage_buffer("g_instances", instance.buffer, instance.offset);
                          if (masked)
                          {

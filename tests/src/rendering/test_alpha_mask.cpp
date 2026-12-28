@@ -9,6 +9,7 @@
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 #include "Ignis/Scene/MaterialResolver.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
+#include "Ignis/Rendering/Pipeline/FrameData.h"
 
 using namespace Ignis;
 

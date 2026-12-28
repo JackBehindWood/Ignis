@@ -38,6 +38,7 @@ struct SceneEditorData : IWorkspaceData
     Scene*                scene           = nullptr;
     SceneExtractor*       extractor       = nullptr;
     SceneRenderer*        scene_renderer  = nullptr;
+    SceneView*            scene_view      = nullptr;
     EditorSceneOverlay*   overlay         = nullptr;
     Entity*               selected_entity = nullptr;
     SimulationState*      sim_state       = nullptr;

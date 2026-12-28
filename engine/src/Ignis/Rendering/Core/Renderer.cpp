@@ -245,7 +245,6 @@ void Renderer::begin_frame(GRIViewport* viewport)
 {
     s_frame_alloc.begin_frame();
     s_retired.clear();
-    s_depth_texture = viewport ? RenderSystem::get_gri()->get_viewport_depth_texture(viewport) : nullptr;
 
     GRICommandList& cmd = RenderSystem::get_command_list();
     cmd.begin_frame();
@@ -259,16 +258,6 @@ void Renderer::end_frame()
     RenderSystem::submit();
 
     s_frame_alloc.end_frame();
-}
-
-void Renderer::upload_frame_data(const GPUFrameData& data)
-{
-    s_frame_data_alloc = s_frame_alloc.allocate(&data, sizeof(GPUFrameData));
-}
-
-void Renderer::bind_frame_data(ShaderBinder& binder)
-{
-    binder.uniform_buffer("g_frame", s_frame_data_alloc.buffer, s_frame_data_alloc.offset);
 }
 
 void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment)
