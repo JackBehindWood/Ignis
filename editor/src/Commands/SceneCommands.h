@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Commands/CreateSkyCmd.h"
 #include <Ignis/Asset/Gltf.h>
 #include "Commands/CommandDispatcher.h"
 #include "Commands/ComponentStateCmd.h"
@@ -78,10 +79,10 @@ struct NewSceneCmd : IEditorCommand
         Entity sky = scene->create_entity("Sky");
         sky.add_component<TransformComponent>();
         sky.add_component<SkyComponent>();
-        Entity sun                                               = scene->create_entity("Directional Light");
-        sun.add_component<TransformComponent>().rotation         = Math::light_rotation({-0.45f, -0.65f, 0.60f});
-        sun.add_component<DirectionalLightComponent>().intensity = 2.0f;
-        Entity camera                                            = scene->create_entity("Camera");
+        Entity sun = scene->create_entity("Directional Light");
+        sun.add_component<TransformComponent>();
+        CreateSkyCmd::make_sun(sun);
+        Entity camera = scene->create_entity("Camera");
         camera.add_component<CameraComponent>();
         camera.get_component<TransformComponent>().position = {0.0f, 2.0f, -8.0f};
         context.dispatcher.clear_history();

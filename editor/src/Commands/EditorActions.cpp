@@ -1,4 +1,5 @@
 #include <Ignis.h>
+#include "Commands/CreateSkyCmd.h"
 #include "Commands/EditorActions.h"
 #include "Commands/AlignWithView.h"
 
@@ -171,7 +172,7 @@ void register_editor_actions(SceneEditorContext& context)
     add({.name = "Create.Empty", .label = "Empty Entity", .run = [c] { create(*c, "Entity", {}); }});
     add({.name  = "Create.Sky",
          .label = "Sky",
-         .run   = [c] { create(*c, "Sky", [](Entity entity) { entity.add_component<SkyComponent>(); }); }});
+         .run   = [c] { c->dispatcher.commit(create_unique<CreateSkyCmd>(c->scene, &c->selected_entity)); }});
     const auto create_light = [&](const char* name, const char* label, auto component)
     {
         add({.name  = name,

@@ -110,6 +110,10 @@ struct DirectionalLightComponent
 
     IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Atmosphere Sun",
+                Tooltip = "The light the atmosphere takes as its sun; with none ticked, the brightest one")
+    bool atmosphere_sun = false;
 };
 
 IG_ENUM()

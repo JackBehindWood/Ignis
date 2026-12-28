@@ -78,8 +78,8 @@ void draw_entity_shapes(Entity entity, float arrow_length, float aspect, const C
     draw_list->PopClipRect();
 }
 
-void draw_light_handles(Entity entity, const Vector<LightHandle>& handles, const Optional<LightHandle>& hot,
-                        const CameraData& camera, ImVec2 vp_min, ImVec2 vp_size)
+void draw_light_handles(const Scene& scene, Entity entity, const Vector<LightHandle>& handles,
+                        const Optional<LightHandle>& hot, const CameraData& camera, ImVec2 vp_min, ImVec2 vp_size)
 {
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
     draw_list->PushClipRect(vp_min, {vp_min.x + vp_size.x, vp_min.y + vp_size.y}, true);
@@ -104,7 +104,7 @@ void draw_light_handles(Entity entity, const Vector<LightHandle>& handles, const
     }
     if (hot)
     {
-        const String text  = handle_label(entity, *hot);
+        const String text  = handle_label(scene, entity, *hot);
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         const ImVec2 at    = {mouse.x + 16.0f, mouse.y - 8.0f};
         const ImVec2 size  = ImGui::CalcTextSize(text.c_str());

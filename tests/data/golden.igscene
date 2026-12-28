@@ -41,6 +41,7 @@ scene:
           color: [0.9, 0.8, 0.7]
           intensity: 2.5
           cast_shadows: false
+          atmosphere_sun: true
         SkyComponent:
           type: 1
           environment: environments/dusk.hdr

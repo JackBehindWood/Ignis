@@ -19,6 +19,7 @@
 #include <Ignis/Reflection/Serialize.h>
 #include <Ignis/Reflection/TypeRegistry.h>
 #include <Ignis/Scene/EntityRef.h>
+#include <Ignis/Scene/AtmosphereSun.h>
 
 namespace Ignis
 {
@@ -77,6 +78,16 @@ void draw_sky(const Section& s)
     }
     if (sky.type != SkyType::HDRI)
     {
+        const Scene&       scene = *s.context.scene;
+        const entt::entity sun   = find_atmosphere_sun(scene);
+        if (sun == entt::null)
+        {
+            ImGui::TextDisabled("No sun: add a Directional Light.");
+        }
+        else
+        {
+            ImGui::Text("Sun: %s", scene.registry().get<NameComponent>(sun).name.c_str());
+        }
         return;
     }
     ImGui::Text("Environment: %s", sky.environment.empty() ? "None" : sky.environment.c_str());

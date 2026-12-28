@@ -5,6 +5,7 @@
 
 #include "Commands/ShortcutRouter.h"
 #include "Commands/CreateEntityCmd.h"
+#include "Commands/CreateSkyCmd.h"
 
 using namespace Ignis;
 
@@ -78,4 +79,27 @@ TEST_CASE("creating an entity undoes and redoes with the same UUID and parts")
     REQUIRE(scene.find_entity(id).is_valid());
     CHECK(scene.find_entity(id).has_component<SkyComponent>());
     CHECK(scene.find_entity(id).get_component<SkyComponent>().type == SkyType::Atmosphere);
+}
+
+TEST_CASE("creating a sky brings a sun only to a scene without one")
+{
+    Scene             scene;
+    CommandDispatcher dispatcher;
+    Entity            selected;
+    const auto        suns = [&] { return scene.registry().view<DirectionalLightComponent>().size(); };
+
+    dispatcher.commit(create_unique<CreateSkyCmd>(&scene, &selected));
+    REQUIRE(selected.has_component<SkyComponent>());
+    REQUIRE(suns() == 1);
+    const auto lights = scene.registry().view<DirectionalLightComponent>();
+    CHECK(scene.registry().get<DirectionalLightComponent>(lights.front()).atmosphere_sun);
+
+    dispatcher.undo();
+    CHECK(suns() == 0);
+    CHECK(scene.registry().view<SkyComponent>().empty());
+    dispatcher.redo();
+    CHECK(suns() == 1);
+
+    dispatcher.commit(create_unique<CreateSkyCmd>(&scene, &selected));
+    CHECK(suns() == 1);
 }

@@ -637,6 +637,7 @@ scene:
           intensity: 1.5
           direction: [0.4511, -0.7018, 0.5514]
           cast_shadows: true
+          atmosphere_sun: false
         IDComponent:
           id: 7001000000000000024
         NameComponent:
@@ -651,6 +652,7 @@ scene:
           intensity: 0.3
           direction: [-0.6667, -0.6667, 0.3333]
           cast_shadows: false
+          atmosphere_sun: false
         IDComponent:
           id: 7001000000000000025
         NameComponent:

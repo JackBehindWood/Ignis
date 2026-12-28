@@ -11,6 +11,7 @@
 #include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
 #include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
 #include "Ignis/Math/Frustum.h"
+#include "Ignis/Scene/AtmosphereSun.h"
 
 namespace Ignis
 {
@@ -287,20 +288,33 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
 
     m_scene.lights.clear();
 
-    auto dir_view = scene.registry().view<DirectionalLightComponent>();
-    for (auto [e, lc] : dir_view.each())
+    const auto add_directional = [&](entt::entity e)
     {
         if (fd.num_directional_lights >= k_max_directional_lights)
         {
-            break;
+            return;
         }
         ++fd.num_directional_lights;
+        const auto&   lc = scene.registry().get<DirectionalLightComponent>(e);
         GPULightData& gl = m_scene.lights.emplace_back();
         gl.type          = LightType::Directional;
         gl.direction     = scene.registry().get<TransformComponent>(e).light_direction();
         gl.intensity     = lc.intensity;
         gl.color         = lc.color;
         gl.shadow_index  = lc.cast_shadows ? 0 : -1;
+    };
+    // The atmosphere's sun leads, so the cap never drops it and it takes the cascades.
+    const entt::entity atmosphere_sun = has_atmosphere(scene) ? find_atmosphere_sun(scene) : entt::null;
+    if (atmosphere_sun != entt::null)
+    {
+        add_directional(atmosphere_sun);
+    }
+    for (const entt::entity e : scene.registry().view<DirectionalLightComponent>())
+    {
+        if (e != atmosphere_sun)
+        {
+            add_directional(e);
+        }
     }
 
     uint32_t num_points = 0;
@@ -366,9 +380,9 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             make_atmosphere_params({settings.ground_albedo, settings.rayleigh_scale, settings.mie_scale,
                                     settings.mie_anisotropy, settings.ozone_scale, settings.sun_disc_angle});
         air.camera_altitude = Math::max(camera.position.y, 0.0f) * 0.001f;
-        if (fd.num_directional_lights > 0)
+        if (atmosphere_sun != entt::null)
         {
-            // The first directional light is the sun; the air between it and the ground colours its light.
+            // The air between it and the ground colours its light.
             GPULightData& sun   = m_scene.lights.front();
             air.sun_direction   = -sun.direction;
             air.sun_illuminance = sun.color * sun.intensity;

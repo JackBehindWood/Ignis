@@ -127,6 +127,30 @@ struct Ball
     }
 };
 
+// The sun the atmosphere took among two lights, told apart by which way they aim.
+Math::Vec3f chosen_sun(float first_intensity, bool first_ticked, float second_intensity, bool second_ticked)
+{
+    Scene scene;
+    scene.create_entity("sky").add_component<SkyComponent>();
+    const auto add = [&](Math::Vec3f toward, float intensity, bool ticked)
+    {
+        Entity entity        = scene.create_entity("light");
+        auto&  light         = entity.add_component<DirectionalLightComponent>();
+        light.intensity      = intensity;
+        light.atmosphere_sun = ticked;
+        IgnisTests::aim(entity, toward * -1.0f);
+    };
+    add({1.0f, 0.0f, 0.0f}, first_intensity, first_ticked);
+    add({0.0f, 1.0f, 0.0f}, second_intensity, second_ticked);
+
+    SceneExtractor extractor;
+    extractor.prepare(scene);
+    const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 1.0f, -3.0f}));
+    // The sun leads the directional lights, so it keeps the cascades.
+    CHECK((rs.lights.front().direction + rs.atmosphere->sun_direction).length() < 0.001f);
+    return rs.atmosphere->sun_direction;
+}
+
 } // namespace
 
 TEST_SUITE("Atmosphere")
@@ -250,5 +274,15 @@ TEST_SUITE("Atmosphere")
         }
         CHECK(ball.frame() == want);
         CHECK(ball.view.state().atmosphere.stage == 0);
+    }
+
+    TEST_CASE("the_sun_is_the_ticked_light_and_otherwise_the_brightest")
+    {
+        const auto is_first = [](Math::Vec3f sun) { return sun.x > 0.9f; };
+        CHECK(is_first(chosen_sun(1.0f, true, 5.0f, false)));
+        CHECK_FALSE(is_first(chosen_sun(5.0f, false, 1.0f, true)));
+        CHECK(is_first(chosen_sun(5.0f, false, 1.0f, false)));
+        CHECK_FALSE(is_first(chosen_sun(1.0f, false, 5.0f, false)));
+        CHECK(is_first(chosen_sun(5.0f, true, 1.0f, true)));
     }
 }

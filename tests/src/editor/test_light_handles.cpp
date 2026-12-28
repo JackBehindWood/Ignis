@@ -68,8 +68,8 @@ TEST_CASE("light handles: each light has its own")
     CHECK(light_handles(f.entity, 2.0f).size() == 9);
     f.entity.remove_component<SpotLightComponent>();
     f.entity.add_component<DirectionalLightComponent>();
-    REQUIRE(f.handle(LightHandleKind::SunDirection));
-    CHECK(f.handle(LightHandleKind::SunDirection)->position.y == doctest::Approx(-2.0f));
+    REQUIRE(f.handle(LightHandleKind::Direction));
+    CHECK(f.handle(LightHandleKind::Direction)->position.y == doctest::Approx(-2.0f));
 }
 
 TEST_CASE("light handles: the nearest to the mouse is picked")
@@ -125,7 +125,7 @@ TEST_CASE("light handles: dragging the arrow turns the sun")
 {
     Fixture f;
     f.entity.add_component<DirectionalLightComponent>();
-    f.drag(LightHandleKind::SunDirection, {2.0f, 0.0f, -10.0f}, {2.0f, 0.0f, 0.0f});
+    f.drag(LightHandleKind::Direction, {2.0f, 0.0f, -10.0f}, {2.0f, 0.0f, 0.0f});
     CHECK(f.transform().light_direction().x == doctest::Approx(1.0f));
     f.dispatcher.undo();
     CHECK(f.transform().light_direction().y == doctest::Approx(-1.0f));
@@ -152,11 +152,24 @@ TEST_CASE("light handles: each says what it changes and its value")
     spot.radius           = 14.0f;
     spot.inner_cone_angle = 18.0f;
     spot.outer_cone_angle = 28.0f;
-    CHECK(handle_label(entity, {LightHandleKind::SpotRange}) == "Range 14.0 m");
-    CHECK(handle_label(entity, {LightHandleKind::SpotOuter}) == "Outer angle 28 deg");
-    CHECK(handle_label(entity, {LightHandleKind::SpotInner}) == "Inner angle 18 deg");
+    CHECK(handle_label(scene, entity, {LightHandleKind::SpotRange}) == "Range 14.0 m");
+    CHECK(handle_label(scene, entity, {LightHandleKind::SpotOuter}) == "Outer angle 28 deg");
+    CHECK(handle_label(scene, entity, {LightHandleKind::SpotInner}) == "Inner angle 18 deg");
     entity.add_component<PointLightComponent>().radius = 6.0f;
-    CHECK(handle_label(entity, {LightHandleKind::PointRadius}) == "Radius 6.0 m");
-    CHECK(handle_label(entity, {LightHandleKind::SunDirection}) == "Sun direction");
+    CHECK(handle_label(scene, entity, {LightHandleKind::PointRadius}) == "Radius 6.0 m");
+
+    entity.add_component<DirectionalLightComponent>();
+    const LightHandle arrow{LightHandleKind::Direction};
+    CHECK(handle_label(scene, entity, arrow) == "Light direction");
+
+    // Only the light an atmosphere follows is its sun.
+    auto& sky = scene.create_entity("sky").add_component<SkyComponent>();
+    CHECK(handle_label(scene, entity, arrow) == "Sun direction");
+    Entity other = scene.create_entity("fill");
+    other.add_component<TransformComponent>();
+    other.add_component<DirectionalLightComponent>().intensity = 0.1f;
+    CHECK(handle_label(scene, other, arrow) == "Light direction");
+    sky.type = SkyType::HDRI;
+    CHECK(handle_label(scene, entity, arrow) == "Light direction");
 }
 

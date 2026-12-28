@@ -2,6 +2,7 @@
 #include "Editing/LightHandles.h"
 #include "Commands/ComponentStateCmd.h"
 #include <Ignis/Reflection/Engine.gen.h>
+#include <Ignis/Scene/AtmosphereSun.h>
 
 namespace Ignis
 {
@@ -19,7 +20,7 @@ const Reflect::TypeInfo& component_of(LightHandleKind kind)
     {
         case LightHandleKind::PointRadius:
             return Reflect::TypeOf<PointLightComponent>::get();
-        case LightHandleKind::SunDirection:
+        case LightHandleKind::Direction:
             return Reflect::TypeOf<TransformComponent>::get();
         default:
             return Reflect::TypeOf<SpotLightComponent>::get();
@@ -125,12 +126,12 @@ Vector<LightHandle> light_handles(Entity entity, float arrow_length)
     }
     if (entity.has_component<DirectionalLightComponent>())
     {
-        handles.push_back({LightHandleKind::SunDirection, 0, origin + axis * arrow_length});
+        handles.push_back({LightHandleKind::Direction, 0, origin + axis * arrow_length});
     }
     return handles;
 }
 
-String handle_label(Entity entity, const LightHandle& handle)
+String handle_label(const Scene& scene, Entity entity, const LightHandle& handle)
 {
     const auto value = [](const char* format, float number)
     {
@@ -149,7 +150,9 @@ String handle_label(Entity entity, const LightHandle& handle)
         case LightHandleKind::SpotInner:
             return value("Inner angle %.0f deg", entity.get_component<SpotLightComponent>().inner_cone_angle);
         default:
-            return "Sun direction";
+            return has_atmosphere(scene) && find_atmosphere_sun(scene) == static_cast<entt::entity>(entity)
+                       ? "Sun direction"
+                       : "Light direction";
     }
 }
 
@@ -227,7 +230,7 @@ void LightHandleDrag::update(Scene& scene, const Ray& ray, float arrow_length)
                 }
             }
             break;
-        case LightHandleKind::SunDirection:
+        case LightHandleKind::Direction:
             transform.rotation = Math::light_rotation(on_sphere(ray, origin, arrow_length, axis));
             break;
     }

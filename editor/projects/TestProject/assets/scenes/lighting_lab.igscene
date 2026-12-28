@@ -636,6 +636,7 @@ scene:
           color: [1, 0.85, 0.65]
           intensity: 1.5
           cast_shadows: true
+          atmosphere_sun: false
         IDComponent:
           id: 7001000000000000024
         NameComponent:
@@ -649,6 +650,7 @@ scene:
           color: [0.45, 0.6, 1]
           intensity: 0.3
           cast_shadows: false
+          atmosphere_sun: false
         IDComponent:
           id: 7001000000000000025
         NameComponent:

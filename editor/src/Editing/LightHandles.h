@@ -12,7 +12,7 @@ enum class LightHandleKind : uint8_t
     SpotRange,
     SpotOuter,
     SpotInner,
-    SunDirection
+    Direction
 };
 
 struct LightHandle
@@ -26,7 +26,7 @@ struct LightHandle
 Vector<LightHandle> light_handles(Entity entity, float arrow_length);
 
 // What a handle changes and its value now.
-String handle_label(Entity entity, const LightHandle& handle);
+String handle_label(const Scene& scene, Entity entity, const LightHandle& handle);
 
 // The handle nearest to the mouse within `radius` pixels.
 Optional<LightHandle> pick_handle(const Vector<LightHandle>& handles, const Math::Mat4f& view_projection,
