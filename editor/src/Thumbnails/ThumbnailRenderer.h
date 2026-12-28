@@ -36,7 +36,9 @@ public:
         return m_sphere_mesh.get();
     }
 
-    static SharedPtr<RenderMesh> make_sphere_mesh();
+    static constexpr uint32_t k_size = 80;
+    // A colour target of thumbnail size.
+    static GRITexture2DPtr create_target();
 
 private:
     GRITexture2D* depth_buffer(uint32_t width, uint32_t height);

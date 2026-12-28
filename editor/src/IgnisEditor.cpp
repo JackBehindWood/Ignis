@@ -72,6 +72,7 @@ void Editor::bootstrap(const Path& engine_root, const Path& shaders_root)
 void Editor::on_asset_reloaded(AssetID id)
 {
     Renderer::evict(static_cast<uint64_t>(id));
+    EditorResourceCache::get().refresh_thumbnails(id);
     if (EditorAssetManager::get().get_metadata(id).Type == AssetType::Shader)
     {
         Renderer::clear_pipeline_cache();

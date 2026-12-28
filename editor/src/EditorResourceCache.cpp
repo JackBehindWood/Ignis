@@ -1,16 +1,12 @@
 #include "edpch.h"
 #include "EditorResourceCache.h"
 #include "EditorPrimitives.h"
-#include "Asset/EditorAssetManager.h"
-#include <Ignis/Asset/AssetTexture2D.h>
-#include <Ignis/Asset/AssetMesh.h>
-#include <Ignis/Asset/AssetMaterial.h>
+#include "Thumbnails/AssetThumbnails.h"
+#include "Thumbnails/PreviewSphere.h"
 #include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Rendering/Core/RenderSystem.h>
 #include <Ignis/Rendering/Resources/MaterialFactory.h>
 #include <Ignis/Rendering/Resources/RenderResourceCache.h>
-#include <Ignis/Scene/MaterialResolver.h>
-#include <Ignis/Scene/MaterialTextures.h>
 #include <Ignis/Rendering/Resources/PBRMaterialParams.h>
 #include <stb/stb_image.h>
 
@@ -29,269 +25,6 @@ GRITexture2D* EditorResourceCache::get_prim_thumbnail(uint64_t key) const
     return m_prim_thumbnails[static_cast<size_t>(key - base)].get();
 }
 
-EditorResourceCache::ThumbnailResult EditorResourceCache::ThumbnailCache::request(const Path& path, AssetKind kind)
-{
-    auto it = m_entries.find(path);
-    if (it == m_entries.end())
-    {
-        Entry e;
-        e.kind = kind;
-
-        AssetType at = AssetType::None;
-        if (kind == AssetKind::Texture)
-        {
-            at = AssetType::Texture2D;
-        }
-        else if (kind == AssetKind::Mesh)
-        {
-            at = AssetType::Mesh;
-        }
-        else if (kind == AssetKind::Material)
-        {
-            at = AssetType::Material;
-        }
-
-        if (at != AssetType::None)
-        {
-            e.asset_id = EditorAssetManager::get().import_asset_at(path, at);
-            EditorAssetManager::get().load_deferred(e.asset_id);
-            e.state = State::Pending;
-        }
-        else
-        {
-            e.state = State::Failed;
-        }
-        it = m_entries.emplace(path, std::move(e)).first;
-    }
-
-    const Entry& e = it->second;
-    if (e.state == State::Ready && e.gri_tex)
-    {
-        ThumbnailResult r;
-        r.tex_id = e.gri_tex->get_native_handle();
-        r.uv0[0] = e.uv0[0];
-        r.uv0[1] = e.uv0[1];
-        r.uv1[0] = e.uv1[0];
-        r.uv1[1] = e.uv1[1];
-        r.ready  = true;
-        return r;
-    }
-    return {};
-}
-
-// TODO: get it rid of if else nesting!
-void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, EditorShaderCache& shaders)
-{
-    constexpr uint32_t k_thumbnail_dim = 80;
-
-    for (auto& [path, e] : m_entries)
-    {
-        if (e.state != State::Pending)
-        {
-            continue;
-        }
-
-        if (e.kind == AssetKind::Texture)
-        {
-            SharedPtr<AssetTexture2D> tex = EditorAssetManager::get().try_get_texture(e.asset_id);
-            if (!tex)
-            {
-                continue;
-            }
-            // ImGui shows the bytes as they are, so previews always use the linear view.
-            const SharedPtr<RenderTexture2D> cached =
-                get_or_upload_texture(e.asset_id, *tex, TextureColourSpace::Linear);
-            if (!cached)
-            {
-                e.state = State::Failed;
-                continue;
-            }
-            e.tex_ref         = tex;
-            e.render_tex_ref  = cached;
-            GRITexture2D* ptr = cached->get_texture();
-            e.gri_tex         = ptr;
-            const uint32_t w  = ptr->get_width();
-            const uint32_t h  = ptr->get_height();
-            if (w > h)
-            {
-                const float cx = static_cast<float>(w - h) / static_cast<float>(2 * w);
-                e.uv0[0]       = cx;
-                e.uv1[0]       = 1.0f - cx;
-                e.uv0[1]       = 0.0f;
-                e.uv1[1]       = 1.0f;
-            }
-            else if (h > w)
-            {
-                const float cy = static_cast<float>(h - w) / static_cast<float>(2 * h);
-                e.uv0[0]       = 0.0f;
-                e.uv1[0]       = 1.0f;
-                e.uv0[1]       = cy;
-                e.uv1[1]       = 1.0f - cy;
-            }
-            e.state = State::Ready;
-        }
-        else if (e.kind == AssetKind::Mesh)
-        {
-            const uint64_t        key         = EditorPrimitives::thumbnail_mesh_key(static_cast<uint64_t>(e.asset_id));
-            SharedPtr<RenderMesh> render_mesh = Renderer::get_resource_cache().find_mesh(key);
-
-            if (!render_mesh)
-            {
-                SharedPtr<AssetMesh> asset_mesh = EditorAssetManager::get().try_get_mesh(e.asset_id);
-                if (!asset_mesh)
-                {
-                    continue;
-                }
-                render_mesh = RenderMesh::create(
-                    asset_mesh->get_vertices().data(), static_cast<uint32_t>(asset_mesh->get_vertices().size()),
-                    asset_mesh->get_indices().data(), static_cast<uint32_t>(asset_mesh->get_indices().size()),
-                    GRIIndexFormat::Uint32, asset_mesh->get_bounds_center(), asset_mesh->get_bounds_radius());
-                Renderer::get_resource_cache().register_mesh(key, render_mesh);
-            }
-
-            GRITexture2DDesc rt_desc;
-            rt_desc.width  = k_thumbnail_dim;
-            rt_desc.height = k_thumbnail_dim;
-            rt_desc.format = GRIPixelFormat::RGBA8Unorm;
-            e.owned_rt     = RenderSystem::get_gri()->create_texture2d(rt_desc);
-            if (!e.owned_rt)
-            {
-                e.state = State::Failed;
-                continue;
-            }
-            e.gri_tex = e.owned_rt.get();
-
-            const SharedPtr<Material>& thumb_mat =
-                EditorResourceCache::get().get_material(EditorMaterial::ThumbnailPreview);
-
-            ThumbnailRenderRequest req;
-            req.mesh          = render_mesh.get();
-            req.material      = thumb_mat.get();
-            req.output_rt     = e.owned_rt.get();
-            req.bounds_center = render_mesh->get_bounds_center();
-            req.bounds_radius = render_mesh->get_bounds_radius();
-            renderer.enqueue(req);
-            e.state = State::PendingRender;
-        }
-        else if (e.kind == AssetKind::Material)
-        {
-            SharedPtr<AssetMaterial> asset_mat = EditorAssetManager::get().try_get_material(e.asset_id);
-            if (!asset_mat)
-            {
-                continue;
-            }
-            // A thumbnail is drawn once, so wait rather than draw with the textures' stand-ins.
-            if (!request_material_textures(asset_mat->get_desc()))
-            {
-                continue;
-            }
-
-            GRITexture2DDesc rt_desc;
-            rt_desc.width  = k_thumbnail_dim;
-            rt_desc.height = k_thumbnail_dim;
-            rt_desc.format = GRIPixelFormat::RGBA8Unorm;
-            e.owned_rt     = RenderSystem::get_gri()->create_texture2d(rt_desc);
-            if (!e.owned_rt)
-            {
-                e.state = State::Failed;
-                continue;
-            }
-            e.gri_tex = e.owned_rt.get();
-
-            const Vector<Pair<String, String>> defines = material_defines(asset_mat->get_desc());
-            SharedPtr<RenderShader>            mat_vs =
-                shaders.get_or_compile_path(asset_mat->get_shader_source(), GRIShaderStage::Vertex, defines);
-            SharedPtr<RenderShader> mat_ps =
-                shaders.get_or_compile_path(asset_mat->get_shader_source(), GRIShaderStage::Pixel, defines);
-
-            SharedPtr<Material> compiled_mat;
-            if (mat_vs && mat_ps)
-            {
-                GRIDepthStencilDesc ds;
-                ds.depth_test  = true;
-                ds.depth_write = true;
-                GRIRasterDesc raster;
-                raster.cull_mode = asset_mat->get_desc().two_sided ? GRICullMode::None : GRICullMode::Back;
-                GRIBlendDesc blend;
-                if (asset_mat->get_desc().alpha_mode == AlphaMode::Blend)
-                {
-                    blend.enable     = true;
-                    blend.src_factor = GRIBlendFactor::SrcAlpha;
-                    blend.dst_factor = GRIBlendFactor::InvSrcAlpha;
-                    blend.blend_op   = GRIBlendOp::Add;
-                    blend.src_alpha  = GRIBlendFactor::One;
-                    blend.dst_alpha  = GRIBlendFactor::InvSrcAlpha;
-                    blend.alpha_op   = GRIBlendOp::Add;
-                }
-                compiled_mat = Renderer::get_material_factory().get_or_create(
-                    mat_vs, mat_ps, asset_mat->get_desc().vertex_layout,
-                    RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float), ds, raster,
-                    blend);
-            }
-
-            else
-            {
-                const GlobalEngineCache& gec = Renderer::get_global_cache();
-                if (gec.get_error_vs() && gec.get_error_ps())
-                {
-                    compiled_mat = Renderer::get_material_factory().get_or_create(
-                        gec.get_error_vs(), gec.get_error_ps(), asset_mat->get_desc().vertex_layout,
-                        RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float), {}, {},
-                        {});
-                }
-            }
-
-            const PBRMaterialParams params = build_material_params(asset_mat->get_desc());
-            GRIBufferDesc           params_desc;
-            params_desc.size  = sizeof(PBRMaterialParams);
-            params_desc.usage = GRIBufferUsage::UniformBuffer;
-
-            ThumbnailRenderRequest req;
-            req.mesh          = renderer.get_sphere_mesh();
-            req.material      = compiled_mat.get();
-            req.params        = RenderSystem::get_gri()->create_buffer(params_desc, &params);
-            req.output_rt     = e.owned_rt.get();
-            req.bounds_center = {};
-            req.bounds_radius = 1.0f;
-            renderer.enqueue(req);
-            e.state = State::PendingRender;
-        }
-        else
-        {
-            e.state = State::Failed;
-        }
-    }
-}
-
-void EditorResourceCache::ThumbnailCache::promote_pending_render()
-{
-    for (auto& [path, e] : m_entries)
-    {
-        if (e.state == State::PendingRender)
-        {
-            IG_ASSERT(e.owned_rt, "Only owned render targets should be in pending render state");
-            e.state = State::Ready;
-        }
-    }
-}
-
-void EditorResourceCache::ThumbnailCache::clear()
-{
-    m_entries.clear();
-}
-
-bool EditorResourceCache::ThumbnailCache::has_pending_render() const
-{
-    for (const auto& [path, e] : m_entries)
-    {
-        if (e.state == State::PendingRender)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 // ---- EditorResourceCache ---------------------------------------------------
 
 void EditorResourceCache::init(const Path& engine_root)
@@ -302,6 +35,11 @@ void EditorResourceCache::init(const Path& engine_root)
     compile_all();
     load_icons();
     m_thumb_renderer.init();
+    m_thumbnail_cache.add_generator(AssetKind::Texture, create_unique<TextureThumbnail>());
+    m_thumbnail_cache.add_generator(
+        AssetKind::Mesh,
+        create_unique<MeshThumbnail>([this] { return get_material(EditorMaterial::ThumbnailPreview); }));
+    m_thumbnail_cache.add_generator(AssetKind::Material, create_unique<MaterialThumbnail>(m_shader_cache));
 }
 
 void EditorResourceCache::shutdown()
@@ -388,12 +126,20 @@ GRITexture2D* EditorResourceCache::get_type_icon(AssetKind kind) const
 
 EditorResourceCache::ThumbnailResult EditorResourceCache::request_thumbnail(const Path& path, AssetKind kind)
 {
-    return m_thumbnail_cache.request(path, kind);
+    const Thumbnail* thumbnail = m_thumbnail_cache.request(path, kind);
+    if (!thumbnail || !thumbnail->texture)
+    {
+        return {};
+    }
+    return {.tex_id = thumbnail->texture->get_native_handle(),
+            .uv0    = {thumbnail->uv0[0], thumbnail->uv0[1]},
+            .uv1    = {thumbnail->uv1[0], thumbnail->uv1[1]},
+            .ready  = true};
 }
 
 void EditorResourceCache::tick_thumbnails()
 {
-    m_thumbnail_cache.tick(m_thumb_renderer, m_shader_cache);
+    m_thumbnail_cache.tick(m_thumb_renderer);
 }
 
 bool EditorResourceCache::has_pending_render() const
@@ -404,7 +150,12 @@ bool EditorResourceCache::has_pending_render() const
 void EditorResourceCache::flush_render_thumbnails()
 {
     m_thumb_renderer.flush();
-    m_thumbnail_cache.promote_pending_render();
+    m_thumbnail_cache.promote_queued();
+}
+
+void EditorResourceCache::refresh_thumbnails(AssetID asset)
+{
+    m_thumbnail_cache.invalidate(asset);
 }
 
 void EditorResourceCache::on_project_opened(const ProjectContext& ctx)
@@ -506,7 +257,7 @@ void EditorResourceCache::compile_all()
 
     if (!m_fallback_mesh)
     {
-        m_fallback_mesh = ThumbnailRenderer::make_sphere_mesh();
+        m_fallback_mesh = make_preview_sphere();
         Renderer::get_resource_cache().register_mesh(k_fallback_mesh_key, m_fallback_mesh);
     }
 

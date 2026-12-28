@@ -8,6 +8,7 @@
 #include "EditorShaderCache.h"
 #include "EditorPrimitives.h"
 #include "Project/IProjectObserver.h"
+#include "Thumbnails/ThumbnailCache.h"
 #include "Thumbnails/ThumbnailRenderer.h"
 
 namespace Ignis
@@ -55,6 +56,8 @@ public:
     void            tick_thumbnails();
     bool            has_pending_render() const;
     void            flush_render_thumbnails();
+    // Redraws the thumbnails of an asset that was reloaded.
+    void refresh_thumbnails(AssetID asset);
 
     GRITexture2D* get_white_texture() const;
 
@@ -72,39 +75,6 @@ private:
     EditorResourceCache() = default;
     void compile_all();
     void load_icons();
-
-    class ThumbnailCache
-    {
-    public:
-        ThumbnailResult request(const Path& path, AssetKind kind);
-        void            tick(ThumbnailRenderer& renderer, EditorShaderCache& shaders);
-        void            promote_pending_render();
-        void            clear();
-        bool            has_pending_render() const;
-
-    private:
-        enum class State
-        {
-            Unloaded,
-            Pending,
-            PendingRender,
-            Ready,
-            Failed
-        };
-        struct Entry
-        {
-            AssetID                    asset_id;
-            SharedPtr<AssetTexture2D>  tex_ref;
-            SharedPtr<RenderTexture2D> render_tex_ref;
-            GRITexture2D*              gri_tex = nullptr;
-            GRITexture2DPtr            owned_rt;
-            State                      state  = State::Unloaded;
-            float                      uv0[2] = {0.0f, 0.0f};
-            float                      uv1[2] = {1.0f, 1.0f};
-            AssetKind                  kind   = AssetKind::Other;
-        };
-        UnorderedMap<Path, Entry> m_entries;
-    };
 
     ThumbnailCache    m_thumbnail_cache;
     ThumbnailRenderer m_thumb_renderer;

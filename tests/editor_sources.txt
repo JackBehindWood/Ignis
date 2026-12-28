@@ -12,3 +12,5 @@ Actions/Keymap.*
 Actions/ActionSearch.*
 Asset/Types/AssetKind*
 Thumbnails/ThumbnailRenderer.*
+Thumbnails/ThumbnailCache.*
+Thumbnails/PreviewSphere.*
