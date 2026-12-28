@@ -6,6 +6,7 @@
 #include "Assets/EditorAssetFiles.h"
 #include "Assets/Browser/AssetClipboard.h"
 #include "Assets/Browser/AssetRename.h"
+#include "Assets/Browser/BrowserParts.h"
 #include "Assets/Browser/AssetSelection.h"
 
 namespace Ignis
@@ -53,8 +54,6 @@ private:
     void                drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy);
     void                draw_background_drop_target();
 
-    void push_recent(const Path& p);
-
     // ---- Extracted sub-systems ----
     AssetDirectoryModel m_model;
     EditorAssetFiles    m_files{m_model};
@@ -69,7 +68,7 @@ private:
     AssetSelection m_selection;
 
     Vector<Path>                         m_favorites;
-    Deque<Path>                          m_recent_files;
+    RecentFiles                          m_recent;
     UnorderedMap<String, Vector<String>> m_asset_tags;
 
     Path m_tag_target;
@@ -86,9 +85,7 @@ private:
     bool m_col_show_dirty = false;
     bool m_col_show_tags  = false;
 
-    bool    m_is_reloading       = false;
-    int32_t m_reload_total       = 0;
-    int8_t  m_reload_wait_frames = 0;
+    ReloadProgress m_reload;
 };
 
 } // namespace Ignis

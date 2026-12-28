@@ -86,20 +86,9 @@ void AssetBrowserPanel::update(float ts)
     auto& pm = ProjectManager::get();
     if (pm.is_open())
     {
-        if (m_is_reloading)
+        if (m_reload.tick(EditorAssetManager::get().get_active_count()))
         {
-            size_t active = EditorAssetManager::get().get_active_count();
-            if (m_reload_total == 0 && active > 0)
-            {
-                m_reload_total = static_cast<int32_t>(active);
-            }
-            else if (active == 0 && (m_reload_total > 0 || ++m_reload_wait_frames >= 3))
-            {
-                m_is_reloading       = false;
-                m_reload_total       = 0;
-                m_reload_wait_frames = 0;
-                m_model.refresh();
-            }
+            m_model.refresh();
         }
 
         auto& desc     = pm.descriptor();
@@ -124,20 +113,6 @@ void AssetBrowserPanel::update(float ts)
         m_clipboard.clear();
         m_selection.clear();
         m_rename.cancel();
-    }
-}
-
-void AssetBrowserPanel::push_recent(const Path& p)
-{
-    auto it = std::find(m_recent_files.begin(), m_recent_files.end(), p);
-    if (it != m_recent_files.end())
-    {
-        m_recent_files.erase(it);
-    }
-    m_recent_files.push_front(p);
-    if (m_recent_files.size() > 10)
-    {
-        m_recent_files.pop_back();
     }
 }
 
@@ -176,7 +151,7 @@ void AssetBrowserPanel::draw()
 
     constexpr float k_strip_h = 20.0f;
     float           content_h = ImGui::GetContentRegionAvail().y;
-    float           table_h   = content_h - (m_is_reloading ? k_strip_h : 0.0f);
+    float           table_h   = content_h - (m_reload.running() ? k_strip_h : 0.0f);
 
     constexpr ImGuiTableFlags k_split_flags = ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
     if (ImGui::BeginTable("##browser_split_layout", 2, k_split_flags, {0.0f, table_h}))
@@ -207,10 +182,9 @@ void AssetBrowserPanel::draw()
         ImGui::EndTable();
     }
 
-    if (m_is_reloading)
+    if (m_reload.running())
     {
-        int32_t active   = static_cast<int32_t>(EditorAssetManager::get().get_active_count());
-        float   progress = m_reload_total > 0 ? float(m_reload_total - active) / float(m_reload_total) : 0.0f;
+        const float progress = m_reload.fraction(EditorAssetManager::get().get_active_count());
         ImGui::Separator();
         ImGui::ProgressBar(progress, ImVec2(-1.0f, 6.0f));
     }
@@ -366,7 +340,7 @@ void AssetBrowserPanel::draw_breadcrumb()
 void AssetBrowserPanel::draw_favorites_bar()
 {
 #ifdef ENGINE_IMGUI
-    if (m_favorites.empty() && m_recent_files.empty())
+    if (m_favorites.empty() && m_recent.paths().empty())
     {
         return;
     }
@@ -392,24 +366,24 @@ void AssetBrowserPanel::draw_favorites_bar()
         ImGui::NewLine();
     }
 
-    if (!m_recent_files.empty())
+    if (!m_recent.paths().empty())
     {
         ImGui::TextDisabled("Recents:");
-        for (int32_t i = 0; i < (int32_t)m_recent_files.size(); i++)
+        for (int32_t i = 0; i < (int32_t)m_recent.paths().size(); i++)
         {
             ImGui::SameLine();
             ImGui::PushID(1000 + i);
-            String name = m_recent_files[i].filename().string();
+            String name = m_recent.paths()[i].filename().string();
             if (ImGui::SmallButton(name.c_str()))
             {
-                Path parent = m_recent_files[i].parent_path();
+                Path parent = m_recent.paths()[i].parent_path();
                 if (parent != m_model.current_dir())
                 {
                     m_model.navigate_to(parent);
                 }
                 for (const auto& entry : m_model.entries())
                 {
-                    if (entry.path == m_recent_files[i])
+                    if (entry.path == m_recent.paths()[i])
                     {
                         m_selection.set(entry.path);
                         break;
@@ -418,7 +392,7 @@ void AssetBrowserPanel::draw_favorites_bar()
             }
             if (ImGui::IsItemHovered())
             {
-                ImGui::SetTooltip("%s", m_recent_files[i].string().c_str());
+                ImGui::SetTooltip("%s", m_recent.paths()[i].string().c_str());
             }
             ImGui::PopID();
         }
@@ -442,13 +416,11 @@ void AssetBrowserPanel::draw_toolbar()
     }
 
     ImGui::SameLine();
-    ImGui::BeginDisabled(m_is_reloading);
+    ImGui::BeginDisabled(m_reload.running());
     if (ImGui::SmallButton("Reload"))
     {
         m_context.actions.run(EditorActions::k_reload_assets);
-        m_is_reloading       = true;
-        m_reload_total       = 0;
-        m_reload_wait_frames = 0;
+        m_reload.start();
     }
     ImGui::EndDisabled();
 
@@ -1281,7 +1253,7 @@ void AssetBrowserPanel::open_entry(const AssetDirectoryModel::Entry e)
         m_model.navigate_to(e.path);
         return;
     }
-    push_recent(e.path);
+    m_recent.push(e.path);
     if (const auto& open = m_context.kinds.of(e.kind).open)
     {
         open(e.path);
@@ -1357,29 +1329,7 @@ void AssetBrowserPanel::draw_directory_tree()
 void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
 {
 #ifdef ENGINE_IMGUI
-    std::error_code ec;
-    struct TreeItem
-    {
-        Path path;
-        bool is_dir;
-    };
-    Vector<TreeItem> items;
-    for (const auto& entry : Filesystem::directory_iterator(dir, ec))
-    {
-        if (!ec)
-        {
-            items.push_back({entry.path(), entry.is_directory()});
-        }
-    }
-    std::sort(items.begin(), items.end(),
-              [](const TreeItem& a, const TreeItem& b)
-              {
-                  if (a.is_dir != b.is_dir)
-                  {
-                      return a.is_dir > b.is_dir;
-                  }
-                  return a.path.filename() < b.path.filename();
-              });
+    const Vector<TreeItem> items = list_directory(dir);
 
     for (const auto& item : items)
     {
@@ -1387,27 +1337,15 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
 
         if (item.is_dir)
         {
-            bool is_current      = (item.path == m_model.current_dir());
-            bool on_current_path = false;
-            {
-                Path tmp = m_model.current_dir();
-                while (tmp != m_model.assets_root() && tmp != tmp.parent_path())
-                {
-                    if (tmp == item.path)
-                    {
-                        on_current_path = true;
-                        break;
-                    }
-                    tmp = tmp.parent_path();
-                }
-            }
+            const bool is_current = (item.path == m_model.current_dir());
+            const bool on_path    = is_on_path(item.path, m_model.current_dir(), m_model.assets_root());
 
             ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
             if (is_current)
             {
                 flags |= ImGuiTreeNodeFlags_Selected;
             }
-            if (on_current_path || is_current)
+            if (on_path)
             {
                 ImGui::SetNextItemOpen(true, ImGuiCond_Appearing);
             }
@@ -1458,7 +1396,7 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
             }
             if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
             {
-                push_recent(item.path);
+                m_recent.push(item.path);
             }
         }
     }
