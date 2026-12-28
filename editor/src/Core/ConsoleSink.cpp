@@ -52,10 +52,11 @@ void ConsoleSink::push_user_input(const String& message)
 
 void ConsoleSink::sink_it_(const spdlog::details::log_msg& msg)
 {
-    push(msg.level, msg.time, String(msg.payload.data(), msg.payload.size()));
+    push(msg.level, msg.time, String(msg.payload.data(), msg.payload.size()), msg.source);
 }
 
-void ConsoleSink::push(spdlog::level::level_enum level, std::chrono::system_clock::time_point time, String message)
+void ConsoleSink::push(spdlog::level::level_enum level, std::chrono::system_clock::time_point time, String message,
+                       const spdlog::source_loc& source)
 {
     const auto tt = std::chrono::system_clock::to_time_t(time);
     std::tm    tm_buf{};
@@ -63,7 +64,8 @@ void ConsoleSink::push(spdlog::level::level_enum level, std::chrono::system_cloc
     char ts[9];
     std::strftime(ts, sizeof(ts), "%H:%M:%S", &tm_buf);
 
-    m_entries.push_back({level, ts, std::move(message), ++m_revision});
+    m_entries.push_back(
+        {level, ts, std::move(message), ++m_revision, source.filename ? source.filename : "", source.line});
     if (m_entries.size() > k_capacity)
     {
         m_entries.pop_front();

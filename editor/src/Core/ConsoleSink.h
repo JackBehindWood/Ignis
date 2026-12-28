@@ -19,6 +19,9 @@ struct LogEntry
     String                    timestamp;
     String                    message;
     uint64_t                  id = 0;
+    // Where it was logged; empty for user input and direct logger calls.
+    String file;
+    int    line = 0;
 };
 
 // Any thread may log, so readers take a copy.
@@ -43,7 +46,8 @@ protected:
     }
 
 private:
-    void push(spdlog::level::level_enum level, std::chrono::system_clock::time_point time, String message);
+    void push(spdlog::level::level_enum level, std::chrono::system_clock::time_point time, String message,
+              const spdlog::source_loc& source = {});
 
     Deque<LogEntry> m_entries;
     uint64_t        m_revision = 0;

@@ -73,4 +73,14 @@ String copy_text(const Vector<LogEntry>& entries, const Vector<size_t>& indices)
     return text;
 }
 
+Path source_path(const String& file, const Path& build_dir)
+{
+    if (file.empty())
+    {
+        return {};
+    }
+    const Path path = file;
+    return (path.is_absolute() ? path : build_dir / path).lexically_normal();
+}
+
 } // namespace Ignis

@@ -4,6 +4,7 @@
 
 #include "Core/ConsoleSink.h"
 #include "Core/ConsoleView.h"
+#include "../support/gpu.h"
 #include <thread>
 
 using namespace Ignis;
@@ -79,4 +80,22 @@ TEST_CASE("console: filter, search, collapse, counts and copy")
     CHECK(counts[spdlog::level::err] == 1);
 
     CHECK(copy_text(entries, {1, 4}) == "10:00:00 [WARN] Slow\n10:00:00 [ERROR] Failed");
+}
+
+TEST_CASE("console: an entry from the log macros knows its file and line")
+{
+    IgnisTests::init_log();
+    auto sink = std::make_shared<ConsoleSink>();
+    Log::add_sink(sink);
+    IG_CORE_WARN("located");
+    const int line = __LINE__ - 1;
+
+    const auto entries = sink->snapshot();
+    REQUIRE_FALSE(entries.empty());
+    CHECK(entries.back().file.ends_with("test_console.cpp"));
+    CHECK(entries.back().line == line);
+
+    CHECK(source_path("../a/b.cpp", "/repo/build") == Path("/repo/a/b.cpp"));
+    CHECK(source_path("/abs/b.cpp", "/repo/build") == Path("/abs/b.cpp"));
+    CHECK(source_path("", "/repo/build").empty());
 }

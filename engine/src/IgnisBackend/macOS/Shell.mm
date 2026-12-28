@@ -11,6 +11,26 @@ void Shell::reveal_in_file_manager(const Path& path)
     [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ url ]];
 }
 
+void Shell::open_in_text_editor(const Path& path, int line)
+{
+    const Path file    = path;
+    NSString*  str     = [NSString stringWithUTF8String:path.string().c_str()];
+    NSString*  number  = [NSString stringWithFormat:@"%d", line];
+    NSTask*    started = [NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/usr/bin/xed"]
+                                                     arguments:@[ @"--line", number, str ]
+                                                         error:nil
+                                            terminationHandler:^(NSTask* task) {
+                                             if (task.terminationStatus != 0)
+                                             {
+                                                 open_in_text_editor(file);
+                                             }
+                                            }];
+    if (!started)
+    {
+        open_in_text_editor(file);
+    }
+}
+
 void Shell::open_in_text_editor(const Path& path)
 {
     NSString* str = [NSString stringWithUTF8String:path.string().c_str()];

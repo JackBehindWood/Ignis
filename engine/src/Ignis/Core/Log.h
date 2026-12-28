@@ -35,16 +35,20 @@ private:
 
 } // namespace Ignis
 
+// SPDLOG_LOGGER_CALL records the file and line, which the editor's console links to.
+#define IG_LOG_(logger, severity, ...)                                                                                 \
+    SPDLOG_LOGGER_CALL(::Ignis::Log::get_##logger##_logger(), spdlog::level::severity, __VA_ARGS__)
+
 // Core log macros
-#define IG_CORE_TRACE(...) ::Ignis::Log::get_core_logger()->trace(__VA_ARGS__)
-#define IG_CORE_INFO(...) ::Ignis::Log::get_core_logger()->info(__VA_ARGS__)
-#define IG_CORE_WARN(...) ::Ignis::Log::get_core_logger()->warn(__VA_ARGS__)
-#define IG_CORE_ERROR(...) ::Ignis::Log::get_core_logger()->error(__VA_ARGS__)
-#define IG_CORE_CRITICAL(...) ::Ignis::Log::get_core_logger()->critical(__VA_ARGS__)
+#define IG_CORE_TRACE(...) IG_LOG_(core, trace, __VA_ARGS__)
+#define IG_CORE_INFO(...) IG_LOG_(core, info, __VA_ARGS__)
+#define IG_CORE_WARN(...) IG_LOG_(core, warn, __VA_ARGS__)
+#define IG_CORE_ERROR(...) IG_LOG_(core, err, __VA_ARGS__)
+#define IG_CORE_CRITICAL(...) IG_LOG_(core, critical, __VA_ARGS__)
 
 // Client log macros
-#define IG_TRACE(...) ::Ignis::Log::get_client_logger()->trace(__VA_ARGS__)
-#define IG_INFO(...) ::Ignis::Log::get_client_logger()->info(__VA_ARGS__)
-#define IG_WARN(...) ::Ignis::Log::get_client_logger()->warn(__VA_ARGS__)
-#define IG_ERROR(...) ::Ignis::Log::get_client_logger()->error(__VA_ARGS__)
-#define IG_CRITICAL(...) ::Ignis::Log::get_client_logger()->critical(__VA_ARGS__)
+#define IG_TRACE(...) IG_LOG_(client, trace, __VA_ARGS__)
+#define IG_INFO(...) IG_LOG_(client, info, __VA_ARGS__)
+#define IG_WARN(...) IG_LOG_(client, warn, __VA_ARGS__)
+#define IG_ERROR(...) IG_LOG_(client, err, __VA_ARGS__)
+#define IG_CRITICAL(...) IG_LOG_(client, critical, __VA_ARGS__)

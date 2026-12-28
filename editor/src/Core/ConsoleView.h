@@ -28,4 +28,7 @@ Vector<ConsoleRow> build_rows(const Vector<LogEntry>& entries, const ConsoleFilt
 LevelCounts        count_levels(const Vector<LogEntry>& entries);
 String             copy_text(const Vector<LogEntry>& entries, const Vector<size_t>& indices);
 
+// The file of an entry; compilers record it relative to `build_dir`. Empty when unknown.
+Path source_path(const String& file, const Path& build_dir);
+
 } // namespace Ignis
