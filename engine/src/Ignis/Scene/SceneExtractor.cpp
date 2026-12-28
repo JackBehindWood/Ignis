@@ -441,6 +441,14 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         m_scene.post.bloom           = post.bloom;
         m_scene.post.bloom_intensity = post.bloom_intensity;
         m_scene.post.bloom_scatter   = post.bloom_scatter;
+        m_scene.post.temperature     = post.temperature;
+        m_scene.post.tint            = post.tint;
+        m_scene.post.contrast        = post.contrast;
+        m_scene.post.saturation      = post.saturation;
+        m_scene.post.lift            = post.lift;
+        m_scene.post.gamma           = post.gamma;
+        m_scene.post.gain            = post.gain;
+        m_scene.post.vignette        = post.vignette;
         m_scene.post.auto_exposure   = post.exposure_mode == ExposureMode::Auto;
         m_scene.post.metering        = static_cast<uint32_t>(post.metering);
         m_scene.post.compensation    = post.compensation;

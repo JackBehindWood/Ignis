@@ -182,6 +182,48 @@ TEST_SUITE("Post")
         }
     }
 
+    TEST_CASE("grading_does_what_its_controls_say")
+    {
+        IgnisTests::init_renderer();
+        const auto frame = [](auto&& configure)
+        {
+            Scene  scene;
+            Entity quad =
+                IgnisTests::add_shape(scene, PrimitiveShape::Plane, {0.0f, 0.0f, 0.0f}, {40.0f, 40.0f, 40.0f});
+            auto& material              = quad.get_component<MaterialComponent>();
+            material.emissive_colour    = {0.8f, 0.5f, 0.3f, 1.0f};
+            material.emissive_intensity = 6000.0f;
+            auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
+            post.bloom                  = false;
+            configure(post);
+            return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
+        };
+        const auto plain  = frame([](PostProcessComponent&) {});
+        const auto centre = plain.at(0.0f, 0.0f);
+
+        const auto grey = frame([](PostProcessComponent& p) { p.saturation = 0.0f; }).at(0.0f, 0.0f);
+        CHECK(std::abs(grey.x - grey.y) <= 1.0f);
+        CHECK(std::abs(grey.y - grey.z) <= 1.0f);
+
+        const auto warm = frame([](PostProcessComponent& p) { p.temperature = 0.5f; }).at(0.0f, 0.0f);
+        const auto cool = frame([](PostProcessComponent& p) { p.temperature = -0.5f; }).at(0.0f, 0.0f);
+        CHECK(warm.x - warm.z > centre.x - centre.z + 10.0f);
+        CHECK(cool.x - cool.z < centre.x - centre.z - 10.0f);
+
+        const auto green = frame([](PostProcessComponent& p) { p.tint = -0.8f; }).at(0.0f, 0.0f);
+        CHECK(green.y - green.x > centre.y - centre.x + 5.0f);
+
+        CHECK(frame([](PostProcessComponent& p) { p.gain = {0.5f, 0.5f, 0.5f}; }).at(0.0f, 0.0f).x < centre.x - 20.0f);
+        CHECK(frame([](PostProcessComponent& p) { p.lift = {0.1f, 0.1f, 0.1f}; }).at(0.0f, 0.0f).z > centre.z + 10.0f);
+        CHECK(frame([](PostProcessComponent& p) { p.gamma = {2.0f, 2.0f, 2.0f}; }).at(0.0f, 0.0f).z > centre.z + 10.0f);
+        const auto punchy = frame([](PostProcessComponent& p) { p.contrast = 1.6f; }).at(0.0f, 0.0f);
+        CHECK(punchy.x - punchy.z > centre.x - centre.z + 10.0f);
+
+        const auto edged = frame([](PostProcessComponent& p) { p.vignette = 1.0f; });
+        CHECK(edged.at(0.0f, 0.0f).x == centre.x);
+        CHECK(edged.at(0.9f, 0.9f).x < plain.at(0.9f, 0.9f).x - 30.0f);
+    }
+
     TEST_CASE("bloom_spreads_light_without_making_any")
     {
         IgnisTests::init_renderer();

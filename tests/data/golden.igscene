@@ -58,6 +58,14 @@ scene:
           bloom: false
           bloom_intensity: 0.1
           bloom_scatter: 0.5
+          temperature: 0.25
+          tint: -0.25
+          contrast: 1.25
+          saturation: 0.75
+          lift: [0.125, 0, 0]
+          gamma: [1, 1.25, 1]
+          gain: [1, 1, 0.75]
+          vignette: 0.5
           exposure_mode: 1
           compensation: 1.5
           metering: 2

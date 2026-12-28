@@ -207,6 +207,30 @@ struct PostProcessComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Bloom Scatter", Min = 0, Max = 0.95, Tooltip = "How far the light spreads")
     float bloom_scatter = 0.7f;
 
+    IG_PROPERTY(Edit, Save, Min = -1, Max = 1, Tooltip = "White balance: negative is cooler, positive warmer")
+    float temperature = 0.0f;
+
+    IG_PROPERTY(Edit, Save, Min = -1, Max = 1, Tooltip = "White balance: negative is greener, positive more magenta")
+    float tint = 0.0f;
+
+    IG_PROPERTY(Edit, Save, Min = 0.5, Max = 2, Tooltip = "How far tones stand apart from middle grey")
+    float contrast = 1.0f;
+
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 2, Tooltip = "0 is black and white")
+    float saturation = 1.0f;
+
+    IG_PROPERTY(Edit, Save, Tooltip = "Added to the shadows")
+    Math::Vec3f lift = Math::Vec3f(0.0f, 0.0f, 0.0f);
+
+    IG_PROPERTY(Edit, Save, Tooltip = "Bends the midtones: above 1 is brighter")
+    Math::Vec3f gamma = Math::Vec3f(1.0f, 1.0f, 1.0f);
+
+    IG_PROPERTY(Edit, Save, Tooltip = "Scales the highlights")
+    Math::Vec3f gain = Math::Vec3f(1.0f, 1.0f, 1.0f);
+
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 1, Tooltip = "Darkens the corners")
+    float vignette = 0.0f;
+
     IG_PROPERTY(Edit, Save, DisplayName = "Exposure Mode",
                 Tooltip = "Manual: the EV100 above. Auto: the camera follows the image")
     ExposureMode exposure_mode = ExposureMode::Manual;

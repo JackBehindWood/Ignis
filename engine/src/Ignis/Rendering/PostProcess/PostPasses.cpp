@@ -2,6 +2,7 @@
 #include "PostPasses.h"
 #include "ExposurePass.h"
 #include "BloomPass.h"
+#include "WhiteBalance.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
@@ -12,9 +13,12 @@ namespace Ignis
 namespace
 {
 
+// What a fullscreen pass takes, in rows of four as its constant buffer reads them.
+using PassParams = Array<float, 24>;
+
 // A fullscreen pass from one image into another, with four floats of parameters.
 void add_image_pass(RGBuilder& builder, const char* name, SharedPtr<Material> material, const char* input_name,
-                    RGTextureHandle input, RGTextureHandle output, const Array<float, 8>& params,
+                    RGTextureHandle input, RGTextureHandle output, const PassParams& params,
                     RGBufferHandle exposure = {}, RGTextureHandle bloom = {})
 {
     if (bloom.is_valid())
@@ -72,11 +76,33 @@ void add_post_passes(SceneView& view, const PostSettings& settings, RGBuilder& b
     {
         bloom = add_bloom_passes(view, builder, color);
     }
+    const Math::Vec3f cones = white_balance_scale(settings.temperature, settings.tint);
+    const PassParams  develop{settings.exposure,
+                              dither,
+                              static_cast<float>(settings.tonemapper),
+                              static_cast<float>(settings.agx_look),
+                              state.adapting ? 1.0f : 0.0f,
+                              std::log2(state.pre_exposure),
+                              bloom.is_valid() ? settings.bloom_intensity : 0.0f,
+                              settings.vignette,
+                              cones.x,
+                              cones.y,
+                              cones.z,
+                              settings.contrast,
+                              settings.lift.x,
+                              settings.lift.y,
+                              settings.lift.z,
+                              settings.saturation,
+                              settings.gamma.x,
+                              settings.gamma.y,
+                              settings.gamma.z,
+                              0.0f,
+                              settings.gain.x,
+                              settings.gain.y,
+                              settings.gain.z,
+                              0.0f};
     add_image_pass(builder, "Develop", cache.get_develop_material(passthrough, sharpen), "g_hdr", color, developed,
-                   {settings.exposure, dither, static_cast<float>(settings.tonemapper),
-                    static_cast<float>(settings.agx_look), state.adapting ? 1.0f : 0.0f, std::log2(state.pre_exposure),
-                    bloom.is_valid() ? settings.bloom_intensity : 0.0f},
-                   exposure, bloom.is_valid() ? bloom : color);
+                   develop, exposure, bloom.is_valid() ? bloom : color);
     if (sharpen)
     {
         add_image_pass(builder, "Output", cache.get_output_material(passthrough), "g_image", developed, target,

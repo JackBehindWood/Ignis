@@ -2,6 +2,7 @@
 #pragma pack_matrix(column_major)
 #include "Tonemap.hlsl"
 #include "Output.hlsl"
+#include "Grading.hlsl"
 
 struct DevelopParams
 {
@@ -12,7 +13,15 @@ struct DevelopParams
     float adapting; // the exposure is the view's buffer's, not the one above
     float pre_ev;   // what the light already carries
     float bloom;    // the share of the image the spread light replaces
-    float _pad;
+    float vignette;
+    float3 cone_scale; // white balance
+    float  contrast;
+    float3 lift;
+    float  saturation;
+    float3 gamma;
+    float  _pad0;
+    float3 gain;
+    float  _pad1;
 };
 ConstantBuffer<DevelopParams> g_params : register(b0, space3);
 Texture2D<float4> g_hdr : register(t0);
@@ -40,7 +49,12 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
         hdr       = lerp(hdr, g_bloom.SampleLevel(g_post_sampler, uv, 0.0).rgb, g_params.bloom);
     }
     float  ev     = g_params.adapting != 0.0 ? g_exposure[0].y - g_params.pre_ev : g_params.exposure;
-    float3 colour = tonemap(hdr * exp2(ev), uint(g_params.tonemapper), uint(g_params.agx_look));
+    uint width, height;
+    g_hdr.GetDimensions(width, height);
+    float3 exposed = hdr * exp2(ev) * vignette(position.xy / float2(width, height), g_params.vignette);
+    exposed        = grade(exposed, g_params.cone_scale, g_params.contrast, g_params.saturation, g_params.lift,
+                           g_params.gamma, g_params.gain);
+    float3 colour = tonemap(exposed, uint(g_params.tonemapper), uint(g_params.agx_look));
 #endif
 #if IG_LINEAR_OUT
     return float4(colour, 1.0);
