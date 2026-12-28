@@ -15,6 +15,7 @@
 #include <Ignis/Core/FileDialog.h>
 #include "Project/ProjectManager.h"
 #include "Scripting/ScriptManager.h"
+#include <Ignis/Rendering/RenderSystem.h>
 
 #ifdef ENGINE_IMGUI
 #endif
@@ -359,6 +360,15 @@ void SceneEditorWorkspace::draw_menu_bar()
             {
                 m_data.scene_renderer->set_debug_mode(i);
             }
+        }
+        ImGui::Separator();
+        if (ImGui::BeginMenu("GPU Timings"))
+        {
+            for (const GRIPassTiming& timing : RenderSystem::get_gri()->get_pass_timings())
+            {
+                ImGui::Text("%6.2f ms  %s", timing.milliseconds, timing.name.c_str());
+            }
+            ImGui::EndMenu();
         }
         ImGui::EndMenu();
     }

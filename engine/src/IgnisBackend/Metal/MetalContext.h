@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Ignis/Rendering/GRI/GRI.h>
 #include <Ignis/Rendering/GRI/GRIContext.h>
 #include "MetalDevice.h"
 #include "MetalStateCache.h"
@@ -23,7 +24,30 @@ private:
     MTL::Size                   m_active_threadgroup_size;
     MTL::SamplerState*          m_default_sampler;
     MetalBindlessArray          m_bindless_array;
-    Vector<MTL::CommandBuffer*> m_in_flight; // retained, oldest first
+
+    struct Frame
+    {
+        MTL::CommandBuffer*       buffer  = nullptr; // retained
+        MTL::CounterSampleBuffer* samples = nullptr; // two timestamps per encoder; null when unsupported
+        Vector<String>            passes;
+    };
+
+    static constexpr uint32_t k_max_timed_encoders = 64;
+
+    Vector<Frame>                     m_in_flight; // oldest first
+    Frame                             m_frame;     // the one being encoded
+    Vector<MTL::CounterSampleBuffer*> m_free_samples;
+    MTL::CounterSet*                  m_timestamps = nullptr;
+    MTL::Timestamp                    m_cpu_epoch  = 0;
+    MTL::Timestamp                    m_gpu_epoch  = 0;
+    String                            m_group;
+    Vector<GRIPassTiming>             m_pass_timings;
+
+    MTL::CounterSampleBuffer* acquire_samples();
+    // Returns the index of the new encoder's first timestamp, or -1 when it is not timed.
+    int32_t time_encoder();
+    void    retire(Frame& frame);
+    void    open_compute_encoder();
 
     void end_render_encoder()
     {
@@ -53,6 +77,11 @@ public:
     virtual void end_frame() override;
 
     void wait_for_frames(uint32_t max_pending);
+
+    const Vector<GRIPassTiming>& get_pass_timings() const
+    {
+        return m_pass_timings;
+    }
 
     virtual void push_debug_group(const char* name) override;
     virtual void pop_debug_group() override;

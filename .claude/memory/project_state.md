@@ -1,7 +1,7 @@
 # Project State
 
 ## Current Focus
-**Renderer V2.** IHT 2.0 (sessions A, B, C) is merged into local dev; editor interaction for B and C not checked by hand. Step 1 on renderer-v2: frame sync, single command buffer and debug groups done; next GPU pass timings, then reversed-Z (checklist in scratchpad.md). Editor not checked by hand since the sync change.
+**Renderer V2.** IHT 2.0 (sessions A, B, C) is merged into local dev; editor interaction for B and C not checked by hand. Step 1 (GPU foundations) done on renderer-v2, editor not checked by hand; next step 2, folder moves.
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 

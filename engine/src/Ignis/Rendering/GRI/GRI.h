@@ -4,6 +4,12 @@
 
 namespace Ignis
 {
+struct GRIPassTiming
+{
+    String name;
+    float  milliseconds = 0.0f;
+};
+
 class GRI
 {
 public:
@@ -19,6 +25,9 @@ public:
 
     // Blocks until at most max_pending submitted frames are still running on the GPU.
     virtual void wait_for_frames(uint32_t max_pending) = 0;
+
+    // GPU time per pass of the latest finished frame; empty when the device cannot sample it.
+    virtual const Vector<GRIPassTiming>& get_pass_timings() const = 0;
 
     virtual GRITexture2DPtr create_texture2d(const GRITexture2DDesc& desc) = 0;
     virtual GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc)   = 0;

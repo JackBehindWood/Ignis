@@ -25,6 +25,102 @@ MetalCommandContext::MetalCommandContext(MetalDevice& device)
     sd->setTAddressMode(MTL::SamplerAddressModeRepeat);
     m_default_sampler = device.get_device()->newSamplerState(sd);
     sd->release();
+
+    NS::Array* sets = device.get_device()->counterSets();
+    for (NS::UInteger i = 0; sets && i < sets->count(); ++i)
+    {
+        auto* set = sets->object<MTL::CounterSet>(i);
+        if (set->name()->isEqualToString(MTL::CommonCounterSetTimestamp) &&
+            device.get_device()->supportsCounterSampling(MTL::CounterSamplingPointAtStageBoundary))
+        {
+            m_timestamps = set;
+        }
+    }
+    device.get_device()->sampleTimestamps(&m_cpu_epoch, &m_gpu_epoch);
+}
+
+MTL::CounterSampleBuffer* MetalCommandContext::acquire_samples()
+{
+    if (!m_free_samples.empty())
+    {
+        MTL::CounterSampleBuffer* samples = m_free_samples.back();
+        m_free_samples.pop_back();
+        return samples;
+    }
+    if (!m_timestamps)
+    {
+        return nullptr;
+    }
+
+    MTL::CounterSampleBufferDescriptor* desc = MTL::CounterSampleBufferDescriptor::alloc()->init();
+    desc->setCounterSet(m_timestamps);
+    desc->setStorageMode(MTL::StorageModeShared);
+    desc->setSampleCount(k_max_timed_encoders * 2);
+    NS::Error*                error   = nullptr;
+    MTL::CounterSampleBuffer* samples = m_device.get_device()->newCounterSampleBuffer(desc, &error);
+    desc->release();
+    return samples;
+}
+
+int32_t MetalCommandContext::time_encoder()
+{
+    if (!m_frame.samples || m_frame.passes.size() >= k_max_timed_encoders)
+    {
+        return -1;
+    }
+    m_frame.passes.push_back(m_group);
+    return static_cast<int32_t>(m_frame.passes.size() - 1) * 2;
+}
+
+void MetalCommandContext::retire(Frame& frame)
+{
+    if (frame.samples && !frame.passes.empty())
+    {
+        MTL::Timestamp cpu = 0;
+        MTL::Timestamp gpu = 0;
+        m_device.get_device()->sampleTimestamps(&cpu, &gpu);
+        const double ns_per_tick =
+            gpu > m_gpu_epoch ? static_cast<double>(cpu - m_cpu_epoch) / static_cast<double>(gpu - m_gpu_epoch) : 1.0;
+
+        const NS::Data* data = frame.samples->resolveCounterRange(NS::Range::Make(0, frame.passes.size() * 2));
+        if (data)
+        {
+            const auto* stamps = static_cast<const MTL::CounterResultTimestamp*>(data->mutableBytes());
+            m_pass_timings.clear();
+            for (size_t i = 0; i < frame.passes.size(); ++i)
+            {
+                const uint64_t begin = stamps[i * 2].timestamp;
+                const uint64_t end   = stamps[i * 2 + 1].timestamp;
+                if (begin != MTL::CounterErrorValue && end != MTL::CounterErrorValue && end >= begin)
+                {
+                    m_pass_timings.push_back(
+                        {frame.passes[i], static_cast<float>(static_cast<double>(end - begin) * ns_per_tick * 1e-6)});
+                }
+            }
+        }
+    }
+    if (frame.samples)
+    {
+        m_free_samples.push_back(frame.samples);
+    }
+    frame.buffer->release();
+}
+
+void MetalCommandContext::open_compute_encoder()
+{
+    MTL_AUTORELEASE_POOL;
+    MTL::ComputePassDescriptor* desc  = MTL::ComputePassDescriptor::computePassDescriptor();
+    const int32_t               first = time_encoder();
+    if (first >= 0)
+    {
+        MTL::ComputePassSampleBufferAttachmentDescriptor* sample = desc->sampleBufferAttachments()->object(0);
+        sample->setSampleBuffer(m_frame.samples);
+        sample->setStartOfEncoderSampleIndex(static_cast<NS::UInteger>(first));
+        sample->setEndOfEncoderSampleIndex(static_cast<NS::UInteger>(first + 1));
+    }
+    MTL::ComputeCommandEncoder* raw = m_command_buffer->get_buffer()->computeCommandEncoder(desc);
+    IG_CORE_ASSERT(raw, "failed to create compute command encoder");
+    m_compute_encoder = new MetalComputeCommandEncoder(raw);
 }
 
 void MetalCommandContext::begin_frame()
@@ -33,6 +129,10 @@ void MetalCommandContext::begin_frame()
 
     // Compute and render passes share one buffer, so they run in the order they are encoded.
     m_command_buffer = new MetalCommandBuffer(m_device.graphics_queue().get_queue()->commandBuffer());
+
+    wait_for_frames(UINT32_MAX); // only collects what has already finished
+    m_frame         = {};
+    m_frame.samples = acquire_samples();
 }
 
 void MetalCommandContext::end_frame()
@@ -51,8 +151,10 @@ void MetalCommandContext::end_frame()
         m_active_viewport = nullptr;
     }
 
-    m_command_buffer->get_buffer()->retain();
-    m_in_flight.push_back(m_command_buffer->get_buffer());
+    m_frame.buffer = m_command_buffer->get_buffer();
+    m_frame.buffer->retain();
+    m_in_flight.push_back(std::move(m_frame));
+    m_frame = {};
     m_command_buffer->get_buffer()->commit();
     delete m_command_buffer;
     m_command_buffer = nullptr;
@@ -63,7 +165,7 @@ void MetalCommandContext::wait_for_frames(uint32_t max_pending)
     size_t done = 0;
     for (; done < m_in_flight.size(); ++done)
     {
-        MTL::CommandBuffer* buffer = m_in_flight[done];
+        MTL::CommandBuffer* buffer = m_in_flight[done].buffer;
         if (m_in_flight.size() - done > max_pending)
         {
             buffer->waitUntilCompleted();
@@ -72,7 +174,7 @@ void MetalCommandContext::wait_for_frames(uint32_t max_pending)
         {
             break;
         }
-        buffer->release();
+        retire(m_in_flight[done]);
     }
     m_in_flight.erase(m_in_flight.begin(), m_in_flight.begin() + static_cast<std::ptrdiff_t>(done));
 }
@@ -83,10 +185,17 @@ void MetalCommandContext::push_debug_group(const char* name)
     const NS::String* label = NS::String::string(name, NS::UTF8StringEncoding);
     if (m_compute_encoder)
     {
+        // Chained compute passes share an encoder and so one timing.
+        if (m_frame.samples && !m_frame.passes.empty())
+        {
+            String& timed = m_frame.passes.back();
+            timed += timed.empty() ? name : String(" + ") + name;
+        }
         m_compute_encoder->get()->pushDebugGroup(label);
         return;
     }
     IG_CORE_ASSERT(m_command_buffer, "push_debug_group called before begin_frame");
+    m_group = name;
     m_command_buffer->get_buffer()->pushDebugGroup(label);
 }
 
@@ -97,6 +206,7 @@ void MetalCommandContext::pop_debug_group()
         m_compute_encoder->get()->popDebugGroup();
         return;
     }
+    m_group.clear();
     m_command_buffer->get_buffer()->popDebugGroup();
 }
 
@@ -146,8 +256,18 @@ void MetalCommandContext::begin_render_pass(const GRIRenderPassInfo& info, const
 
     m_state_cache.set_render_pass_info(merged);
 
-    m_render_encoder = new MetalRenderCommandEncoder(
-        m_command_buffer->get_buffer()->renderCommandEncoder(m_state_cache.get_render_pass_descriptor()));
+    MTL::RenderPassDescriptor*                       descriptor = m_state_cache.get_render_pass_descriptor();
+    MTL::RenderPassSampleBufferAttachmentDescriptor* sample     = descriptor->sampleBufferAttachments()->object(0);
+    const int32_t                                    first      = time_encoder();
+    sample->setSampleBuffer(first >= 0 ? m_frame.samples : nullptr);
+    if (first >= 0)
+    {
+        sample->setStartOfVertexSampleIndex(static_cast<NS::UInteger>(first));
+        sample->setEndOfFragmentSampleIndex(static_cast<NS::UInteger>(first + 1));
+        sample->setEndOfVertexSampleIndex(MTL::CounterDontSample);
+        sample->setStartOfFragmentSampleIndex(MTL::CounterDontSample);
+    }
+    m_render_encoder = new MetalRenderCommandEncoder(m_command_buffer->get_buffer()->renderCommandEncoder(descriptor));
 
     m_bindless_array.encode(m_render_encoder->get());
 
@@ -185,9 +305,7 @@ void MetalCommandContext::begin_compute_pass(const Vector<GRIBuffer*>&    storag
 
     end_render_encoder();
 
-    MTL::ComputeCommandEncoder* raw = m_command_buffer->get_buffer()->computeCommandEncoder();
-    IG_CORE_ASSERT(raw, "begin_compute_pass: failed to create compute command encoder");
-    m_compute_encoder = new MetalComputeCommandEncoder(raw);
+    open_compute_encoder();
 
     for (GRIBuffer* buf : storage_bufs)
     {
@@ -382,9 +500,7 @@ void MetalCommandContext::set_compute_pipeline_state(GRIComputePipelineState* ps
 
     if (!m_compute_encoder)
     {
-        MTL::ComputeCommandEncoder* raw = m_command_buffer->get_buffer()->computeCommandEncoder();
-        IG_CORE_ASSERT(raw, "set_compute_pipeline_state: failed to create compute command encoder");
-        m_compute_encoder = new MetalComputeCommandEncoder(raw);
+        open_compute_encoder();
     }
 
     auto* mpso                = static_cast<MetalComputePipelineState*>(pso);
