@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "Ignis/Math/MeshVertex.h"
 #include "Renderer.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
 
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
@@ -265,26 +266,20 @@ void Renderer::upload_frame_data(const GPUFrameData& data)
     s_frame_data_alloc = s_frame_alloc.allocate(&data, sizeof(GPUFrameData));
 }
 
-void Renderer::bind_frame_data(GRICommandListBase& cmd_list)
+void Renderer::bind_frame_data(ShaderBinder& binder)
 {
-    GRICommandList& cmd = GRICommandList::get(cmd_list);
-    cmd.set_uniform_buffer(s_frame_data_alloc.buffer, static_cast<uint32_t>(DefaultBindings::FrameData),
-                           GRIShaderStage::Vertex, s_frame_data_alloc.offset);
-    cmd.set_uniform_buffer(s_frame_data_alloc.buffer, static_cast<uint32_t>(DefaultBindings::FrameData),
-                           GRIShaderStage::Pixel, s_frame_data_alloc.offset);
+    binder.uniform_buffer("g_frame", s_frame_data_alloc.buffer, s_frame_data_alloc.offset);
 }
 
-void Renderer::bind_ibl(GRICommandListBase& cmd_list, const EnvironmentMaps& environment)
+void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment)
 {
-    GRICommandList& cmd = GRICommandList::get(cmd_list);
-
     const SharedPtr<RenderTexture2D> lut = s_global_cache.get_brdf_lut();
 
-    cmd.set_texture(environment ? environment.irradiance->get_texture() : s_black_cube.get(), 0, GRIShaderStage::Pixel);
-    cmd.set_texture(environment ? environment.prefilter->get_texture() : s_black_cube.get(), 1, GRIShaderStage::Pixel);
-    cmd.set_texture(lut ? lut->get_texture() : s_black_texture.get(), 2, GRIShaderStage::Pixel);
-    cmd.set_texture(s_no_shadow.get(), 3, GRIShaderStage::Pixel);
-    cmd.set_texture(s_no_shadow.get(), 4, GRIShaderStage::Pixel);
+    binder.texture("g_irradiance_cube", environment ? environment.irradiance->get_texture() : s_black_cube.get());
+    binder.texture("g_prefilter_cube", environment ? environment.prefilter->get_texture() : s_black_cube.get());
+    binder.texture("g_brdf_lut", lut ? lut->get_texture() : s_black_texture.get());
+    binder.texture("g_shadow_cascades", s_no_shadow.get());
+    binder.texture("g_shadow_local", s_no_shadow.get());
 }
 
 void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
@@ -298,10 +293,9 @@ void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uni
     GRICommandList&                         cmd    = GRICommandList::get(cmd_list);
     const FrameUniformAllocator::Allocation params = uniforms.allocate(&camera, sizeof(camera));
 
-    cmd.set_graphics_pipeline_state(material->get_pipeline_state());
-    cmd.set_uniform_buffer(params.buffer, static_cast<uint32_t>(DefaultBindings::FrameData), GRIShaderStage::Pixel,
-                           params.offset);
-    cmd.set_texture(environment.radiance->get_texture(), 0, GRIShaderStage::Pixel);
+    ShaderBinder binder(cmd, *material->get_pipeline_entry());
+    binder.uniform_buffer("g_camera", params.buffer, params.offset);
+    binder.texture("g_sky", environment.radiance->get_texture());
     cmd.draw_primitives(3);
 }
 
@@ -317,10 +311,9 @@ void Renderer::draw_environment_preview(GRICommandListBase& cmd_list, FrameUnifo
     const FrameUniformAllocator::Allocation params    = uniforms.allocate(values, sizeof(values));
 
     GRICommandList& cmd = GRICommandList::get(cmd_list);
-    cmd.set_graphics_pipeline_state(material->get_pipeline_state());
-    cmd.set_uniform_buffer(params.buffer, static_cast<uint32_t>(DefaultBindings::FrameData), GRIShaderStage::Pixel,
-                           params.offset);
-    cmd.set_texture(cube, 0, GRIShaderStage::Pixel);
+    ShaderBinder    binder(cmd, *material->get_pipeline_entry());
+    binder.uniform_buffer("g_params", params.buffer, params.offset);
+    binder.texture("g_cube", cube);
     cmd.draw_primitives(3);
 }
 

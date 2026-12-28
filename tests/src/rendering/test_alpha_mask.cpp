@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Asset/AssetMaterial.h"
 #include "Ignis/Rendering/Resources/MaterialFactory.h"
 #include "Ignis/Rendering/Resources/PBRMaterialParams.h"
@@ -92,13 +93,10 @@ TEST_SUITE("AlphaMask")
         pass.colour_targets[0].store_action  = GRIStoreAction::Store;
         pass.num_explicit_colour_targets     = 1;
         cmd.begin_render_pass(pass);
-        cmd.set_graphics_pipeline_state(material->get_pipeline_state());
-        cmd.set_uniform_buffer(frame_buffer.get(), static_cast<uint32_t>(DefaultBindings::FrameData),
-                               GRIShaderStage::Vertex);
-        cmd.set_uniform_buffer(params_buffer.get(), static_cast<uint32_t>(DefaultBindings::MaterialArgs),
-                               GRIShaderStage::Pixel);
-        cmd.set_uniform_buffer(instances.get(), static_cast<uint32_t>(DefaultBindings::InstanceData),
-                               GRIShaderStage::Vertex);
+        ShaderBinder binder(cmd, *material->get_pipeline_entry());
+        binder.uniform_buffer("g_frame", frame_buffer.get());
+        binder.uniform_buffer("g_material", params_buffer.get());
+        binder.storage_buffer("g_instances", instances.get());
         cmd.set_vertex_buffer(vb.get());
         cmd.set_index_buffer(ib.get(), GRIIndexFormat::Uint32);
         cmd.draw_indexed_primitives(6, 0, 0);

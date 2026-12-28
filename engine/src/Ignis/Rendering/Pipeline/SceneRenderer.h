@@ -10,6 +10,7 @@
 
 namespace Ignis
 {
+class ShaderBinder;
 class RGBuilder;
 
 struct SceneRenderHandles
@@ -22,7 +23,7 @@ struct DrawBatch
 {
     DrawIndexedArguments args;
     const RenderMesh*    mesh;
-    GRIPipelineState*    pso;
+    const PipelineEntry* pipeline;
     const Material*      material;
     uint16_t             buffer_id;
     uint16_t             pso_id;
@@ -74,10 +75,8 @@ private:
     void build_commands(const RenderScene&);
     void ensure_gpu_buffers();
     void build_shadow_commands(const RenderScene&, Vector<uint32_t>& visible_indices);
+    void bind_instances(ShaderBinder& binder);
     void add_shadow_pass(RGBuilder&, RGTextureHandle atlas, bool cascade, RGBufferHandle indices, RGBufferHandle args);
-
-    static constexpr uint32_t k_entity_buffer_slot   = static_cast<uint32_t>(DefaultBindings::InstanceData);
-    static constexpr uint32_t k_instance_buffer_slot = static_cast<uint32_t>(DefaultBindings::VisibleIndices);
 
     Vector<DrawBatch>  m_depth_batches;
     Vector<DrawBatch>  m_fwd_batches;

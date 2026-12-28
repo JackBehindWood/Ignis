@@ -86,10 +86,11 @@ SharedPtr<ComputePipelineEntry> MaterialFactory::get_or_create_compute(SharedPtr
     auto it = m_compute_cache.find(cs.get());
     if (it == m_compute_cache.end())
     {
-        auto entry = create_shared<ComputePipelineEntry>();
-        entry->pso = build_compute_pso(*cs);
-        entry->cs  = cs;
-        it         = m_compute_cache.emplace(cs.get(), std::move(entry)).first;
+        auto entry    = create_shared<ComputePipelineEntry>();
+        entry->pso    = build_compute_pso(*cs);
+        entry->layout = MergedPipelineReflection::merge_compute(cs->get_reflection());
+        entry->cs     = cs;
+        it            = m_compute_cache.emplace(cs.get(), std::move(entry)).first;
     }
     return it->second;
 }
@@ -133,7 +134,8 @@ bool MaterialFactory::rebuild(const Vector<const RenderShader*>& changed)
     }
     for (auto& [entry, pso] : compute)
     {
-        entry->pso = std::move(pso);
+        entry->pso    = std::move(pso);
+        entry->layout = MergedPipelineReflection::merge_compute(entry->cs->get_reflection());
     }
     return true;
 }

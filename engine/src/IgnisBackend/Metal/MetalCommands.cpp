@@ -389,28 +389,30 @@ void MetalCommandContext::draw_indexed_primitives(uint32_t index_count, uint32_t
                                                    byte_offset, 1, vertex_offset, 0);
 }
 
-void MetalCommandContext::set_uniform_buffer(GRIBuffer* buffer, uint32_t slot, GRIShaderStage stage, uint32_t offset)
+// Buffers are indexed by set, textures and samplers by binding.
+void MetalCommandContext::set_uniform_buffer(GRIBuffer* buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset)
 {
     MetalBuffer* metal_buffer = resource_cast<GRIBuffer>(buffer);
     if (stage == GRIShaderStage::Vertex)
     {
         IG_CORE_ASSERT(m_render_encoder, "set_uniform_buffer(Vertex): no active render encoder");
-        m_render_encoder->get()->setVertexBuffer(metal_buffer->get_buffer(), offset, slot);
+        m_render_encoder->get()->setVertexBuffer(metal_buffer->get_buffer(), offset, slot.set);
     }
     else if (stage == GRIShaderStage::Pixel)
     {
         IG_CORE_ASSERT(m_render_encoder, "set_uniform_buffer(Pixel): no active render encoder");
-        m_render_encoder->get()->setFragmentBuffer(metal_buffer->get_buffer(), offset, slot);
+        m_render_encoder->get()->setFragmentBuffer(metal_buffer->get_buffer(), offset, slot.set);
     }
     else if (stage == GRIShaderStage::Compute)
     {
         IG_CORE_ASSERT(m_compute_encoder, "set_uniform_buffer(Compute): no active compute encoder");
-        m_compute_encoder->get()->setBuffer(metal_buffer->get_buffer(), offset, slot);
+        m_compute_encoder->get()->setBuffer(metal_buffer->get_buffer(), offset, slot.set);
     }
 }
 
-void MetalCommandContext::set_texture(GRITexture2D* texture, uint32_t slot, GRIShaderStage stage)
+void MetalCommandContext::set_texture(GRITexture2D* texture, GRIBinding binding, GRIShaderStage stage)
 {
+    const uint32_t  slot      = binding.binding;
     MetalTexture2D* metal_tex = resource_cast<GRITexture2D>(texture);
     if (stage == GRIShaderStage::Pixel)
     {
@@ -508,24 +510,23 @@ void MetalCommandContext::set_compute_pipeline_state(GRIComputePipelineState* ps
     m_compute_encoder->get()->setComputePipelineState(mpso->get_pso());
 }
 
-void MetalCommandContext::set_storage_buffer(GRIBuffer* buffer, uint32_t slot)
+void MetalCommandContext::set_storage_buffer(GRIBuffer* buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset)
 {
-    IG_CORE_ASSERT(m_compute_encoder, "set_storage_buffer: no active compute encoder");
-    resource_cast<GRIBuffer>(buffer)->bind_storage(m_compute_encoder->get(), slot);
+    set_uniform_buffer(buffer, slot, stage, offset);
 }
 
-void MetalCommandContext::set_storage_texture(GRITexture2D* texture, uint32_t slot, uint32_t mip_level,
+void MetalCommandContext::set_storage_texture(GRITexture2D* texture, GRIBinding slot, uint32_t mip_level,
                                               uint32_t array_slice)
 {
     IG_CORE_ASSERT(m_compute_encoder, "set_storage_texture: no active compute encoder");
-    resource_cast<GRITexture2D>(texture)->bind_storage(m_compute_encoder->get(), slot, mip_level, array_slice);
+    resource_cast<GRITexture2D>(texture)->bind_storage(m_compute_encoder->get(), slot.binding, mip_level, array_slice);
 }
 
-void MetalCommandContext::set_compute_sampler(GRISamplerState* sampler, uint32_t slot)
+void MetalCommandContext::set_compute_sampler(GRISamplerState* sampler, GRIBinding slot)
 {
     IG_CORE_ASSERT(m_compute_encoder, "set_compute_sampler: no active compute encoder");
     IG_CORE_ASSERT(sampler, "set_compute_sampler: null sampler");
-    m_compute_encoder->get()->setSamplerState(resource_cast<GRISamplerState>(sampler)->get_sampler(), slot);
+    m_compute_encoder->get()->setSamplerState(resource_cast<GRISamplerState>(sampler)->get_sampler(), slot.binding);
 }
 
 void MetalCommandContext::dispatch(uint32_t x, uint32_t y, uint32_t z)

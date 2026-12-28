@@ -39,6 +39,18 @@ public:
     {
         return m_shadow_pipeline ? m_shadow_pipeline->pso.get() : nullptr;
     }
+    const PipelineEntry* get_pipeline_entry() const
+    {
+        return m_pipeline.get();
+    }
+    const PipelineEntry* get_depth_entry() const
+    {
+        return m_depth_pipeline.get();
+    }
+    const PipelineEntry* get_shadow_entry() const
+    {
+        return m_shadow_pipeline.get();
+    }
     void set_shadow_pipeline(SharedPtr<PipelineEntry> shadow)
     {
         m_shadow_pipeline = std::move(shadow);

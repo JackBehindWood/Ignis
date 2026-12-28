@@ -27,7 +27,10 @@ static const char* type_name(MergedResourceType t)
     return "Unknown";
 }
 
-MergedPipelineReflection MergedPipelineReflection::merge(const ShaderReflection* vs, const ShaderReflection* ps)
+namespace
+{
+
+MergedPipelineReflection merge_stages(Span<const Pair<const ShaderReflection*, uint8_t>> stages)
 {
     MergedPipelineReflection       result;
     UnorderedMap<uint64_t, size_t> index;
@@ -84,10 +87,38 @@ MergedPipelineReflection MergedPipelineReflection::merge(const ShaderReflection*
         }
     };
 
-    process_stage(vs, kStageBit_Vertex);
-    process_stage(ps, kStageBit_Pixel);
+    for (const auto& [refl, stage_bit] : stages)
+    {
+        process_stage(refl, stage_bit);
+    }
 
     return result;
+}
+
+} // namespace
+
+MergedPipelineReflection MergedPipelineReflection::merge(const ShaderReflection* vs, const ShaderReflection* ps)
+{
+    const Pair<const ShaderReflection*, uint8_t> stages[] = {{vs, kStageBit_Vertex}, {ps, kStageBit_Pixel}};
+    return merge_stages(stages);
+}
+
+MergedPipelineReflection MergedPipelineReflection::merge_compute(const ShaderReflection& cs)
+{
+    const Pair<const ShaderReflection*, uint8_t> stages[] = {{&cs, kStageBit_Compute}};
+    return merge_stages(stages);
+}
+
+const MergedResourceBinding* MergedPipelineReflection::find(StringView name) const
+{
+    for (const MergedResourceBinding& resource : bindings)
+    {
+        if (resource.name == name)
+        {
+            return &resource;
+        }
+    }
+    return nullptr;
 }
 
 Vector<uint32_t> MergedPipelineReflection::unique_sets() const

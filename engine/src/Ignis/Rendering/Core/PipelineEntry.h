@@ -20,6 +20,7 @@ class ComputePipelineEntry : public RefCounted
 {
 public:
     GRIComputePipelineStatePtr pso;
+    MergedPipelineReflection   layout;
     SharedPtr<RenderShader>    cs;
 };
 } // namespace Ignis

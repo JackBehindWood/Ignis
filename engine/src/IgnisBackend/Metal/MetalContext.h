@@ -102,9 +102,9 @@ public:
 
     virtual void set_vertex_buffer(GRIBuffer* buffer, uint32_t offset, uint32_t buffer_index) override;
     virtual void set_index_buffer(GRIBuffer* buffer, GRIIndexFormat format, uint32_t offset) override;
-    virtual void set_uniform_buffer(GRIBuffer* buffer, uint32_t slot, GRIShaderStage stage, uint32_t offset) override;
+    virtual void set_uniform_buffer(GRIBuffer* buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset) override;
 
-    virtual void set_texture(GRITexture2D* texture, uint32_t slot, GRIShaderStage stage) override;
+    virtual void set_texture(GRITexture2D* texture, GRIBinding slot, GRIShaderStage stage) override;
 
     virtual void set_graphics_pipeline_state(GRIPipelineState* pipeline_state) override;
     virtual void draw_primitives(uint32_t vertex_count, uint32_t first_vertex) override;
@@ -117,10 +117,10 @@ public:
                                                    int32_t vertex_offset) override;
 
     virtual void set_compute_pipeline_state(GRIComputePipelineState* pso) override;
-    virtual void set_storage_buffer(GRIBuffer* buffer, uint32_t slot) override;
-    virtual void set_storage_texture(GRITexture2D* texture, uint32_t slot, uint32_t mip_level = 0,
+    virtual void set_storage_buffer(GRIBuffer* buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset) override;
+    virtual void set_storage_texture(GRITexture2D* texture, GRIBinding slot, uint32_t mip_level = 0,
                                      uint32_t array_slice = 0) override;
-    virtual void set_compute_sampler(GRISamplerState* sampler, uint32_t slot) override;
+    virtual void set_compute_sampler(GRISamplerState* sampler, GRIBinding slot) override;
     virtual void dispatch(uint32_t x, uint32_t y, uint32_t z) override;
     virtual void draw_indexed_primitives_indirect(GRIBuffer* args_buf, uint32_t byte_offset) override;
     virtual void memory_barrier(GRIResource* resource, GRIAccessFlags old_access, GRIAccessFlags new_access) override;

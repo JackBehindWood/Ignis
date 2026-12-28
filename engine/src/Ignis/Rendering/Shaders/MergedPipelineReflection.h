@@ -6,8 +6,9 @@
 namespace Ignis
 {
 
-static constexpr uint8_t kStageBit_Vertex = 0x01u;
-static constexpr uint8_t kStageBit_Pixel  = 0x02u;
+static constexpr uint8_t kStageBit_Vertex  = 0x01u;
+static constexpr uint8_t kStageBit_Pixel   = 0x02u;
+static constexpr uint8_t kStageBit_Compute = 0x04u;
 
 enum class MergedResourceType : uint8_t
 {
@@ -33,6 +34,10 @@ struct MergedPipelineReflection
     Vector<MergedResourceBinding> bindings;
 
     static MergedPipelineReflection merge(const ShaderReflection* vs, const ShaderReflection* ps);
+
+    static MergedPipelineReflection merge_compute(const ShaderReflection& cs);
+
+    const MergedResourceBinding* find(StringView name) const;
 
     Vector<uint32_t> unique_sets() const;
 };

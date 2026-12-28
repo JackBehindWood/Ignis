@@ -155,7 +155,8 @@ static void draw_pipeline_layout(const MergedPipelineReflection& layout)
         ImGui::TableSetColumnIndex(3);
         ImGui::TextUnformatted(type);
         ImGui::TableSetColumnIndex(4);
-        ImGui::Text("%s%s", b.stage_mask & 0x01 ? "V" : "", b.stage_mask & 0x02 ? "P" : "");
+        ImGui::Text("%s%s%s", b.stage_mask & kStageBit_Vertex ? "V" : "", b.stage_mask & kStageBit_Pixel ? "P" : "",
+                    b.stage_mask & kStageBit_Compute ? "C" : "");
     }
     ImGui::EndTable();
 }

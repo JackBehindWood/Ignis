@@ -271,10 +271,10 @@ GRICOMMAND_MACRO(GRICommandDrawIndexedPrimitive)
 GRICOMMAND_MACRO(GRICommandSetUniformBuffer)
 {
     GRIBuffer*     buffer;
-    uint32_t       slot;
+    GRIBinding     slot;
     GRIShaderStage stage;
     uint32_t       offset;
-    GRICommandSetUniformBuffer(GRIBuffer * buffer, uint32_t slot, GRIShaderStage stage, uint32_t offset)
+    GRICommandSetUniformBuffer(GRIBuffer * buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset)
         : buffer(buffer),
           slot(slot),
           stage(stage),
@@ -288,9 +288,9 @@ GRICOMMAND_MACRO(GRICommandSetUniformBuffer)
 GRICOMMAND_MACRO(GRICommandSetTexture)
 {
     GRITexture2D*  texture;
-    uint32_t       slot;
+    GRIBinding     slot;
     GRIShaderStage stage;
-    GRICommandSetTexture(GRITexture2D * texture, uint32_t slot, GRIShaderStage stage)
+    GRICommandSetTexture(GRITexture2D * texture, GRIBinding slot, GRIShaderStage stage)
         : texture(texture),
           slot(slot),
           stage(stage)
@@ -395,11 +395,15 @@ GRICOMMAND_MACRO(GRICommandSetComputePipelineState)
 
 GRICOMMAND_MACRO(GRICommandSetStorageBuffer)
 {
-    GRIBuffer* buffer;
-    uint32_t   slot;
-    GRICommandSetStorageBuffer(GRIBuffer * buffer, uint32_t slot)
+    GRIBuffer*     buffer;
+    GRIBinding     slot;
+    GRIShaderStage stage;
+    uint32_t       offset;
+    GRICommandSetStorageBuffer(GRIBuffer * buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset)
         : buffer(buffer),
-          slot(slot)
+          slot(slot),
+          stage(stage),
+          offset(offset)
     {
     }
     void execute(GRICommandListBase & cmd_list);
@@ -408,10 +412,10 @@ GRICOMMAND_MACRO(GRICommandSetStorageBuffer)
 GRICOMMAND_MACRO(GRICommandSetStorageTexture)
 {
     GRITexture2D* texture;
-    uint32_t      slot;
+    GRIBinding    slot;
     uint32_t      mip_level;
     uint32_t      array_slice;
-    GRICommandSetStorageTexture(GRITexture2D * texture, uint32_t slot, uint32_t mip_level, uint32_t array_slice)
+    GRICommandSetStorageTexture(GRITexture2D * texture, GRIBinding slot, uint32_t mip_level, uint32_t array_slice)
         : texture(texture),
           slot(slot),
           mip_level(mip_level),
@@ -424,8 +428,8 @@ GRICOMMAND_MACRO(GRICommandSetStorageTexture)
 GRICOMMAND_MACRO(GRICommandSetComputeSampler)
 {
     GRISamplerState* sampler;
-    uint32_t         slot;
-    GRICommandSetComputeSampler(GRISamplerState * sampler, uint32_t slot)
+    GRIBinding       slot;
+    GRICommandSetComputeSampler(GRISamplerState * sampler, GRIBinding slot)
         : sampler(sampler),
           slot(slot)
     {
@@ -556,12 +560,12 @@ public:
         ALLOC_COMMAND(GRICommandSetIndexBuffer)(buffer, format, offset);
     }
 
-    inline void set_uniform_buffer(GRIBuffer* buffer, uint32_t slot, GRIShaderStage stage, uint32_t offset = 0)
+    inline void set_uniform_buffer(GRIBuffer* buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset = 0)
     {
         ALLOC_COMMAND(GRICommandSetUniformBuffer)(buffer, slot, stage, offset);
     }
 
-    inline void set_texture(GRITexture2D* texture, uint32_t slot, GRIShaderStage stage)
+    inline void set_texture(GRITexture2D* texture, GRIBinding slot, GRIShaderStage stage)
     {
         ALLOC_COMMAND(GRICommandSetTexture)(texture, slot, stage);
     }
@@ -611,18 +615,18 @@ public:
         ALLOC_COMMAND(GRICommandSetComputePipelineState)(pso);
     }
 
-    inline void set_storage_buffer(GRIBuffer* buffer, uint32_t slot)
+    inline void set_storage_buffer(GRIBuffer* buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset = 0)
     {
-        ALLOC_COMMAND(GRICommandSetStorageBuffer)(buffer, slot);
+        ALLOC_COMMAND(GRICommandSetStorageBuffer)(buffer, slot, stage, offset);
     }
 
-    inline void set_storage_texture(GRITexture2D* texture, uint32_t slot, uint32_t mip_level = 0,
+    inline void set_storage_texture(GRITexture2D* texture, GRIBinding slot, uint32_t mip_level = 0,
                                     uint32_t array_slice = 0)
     {
         ALLOC_COMMAND(GRICommandSetStorageTexture)(texture, slot, mip_level, array_slice);
     }
 
-    inline void set_compute_sampler(GRISamplerState* sampler, uint32_t slot)
+    inline void set_compute_sampler(GRISamplerState* sampler, GRIBinding slot)
     {
         ALLOC_COMMAND(GRICommandSetComputeSampler)(sampler, slot);
     }

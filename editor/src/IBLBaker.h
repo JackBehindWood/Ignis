@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Ignis/Rendering/Core/PipelineEntry.h>
+
 #include <Ignis.h>
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
 #include <Ignis/Rendering/GRI/GRICommandList.h>
@@ -32,30 +34,31 @@ public:
     GRITexture2DPtr bake_brdf_lut();
 
 private:
-    GRIComputePipelineStatePtr compile_compute(const Path& hlsl_path, const char* entry);
+    SharedPtr<ComputePipelineEntry> compile_compute(const Path& hlsl_path, const char* entry);
 
     struct FaceParams
     {
-        GRIComputePipelineState* pso;
-        GRIBuffer*               input_buf; // null for brdf_lut (no UBO slot 8)
-        GRITexture2D*            input_tex; // t0 — full texture or null
-        GRITexture2D*            output;    // u1 — cubemap being written
-        uint32_t                 face;
-        uint32_t                 mip;
-        uint32_t                 mip_size;
-        uint32_t                 params_size; // bytes to upload to UBO
-        const void*              params_data;
+        const ComputePipelineEntry* pipeline = nullptr;
+        GRIBuffer*                  input_buf; // null for brdf_lut (no UBO slot 8)
+        const char*                 input_name = nullptr;
+        GRITexture2D*               input_tex; // t0 — full texture or null
+        GRITexture2D*               output;    // u1 — cubemap being written
+        uint32_t                    face;
+        uint32_t                    mip;
+        uint32_t                    mip_size;
+        uint32_t                    params_size; // bytes to upload to UBO
+        const void*                 params_data;
     };
 
     void dispatch_face(GRICommandList& cmd, const FaceParams& p);
 
-    GRIComputePipelineStatePtr m_equirect_pso;
-    GRIComputePipelineStatePtr m_irradiance_pso;
-    GRIComputePipelineStatePtr m_prefilter_pso;
-    GRIComputePipelineStatePtr m_brdf_pso;
-    GRISamplerStatePtr         m_sampler;
-    GRIBufferPtr               m_null_space0_buf;
-    FrameUniformAllocator      m_uniform_alloc;
+    SharedPtr<ComputePipelineEntry> m_equirect_pso;
+    SharedPtr<ComputePipelineEntry> m_irradiance_pso;
+    SharedPtr<ComputePipelineEntry> m_prefilter_pso;
+    SharedPtr<ComputePipelineEntry> m_brdf_pso;
+    GRISamplerStatePtr              m_sampler;
+    GRIBufferPtr                    m_null_space0_buf;
+    FrameUniformAllocator           m_uniform_alloc;
 };
 
 } // namespace Ignis

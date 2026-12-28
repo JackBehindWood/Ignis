@@ -187,7 +187,6 @@ public:
     {
         return m_buffer;
     }
-    void bind_storage(MTL::ComputeCommandEncoder* encoder, uint32_t slot) const;
 };
 
 // ---------- Metal shaders ----------

@@ -2,6 +2,8 @@
 #include "IBLBaker.h"
 
 #include <Ignis/Rendering/Core/RenderSystem.h>
+#include <Ignis/Rendering/Core/Renderer.h>
+#include <Ignis/Rendering/Core/ShaderBinder.h>
 #include <Ignis/Rendering/Shaders/ShaderCache.h>
 #include <Ignis/Rendering/Resources/GlobalEngineCache.h>
 #include <Ignis/Scene/MaterialTextures.h>
@@ -41,7 +43,7 @@ struct alignas(16) PrefilterParams
     uint32_t _pad[3];
 };
 
-GRIComputePipelineStatePtr IBLBaker::compile_compute(const Path& hlsl_path, const char* entry)
+SharedPtr<ComputePipelineEntry> IBLBaker::compile_compute(const Path& hlsl_path, const char* entry)
 {
     ShaderCompilerOptions opts;
     opts.stages[0] = {GRIShaderStage::Compute, entry};
@@ -54,16 +56,9 @@ GRIComputePipelineStatePtr IBLBaker::compile_compute(const Path& hlsl_path, cons
         return nullptr;
     }
 
-    const ShaderReflection&     refl = cs->get_reflection();
-    GRIComputePipelineStateDesc desc;
-    desc.compute_shader     = cs->get_shader();
-    desc.threadgroup_size_x = refl.threadgroup_size_x ? refl.threadgroup_size_x : 8;
-    desc.threadgroup_size_y = refl.threadgroup_size_y ? refl.threadgroup_size_y : 8;
-    desc.threadgroup_size_z = refl.threadgroup_size_z ? refl.threadgroup_size_z : 1;
-
-    GRIComputePipelineStatePtr pso = RenderSystem::get_gri()->create_compute_pipeline_state(desc);
-    IG_CORE_ASSERT(pso, "IBLBaker: PSO creation failed");
-    return pso;
+    SharedPtr<ComputePipelineEntry> pipeline = Renderer::get_material_factory().get_or_create_compute(cs);
+    IG_CORE_ASSERT(pipeline->pso, "IBLBaker: PSO creation failed");
+    return pipeline;
 }
 
 void IBLBaker::init(const Path& engine_shaders)
@@ -100,15 +95,15 @@ void IBLBaker::dispatch_face(GRICommandList& cmd, const FaceParams& p)
     storage_textures.push_back(p.output);
 
     cmd.begin_compute_pass({m_null_space0_buf.get()}, std::move(storage_textures));
-    cmd.set_compute_pipeline_state(p.pso);
-    cmd.set_uniform_buffer(ubo.buffer, 8, GRIShaderStage::Compute, ubo.offset);
-    cmd.set_storage_buffer(m_null_space0_buf.get(), 0);
+    ShaderBinder binder(cmd, *p.pipeline);
+    binder.uniform_buffer("g_params", ubo.buffer, ubo.offset);
+    cmd.set_storage_buffer(m_null_space0_buf.get(), {0, 0}, GRIShaderStage::Compute);
     if (p.input_tex)
     {
-        cmd.set_storage_texture(p.input_tex, 0, 0, k_all_array_slices);
+        binder.storage_texture(p.input_name, p.input_tex, 0, k_all_array_slices);
     }
-    cmd.set_storage_texture(p.output, 1, p.mip, p.face);
-    cmd.set_compute_sampler(m_sampler.get(), 0);
+    binder.storage_texture("g_output", p.output, p.mip, p.face);
+    binder.sampler("g_ibl_sampler", m_sampler.get());
 
     const uint32_t groups_x = (p.mip_size + 7) / 8;
     const uint32_t groups_y = (p.mip_size + 7) / 8;
@@ -176,7 +171,8 @@ IBLBakeResult IBLBaker::bake_environment(const float* rgba, uint32_t w, uint32_t
     {
         EquirectParams params{face, k_environment_size, {0, 0}};
         FaceParams     fp;
-        fp.pso         = m_equirect_pso.get();
+        fp.pipeline    = m_equirect_pso.get();
+        fp.input_name  = "g_equirect";
         fp.input_tex   = equirect_tex.get();
         fp.output      = env_cube.get();
         fp.face        = face;
@@ -197,7 +193,8 @@ IBLBakeResult IBLBaker::bake_environment(const float* rgba, uint32_t w, uint32_t
     {
         IrradianceParams params{face, k_irradiance_size, {0, 0}};
         FaceParams       fp;
-        fp.pso         = m_irradiance_pso.get();
+        fp.pipeline    = m_irradiance_pso.get();
+        fp.input_name  = "g_env_cube";
         fp.input_tex   = env_cube.get();
         fp.output      = irr_cube.get();
         fp.face        = face;
@@ -225,7 +222,8 @@ IBLBakeResult IBLBaker::bake_environment(const float* rgba, uint32_t w, uint32_t
             params._pad[0] = params._pad[1] = params._pad[2] = 0;
 
             FaceParams fp;
-            fp.pso         = m_prefilter_pso.get();
+            fp.pipeline    = m_prefilter_pso.get();
+            fp.input_name  = "g_env_cube";
             fp.input_tex   = env_cube.get();
             fp.output      = prefilter_cube.get();
             fp.face        = face;
@@ -262,9 +260,9 @@ GRITexture2DPtr IBLBaker::bake_brdf_lut()
     m_uniform_alloc.begin_frame();
 
     cmd.begin_compute_pass({m_null_space0_buf.get()}, {lut.get()});
-    cmd.set_compute_pipeline_state(m_brdf_pso.get());
-    cmd.set_storage_buffer(m_null_space0_buf.get(), 0);
-    cmd.set_storage_texture(lut.get(), 0, 0, 0);
+    ShaderBinder binder(cmd, *m_brdf_pso);
+    cmd.set_storage_buffer(m_null_space0_buf.get(), {0, 0}, GRIShaderStage::Compute);
+    binder.storage_texture("g_output", lut.get());
     cmd.dispatch((k_brdf_lut_size + 7) / 8, (k_brdf_lut_size + 7) / 8, 1);
     cmd.end_compute_pass();
 

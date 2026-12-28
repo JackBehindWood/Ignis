@@ -104,7 +104,7 @@ namespace Ignis
 
 	void GRICommandSetStorageBuffer::execute(GRICommandListBase& cmd_list)
 	{
-		INTERNAL_DECORATOR(set_storage_buffer)(buffer, slot);
+		INTERNAL_DECORATOR(set_storage_buffer)(buffer, slot, stage, offset);
 	}
 
 	void GRICommandSetStorageTexture::execute(GRICommandListBase& cmd_list)

@@ -174,13 +174,16 @@ enum class GRIIndexFormat
     Uint32,
 };
 
+// A resource's place in a shader; the backend maps it to its own slots.
+struct GRIBinding
+{
+    uint32_t set     = 0;
+    uint32_t binding = 0;
+};
+
 enum class DefaultBindings : uint32_t
 {
-    FrameData      = 1,  // register(b0, space1)  — g_frame
-    MaterialArgs   = 3,  // register(b0, space3)  — g_material
-    InstanceData   = 27, // register(t0, space27) — g_instances (all-entity GPUInstanceData)
-    VisibleIndices = 28, // register(t0, space28) — g_visible_indices (cull output)
-    VertexBuffer   = 29, // k_default_vb_slot
+    VertexBuffer = 29, // k_default_vb_slot
 };
 
 enum class GRIBlendMode

@@ -146,10 +146,10 @@ public:
         m_cull = std::move(entry);
     }
 
-    GRIComputePipelineStatePtr get_cull_pipeline_state() const
+    SharedPtr<ComputePipelineEntry> get_cull_pipeline() const
     {
         SharedLock lock(m_mutex);
-        return m_cull ? m_cull->pso : nullptr;
+        return m_cull;
     }
 
     void set_default_texture_indices(uint32_t white, uint32_t normal, uint32_t black, uint32_t gray)

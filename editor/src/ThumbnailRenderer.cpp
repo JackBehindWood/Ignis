@@ -1,6 +1,7 @@
 #include "edpch.h"
 #include "ThumbnailRenderer.h"
 #include "EditorShaderCache.h"
+#include <Ignis/Rendering/Core/ShaderBinder.h>
 #include <Ignis/Math/MeshVertex.h>
 #include <Ignis/Rendering/Core/RenderSystem.h>
 #include <Ignis/Rendering/Core/Renderer.h>
@@ -173,13 +174,12 @@ void ThumbnailRenderer::flush()
         make_thumbnail_frame_data(req.bounds_center, req.bounds_radius, fu);
         FrameUniformAllocator::Allocation fu_alloc = m_uniform_alloc.allocate(&fu, sizeof(fu));
 
-        GRIPipelineState*    pso         = req.material ? req.material->get_pipeline_state() : nullptr;
         GRIBuffer*           vb          = req.mesh->get_vertex_buffer();
         GRIBuffer*           ib          = req.mesh->get_index_buffer();
         const uint32_t       index_count = req.mesh->get_index_count();
         const GRIIndexFormat idx_fmt     = req.mesh->get_index_format();
 
-        IG_ASSERT(pso, "ThumbnailRenderer: missing pipeline state for material");
+        IG_ASSERT(req.material->get_pipeline_state(), "ThumbnailRenderer: missing pipeline state for material");
         IG_ASSERT(vb, "ThumbnailRenderer: missing vertex buffer for mesh");
         IG_ASSERT(ib, "ThumbnailRenderer: missing index buffer for mesh");
 
@@ -196,23 +196,17 @@ void ThumbnailRenderer::flush()
         const EnvironmentMaps environment = Renderer::get_global_cache().get_default_environment();
         Renderer::draw_sky(cmd, m_uniform_alloc, environment,
                            make_thumbnail_sky_camera(req.bounds_center, req.bounds_radius), true);
-        cmd.set_graphics_pipeline_state(pso);
-        cmd.set_uniform_buffer(fu_alloc.buffer, static_cast<uint32_t>(DefaultBindings::FrameData),
-                               GRIShaderStage::Vertex, fu_alloc.offset);
-        cmd.set_uniform_buffer(fu_alloc.buffer, static_cast<uint32_t>(DefaultBindings::FrameData),
-                               GRIShaderStage::Pixel, fu_alloc.offset);
-
-        Renderer::bind_ibl(cmd, environment);
+        ShaderBinder binder(cmd, *req.material->get_pipeline_entry());
+        binder.uniform_buffer("g_frame", fu_alloc.buffer, fu_alloc.offset);
+        Renderer::bind_ibl(binder, environment);
 
         GRIBuffer* params = req.params                          ? req.params.get()
                             : req.material->get_params_buffer() ? req.material->get_params_buffer()
                                                                 : Renderer::get_default_material_params();
-        cmd.set_uniform_buffer(params, static_cast<uint32_t>(DefaultBindings::MaterialArgs), GRIShaderStage::Pixel);
+        binder.uniform_buffer("g_material", params);
 
-        cmd.set_uniform_buffer(m_identity_instance_buf.get(), static_cast<uint32_t>(DefaultBindings::InstanceData),
-                               GRIShaderStage::Vertex);
-        cmd.set_uniform_buffer(m_zero_visible_buf.get(), static_cast<uint32_t>(DefaultBindings::VisibleIndices),
-                               GRIShaderStage::Vertex);
+        binder.storage_buffer("g_instances", m_identity_instance_buf.get());
+        binder.storage_buffer("g_visible_indices", m_zero_visible_buf.get());
         cmd.set_vertex_buffer(vb);
         cmd.set_index_buffer(ib, idx_fmt);
         cmd.draw_indexed_primitives(index_count, 0, 0);
