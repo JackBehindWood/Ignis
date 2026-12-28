@@ -5,7 +5,7 @@
 | File | Magic | Role |
 |---|---|---|
 | `<name>_<hash>.igasset` | `IGAS` v2 | Asset recipe — source path + entry points. No bytecode. |
-| `<name>_<hash>.igsh`    | `IGSH` v7 | Compiled cache blob — bytecode + reflection + content hash. One file per stage. |
+| `<name>_<hash>.igsh`    | `IGSH` v8 | Compiled cache blob — bytecode + reflection + content hash. One file per stage. |
 
 
 ## Layer types
@@ -60,7 +60,7 @@ Written by `AssetShaderCompiler::compile()`. `dep_path` includes the source file
 One file per stage; filename: `<stem>_<stage_hash_hex8>.igsh`.
 
 ```
-[magic 'IGSH'][version u8=7]
+[magic 'IGSH'][version u8=8]
 source_hash_lo  u32
 source_hash_hi  u32             // FNV-1a 64-bit hash of source content, split lo/hi
 target          u8
@@ -145,15 +145,13 @@ ShaderCache::get().get_or_compile("engine/shaders/geometry/pbr.hlsl") → Shared
 `MslSpirvCompiler::apply_bindings_and_compile` maps both UBOs and SBOs using `msl_buffer = desc_set`.
 The HLSL register space IS the Metal buffer index:
 
-| HLSL declaration | set | msl_buffer | C++ binding call slot |
-|---|---|---|---|
-| `register(b0)` (no space) | 0 | 0 | slot 0 — legacy shaders |
-| `register(b0, space1)` | 1 | 1 | slot 1 — `g_frame` (Ignis.hlsl) |
-| `register(b0, space3)` | 3 | 3 | slot 3 — `g_material` (MaterialArgs) |
-| `register(t0, space28)` | 28 | 28 | Metal vertex buffer 28 — instance SBO |
+| HLSL declaration | set | Metal buffer |
+|---|---|---|
+| `register(b0, space1)` | 1 | 1 (`g_frame`) |
+| `register(b0, space3)` | 3 | 3 (`g_material`) |
+| `register(t0, space28)` | 28 | 28 (`g_visible_indices`) |
 
-`Renderer::bind_frame_data` binds at both slot 0 and slot 1 for backward + forward compatibility.
-`UniformSlot::MaterialArgs = 3`.
+C++ does not repeat these numbers: it binds by the declared name (`ShaderBinder`). Reflection reports instance names, not type names.
 
 
 ## MSL bindings and samplers

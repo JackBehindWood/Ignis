@@ -20,8 +20,9 @@ get_context()                                          → GRICommandContext*
 ```
 GRIShaderDesc        { stage, entry_point, bytecode_data (const uint8_t*), bytecode_size (size_t) }
 GRIPipelineStateDesc { vertex_shader*, pixel_shader*, vertex_declaration*,
-                       render_target_format, depth_stencil_format, primitive_topology,
-                       depth_stencil: GRIDepthStencilDesc, raster: GRIRasterDesc, blend: GRIBlendDesc }
+                       color_targets[8] { format, blend }, num_color_targets (contiguous from 0),
+                       depth_stencil_format, primitive_topology, sample_count, required_bindings,
+                       depth_stencil: GRIDepthStencilDesc, raster: GRIRasterDesc }
 GRITexture2DDesc     { width, height, num_mip_levels, format }
 GRIBufferDesc        { size, usage }  // GRIBufferUsage: VertexBuffer|IndexBuffer|UniformBuffer
 GRIShaderStage       Vertex | Pixel | Compute
@@ -68,6 +69,10 @@ GRIBlendOp      Add | Subtract | RevSubtract | Min | Max
 - Cull mode, fill mode and front-face winding are PSO-key fields applied as encoder state in `MetalCommandContext::set_graphics_pipeline_state`.
 
 **`MaterialFactory` cache key:** All three sub-descriptor fields are included in `CacheKey`. Hash packs DS fields into `uint32_t`, raster into `uint32_t`, blend into `uint64_t`. `get_depth_pso()` always forces `depth_write=true, LessEqual` and inherits `forward_key.raster` so cull mode is consistent between the depth pre-pass and forward pass for the same surface.
+
+## Binding
+
+`GRIBinding { set, binding }` is a resource's place in a shader; `set_uniform_buffer`, `set_storage_buffer` (any stage, with offset), `set_texture`, `set_storage_texture` and `set_compute_sampler` take it. Metal indexes buffers by `set` and textures and samplers by `binding`. Callers normally bind by name with `ShaderBinder` (see renderer.md). `set_vertex_buffer` stays positional.
 
 ## Vertex types
 
