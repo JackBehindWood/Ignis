@@ -1,7 +1,7 @@
 #include "edpch.h"
 #include "PropertyPanel.h"
 
-#include "../SceneEditor/SceneEditorContext.h"
+#include "UI/SceneEditor/SceneEditorContext.h"
 #include <Ignis/Reflection/TypeRegistry.h>
 
 namespace Ignis

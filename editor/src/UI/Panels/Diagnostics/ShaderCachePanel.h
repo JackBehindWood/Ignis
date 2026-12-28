@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IPanel.h"
+#include "UI/Panels/IPanel.h"
 #include <Ignis/Rendering/Shaders/ShaderCache.h>
 
 namespace Ignis

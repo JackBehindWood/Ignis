@@ -1,5 +1,5 @@
 #pragma once
-#include "IPanel.h"
+#include "UI/Panels/IPanel.h"
 #include "UI/SceneEditor/SceneEditorContext.h"
 #include <Ignis/Asset/Asset.h>
 

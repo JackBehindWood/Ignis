@@ -13,7 +13,7 @@
 #include "Asset/EditorAssetManager.h"
 #include <Ignis/Asset/Asset.h>
 #include "Project/ProjectManager.h"
-#include "../Panels/MaterialEditorPanel.h"
+#include "UI/Panels/Materials/MaterialEditorPanel.h"
 
 namespace Ignis
 {

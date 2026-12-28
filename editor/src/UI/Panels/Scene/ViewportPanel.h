@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IPanel.h"
+#include "UI/Panels/IPanel.h"
 #include <Ignis/Scene/FlyCamera.h>
 #include <Ignis/Math/Transform.h>
 #include <Ignis/UI/RenderExtent.h>

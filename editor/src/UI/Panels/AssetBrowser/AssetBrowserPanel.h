@@ -1,6 +1,6 @@
 #pragma once
 
-#include "IPanel.h"
+#include "UI/Panels/IPanel.h"
 #include <Ignis/Input/InputContext.h>
 #include "Asset/AssetDirectoryModel.h"
 #include "Asset/AssetClipboard.h"

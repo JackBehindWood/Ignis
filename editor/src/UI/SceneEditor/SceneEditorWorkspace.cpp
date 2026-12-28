@@ -4,11 +4,11 @@
 
 #include "../Commands/SceneCommands.h"
 #include "../Commands/EditorCommands.h"
-#include "../Panels/SceneTreePanel.h"
-#include "../Panels/ConsolePanel.h"
-#include "../Panels/ViewportPanel.h"
-#include "../Panels/PropertyPanel.h"
-#include "../Panels/AssetBrowserPanel.h"
+#include "UI/Panels/Scene/SceneTreePanel.h"
+#include "UI/Panels/Diagnostics/ConsolePanel.h"
+#include "UI/Panels/Scene/ViewportPanel.h"
+#include "UI/Panels/Inspector/PropertyPanel.h"
+#include "UI/Panels/AssetBrowser/AssetBrowserPanel.h"
 #include "EditorPrimitives.h"
 #include "Asset/EditorAssetManager.h"
 

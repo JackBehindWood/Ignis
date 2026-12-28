@@ -1,8 +1,8 @@
 #include "edpch.h"
 #include "SceneTreePanel.h"
 
-#include "../SceneEditor/SceneEditorContext.h"
-#include "../Commands/SceneCommands.h"
+#include "UI/SceneEditor/SceneEditorContext.h"
+#include "UI/Commands/SceneCommands.h"
 #include "EditorPrimitives.h"
 #include <Ignis/Scene/Scene.h>
 #include <Ignis/Scene/Entity.h>

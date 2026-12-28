@@ -14,15 +14,15 @@
 #ifdef ENGINE_IMGUI
 #include <Ignis/UI/ImGuiLayer.h>
 #include "UI/SceneEditor/SceneEditorWorkspace.h"
-#include "UI/Panels/SceneTreePanel.h"
-#include "UI/Panels/ConsolePanel.h"
-#include "UI/Panels/ViewportPanel.h"
-#include "UI/Panels/PropertyPanel.h"
-#include "UI/Panels/AssetBrowserPanel.h"
-#include "UI/Panels/IBLStudioPanel.h"
-#include "UI/Panels/ShaderCachePanel.h"
-#include "UI/Panels/GpuTimingsPanel.h"
-#include "UI/Panels/MaterialEditorPanel.h"
+#include "UI/Panels/Scene/SceneTreePanel.h"
+#include "UI/Panels/Diagnostics/ConsolePanel.h"
+#include "UI/Panels/Scene/ViewportPanel.h"
+#include "UI/Panels/Inspector/PropertyPanel.h"
+#include "UI/Panels/AssetBrowser/AssetBrowserPanel.h"
+#include "UI/Panels/Lighting/IBLStudioPanel.h"
+#include "UI/Panels/Diagnostics/ShaderCachePanel.h"
+#include "UI/Panels/Diagnostics/GpuTimingsPanel.h"
+#include "UI/Panels/Materials/MaterialEditorPanel.h"
 #endif
 
 namespace Ignis

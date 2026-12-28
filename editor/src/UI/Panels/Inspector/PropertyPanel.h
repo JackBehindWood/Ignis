@@ -1,7 +1,7 @@
 #pragma once
 
-#include "IPanel.h"
-#include "../ComponentInspector.h"
+#include "UI/Panels/IPanel.h"
+#include "UI/ComponentInspector.h"
 
 namespace Ignis
 {
