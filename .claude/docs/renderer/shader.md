@@ -13,17 +13,17 @@
 Asset-layer shader (`AssetShader`) is documented in `asset-system.md`.
 
 ```
-RenderShader  (Ignis/Rendering/RenderShader.h)
+RenderShader  (Ignis/Rendering/Shaders/RenderShader.h)
   Per-stage. Holds GRIShaderPtr + GRIShaderStage + ShaderReflection.
   get_shader()     → GRIShader*
   get_stage()      → GRIShaderStage
   get_reflection() → const ShaderReflection&
 
-ShaderTarget  (Ignis/Rendering/ShaderTarget.h)
+ShaderTarget  (Ignis/Rendering/Shaders/ShaderTarget.h)
   { Vulkan_SPIRV=0, Metal_MSL=1, DX12_DXIL=2, OpenGL_GLSL=3, HLSL=4 }
   HLSL=4 is a SpirvCompiler::create() factory selector, not a cook-time output.
 
-ShaderReflection  (Ignis/Rendering/ShaderReflection.h)
+ShaderReflection  (Ignis/Rendering/Shaders/ShaderReflection.h)
   ShaderResourceBinding { name, set, binding, is_unbounded }
   ShaderStageInput      { name, location }
   ShaderPushConstant    { name, size }
@@ -79,7 +79,7 @@ dependencies — every file the compiler included: path + content hash
 Written and read exclusively by `ShaderCache`. Lives in `ShaderCache::m_cache_root`.
 
 
-## ShaderCache  (Ignis/Rendering/ShaderCache.h)
+## ShaderCache  (Ignis/Rendering/Shaders/ShaderCache.h)
 
 ```
 ShaderCache::get()
@@ -127,7 +127,7 @@ AssetManager::load_as<AssetShader>(ps_id)  // same flow, stage = Pixel
 
 **Internal renderer shader:**
 ```
-ShaderCache::get().get_or_compile("engine/shaders/pbr.hlsl") → SharedPtr<RenderShader>
+ShaderCache::get().get_or_compile("engine/shaders/geometry/pbr.hlsl") → SharedPtr<RenderShader>
 ```
 
 
@@ -191,6 +191,6 @@ ShaderStageOutput { stage, entry_point, bytecode, reflection }
 While a source is broken, `get_or_compile*` returns the last good shader. CPU struct layouts (`FrameUniforms`, `MaterialIndices`) are not checked: changing them needs an engine rebuild. `clear_disk_cache()` only deletes a project cache, never the engine cache.
 
 ## Failed shaders
-A material whose shader is null and `ShaderCache::has_error(source)` draws `error.hlsl` (magenta, `Material::is_placeholder()`) until every stage compiles. A shader that compiled before keeps its last good version; one still compiling uses the fallback material.
+A material whose shader is null and `ShaderCache::has_error(source)` draws `geometry/error.hlsl` (magenta, `Material::is_placeholder()`) until every stage compiles. A shader that compiled before keeps its last good version; one still compiling uses the fallback material.
 
 `include/AlphaClip.hlsl` is the only opacity test: `pbr.hlsl` depth and colour, and `selection_mask.hlsl`.

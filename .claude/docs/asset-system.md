@@ -131,7 +131,7 @@ AssetMaterial : Asset
   get_shader_source() → const Path&
 ```
 
-`MaterialDesc` holds shader, vertex layout, alpha mode (opaque/mask/blend), two-sided, cutoff, colours (sRGB), factors and texture ids. The `.mat` source is YAML (`MaterialSource.h`); `shader` is `engine:x.hlsl` or project-relative, never absolute. Cooked as `IGMT` v4. A metallic or roughness map saved without its factor loads with factor 1 (`open_unsaved_factors`, also applied to scenes). No PSO here: `Scene/MaterialResolver` builds the `Material` and its params buffer, and re-resolves texture ids every frame.
+`MaterialDesc` holds shader, vertex layout, alpha mode (opaque/mask/blend), two-sided, cutoff, colours (sRGB), factors and texture ids. The `.mat` source is YAML (`MaterialSource.h`); `shader` is `engine:x.hlsl` (resolved under `engine/shaders/geometry/`) or project-relative, never absolute. Cooked as `IGMT` v4. A metallic or roughness map saved without its factor loads with factor 1 (`open_unsaved_factors`, also applied to scenes). No PSO here: `Scene/MaterialResolver` builds the `Material` and its params buffer, and re-resolves texture ids every frame.
 
 ---
 
