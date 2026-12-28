@@ -135,6 +135,28 @@ public:
         m_pbr_depth_ps  = std::move(depth_ps);
     }
 
+    SharedPtr<RenderShader> get_gbuffer_ps(bool masked) const
+    {
+        SharedLock lock(m_mutex);
+        return masked ? m_gbuffer_ps_masked : m_gbuffer_ps;
+    }
+    void set_gbuffer_shaders(SharedPtr<RenderShader> ps, SharedPtr<RenderShader> ps_masked)
+    {
+        UniqueLock lock(m_mutex);
+        m_gbuffer_ps        = std::move(ps);
+        m_gbuffer_ps_masked = std::move(ps_masked);
+    }
+    SharedPtr<Material> get_deferred_lighting_material() const
+    {
+        SharedLock lock(m_mutex);
+        return m_deferred_lighting;
+    }
+    void set_deferred_lighting_material(SharedPtr<Material> material)
+    {
+        UniqueLock lock(m_mutex);
+        m_deferred_lighting = std::move(material);
+    }
+
     SharedPtr<RenderShader> get_error_vs() const
     {
         SharedLock lock(m_mutex);
@@ -234,6 +256,9 @@ public:
         m_pbr_ps.reset();
         m_pbr_ps_masked.reset();
         m_pbr_depth_ps.reset();
+        m_gbuffer_ps.reset();
+        m_gbuffer_ps_masked.reset();
+        m_deferred_lighting.reset();
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
@@ -260,6 +285,9 @@ private:
     SharedPtr<RenderShader>         m_pbr_ps;
     SharedPtr<RenderShader>         m_pbr_ps_masked;
     SharedPtr<RenderShader>         m_pbr_depth_ps;
+    SharedPtr<RenderShader>         m_gbuffer_ps;
+    SharedPtr<RenderShader>         m_gbuffer_ps_masked;
+    SharedPtr<Material>             m_deferred_lighting;
     SharedPtr<RenderShader>         m_error_vs;
     SharedPtr<RenderShader>         m_error_ps;
     SharedPtr<ComputePipelineEntry> m_cull;

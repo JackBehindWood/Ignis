@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Ignis/Rendering/Pipeline/ForwardPipeline.h"
+#include "Ignis/Rendering/Pipeline/DeferredPipeline.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 
 namespace Ignis
@@ -22,7 +23,8 @@ public:
     SceneRenderHandles render_tonemap(SceneView&, const SceneRenderHandles& scene, RGBuilder&);
 
 private:
-    ForwardPipeline m_forward;
+    ForwardPipeline  m_forward;
+    DeferredPipeline m_deferred;
 };
 
 } // namespace Ignis

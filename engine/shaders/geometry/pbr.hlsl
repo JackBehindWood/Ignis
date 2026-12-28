@@ -2,6 +2,9 @@
 #include "AlphaClip.hlsl"
 #include "SurfaceNormal.hlsl"
 #include "Shading.hlsl"
+#if IG_GBUFFER
+#include "GBuffer.hlsl"
+#endif
 
 struct VertexIn
 {
@@ -56,19 +59,12 @@ void PSMain(PixelIn input, out uint coverage : SV_Coverage)
                                  input.uv);
 }
 #else
-#if IG_MASKED
-float4 PSMain(PixelIn input, out uint coverage : SV_Coverage) : SV_TARGET
-#else
-float4 PSMain(PixelIn input) : SV_TARGET
-#endif
+// The material's values as it gave them, before any clamping, and its albedo sample.
+SurfaceData material_surface(PixelIn input, out float4 albedo_sample)
 {
-    float4 albedo_sample = g_material_textures[g_material.albedo_tex].Sample(
+    albedo_sample = g_material_textures[g_material.albedo_tex].Sample(
                                g_material_sampler, input.uv);
     float3 albedo        = albedo_sample.rgb * g_material.albedo_colour.rgb;
-
-#if IG_MASKED
-    coverage = material_coverage(albedo_sample.a, input.uv);
-#endif
 
     float3 normal_ts = g_material_textures[g_material.normal_tex].Sample(
                            g_material_sampler, input.uv).xyz * 2.0 - 1.0;
@@ -97,18 +93,62 @@ float4 PSMain(PixelIn input) : SV_TARGET
     surface.roughness = roughness;
     surface.metallic  = metallic;
     surface.occlusion = ao;
+    return surface;
+}
+
+// What lighting reads. Filtering needs the vertex normal's derivatives, which only this stage has.
+void finish_surface(inout SurfaceData surface, float3 vertex_normal)
+{
+    surface.roughness = filter_roughness(normalize(vertex_normal), clamp(surface.roughness, k_min_roughness, 1.0));
+    surface.metallic  = saturate(surface.metallic);
+}
+
+#if IG_GBUFFER
+#if IG_MASKED
+GBufferOutput PSMain(PixelIn input, out uint coverage : SV_Coverage)
+#else
+GBufferOutput PSMain(PixelIn input)
+#endif
+{
+    float4      albedo_sample;
+    SurfaceData surface = material_surface(input, albedo_sample);
+#if IG_MASKED
+    coverage = material_coverage(albedo_sample.a, input.uv);
+#endif
+
+    // The lighting pass adds to the colour, so only a plain frame puts emissive there.
+    float3 colour = g_frame.debug_mode == DEBUG_MODE_NONE ? surface.emissive : float3(0.0, 0.0, 0.0);
+    float3 debug_colour;
+    if (material_debug_view(surface, debug_colour))
+    {
+        colour = debug_colour;
+    }
+    finish_surface(surface, input.world_normal);
+    return encode_gbuffer(surface, colour);
+}
+#else
+#if IG_MASKED
+float4 PSMain(PixelIn input, out uint coverage : SV_Coverage) : SV_TARGET
+#else
+float4 PSMain(PixelIn input) : SV_TARGET
+#endif
+{
+    float4      albedo_sample;
+    SurfaceData surface = material_surface(input, albedo_sample);
+#if IG_MASKED
+    coverage = material_coverage(albedo_sample.a, input.uv);
+#endif
 
     float3 debug_colour;
     if (material_debug_view(surface, debug_colour))
     {
         return float4(debug_colour, 1.0);
     }
-
-    surface.roughness = filter_roughness(normalize(input.world_normal), clamp(roughness, k_min_roughness, 1.0));
-    surface.metallic  = saturate(metallic);
+    finish_surface(surface, input.world_normal);
 
     bool  lighting_view = g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE;
     float alpha         = lighting_view ? 1.0 : albedo_sample.a * g_material.albedo_colour.a;
     return float4(shade_surface(surface), alpha);
 }
+#endif
 #endif

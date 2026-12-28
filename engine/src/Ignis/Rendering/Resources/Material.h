@@ -55,6 +55,15 @@ public:
     {
         m_shadow_pipeline = std::move(shadow);
     }
+    // Writes the G-buffer; null for materials the deferred path draws forward.
+    const PipelineEntry* get_gbuffer_entry() const
+    {
+        return m_gbuffer_pipeline.get();
+    }
+    void set_gbuffer_pipeline(SharedPtr<PipelineEntry> gbuffer)
+    {
+        m_gbuffer_pipeline = std::move(gbuffer);
+    }
     RenderShader* get_vertex_shader() const
     {
         return m_pipeline->vs.get();
@@ -111,6 +120,7 @@ private:
     SharedPtr<PipelineEntry>    m_pipeline;
     SharedPtr<PipelineEntry>    m_depth_pipeline;
     SharedPtr<PipelineEntry>    m_shadow_pipeline;
+    SharedPtr<PipelineEntry>    m_gbuffer_pipeline;
     const GRIVertexDeclaration* m_vertex_decl = nullptr; // borrowed from VertexDeclarationRegistry
     GRIBufferPtr                m_params_buffer;
     GRIRasterDesc               m_raster_desc;

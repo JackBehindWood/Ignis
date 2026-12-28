@@ -38,7 +38,7 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     upper = [spec.module(f"Ignis/Rendering/{name}") for name in ("Pipeline", "Shadows", "Passes")]
     spec.forbid(lower, upper, because="pipelines are built on these, not the other way round")
     passes = upper[2]
-    orchestrators = spec.files("orchestrators", "Ignis/Rendering/Pipeline/{SceneRenderer,ForwardPipeline}.h")
+    orchestrators = spec.files("orchestrators", "Ignis/Rendering/Pipeline/{SceneRenderer,ForwardPipeline,DeferredPipeline}.h")
     spec.forbid(passes, orchestrators, because="passes are shared by the pipelines that order them")
 
     spec.forbid(engine, metal, unless=gri_factory, because="only the GRI factory picks Metal")

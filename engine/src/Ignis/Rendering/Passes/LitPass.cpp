@@ -1,0 +1,136 @@
+#include "igpch.h"
+#include "LitPass.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/Lighting/LightBuffers.h"
+#include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+
+namespace Ignis
+{
+
+void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
+{
+    const AtmosphereHandles& air = lighting.atmosphere;
+    for (const RGTextureHandle texture : {lighting.shadows.cascades, lighting.shadows.local, air.sky_view,
+                                          air.transmittance, air.radiance, air.irradiance, air.prefilter})
+    {
+        if (texture.is_valid())
+        {
+            builder.read_texture(texture);
+        }
+    }
+    if (lighting.clusters.is_valid())
+    {
+        builder.read_storage_buffer(lighting.clusters);
+    }
+}
+
+EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const LightingHandles& lighting)
+{
+    if (lighting.atmosphere.radiance.is_valid())
+    {
+        return view.state().atmosphere.environment();
+    }
+    return rs.has_sky ? Renderer::get_global_cache().get_scene_environment() : EnvironmentMaps{};
+}
+
+void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& resources, const LightingHandles& lighting,
+                   const EnvironmentMaps& environment)
+{
+    view.bind_frame(binder);
+    Renderer::bind_ibl(binder, environment);
+    bind_lights(binder, view.state().lights, lighting.clusters.is_valid() ? resources.get(lighting.clusters) : nullptr);
+    if (GRITexture2D* atlas = resources.try_get(lighting.shadows.cascades))
+    {
+        binder.texture("g_shadow_cascades", atlas);
+    }
+    if (GRITexture2D* atlas = resources.try_get(lighting.shadows.local))
+    {
+        binder.texture("g_shadow_local", atlas);
+    }
+}
+
+namespace
+{
+
+bool is_drawn(const Material& material, LitBatches which)
+{
+    switch (which)
+    {
+        case LitBatches::Opaque:
+            return !material.is_transparent();
+        case LitBatches::Blended:
+            return material.is_transparent();
+        case LitBatches::WithoutGBuffer:
+            return !material.is_transparent() && !material.get_gbuffer_entry();
+        case LitBatches::All:
+            break;
+    }
+    return true;
+}
+
+} // namespace
+
+void draw_lit_batches(SceneView& view, const RGResources& resources, GRICommandList& cmd,
+                      const LightingHandles& lighting, const EnvironmentMaps& environment, LitBatches which)
+{
+    ViewState& state = view.state();
+    if (state.fwd_batches.empty() || !state.frame_buffers().entity_data || !state.frame_buffers().visible_indices ||
+        !bind_scene_geometry(cmd))
+    {
+        return;
+    }
+    const uint32_t         depth_count = static_cast<uint32_t>(state.depth_batches.size());
+    const PipelineEntry*   current     = nullptr;
+    const Material*        current_mat = nullptr;
+    Optional<ShaderBinder> binder;
+    for (uint32_t i = 0; i < static_cast<uint32_t>(state.fwd_batches.size()); ++i)
+    {
+        const DrawBatch& batch = state.fwd_batches[i];
+        if (!is_drawn(*batch.material, which))
+        {
+            continue;
+        }
+        if (batch.pipeline != current)
+        {
+            current     = batch.pipeline;
+            current_mat = nullptr;
+            binder.emplace(cmd, *current);
+            bind_lighting(*binder, view, resources, lighting, environment);
+            bind_instances(state, *binder);
+        }
+        cmd.set_front_face(batch.mirrored);
+        if (batch.material != current_mat)
+        {
+            GRIBuffer* params = batch.material->get_params_buffer() ? batch.material->get_params_buffer()
+                                                                    : Renderer::get_default_material_params();
+            binder->uniform_buffer("g_material", params);
+            current_mat = batch.material;
+        }
+        cmd.draw_indexed_primitives_indirect(state.frame_buffers().draw_args.get(),
+                                             (depth_count + i) * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
+    }
+}
+
+SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHandles& lighting)
+{
+    return {rs.has_sky && view.debug_mode == 0, scene_environment(view, rs, lighting), rs.sky_camera, rs.atmosphere,
+            lighting.atmosphere};
+}
+
+void draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommandList& cmd)
+{
+    if (!sky.enabled)
+    {
+        return;
+    }
+    if (sky.air && sky.atmosphere.sky_view.is_valid())
+    {
+        draw_atmosphere_sky(cmd, Renderer::get_global_cache().get_atmosphere_pipelines(), *sky.air, sky.camera,
+                            resources.get(sky.atmosphere.sky_view), resources.get(sky.atmosphere.transmittance));
+        return;
+    }
+    Renderer::draw_sky(cmd, Renderer::get_frame_allocator(), sky.environment, sky.camera, false);
+}
+
+} // namespace Ignis

@@ -1,0 +1,21 @@
+#pragma once
+
+#include "Ignis/Rendering/Passes/PassCommon.h"
+
+namespace Ignis
+{
+class RGBuilder;
+
+struct GBufferHandles
+{
+    RGTextureHandle albedo_metallic;
+    RGTextureHandle normal_roughness;
+    RGTextureHandle occlusion;
+};
+
+// Draws the opaque and masked materials that have a G-buffer shader over the depth pre-pass. Emissive, and the
+// material debug views, go to colour, which is cleared here.
+GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHandle color, RGTextureHandle depth,
+                                const DrawHandles& draws);
+
+} // namespace Ignis

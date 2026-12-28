@@ -11,7 +11,7 @@ namespace Ignis
 void SceneView::resize(uint32_t w, uint32_t h)
 {
     if (w == 0 || h == 0 ||
-        (w == m_state.width && h == m_state.height && m_state.samples == Renderer::get_config().msaa_samples))
+        (w == m_state.width && h == m_state.height && m_state.samples == Renderer::get_scene_samples()))
     {
         return;
     }
@@ -19,7 +19,7 @@ void SceneView::resize(uint32_t w, uint32_t h)
     m_state.width  = w;
     m_state.height = h;
 
-    m_state.samples = Renderer::get_config().msaa_samples;
+    m_state.samples = Renderer::get_scene_samples();
 
     GRITexture2DDesc color_desc;
     color_desc.sample_count   = m_state.samples;

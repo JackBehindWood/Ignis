@@ -198,7 +198,8 @@ SharedPtr<Material> MaterialFactory::create_with_params(SharedPtr<RenderShader> 
                                                         const GRIDepthStencilDesc& depth_stencil,
                                                         const GRIRasterDesc& raster, const GRIBlendDesc& blend,
                                                         bool casts_shadows, GRIBufferPtr params,
-                                                        PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps)
+                                                        PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps,
+                                                        SharedPtr<RenderShader> gbuffer_ps)
 {
     auto& gc = Renderer::get_global_cache();
     if (!pbr_params.albedo_tex)
@@ -230,6 +231,14 @@ SharedPtr<Material> MaterialFactory::create_with_params(SharedPtr<RenderShader> 
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
     auto material = create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs, depth_ps), vd,
                                             std::move(params), raster, blend, pbr_params);
+    // A shader that does not know IG_GBUFFER writes one target.
+    if (gbuffer_ps && !blend.enable && Renderer::get_config().shading_path == ShadingPath::Deferred &&
+        gbuffer_ps->get_reflection().stage_outputs.size() == Renderer::get_gbuffer_layout().num_colors)
+    {
+        CacheKey gbuffer_key{vs.get(),      gbuffer_ps.get(), layout, Renderer::get_gbuffer_layout(),
+                             depth_stencil, raster,           {}};
+        material->set_gbuffer_pipeline(get_entry(gbuffer_key, vs, gbuffer_ps));
+    }
     if (casts_shadows)
     {
         CacheKey shadow_key        = key;

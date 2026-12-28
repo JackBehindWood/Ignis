@@ -50,7 +50,26 @@ void Renderer::set_msaa_samples(uint32_t samples)
     {
         return;
     }
+    const uint32_t before = get_scene_samples();
     s_config.msaa_samples = samples;
+    if (get_scene_samples() != before)
+    {
+        rebuild_scene_pipelines();
+    }
+}
+
+void Renderer::set_shading_path(ShadingPath path)
+{
+    if (path == s_config.shading_path)
+    {
+        return;
+    }
+    s_config.shading_path = path;
+    rebuild_scene_pipelines();
+}
+
+void Renderer::rebuild_scene_pipelines()
+{
     s_resource_cache.clear_materials();
     if (!s_config.engine_shaders.empty())
     {
@@ -60,7 +79,7 @@ void Renderer::set_msaa_samples(uint32_t samples)
 
 void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
 {
-    const uint32_t samples = s_config.msaa_samples;
+    const uint32_t samples = get_scene_samples();
     for (const bool passthrough : {false, true})
     {
         ShaderCompilerOptions opts;
@@ -150,6 +169,36 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     pbr_depth_opts.defines               = {{"IG_MASKED", "1"}, {"IG_DEPTH_ONLY", "1"}};
     SharedPtr<RenderShader> pbr_depth_ps = ShaderCache::get().get_or_compile(
         engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, pbr_depth_opts);
+    ShaderCompilerOptions gbuffer_opts;
+    gbuffer_opts.defines               = {{"IG_MASKED", "0"}, {"IG_GBUFFER", "1"}};
+    SharedPtr<RenderShader> gbuffer_ps = ShaderCache::get().get_or_compile(
+        engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, gbuffer_opts);
+    gbuffer_opts.defines                      = {{"IG_MASKED", "1"}, {"IG_GBUFFER", "1"}};
+    SharedPtr<RenderShader> gbuffer_ps_masked = ShaderCache::get().get_or_compile(
+        engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, gbuffer_opts);
+    s_global_cache.set_gbuffer_shaders(std::move(gbuffer_ps), std::move(gbuffer_ps_masked));
+
+    const Path              deferred    = engine_shaders_root / "lighting" / "deferred.hlsl";
+    SharedPtr<RenderShader> deferred_vs = ShaderCache::get().get_or_compile(deferred, GRIShaderStage::Vertex);
+    SharedPtr<RenderShader> deferred_ps = ShaderCache::get().get_or_compile(deferred, GRIShaderStage::Pixel);
+    if (deferred_vs && deferred_ps)
+    {
+        GRIDepthStencilDesc ds;
+        ds.depth_test  = false;
+        ds.depth_write = false;
+        GRIRasterDesc raster;
+        raster.cull_mode = GRICullMode::None;
+        GRIBlendDesc add;
+        add.enable     = true;
+        add.src_factor = GRIBlendFactor::One;
+        add.dst_factor = GRIBlendFactor::One;
+        add.src_alpha  = GRIBlendFactor::Zero;
+        add.dst_alpha  = GRIBlendFactor::One;
+        s_global_cache.set_deferred_lighting_material(s_material_factory.get_or_create(
+            deferred_vs, deferred_ps, "",
+            RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown), ds, raster, add));
+    }
+
     if (pbr_vs && pbr_ps)
     {
         GRIShader* pbr_ps_raw = pbr_ps->get_shader();

@@ -20,7 +20,8 @@ struct MaterialShaders
 {
     SharedPtr<RenderShader> vs;
     SharedPtr<RenderShader> ps;
-    SharedPtr<RenderShader> depth_ps; // masked materials only
+    SharedPtr<RenderShader> depth_ps;   // masked materials only
+    SharedPtr<RenderShader> gbuffer_ps; // opaque and masked materials on the deferred path
     bool                    failed = false;
 };
 
@@ -67,8 +68,10 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
         }
     }
 
-    const MaterialShaders shaders = get_shaders();
-    const bool            missing = !shaders.vs || !shaders.ps || (masked && !shaders.depth_ps);
+    const MaterialShaders shaders  = get_shaders();
+    const bool            deferred = Renderer::get_config().shading_path == ShadingPath::Deferred;
+    const bool            missing =
+        !shaders.vs || !shaders.ps || (masked && !shaders.depth_ps) || (deferred && !blend && !shaders.gbuffer_ps);
     if (!VertexDeclarationRegistry::get().find(desc.vertex_layout))
     {
         return nullptr;
@@ -118,7 +121,7 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
     SharedPtr<Material> material = Renderer::get_material_factory().create_with_params(
         missing ? gec.get_error_vs() : shaders.vs, missing ? gec.get_error_ps() : shaders.ps, desc.vertex_layout,
         Renderer::get_scene_layout(), ds, raster, blend_desc, true, std::move(buffer), params,
-        masked && !missing ? shaders.depth_ps : nullptr);
+        masked && !missing ? shaders.depth_ps : nullptr, missing ? nullptr : shaders.gbuffer_ps);
     if (missing)
     {
         material->mark_placeholder();
@@ -211,9 +214,9 @@ SharedPtr<Material> resolve_inline_material(uint64_t key, const MaterialDesc& de
                             [&]
                             {
                                 // Compiled at startup, so a missing one has failed.
-                                return MaterialShaders{gec.get_pbr_vs(),
-                                                       masked ? gec.get_pbr_ps_masked() : gec.get_pbr_ps(),
-                                                       masked ? gec.get_pbr_depth_ps() : nullptr, true};
+                                return MaterialShaders{
+                                    gec.get_pbr_vs(), masked ? gec.get_pbr_ps_masked() : gec.get_pbr_ps(),
+                                    masked ? gec.get_pbr_depth_ps() : nullptr, gec.get_gbuffer_ps(masked), true};
                             });
 }
 
@@ -244,21 +247,27 @@ SharedPtr<Material> resolve_material(AssetID id)
 
     const Vector<Pair<String, String>> colour_defines = material_defines(desc);
 
-    return update_or_create(static_cast<uint64_t>(id), desc,
-                            [&]
-                            {
-                                MaterialShaders shaders;
-                                shaders.vs = compile(GRIShaderStage::Vertex, colour_defines);
-                                shaders.ps = compile(GRIShaderStage::Pixel, colour_defines);
-                                if (masked)
-                                {
-                                    shaders.depth_ps =
-                                        compile(GRIShaderStage::Pixel, {{"IG_MASKED", "1"}, {"IG_DEPTH_ONLY", "1"}});
-                                }
-                                shaders.failed = ShaderCache::get().has_error(asset->get_shader_source()) ||
-                                                 !Filesystem::exists(asset->get_shader_source());
-                                return shaders;
-                            });
+    return update_or_create(
+        static_cast<uint64_t>(id), desc,
+        [&]
+        {
+            MaterialShaders shaders;
+            shaders.vs = compile(GRIShaderStage::Vertex, colour_defines);
+            shaders.ps = compile(GRIShaderStage::Pixel, colour_defines);
+            if (masked)
+            {
+                shaders.depth_ps = compile(GRIShaderStage::Pixel, {{"IG_MASKED", "1"}, {"IG_DEPTH_ONLY", "1"}});
+            }
+            if (Renderer::get_config().shading_path == ShadingPath::Deferred && desc.alpha_mode != AlphaMode::Blend)
+            {
+                Vector<Pair<String, String>> gbuffer_defines = colour_defines;
+                gbuffer_defines.push_back({"IG_GBUFFER", "1"});
+                shaders.gbuffer_ps = compile(GRIShaderStage::Pixel, gbuffer_defines);
+            }
+            shaders.failed = ShaderCache::get().has_error(asset->get_shader_source()) ||
+                             !Filesystem::exists(asset->get_shader_source());
+            return shaders;
+        });
 }
 
 } // namespace Ignis

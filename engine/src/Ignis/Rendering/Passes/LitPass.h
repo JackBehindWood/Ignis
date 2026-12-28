@@ -1,0 +1,51 @@
+#pragma once
+
+#include "Ignis/Rendering/Passes/PassCommon.h"
+#include "Ignis/Rendering/Passes/ShadowPass.h"
+#include "Ignis/Rendering/Pipeline/RenderScene.h"
+#include "Ignis/Rendering/Sky/Atmosphere.h"
+
+namespace Ignis
+{
+class RGResources;
+
+// What every pass that shades surfaces reads.
+struct LightingHandles
+{
+    ShadowAtlases     shadows;
+    AtmosphereHandles atmosphere; // when the scene has one
+    RGBufferHandle    clusters;   // the light lists, when the view uses them
+};
+
+// Declares that the next pass reads them.
+void read_lighting(RGBuilder& builder, const LightingHandles& lighting);
+// The environment that lights the view's surfaces.
+EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const LightingHandles& lighting);
+// Binds the frame data, environment, lights and shadows.
+void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& resources, const LightingHandles& lighting,
+                   const EnvironmentMaps& environment);
+
+// The forward lit batches from first on whose material passes the filter.
+enum class LitBatches
+{
+    All,
+    Opaque,
+    Blended,
+    WithoutGBuffer,
+};
+void draw_lit_batches(SceneView& view, const RGResources& resources, GRICommandList& cmd,
+                      const LightingHandles& lighting, const EnvironmentMaps& environment, LitBatches which);
+
+// The sky behind whatever has been drawn, decided while recording.
+struct SkyDraw
+{
+    bool                       enabled = false;
+    EnvironmentMaps            environment;
+    SkyCamera                  camera;
+    Optional<AtmosphereParams> air;
+    AtmosphereHandles          atmosphere;
+};
+SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHandles& lighting);
+void    draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommandList& cmd);
+
+} // namespace Ignis

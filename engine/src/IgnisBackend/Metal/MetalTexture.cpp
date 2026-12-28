@@ -24,6 +24,10 @@ static MTL::PixelFormat to_metal_pixel_format(GRIPixelFormat fmt)
             return MTL::PixelFormatRG16Float;
         case GRIPixelFormat::RGBA8Unorm_sRGB:
             return MTL::PixelFormatRGBA8Unorm_sRGB;
+        case GRIPixelFormat::RGB10A2Unorm:
+            return MTL::PixelFormatRGB10A2Unorm;
+        case GRIPixelFormat::R8Unorm:
+            return MTL::PixelFormatR8Unorm;
         default:
             return MTL::PixelFormatBGRA8Unorm;
     }
@@ -43,6 +47,8 @@ static uint32_t bytes_per_pixel(GRIPixelFormat fmt)
             return 4;
         case GRIPixelFormat::RG16Float:
             return 4;
+        case GRIPixelFormat::R8Unorm:
+            return 1;
         default:
             return 4;
     }
@@ -63,6 +69,8 @@ static uint32_t bytes_per_pixel_mtl(MTL::PixelFormat fmt)
             return 4;
         case MTL::PixelFormatRG16Float:
             return 4;
+        case MTL::PixelFormatR8Unorm:
+            return 1;
         default:
             return 4;
     }

@@ -20,9 +20,10 @@ struct RendererConfig
     GRIPixelFormat render_target_format = GRIPixelFormat::BGRA8Unorm;
     GRIPixelFormat depth_format         = GRIPixelFormat::Depth32Float;
     // The HDR scene targets and every pipeline that draws into them; fixed at init.
-    uint32_t msaa_samples        = RenderSettings{}.msaa_samples;
-    uint32_t uniform_buffer_size = 4 * 1024 * 1024;
-    Path     engine_shaders;
+    uint32_t    msaa_samples        = RenderSettings{}.msaa_samples;
+    ShadingPath shading_path        = RenderSettings{}.shading_path;
+    uint32_t    uniform_buffer_size = 4 * 1024 * 1024;
+    Path        engine_shaders;
 };
 class Renderer
 {
@@ -31,12 +32,28 @@ public:
     static void shutdown();
     // 1, 2 or 4. Cached materials are dropped, so their owners build them again.
     static void set_msaa_samples(uint32_t samples);
+    // As set_msaa_samples, and like it only between frames. Deferred draws single sampled.
+    static void     set_shading_path(ShadingPath path);
+    static uint32_t get_scene_samples()
+    {
+        return s_config.shading_path == ShadingPath::Deferred ? 1u : s_config.msaa_samples;
+    }
 
     static void begin_frame(GRIViewport* viewport);
     // What scene geometry and the sky draw into: the multisampled HDR targets.
     static RenderTargetLayout get_scene_layout()
     {
-        return RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, s_config.depth_format, s_config.msaa_samples);
+        return RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, s_config.depth_format, get_scene_samples());
+    }
+    // Scene colour, then albedo and metallic, normal and roughness, occlusion.
+    static RenderTargetLayout get_gbuffer_layout()
+    {
+        RenderTargetLayout layout = RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, s_config.depth_format);
+        layout.colors[1]          = GRIPixelFormat::RGBA8Unorm_sRGB;
+        layout.colors[2]          = GRIPixelFormat::RGB10A2Unorm;
+        layout.colors[3]          = GRIPixelFormat::R8Unorm;
+        layout.num_colors         = 4;
+        return layout;
     }
     // Holds a replaced buffer until the next frame: recorded commands keep raw pointers until submit.
     static void retire(GRIBufferPtr buffer)
@@ -94,6 +111,8 @@ public:
 
 private:
     static void warmup_system_shaders(const Path& engine_shaders_root);
+    // Every scene pipeline depends on the sample count and the path.
+    static void rebuild_scene_pipelines();
 
     inline static RendererConfig        s_config;
     inline static Vector<GRIBufferPtr>  s_retired;

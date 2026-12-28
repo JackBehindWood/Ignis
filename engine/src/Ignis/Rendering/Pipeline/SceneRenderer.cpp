@@ -37,22 +37,29 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
                   : RGBufferHandle{};
 
     PipelineInputs inputs;
-    inputs.color       = color;
-    inputs.depth       = depth;
-    inputs.draws       = {vis_h, draw_args_h};
-    inputs.gpu_visible = add_cull_pass(view, builder, entity_count);
-    inputs.shadows     = add_shadow_passes(view, builder, inputs.draws);
-    inputs.clusters    = add_light_cluster_pass(view, builder);
+    inputs.color             = color;
+    inputs.depth             = depth;
+    inputs.draws             = {vis_h, draw_args_h};
+    inputs.gpu_visible       = add_cull_pass(view, builder, entity_count);
+    inputs.lighting.shadows  = add_shadow_passes(view, builder, inputs.draws);
+    inputs.lighting.clusters = add_light_cluster_pass(view, builder);
     if (rs.atmosphere)
     {
-        inputs.atmosphere = add_atmosphere_passes(
+        inputs.lighting.atmosphere = add_atmosphere_passes(
             builder, state.atmosphere, Renderer::get_global_cache().get_atmosphere_pipelines(), *rs.atmosphere);
     }
     else
     {
         state.atmosphere.invalidate_light();
     }
-    m_forward.add_passes(view, rs, builder, inputs);
+    if (Renderer::get_config().shading_path == ShadingPath::Deferred)
+    {
+        m_deferred.add_passes(view, rs, builder, inputs);
+    }
+    else
+    {
+        m_forward.add_passes(view, rs, builder, inputs);
+    }
 
     return {color, depth};
 }

@@ -1,0 +1,70 @@
+#include "igpch.h"
+#include "GBufferPass.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+
+namespace Ignis
+{
+
+GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHandle color, RGTextureHandle depth,
+                                const DrawHandles& draws)
+{
+    ViewState&               state  = view.state();
+    const RenderTargetLayout layout = Renderer::get_gbuffer_layout();
+    const auto               target = [&](const char* name, uint32_t slot)
+    {
+        RGTextureDesc desc;
+        desc.width  = state.width;
+        desc.height = state.height;
+        desc.format = layout.colors[slot];
+        return builder.create_texture(name, desc);
+    };
+    const GBufferHandles gbuffer{target("gbuffer_albedo", 1), target("gbuffer_normal", 2),
+                                 target("gbuffer_occlusion", 3)};
+
+    read_draws(builder, draws);
+    builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
+    builder.write_render_target(1, gbuffer.albedo_metallic, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
+    builder.write_render_target(2, gbuffer.normal_roughness, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
+    builder.write_render_target(3, gbuffer.occlusion, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
+    builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::Store, k_far_depth});
+    builder.add_pass("GBuffer", RGPassType::Graphics,
+                     [&view, &state](const RGResources&, GRICommandList& cmd)
+                     {
+                         if (state.fwd_batches.empty() || !state.frame_buffers().entity_data ||
+                             !state.frame_buffers().visible_indices || !bind_scene_geometry(cmd))
+                         {
+                             return;
+                         }
+                         const uint32_t         depth_count = static_cast<uint32_t>(state.depth_batches.size());
+                         const PipelineEntry*   current     = nullptr;
+                         Optional<ShaderBinder> binder;
+                         for (uint32_t i = 0; i < static_cast<uint32_t>(state.fwd_batches.size()); ++i)
+                         {
+                             const DrawBatch&     batch    = state.fwd_batches[i];
+                             const PipelineEntry* pipeline = batch.material->get_gbuffer_entry();
+                             if (!pipeline)
+                             {
+                                 continue;
+                             }
+                             if (pipeline != current)
+                             {
+                                 current = pipeline;
+                                 binder.emplace(cmd, *current);
+                                 view.bind_frame(*binder);
+                                 bind_instances(state, *binder);
+                             }
+                             cmd.set_front_face(batch.mirrored);
+                             binder->uniform_buffer("g_material", batch.material->get_params_buffer()
+                                                                      ? batch.material->get_params_buffer()
+                                                                      : Renderer::get_default_material_params());
+                             cmd.draw_indexed_primitives_indirect(
+                                 state.frame_buffers().draw_args.get(),
+                                 (depth_count + i) * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
+                         }
+                     });
+    return gbuffer;
+}
+
+} // namespace Ignis

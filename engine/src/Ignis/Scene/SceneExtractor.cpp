@@ -55,7 +55,7 @@ void SceneExtractor::prepare(Scene& scene)
 
             SharedPtr<Material> fallback = Renderer::get_material_factory().create_with_params(
                 vs, ps, "standard_mesh", Renderer::get_scene_layout(), {}, {}, {}, true, std::move(params_buf),
-                defaults);
+                defaults, nullptr, Renderer::get_global_cache().get_gbuffer_ps(false));
             Renderer::get_resource_cache().register_material(k_fallback_material_key, std::move(fallback));
         }
     }
