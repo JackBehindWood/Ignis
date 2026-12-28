@@ -45,6 +45,7 @@ struct ShadowView
 #define DEBUG_MODE_CASCADES          11u
 #define DEBUG_MODE_LIGHTING_ONLY     12u
 #define DEBUG_MODE_LIGHT_COUNT       13u
+#define DEBUG_MODE_LIGHT_CLUSTERS    14u
 
 struct FrameUniforms
 {

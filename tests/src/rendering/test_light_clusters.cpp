@@ -96,6 +96,36 @@ TEST_SUITE("LightClusters")
         }
     }
 
+    TEST_CASE("the_cluster_view_tells_empty_full_and_overflowed_apart")
+    {
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Plane, {}, {6.0f, 6.0f, 1.0f});
+        const auto add_lights = [&](int count)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                Entity light                                         = scene.create_entity("point");
+                light.add_component<TransformComponent>().position   = {0.0f, 0.0f, -1.0f};
+                light.add_component<PointLightComponent>().intensity = 0.01f;
+            }
+        };
+        const CameraData camera = IgnisTests::look_from({0.0f, 0.0f, -5.0f});
+        const auto       centre = [&] { return IgnisTests::render(scene, camera, 64, 14).at(0.0f, 0.0f); };
+
+        const auto empty = centre();
+        add_lights(2);
+        const auto few = centre();
+        add_lights(298);
+        const auto overflowed = centre();
+
+        CHECK(empty.x + empty.y + empty.z < 80.0f);
+        CHECK(few.z > 150.0f);
+        CHECK(few.x < 50.0f);
+        CHECK(overflowed.x > 150.0f);
+        CHECK(overflowed.z > 150.0f);
+        CHECK(overflowed.y < 50.0f);
+    }
+
     TEST_CASE("more_lights_than_a_cluster_holds_still_draw")
     {
         Scene  scene;

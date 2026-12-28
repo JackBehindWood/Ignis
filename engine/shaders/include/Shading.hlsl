@@ -156,6 +156,25 @@ float3 light_count_colour(SurfaceData s)
     return k_heat[min(count, 4u)] * (0.6 + 0.4 * facing);
 }
 
+// How long the surface's cluster list is: dark, blue, green, yellow, red, and magenta where it overflowed. Every
+// other cluster is darker, so their edges show.
+float3 light_cluster_colour(SurfaceData s)
+{
+    LightList list    = punctual_lights(s.world_pos);
+    uint      cluster = list.base / CLUSTER_STRIDE;
+    uint      cell    = cluster % CLUSTER_COLUMNS + cluster / CLUSTER_COLUMNS % CLUSTER_ROWS
+                + cluster / (CLUSTER_COLUMNS * CLUSTER_ROWS);
+    float     shade   = (cell & 1u) != 0u ? 0.75 : 1.0;
+    static const float3 k_heat[6] = { float3(0.05, 0.05, 0.15), float3(0.0, 0.35, 1.0), float3(0.2, 0.9, 0.2),
+                                      float3(1.0, 0.9, 0.0), float3(1.0, 0.1, 0.0), float3(1.0, 0.0, 1.0) };
+    uint band = uint(list.count > 0u) + uint(list.count > 4u) + uint(list.count > 16u) + uint(list.count > 64u);
+    if (g_frame.cluster_params.z != 0.0 && g_light_clusters[list.base] > list.count)
+    {
+        band = 5u; // overflowed
+    }
+    return k_heat[band] * shade;
+}
+
 // Where a world direction is in the environment maps, which turn with the sky.
 float3 sky_direction(float3 d)
 {
@@ -170,6 +189,10 @@ float3 shade_surface(SurfaceData s)
     if (g_frame.debug_mode == DEBUG_MODE_LIGHT_COUNT)
     {
         return light_count_colour(s);
+    }
+    if (g_frame.debug_mode == DEBUG_MODE_LIGHT_CLUSTERS)
+    {
+        return light_cluster_colour(s);
     }
     bool lighting_only = g_frame.debug_mode == DEBUG_MODE_LIGHTING_ONLY;
     if (lighting_only)

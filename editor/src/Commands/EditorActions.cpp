@@ -236,7 +236,8 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Indirect specular",
                                                      "Shadow cascades",
                                                      "Lighting only",
-                                                     "Light count"};
+                                                     "Light count",
+                                                     "Light clusters"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
     {
