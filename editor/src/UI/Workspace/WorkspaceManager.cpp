@@ -9,10 +9,11 @@ namespace Ignis
 // TODO: remove hardcoded colours and style values and replace with theme system integration!
 constexpr int32_t MIN_WORKSPACES_FOR_TABS = 2;
 
-WorkspaceManager::WorkspaceManager(PanelRegistry& registry, PanelStates& panels)
+WorkspaceManager::WorkspaceManager(PanelRegistry& registry, PanelStates& panels, ShortcutRouter& shortcuts)
     : m_registry(registry),
       m_dock(registry),
-      m_panels(panels)
+      m_panels(panels),
+      m_shortcuts(shortcuts)
 {
 }
 
@@ -43,7 +44,8 @@ void WorkspaceManager::update(Timestep ts)
 
 void WorkspaceManager::draw_imgui()
 {
-    EditorInputManager::begin_frame();
+    InputSystem::set_block_game_input(ImGui::GetIO().WantCaptureKeyboard);
+    m_shortcuts.reset_scopes();
     if (m_pending_id != m_active_id)
     {
         do_activate(m_pending_id);
@@ -167,8 +169,6 @@ void WorkspaceManager::draw_imgui()
         panel->push_window_style();
         m_panels.set_visible(panel->get_id(), ImGui::Begin(panel->get_title(), p_open, panel->get_window_flags()));
         panel->draw();
-        EditorInputManager::set_panel_active(panel->get_title(),
-                                             ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup));
         ImGui::End();
         panel->pop_window_style();
 

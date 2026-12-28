@@ -25,13 +25,14 @@ private:
     PlaySession        m_play{m_active_scene};
     CommandDispatcher  m_dispatcher;
     PanelStates        m_panels;
-    SceneEditorContext m_context{&m_active_scene, m_viewport, m_dispatcher, m_panels};
+    ActionRegistry     m_actions;
+    ShortcutRouter     m_shortcuts{m_actions};
+    SceneEditorContext m_context{&m_active_scene, m_viewport, m_dispatcher, m_panels, m_actions, m_shortcuts};
     bool               m_scene_ready = false;
 
 #ifdef ENGINE_IMGUI
     PanelRegistry    m_panel_registry;
-    WorkspaceManager m_workspace_manager{m_panel_registry, m_panels};
-    InputContext     m_global_editor_ctx{"EditorGlobal", 100};
+    WorkspaceManager m_workspace_manager{m_panel_registry, m_panels, m_shortcuts};
 #endif
 
 public:

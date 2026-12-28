@@ -34,12 +34,6 @@ public:
     {
         return static_cast<int>(PrimShape::Count);
     }
-
-    static Entity spawn(Scene& scene, PrimShape shape, StringView name = {});
-    static Entity spawn_cube(Scene& scene);
-    static Entity spawn_sphere(Scene& scene);
-    static Entity spawn_quad(Scene& scene);
-    static Entity spawn_pyramid(Scene& scene);
 };
 
 } // namespace Ignis

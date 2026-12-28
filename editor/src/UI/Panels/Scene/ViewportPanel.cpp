@@ -340,23 +340,6 @@ void ViewportPanel::update(float ts)
     ImGuiIO&            io   = ImGui::GetIO();
     SceneEditorContext* data = &m_context;
 
-    using namespace EditorActions;
-    if (data)
-    {
-        if (InputSystem::was_action_started(k_gizmo_translate))
-        {
-            data->gizmo = GizmoMode::Translate;
-        }
-        else if (InputSystem::was_action_started(k_gizmo_rotate))
-        {
-            data->gizmo = GizmoMode::Rotate;
-        }
-        else if (InputSystem::was_action_started(k_gizmo_scale))
-        {
-            data->gizmo = GizmoMode::Scale;
-        }
-    }
-
     // Snap: start new animation from an orient widget click
     if (m_orient_clicked >= 0)
     {
@@ -388,9 +371,8 @@ void ViewportPanel::update(float ts)
 
     m_fly_camera.on_mouse_move(io.MousePos.x, io.MousePos.y);
 
-    const bool pressing_gizmo_shortcut = InputSystem::is_action_triggered(k_gizmo_translate) ||
-                                         InputSystem::is_action_triggered(k_gizmo_rotate) ||
-                                         InputSystem::is_action_triggered(k_gizmo_scale);
+    const bool pressing_gizmo_shortcut =
+        io.KeyShift && (ImGui::IsKeyDown(ImGuiKey_T) || ImGui::IsKeyDown(ImGuiKey_R) || ImGui::IsKeyDown(ImGuiKey_S));
     if (!pressing_gizmo_shortcut)
     {
         m_fly_camera.update(ts);
@@ -551,6 +533,7 @@ void ViewportPanel::draw()
     }
 
     m_hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup);
+    data->shortcuts.set_active(ActionScope::Viewport, m_hovered);
 
     // Viewport bounds — valid after ImGui::Image above
     const ImVec2      vp_min = ImGui::GetItemRectMin();

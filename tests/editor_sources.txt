@@ -3,3 +3,7 @@ Viewport/*
 Workspace/PanelId.h
 Workspace/PanelStates.*
 Workspace/PlaySession.*
+Actions/KeyChord.h
+Actions/ActionRegistry.*
+Actions/ShortcutRouter.*
+Commands/CreateEntityCmd.h

@@ -4,6 +4,8 @@
 #include <Ignis/UI/IImGuiDrawable.h>
 #include "IWorkspace.h"
 #include "../DockManager.h"
+#include "Actions/ShortcutRouter.h"
+#include "Actions/ShortcutRouter.h"
 #include "Workspace/PanelStates.h"
 
 namespace Ignis
@@ -14,7 +16,7 @@ class WorkspaceManager : public IImGuiDrawable
 public:
     using ThemeApplyFn = void (*)();
 
-    WorkspaceManager(PanelRegistry& registry, PanelStates& panels);
+    WorkspaceManager(PanelRegistry& registry, PanelStates& panels, ShortcutRouter& shortcuts);
 
     void register_workspace(UniquePtr<IWorkspace> ws);
     void register_theme(ThemeId id, ThemeApplyFn fn);
@@ -35,9 +37,10 @@ private:
     void apply_theme(ThemeId id);
     void do_activate(WorkspaceId id);
 
-    PanelRegistry& m_registry;
-    DockManager    m_dock;
-    PanelStates&   m_panels;
+    PanelRegistry&  m_registry;
+    DockManager     m_dock;
+    PanelStates&    m_panels;
+    ShortcutRouter& m_shortcuts;
 
     UnorderedMap<WorkspaceId, UniquePtr<IWorkspace>> m_workspaces;
     UnorderedMap<ThemeId, ThemeApplyFn>              m_themes;

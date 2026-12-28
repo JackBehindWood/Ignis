@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Actions/ShortcutRouter.h"
 #include "Commands/CommandDispatcher.h"
 #include "Viewport/EditorView.h"
 #include "Workspace/PanelStates.h"
@@ -36,6 +37,8 @@ struct SceneEditorContext
     EditorView&        viewport;
     CommandDispatcher& dispatcher;
     PanelStates&       panels;
+    ActionRegistry&    actions;
+    ShortcutRouter&    shortcuts;
 
     Entity                selected_entity{};
     SimulationState       sim_state = SimulationState::Stopped;

@@ -2,6 +2,7 @@
 
 #include <Ignis/Asset/Gltf.h>
 #include "Commands/CommandDispatcher.h"
+#include "Commands/CreateEntityCmd.h"
 #include "Workspace/SceneEditorContext.h"
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
@@ -86,58 +87,6 @@ inline void commit_component(CommandDispatcher& dispatcher, Scene& scene, Entity
     dispatcher.commit(create_unique<ComponentStateCmd>(&scene, entity.get_component<IDComponent>().id, type.name,
                                                        std::move(before), std::move(after)));
 }
-
-// Later commands address the entity by UUID, so redoing its creation must give the same one.
-inline void keep_uuid(Entity entity, UUID& id)
-{
-    UUID& current = entity.get_component<IDComponent>().id;
-    if (id == UUID{})
-    {
-        id = current;
-    }
-    current = id;
-}
-
-struct CreateEntityCmd : IReversibleCommand
-{
-    Scene*       scene;
-    String       name;
-    Entity*      selected_entity;
-    Entity       entity;
-    entt::entity handle = entt::null;
-    UUID         id;
-
-    CreateEntityCmd(Scene* s, String n, Entity* sel = nullptr)
-        : scene(s),
-          name(std::move(n)),
-          selected_entity(sel)
-    {
-    }
-
-    void execute() override
-    {
-        entity = scene->create_entity(name, handle);
-        handle = entity;
-        keep_uuid(entity, id);
-
-        entity.add_component<TransformComponent>();
-
-        if (selected_entity)
-        {
-            *selected_entity = entity;
-        }
-    }
-    void undo() override
-    {
-        entity = scene->find_entity(id);
-        if (selected_entity && *selected_entity == entity)
-        {
-            *selected_entity = {};
-        }
-        scene->destroy_entity(entity);
-        entity = {};
-    }
-};
 
 struct RemoveEntityCmd : IReversibleCommand
 {

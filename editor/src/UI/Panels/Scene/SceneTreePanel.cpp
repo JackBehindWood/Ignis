@@ -2,8 +2,9 @@
 #include "SceneTreePanel.h"
 
 #include "Workspace/SceneEditorContext.h"
+#include "Actions/EditorActions.h"
 #include "Commands/SceneCommands.h"
-#include "EditorPrimitives.h"
+#include "UI/Menus/ActionMenu.h"
 #include <Ignis/Scene/Scene.h>
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
@@ -18,6 +19,8 @@ SceneTreePanel::SceneTreePanel(SceneEditorContext& context)
 
 void SceneTreePanel::draw()
 {
+    const auto item = [this](ActionID id) { action_menu_item(m_context.actions, id); };
+
     SceneEditorContext* data  = &m_context;
     Scene&              scene = *data->scene;
 
@@ -33,34 +36,14 @@ void SceneTreePanel::draw()
 
     if (ImGui::BeginPopup("AddEntityPopup"))
     {
-        if (ImGui::MenuItem("Create Empty"))
-        {
-            data->dispatcher.commit(create_unique<CreateEntityCmd>(&scene, "Entity", &data->selected_entity));
-        }
-        if (ImGui::MenuItem("Create Sky"))
-        {
-            Entity sky = scene.create_entity("Sky");
-            sky.add_component<TransformComponent>();
-            sky.add_component<SkyComponent>();
-        }
+        item(EditorActions::k_create_empty);
+        item(EditorActions::k_create_sky);
         if (ImGui::BeginMenu("Create Primitive"))
         {
-            if (ImGui::MenuItem("Cube"))
-            {
-                EditorPrimitives::spawn_cube(scene);
-            }
-            if (ImGui::MenuItem("Sphere"))
-            {
-                EditorPrimitives::spawn_sphere(scene);
-            }
-            if (ImGui::MenuItem("Plane"))
-            {
-                EditorPrimitives::spawn_quad(scene);
-            }
-            if (ImGui::MenuItem("Pyramid"))
-            {
-                EditorPrimitives::spawn_pyramid(scene);
-            }
+            item(EditorActions::k_create_cube);
+            item(EditorActions::k_create_sphere);
+            item(EditorActions::k_create_plane);
+            item(EditorActions::k_create_pyramid);
             ImGui::EndMenu();
         }
         ImGui::EndPopup();
@@ -119,34 +102,14 @@ void SceneTreePanel::draw()
     if (ImGui::BeginPopupContextWindow("##SceneTreeCtx",
                                        ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
     {
-        if (ImGui::MenuItem("Create Empty"))
-        {
-            data->dispatcher.commit(create_unique<CreateEntityCmd>(&scene, "Entity", &data->selected_entity));
-        }
-        if (ImGui::MenuItem("Create Sky"))
-        {
-            Entity sky = scene.create_entity("Sky");
-            sky.add_component<TransformComponent>();
-            sky.add_component<SkyComponent>();
-        }
+        item(EditorActions::k_create_empty);
+        item(EditorActions::k_create_sky);
         if (ImGui::BeginMenu("Create Primitive"))
         {
-            if (ImGui::MenuItem("Cube"))
-            {
-                EditorPrimitives::spawn_cube(scene);
-            }
-            if (ImGui::MenuItem("Sphere"))
-            {
-                EditorPrimitives::spawn_sphere(scene);
-            }
-            if (ImGui::MenuItem("Plane"))
-            {
-                EditorPrimitives::spawn_quad(scene);
-            }
-            if (ImGui::MenuItem("Pyramid"))
-            {
-                EditorPrimitives::spawn_pyramid(scene);
-            }
+            item(EditorActions::k_create_cube);
+            item(EditorActions::k_create_sphere);
+            item(EditorActions::k_create_plane);
+            item(EditorActions::k_create_pyramid);
             ImGui::EndMenu();
         }
         ImGui::EndPopup();

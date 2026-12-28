@@ -305,6 +305,11 @@ FixedInputString<32> InputSystem::get_action_label(ActionID action)
     return {};
 }
 
+FixedInputString<32> InputSystem::format_binding(const InputBinding& binding)
+{
+    return Utils::format_binding(binding);
+}
+
 void InputSystem::trigger_action(ActionID action)
 {
     s_pending_states[action].state = s_pending_states[action].state | InputState::Started | InputState::Triggered;

@@ -11,7 +11,6 @@ class SceneEditorWorkspace : public WorkspaceBase
 {
 public:
     SceneEditorWorkspace(SceneEditorContext& context, PanelRegistry& registry);
-    ~SceneEditorWorkspace();
 
     const WorkspaceDefinition& definition() const override
     {
@@ -29,7 +28,6 @@ private:
     const PanelRegistry* m_registry = nullptr;
     WorkspaceDefinition  m_def;
     SceneEditorContext&  m_data;
-    InputContext         m_viewport_ctx;
 };
 
 } // namespace Ignis

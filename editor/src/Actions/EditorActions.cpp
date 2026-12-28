@@ -1,0 +1,199 @@
+#include <Ignis.h>
+#include "Actions/EditorActions.h"
+
+#include "Asset/EditorAssetManager.h"
+#include "Commands/SceneCommands.h"
+#include "EditorPrimitives.h"
+#include "EditorResourceCache.h"
+#include "Project/ProjectManager.h"
+#include "Scripting/ScriptManager.h"
+#include "Workspace/SceneEditorContext.h"
+#include <Ignis/Core/FileDialog.h>
+#include <Ignis/Rendering/Core/Renderer.h>
+
+namespace Ignis
+{
+
+namespace
+{
+
+Optional<Path> ask_scene_path(bool save)
+{
+    FileDialogOptions opts;
+    ProjectManager&   pm = ProjectManager::get();
+    if (pm.is_open())
+    {
+        opts.initial_dir = pm.descriptor().root / pm.descriptor().asset_source_dir;
+    }
+    auto path = save ? FileDialog::save_scene(opts) : FileDialog::open(FileDialogMode::OpenScene, opts);
+    if (path)
+    {
+        Application::get().reset_frame_time();
+    }
+    return path;
+}
+
+void save_scene(SceneEditorContext& context, bool ask)
+{
+    if (ask || !context.current_scene_path)
+    {
+        const Optional<Path> path = ask_scene_path(true);
+        if (!path)
+        {
+            return;
+        }
+        context.current_scene_path = *path;
+    }
+    context.dispatcher.enqueue(create_unique<SaveSceneCmd>(context.scene, *context.current_scene_path));
+}
+
+void load_project(SceneEditorContext& context)
+{
+    FileDialogOptions opts;
+    ProjectManager&   pm = ProjectManager::get();
+    if (pm.is_open())
+    {
+        opts.initial_dir = pm.descriptor().root.parent_path();
+    }
+    if (auto path = FileDialog::open(FileDialogMode::OpenProject, opts))
+    {
+        Application::get().reset_frame_time();
+        context.dispatcher.enqueue(create_unique<LoadProjectCmd>(*path, context));
+    }
+}
+
+void create(SceneEditorContext& context, const char* name, Function<void(Entity)> setup)
+{
+    context.dispatcher.commit(
+        create_unique<CreateEntityCmd>(context.scene, name, &context.selected_entity, std::move(setup)));
+}
+
+Function<void(Entity)> primitive(PrimShape shape)
+{
+    return [shape](Entity entity)
+    {
+        entity.add_component<MeshRendererComponent>().mesh_id =
+            AssetID{EditorPrimitives::prim_mesh_key(static_cast<int>(shape))};
+        entity.add_component<MaterialComponent>();
+    };
+}
+
+} // namespace
+
+void register_editor_actions(SceneEditorContext& context)
+{
+    using namespace EditorActions;
+    ActionRegistry&     actions = context.actions;
+    SceneEditorContext* c       = &context;
+
+    const auto stopped = [c] { return c->sim_state == SimulationState::Stopped; };
+    const auto add     = [&](Action action) { actions.add(c, std::move(action)); };
+
+    add({.name          = "Scene.New",
+         .label         = "New Scene",
+         .default_chord = {Key::N, Modifier::Super},
+         .run           = [c] { c->dispatcher.enqueue(create_unique<NewSceneCmd>(*c)); },
+         .enabled       = stopped});
+    add({.name          = "Scene.Load",
+         .label         = "Load Scene",
+         .default_chord = {Key::O, Modifier::Super},
+         .run =
+             [c]
+         {
+             if (const Optional<Path> path = ask_scene_path(false))
+             {
+                 c->current_scene_path = *path;
+                 c->dispatcher.enqueue(create_unique<LoadSceneCmd>(c->scene, *path, &c->dispatcher));
+             }
+         },
+         .enabled = stopped});
+    add({.name          = "Scene.Save",
+         .label         = "Save Scene",
+         .default_chord = {Key::S, Modifier::Super},
+         .run           = [c] { save_scene(*c, false); },
+         .enabled       = stopped});
+    add({.name    = "Scene.SaveAs",
+         .label   = "Save Scene As...",
+         .run     = [c] { save_scene(*c, true); },
+         .enabled = stopped});
+    add({.name          = "Project.Load",
+         .label         = "Load Project...",
+         .default_chord = {Key::O, Modifier::Super | Modifier::Shift},
+         .run           = [c] { load_project(*c); },
+         .enabled       = stopped});
+    add({.name          = "Project.Save",
+         .label         = "Save Project",
+         .default_chord = {Key::S, Modifier::Super | Modifier::Shift},
+         .run           = [c] { c->dispatcher.enqueue(create_unique<SaveProjectCmd>()); },
+         .enabled       = [stopped] { return stopped() && ProjectManager::get().is_open(); }});
+    add({.name = "Editor.Exit", .label = "Exit", .run = [] { Application::get().close(); }});
+
+    add({.name          = "Edit.Undo",
+         .label         = "Undo",
+         .default_chord = {Key::Z, Modifier::Super},
+         .run           = [c] { c->dispatcher.undo(); },
+         .enabled       = [c] { return c->dispatcher.can_undo(); },
+         .repeat        = true});
+    add({.name          = "Edit.Redo",
+         .label         = "Redo",
+         .default_chord = {Key::Y, Modifier::Super},
+         .run           = [c] { c->dispatcher.redo(); },
+         .enabled       = [c] { return c->dispatcher.can_redo(); },
+         .repeat        = true});
+
+    add({.name          = "Assets.Reload",
+         .label         = "Reload Assets",
+         .default_chord = {Key::F5},
+         .run           = []
+         {
+             IG_INFO("Reloading assets...");
+             Renderer::get_resource_cache().clear();
+             Renderer::clear_pipeline_cache();
+             EditorAssetManager::get().reload_all();
+             EditorResourceCache::get().reload();
+         }});
+    add({.name    = "Scripts.Recompile",
+         .label   = "Recompile Scripts",
+         .run     = [] { ScriptManager::get().rebuild(); },
+         .enabled = [] { return !ScriptManager::get().is_building(); }});
+
+    add({.name = "Create.Empty", .label = "Empty Entity", .run = [c] { create(*c, "Entity", {}); }});
+    add({.name  = "Create.Sky",
+         .label = "Sky",
+         .run   = [c] { create(*c, "Sky", [](Entity entity) { entity.add_component<SkyComponent>(); }); }});
+    add({.name = "Create.Cube", .label = "Cube", .run = [c] { create(*c, "Cube", primitive(PrimShape::Cube)); }});
+    add({.name  = "Create.Sphere",
+         .label = "Sphere",
+         .run   = [c] { create(*c, "Sphere", primitive(PrimShape::Sphere)); }});
+    add({.name = "Create.Plane", .label = "Plane", .run = [c] { create(*c, "Plane", primitive(PrimShape::Quad)); }});
+    add({.name  = "Create.Pyramid",
+         .label = "Pyramid",
+         .run   = [c] { create(*c, "Pyramid", primitive(PrimShape::Pyramid)); }});
+
+    const auto gizmo = [&](const char* name, const char* label, KeyCode key, GizmoMode mode)
+    {
+        add({.name          = name,
+             .label         = label,
+             .scope         = ActionScope::Viewport,
+             .default_chord = {key, Modifier::Shift},
+             .run           = [c, mode] { c->gizmo = mode; },
+             .checked       = [c, mode] { return c->gizmo == mode; }});
+    };
+    gizmo("Viewport.GizmoTranslate", "Translate", Key::T, GizmoMode::Translate);
+    gizmo("Viewport.GizmoRotate", "Rotate", Key::R, GizmoMode::Rotate);
+    gizmo("Viewport.GizmoScale", "Scale", Key::S, GizmoMode::Scale);
+
+    static constexpr const char* k_debug_labels[] = {
+        "None",     "Albedo",         "Normals",         "Roughness",        "Metallic",          "Occlusion",
+        "Emissive", "Direct diffuse", "Direct specular", "Indirect diffuse", "Indirect specular", "Shadow cascades"};
+    static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
+    for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
+    {
+        add({.name    = k_debug_view_names[i],
+             .label   = k_debug_labels[i],
+             .run     = [c, i] { c->viewport.view.debug_mode = i; },
+             .checked = [c, i] { return c->viewport.view.debug_mode == i; }});
+    }
+}
+
+} // namespace Ignis

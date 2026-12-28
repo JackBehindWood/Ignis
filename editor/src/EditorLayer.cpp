@@ -6,7 +6,9 @@
 #include "Scripting/ScriptManager.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
-#include <Ignis/Core/FileDialog.h>
+#include "Actions/EditorActions.h"
+#include <Ignis/Core/Input.h>
+#include <Ignis/Events/KeyEvent.h>
 #include <Ignis/Scene/SceneRegistry.h>
 #include <Ignis/Scene/SceneSerializer.h>
 #include "Commands/SceneCommands.h"
@@ -29,22 +31,8 @@
 namespace Ignis
 {
 
-namespace
-{
-constexpr InputMapping s_global_editor_mappings[] = {
-    {EditorActions::k_undo, {Key::Z, Modifier::Super}},
-    {EditorActions::k_redo, {Key::Y, Modifier::Super}},
-    {EditorActions::k_reload_assets, {Key::F5}},
-    {EditorActions::k_new_scene, {Key::N, Modifier::Super}},
-    {EditorActions::k_save_scene, {Key::S, Modifier::Super}},
-    {EditorActions::k_save_project, {Key::S, Modifier::Super | Modifier::Shift}},
-    {EditorActions::k_load_scene, {Key::O, Modifier::Super}},
-    {EditorActions::k_load_project, {Key::O, Modifier::Super | Modifier::Shift}}};
-}
-
 EditorLayer::EditorLayer()
-    : Layer("EditorLayer"),
-      m_global_editor_ctx("GlobalEditor", s_global_editor_mappings, std::size(s_global_editor_mappings), 100)
+    : Layer("EditorLayer")
 {
 }
 
@@ -59,6 +47,7 @@ void EditorLayer::attach()
     const uint32_t init_h   = viewport ? viewport->get_height() : 720u;
     m_viewport.view.resize(init_w, init_h);
 
+    register_editor_actions(m_context);
     m_scene_ready = true;
 
 #ifdef ENGINE_IMGUI
@@ -78,9 +67,6 @@ void EditorLayer::attach()
     m_workspace_manager.activate(1);
 
     ImGuiLayer::register_drawable(&m_workspace_manager);
-
-    InputSystem::register_context(&m_global_editor_ctx);
-    EditorInputManager::init();
 #endif
 }
 
@@ -88,8 +74,6 @@ void EditorLayer::detach()
 {
 #ifdef ENGINE_IMGUI
     ImGuiLayer::unregister_drawable(&m_workspace_manager);
-    InputSystem::unregister_context(&m_global_editor_ctx);
-    EditorInputManager::shutdown();
 #endif
 }
 
@@ -104,92 +88,11 @@ void EditorLayer::update(Timestep ts)
         return;
     }
 
-#ifdef ENGINE_IMGUI
-    using namespace EditorActions;
-    if (InputSystem::was_action_started(k_undo))
-    {
-        m_dispatcher.undo();
-    }
-    if (InputSystem::was_action_started(k_redo))
-    {
-        m_dispatcher.redo();
-    }
-    if (InputSystem::was_action_started(k_reload_assets))
-    {
-        IG_INFO("Reloading assets...");
-        Renderer::get_resource_cache().clear();
-        Renderer::clear_pipeline_cache();
-        EditorAssetManager::get().reload_all();
-        EditorResourceCache::get().reload();
-    }
-
+    m_shortcuts.dispatch();
     m_dispatcher.flush();
-    sync_play_mode();
-    const bool playing = m_play.playing();
-    ScriptManager::get().update(!playing, ts);
-
-    if (!playing && InputSystem::was_action_started(k_new_scene))
-    {
-        m_dispatcher.enqueue(create_unique<NewSceneCmd>(m_context));
-    }
-    if (!playing && InputSystem::was_action_started(k_load_scene))
-    {
-        FileDialogOptions opts;
-        auto&             pm = ProjectManager::get();
-        if (pm.is_open())
-        {
-            opts.initial_dir = pm.descriptor().root / pm.descriptor().asset_source_dir;
-        }
-        if (auto path = FileDialog::open(FileDialogMode::OpenScene, opts))
-        {
-            Application::get().reset_frame_time();
-            m_context.current_scene_path = *path;
-            m_dispatcher.enqueue(create_unique<LoadSceneCmd>(&m_active_scene, *path, &m_dispatcher));
-        }
-    }
-    if (InputSystem::was_action_started(k_save_scene))
-    {
-        if (m_context.current_scene_path)
-        {
-            m_dispatcher.enqueue(create_unique<SaveSceneCmd>(&m_active_scene, *m_context.current_scene_path));
-        }
-        else
-        {
-            FileDialogOptions opts;
-            auto&             pm = ProjectManager::get();
-            if (pm.is_open())
-            {
-                opts.initial_dir = pm.descriptor().root / pm.descriptor().asset_source_dir;
-            }
-            if (auto path = FileDialog::save_scene(opts))
-            {
-                Application::get().reset_frame_time();
-                m_context.current_scene_path = *path;
-                m_dispatcher.enqueue(create_unique<SaveSceneCmd>(&m_active_scene, *path));
-            }
-        }
-    }
-    if (!playing && InputSystem::was_action_started(k_load_project))
-    {
-        FileDialogOptions opts;
-        auto&             pm = ProjectManager::get();
-        if (pm.is_open())
-        {
-            opts.initial_dir = pm.descriptor().root.parent_path();
-        }
-        if (auto path = FileDialog::open(FileDialogMode::OpenProject, opts))
-        {
-            Application::get().reset_frame_time();
-            m_dispatcher.enqueue(create_unique<LoadProjectCmd>(*path, m_context));
-        }
-    }
-    if (InputSystem::was_action_started(k_save_project))
-    {
-        m_dispatcher.enqueue(create_unique<SaveProjectCmd>());
-    }
-#endif
-
 #ifdef ENGINE_IMGUI
+    sync_play_mode();
+    ScriptManager::get().update(!m_play.playing(), ts);
     Scene& scene = m_play.scene();
     if (m_context.sim_state == SimulationState::Playing)
     {
@@ -270,6 +173,18 @@ void EditorLayer::event(Event& event)
 {
     InputSystem::on_event(event);
     EventDispatcher dispatcher(event);
+    dispatcher.dispatch<KeyPressedEvent>(
+        [this](KeyPressedEvent& pressed)
+        {
+            const auto down = [](KeyCode left, KeyCode right, Modifier mod)
+            { return Input::is_key_pressed(left) || Input::is_key_pressed(right) ? mod : Modifier::None; };
+            const Modifier mods = down(Key::LeftShift, Key::RightShift, Modifier::Shift) |
+                                  down(Key::LeftControl, Key::RightControl, Modifier::Ctrl) |
+                                  down(Key::LeftAlt, Key::RightAlt, Modifier::Alt) |
+                                  down(Key::LeftSuper, Key::RightSuper, Modifier::Super);
+            m_shortcuts.key_pressed({pressed.get_key_code(), mods}, pressed.get_repeat_count() > 0);
+            return false;
+        });
     dispatcher.dispatch<WindowResizeEvent>(IG_BIND_EVENT_FN(EditorLayer::window_resized));
 }
 

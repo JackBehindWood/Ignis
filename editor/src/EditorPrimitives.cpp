@@ -32,50 +32,9 @@ void register_prim(int index)
 
 } // namespace
 
-static const char* k_prim_names[] = {"Triangle", "Plane", "Cube", "Circle", "Sphere", "Pyramid"};
-
-static Entity spawn_prim(Scene& scene, int idx, StringView name)
-{
-    const StringView resolved = name.empty() ? StringView(k_prim_names[idx]) : name;
-    Entity           e        = scene.create_entity(resolved);
-
-    TransformComponent trans;
-    e.add_component<TransformComponent>(trans);
-
-    MeshRendererComponent mrc;
-    mrc.mesh_id = AssetID{EditorPrimitives::prim_mesh_key(idx)};
-    e.add_component<MeshRendererComponent>(mrc);
-
-    e.add_component<MaterialComponent>();
-
-    return e;
-}
-
-Entity EditorPrimitives::spawn(Scene& scene, PrimShape shape, StringView name)
-{
-    return spawn_prim(scene, static_cast<int>(shape), name);
-}
-
-Entity EditorPrimitives::spawn_cube(Scene& scene)
-{
-    return spawn_prim(scene, 2, {});
-}
-Entity EditorPrimitives::spawn_sphere(Scene& scene)
-{
-    return spawn_prim(scene, 4, {});
-}
-Entity EditorPrimitives::spawn_quad(Scene& scene)
-{
-    return spawn_prim(scene, 1, {});
-}
-Entity EditorPrimitives::spawn_pyramid(Scene& scene)
-{
-    return spawn_prim(scene, 5, {});
-}
-
 void EditorPrimitives::init()
 {
-    for (int index = 0; index < static_cast<int>(std::size(k_prim_names)); ++index)
+    for (int index = 0; index < EditorPrimitives::prim_count(); ++index)
     {
         register_prim(index);
     }

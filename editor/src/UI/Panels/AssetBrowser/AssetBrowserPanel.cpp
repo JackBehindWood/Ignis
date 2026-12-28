@@ -3,6 +3,7 @@
 #include "Scripting/ScriptManager.h"
 #include <Ignis/Core/Shell.h>
 #include "AssetBrowserPanel.h"
+#include "Actions/EditorActions.h"
 #include "Project/ProjectManager.h"
 #include "Asset/AssetBrowserCommands.h"
 #include <Ignis/Core/Shell.h>
@@ -33,7 +34,17 @@ static constexpr InputMapping k_nav_mappings[] = {
     {AssetBrowserActions::k_delete, {Key::Delete}},
 };
 
-ImGuiShortcutString get_shortcut(ActionID id)
+struct ShortcutText
+{
+    FixedInputString<32> value;
+
+    operator const char*() const
+    {
+        return value.empty() ? nullptr : value.c_str();
+    }
+};
+
+ShortcutText get_shortcut(ActionID id)
 {
     return {InputSystem::get_action_label(id)};
 }
@@ -553,7 +564,7 @@ void AssetBrowserPanel::draw_toolbar()
     ImGui::BeginDisabled(m_is_reloading);
     if (ImGui::SmallButton("Reload"))
     {
-        InputSystem::trigger_action(EditorActions::k_reload_assets);
+        m_context.actions.run(EditorActions::k_reload_assets);
         m_is_reloading       = true;
         m_reload_total       = 0;
         m_reload_wait_frames = 0;

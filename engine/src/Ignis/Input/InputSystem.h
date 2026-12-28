@@ -23,6 +23,8 @@ public:
 
     static void trigger_action(ActionID action);
 
+    static FixedInputString<32> format_binding(const InputBinding& binding);
+
     static void set_block_game_input(bool block)
     {
         s_block_game_input = block;
