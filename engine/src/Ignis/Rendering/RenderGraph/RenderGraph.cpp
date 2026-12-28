@@ -402,150 +402,7 @@ void RenderGraph::compile()
     }
 #endif
 
-    // Phase 4: Compute [first_used_pass, last_used_pass] for all live virtual resources.
-    for (uint16_t i = 0; i < (uint16_t)m_passes.size(); ++i)
-    {
-        if (m_passes[i]->is_culled)
-        {
-            continue;
-        }
-        const RGPassBase& p = *m_passes[i];
-
-        auto update_tex = [&](uint16_t tid, bool is_write)
-        {
-            if (tid == k_rg_invalid_id)
-            {
-                return;
-            }
-            RGInternal::VirtualTexture& vt = m_textures[tid];
-            if (is_write && (vt.first_used_pass == k_rg_invalid_id || i < vt.first_used_pass))
-            {
-                vt.first_used_pass = i;
-            }
-            if (vt.last_used_pass == k_rg_invalid_id || i > vt.last_used_pass)
-            {
-                vt.last_used_pass = i;
-            }
-        };
-
-        auto update_buf = [&](uint16_t bid, bool is_write)
-        {
-            if (bid == k_rg_invalid_id)
-            {
-                return;
-            }
-            RGInternal::VirtualBuffer& vb = m_buffers[bid];
-            if (is_write && (vb.first_used_pass == k_rg_invalid_id || i < vb.first_used_pass))
-            {
-                vb.first_used_pass = i;
-            }
-            if (vb.last_used_pass == k_rg_invalid_id || i > vb.last_used_pass)
-            {
-                vb.last_used_pass = i;
-            }
-        };
-
-        for (uint32_t s = 0; s < p.num_color_slots; ++s)
-        {
-            update_tex(p.color_slots[s].texture_id, true);
-        }
-        if (p.has_depth)
-        {
-            update_tex(p.depth_slot.texture_id, !p.depth_read_only);
-        }
-        for (uint16_t rtid : p.texture_reads)
-        {
-            update_tex(rtid, false);
-        }
-        for (uint16_t twid : p.texture_writes)
-        {
-            update_tex(twid, true);
-        }
-        for (uint16_t rbid : p.buffer_reads)
-        {
-            update_buf(rbid, false);
-        }
-        for (uint16_t wbid : p.buffer_writes)
-        {
-            update_buf(wbid, true);
-        }
-        for (uint16_t srbid : p.storage_buffer_reads)
-        {
-            update_buf(srbid, false);
-        }
-        for (uint16_t swbid : p.storage_buffer_writes)
-        {
-            update_buf(swbid, true);
-        }
-        for (uint16_t srtid : p.storage_texture_reads)
-        {
-            update_tex(srtid, false);
-        }
-        for (uint16_t stwid : p.storage_texture_writes)
-        {
-            update_tex(stwid, true);
-        }
-    }
-
-    // Phase 5: Pool-based physical allocation — alias where lifetimes don't overlap.
-    for (size_t i = 0; i < m_textures.size(); ++i)
-    {
-        RGInternal::VirtualTexture& vt = m_textures[i];
-        if (vt.is_imported || vt.physical)
-        {
-            continue;
-        }
-
-        uint16_t writer = vt.writer_pass_idx;
-        if (writer == k_rg_invalid_id || m_passes[writer]->is_culled)
-        {
-            continue;
-        }
-
-        GRITexture2DDesc desc;
-        desc.width          = vt.desc.width;
-        desc.height         = vt.desc.height;
-        desc.format         = vt.desc.format;
-        desc.num_mip_levels = vt.desc.num_mip_levels;
-        vt.physical         = m_pool.acquire(desc, vt.first_used_pass, vt.last_used_pass, m_frame_index);
-    }
-
-    for (size_t i = 0; i < m_buffers.size(); ++i)
-    {
-        RGInternal::VirtualBuffer& vb = m_buffers[i];
-        if (vb.is_imported || vb.physical)
-        {
-            continue;
-        }
-
-        uint16_t writer = vb.writer_pass_idx;
-        if (writer == k_rg_invalid_id || m_passes[writer]->is_culled)
-        {
-            continue;
-        }
-
-        vb.allow_aliasing = !has_flag(vb.desc.usage, GRIBufferUsage::IndirectBuffer);
-
-        GRIBufferDesc desc;
-        desc.size  = vb.desc.size;
-        desc.usage = vb.desc.usage;
-        vb.physical =
-            m_pool.acquire_buffer(desc, vb.first_used_pass, vb.last_used_pass, m_frame_index, vb.allow_aliasing);
-    }
-
-    m_resolved_tex.resize(m_textures.size());
-    for (uint16_t i = 0; i < (uint16_t)m_textures.size(); ++i)
-    {
-        m_resolved_tex[i] = m_textures[i].physical;
-    }
-
-    m_resolved_buf.resize(m_buffers.size());
-    for (uint16_t i = 0; i < (uint16_t)m_buffers.size(); ++i)
-    {
-        m_resolved_buf[i] = m_buffers[i].physical;
-    }
-
-    // Phase 6: Kahn's BFS topological sort over non-culled passes.
+    // Phase 4: Kahn's BFS topological sort over non-culled passes.
     {
         Vector<uint32_t>         in_degree(n, 0);
         Vector<Vector<uint16_t>> successors(n);
@@ -629,19 +486,152 @@ void RenderGraph::compile()
         IG_CORE_ASSERT(m_sorted_passes.size() == live_count, "RenderGraph: dependency cycle detected");
     }
 
+    // Phase 5: Lifetimes of the live virtual resources, as positions in execution order: aliasing by declaration
+    // order would hand one memory to two resources whenever the sort interleaves independent passes.
+    for (uint16_t i = 0; i < (uint16_t)m_sorted_passes.size(); ++i)
+    {
+        const RGPassBase& p = *m_passes[m_sorted_passes[i]];
+
+        auto update_tex = [&](uint16_t tid, bool is_write)
+        {
+            if (tid == k_rg_invalid_id)
+            {
+                return;
+            }
+            RGInternal::VirtualTexture& vt = m_textures[tid];
+            if (is_write && (vt.first_used_pass == k_rg_invalid_id || i < vt.first_used_pass))
+            {
+                vt.first_used_pass = i;
+            }
+            if (vt.last_used_pass == k_rg_invalid_id || i > vt.last_used_pass)
+            {
+                vt.last_used_pass = i;
+            }
+        };
+
+        auto update_buf = [&](uint16_t bid, bool is_write)
+        {
+            if (bid == k_rg_invalid_id)
+            {
+                return;
+            }
+            RGInternal::VirtualBuffer& vb = m_buffers[bid];
+            if (is_write && (vb.first_used_pass == k_rg_invalid_id || i < vb.first_used_pass))
+            {
+                vb.first_used_pass = i;
+            }
+            if (vb.last_used_pass == k_rg_invalid_id || i > vb.last_used_pass)
+            {
+                vb.last_used_pass = i;
+            }
+        };
+
+        for (uint32_t s = 0; s < p.num_color_slots; ++s)
+        {
+            update_tex(p.color_slots[s].texture_id, true);
+        }
+        if (p.has_depth)
+        {
+            update_tex(p.depth_slot.texture_id, !p.depth_read_only);
+        }
+        for (uint16_t rtid : p.texture_reads)
+        {
+            update_tex(rtid, false);
+        }
+        for (uint16_t twid : p.texture_writes)
+        {
+            update_tex(twid, true);
+        }
+        for (uint16_t rbid : p.buffer_reads)
+        {
+            update_buf(rbid, false);
+        }
+        for (uint16_t wbid : p.buffer_writes)
+        {
+            update_buf(wbid, true);
+        }
+        for (uint16_t srbid : p.storage_buffer_reads)
+        {
+            update_buf(srbid, false);
+        }
+        for (uint16_t swbid : p.storage_buffer_writes)
+        {
+            update_buf(swbid, true);
+        }
+        for (uint16_t srtid : p.storage_texture_reads)
+        {
+            update_tex(srtid, false);
+        }
+        for (uint16_t stwid : p.storage_texture_writes)
+        {
+            update_tex(stwid, true);
+        }
+    }
+
+    // Phase 6: Pool-based physical allocation — alias where lifetimes don't overlap.
+    for (size_t i = 0; i < m_textures.size(); ++i)
+    {
+        RGInternal::VirtualTexture& vt = m_textures[i];
+        if (vt.is_imported || vt.physical)
+        {
+            continue;
+        }
+
+        uint16_t writer = vt.writer_pass_idx;
+        if (writer == k_rg_invalid_id || m_passes[writer]->is_culled)
+        {
+            continue;
+        }
+
+        GRITexture2DDesc desc;
+        desc.width          = vt.desc.width;
+        desc.height         = vt.desc.height;
+        desc.format         = vt.desc.format;
+        desc.num_mip_levels = vt.desc.num_mip_levels;
+        vt.physical         = m_pool.acquire(desc, vt.first_used_pass, vt.last_used_pass, m_frame_index);
+    }
+
+    for (size_t i = 0; i < m_buffers.size(); ++i)
+    {
+        RGInternal::VirtualBuffer& vb = m_buffers[i];
+        if (vb.is_imported || vb.physical)
+        {
+            continue;
+        }
+
+        uint16_t writer = vb.writer_pass_idx;
+        if (writer == k_rg_invalid_id || m_passes[writer]->is_culled)
+        {
+            continue;
+        }
+
+        vb.allow_aliasing = !has_flag(vb.desc.usage, GRIBufferUsage::IndirectBuffer);
+
+        GRIBufferDesc desc;
+        desc.size  = vb.desc.size;
+        desc.usage = vb.desc.usage;
+        vb.physical =
+            m_pool.acquire_buffer(desc, vb.first_used_pass, vb.last_used_pass, m_frame_index, vb.allow_aliasing);
+    }
+
+    m_resolved_tex.resize(m_textures.size());
+    for (uint16_t i = 0; i < (uint16_t)m_textures.size(); ++i)
+    {
+        m_resolved_tex[i] = m_textures[i].physical;
+    }
+
+    m_resolved_buf.resize(m_buffers.size());
+    for (uint16_t i = 0; i < (uint16_t)m_buffers.size(); ++i)
+    {
+        m_resolved_buf[i] = m_buffers[i].physical;
+    }
+
     // Phase 3.5: Hazard injection.
     // Walk adjacent non-culled pass pairs and insert GRIBarriers for any shared physical
     // resource that transitions between incompatible access modes (RAW, WAR, WAW).
     {
         const size_t sorted_count = m_sorted_passes.size();
         m_sorted_barriers.assign(sorted_count, Vector<RGBarrier>{});
-
-        // Reverse map: pass declaration index → position in m_sorted_passes.
-        Vector<uint16_t> sorted_pos(n, k_rg_invalid_id);
-        for (uint16_t sp = 0; sp < (uint16_t)sorted_count; ++sp)
-        {
-            sorted_pos[m_sorted_passes[sp]] = sp;
-        }
 
         // Helper: push a barrier into slot [si], deduplicating on physical resource.
         auto push_barrier = [&](size_t si, GRIResource* phys, GRIAccessFlags old_a, GRIAccessFlags new_a)
@@ -793,19 +783,16 @@ void RenderGraph::compile()
 
                     const GRIBufferUsage usage_a = m_buffers[ea.vb_id].desc.usage;
                     const GRIBufferUsage usage_b = m_buffers[eb.vb_id].desc.usage;
-                    const GRIAccessFlags acc_a   = get_buffer_access(*m_passes[ea.last_pass], ea.vb_id, usage_a);
-                    const GRIAccessFlags acc_b   = get_buffer_access(*m_passes[eb.first_pass], eb.vb_id, usage_b);
+                    const GRIAccessFlags acc_a =
+                        get_buffer_access(*m_passes[m_sorted_passes[ea.last_pass]], ea.vb_id, usage_a);
+                    const GRIAccessFlags acc_b =
+                        get_buffer_access(*m_passes[m_sorted_passes[eb.first_pass]], eb.vb_id, usage_b);
                     if (acc_a == GRIAccessFlags::None || acc_b == GRIAccessFlags::None)
                     {
                         continue;
                     }
 
-                    const uint16_t sp_b = sorted_pos[eb.first_pass];
-                    if (sp_b == k_rg_invalid_id)
-                    {
-                        continue;
-                    }
-                    push_barrier(sp_b, phys, acc_a, acc_b);
+                    push_barrier(eb.first_pass, phys, acc_a, acc_b);
                 }
             }
         }
