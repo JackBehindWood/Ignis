@@ -303,7 +303,7 @@ void ComponentInspector::draw(Scene& scene, Entity entity, CommandDispatcher& di
     ImGui::PopID();
 
     // A drag changes the value every frame but is one step of history, recorded when it ends.
-    if (!ImGui::IsAnyItemActive())
+    if (!ImGui::IsAnyItemActive() && !ImExt::SliderAwaitingDoubleClick())
     {
         m_edits.flush(scene, dispatcher);
     }

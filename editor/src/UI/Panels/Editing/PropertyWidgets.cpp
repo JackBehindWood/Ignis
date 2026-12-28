@@ -36,11 +36,11 @@ void draw_float(const char* label, float& value, const PropertyMeta& meta)
 {
     if (meta.widget == WidgetHint::Angle)
     {
-        ImGui::SliderAngle(label, &value);
+        ImExt::SliderAngle(label, &value);
     }
     else if (meta.min && meta.max)
     {
-        ImGui::SliderFloat(label, &value, *meta.min, *meta.max);
+        ImExt::SliderFloat(label, &value, *meta.min, *meta.max);
     }
     else
     {

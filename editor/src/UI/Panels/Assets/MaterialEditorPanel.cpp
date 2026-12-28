@@ -4,6 +4,7 @@
 #include "Editing/SceneEditorContext.h"
 #include "Commands/SceneCommands.h"
 #include "UI/ImExt/ImExt.h"
+#include "UI/ImExt/Widgets.h"
 #include "Assets/EditorResourceCache.h"
 #include "Assets/EditorAssetManager.h"
 #include "Project/ProjectManager.h"
@@ -211,8 +212,8 @@ void MaterialEditorPanel::draw()
     ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.6f);
     dirty |= ImGui::ColorEdit4("Albedo Colour", desc.albedo_colour.data, ImGuiColorEditFlags_AlphaBar);
     dirty |= ImGui::ColorEdit4("Emissive Colour", desc.emissive_colour.data, ImGuiColorEditFlags_AlphaBar);
-    dirty |= ImGui::SliderFloat("Roughness", &desc.roughness_factor, 0.0f, 1.0f);
-    dirty |= ImGui::SliderFloat("Metallic", &desc.metallic_factor, 0.0f, 1.0f);
+    dirty |= ImExt::SliderFloat("Roughness", &desc.roughness_factor, 0.0f, 1.0f);
+    dirty |= ImExt::SliderFloat("Metallic", &desc.metallic_factor, 0.0f, 1.0f);
     dirty |= ImGui::DragFloat("Emissive Intensity", &desc.emissive_intensity, 0.1f, 0.0f, 100.0f);
 
     // Blending and culling are pipeline state, which only a .mat stores.
@@ -225,7 +226,7 @@ void MaterialEditorPanel::draw()
     }
     if (desc.alpha_mode == AlphaMode::Mask)
     {
-        dirty |= ImGui::SliderFloat("Alpha Cutoff", &desc.alpha_cutoff, 0.01f, 1.0f);
+        dirty |= ImExt::SliderFloat("Alpha Cutoff", &desc.alpha_cutoff, 0.01f, 1.0f);
     }
     if (asset)
     {

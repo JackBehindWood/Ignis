@@ -32,6 +32,12 @@ enum class ButtonKind : uint8_t
 
 bool DialogButton(const char* label, ButtonKind kind);
 
+// Sliders that also take a typed value on double-click.
+bool SliderFloat(const char* label, float* value, float min, float max, const char* format = "%.3f");
+bool SliderAngle(const char* label, float* radians);
+// True while a click on one of them may still become a double-click, so it is not yet a finished edit.
+bool SliderAwaitingDoubleClick();
+
 // Centred text for a view with nothing to show.
 void EmptyState(const char* title, const char* hint = nullptr);
 

@@ -72,7 +72,50 @@ ImU32 frame_colour(bool active)
                                                        : ImGuiCol_FrameBg);
 }
 
+double s_slider_click_time  = -1.0;
+float  s_value_before_click = 0.0f;
+
+// The first click of a double-click has already moved the value, so it is put back before typing.
+bool type_on_double_click(float* value, float before, bool changed)
+{
+    if (ImGui::IsItemActivated())
+    {
+        s_slider_click_time = ImGui::GetTime();
+        if (ImGui::GetMouseClickedCount(ImGuiMouseButton_Left) == 1)
+        {
+            s_value_before_click = before;
+        }
+    }
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+    {
+        *value              = s_value_before_click;
+        s_slider_click_time = -1.0;
+        ImGui::SetKeyboardFocusHere(-1);
+        return true;
+    }
+    return changed;
+}
+
 } // namespace
+
+bool SliderFloat(const char* label, float* value, float min, float max, const char* format)
+{
+    const float before  = *value;
+    const bool  changed = ImGui::SliderFloat(label, value, min, max, format);
+    return type_on_double_click(value, before, changed);
+}
+
+bool SliderAngle(const char* label, float* radians)
+{
+    const float before  = *radians;
+    const bool  changed = ImGui::SliderAngle(label, radians);
+    return type_on_double_click(radians, before, changed);
+}
+
+bool SliderAwaitingDoubleClick()
+{
+    return s_slider_click_time >= 0.0 && ImGui::GetTime() - s_slider_click_time < ImGui::GetIO().MouseDoubleClickTime;
+}
 
 bool IconButton(const char* id, Icon icon, const char* tooltip, bool active)
 {

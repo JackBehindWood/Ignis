@@ -1,4 +1,5 @@
 #include "edpch.h"
+#include "UI/ImExt/Widgets.h"
 #include "IBLStudioPanel.h"
 
 #include "Assets/EditorAssetManager.h"
@@ -172,8 +173,8 @@ void IBLStudioPanel::draw()
     if (m_preview)
     {
         ImGui::Combo("View", &m_view, "Environment\0Irradiance\0Prefiltered\0");
-        ImGui::SliderFloat("Mip (roughness)", &m_mip, 0.0f, 9.0f, "%.0f");
-        ImGui::SliderFloat("Exposure", &m_exposure, 0.05f, 4.0f);
+        ImExt::SliderFloat("Mip (roughness)", &m_mip, 0.0f, 9.0f, "%.0f");
+        ImExt::SliderFloat("Exposure", &m_exposure, 0.05f, 4.0f);
 
         const float width = std::min(ImGui::GetContentRegionAvail().x, 512.0f);
         ImGui::Image(reinterpret_cast<ImTextureID>(m_preview->get_native_handle()), {width, width * 0.5f});
