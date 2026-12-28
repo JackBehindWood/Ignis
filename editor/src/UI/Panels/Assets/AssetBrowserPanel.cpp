@@ -7,6 +7,7 @@
 #include "UI/ImExt/ActionMenu.h"
 #include "Project/ProjectManager.h"
 #include "Assets/Browser/AssetBrowserCommands.h"
+#include "Assets/Browser/AssetDrag.h"
 #include <Ignis/Core/Shell.h>
 #include <Ignis/Core/KeyCodes.h>
 
@@ -778,81 +779,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
                 open_entry(e);
             }
 
-            if (auto src = ImExt::DragDrop::Source<AssetDragPayload>())
-            {
-                AssetDragPayload    payload{};
-                std::error_code     ec;
-                const Vector<Path>& drag_set =
-                    m_selection.contains(e.path) ? m_selection.paths() : Vector<Path>{e.path};
-
-                for (const auto& src_path : drag_set)
-                {
-                    if (payload.count >= AssetDragPayload::k_max_items)
-                    {
-                        break;
-                    }
-                    Path rel = Filesystem::relative(src_path, m_model.assets_root(), ec);
-                    if (ec)
-                    {
-                        rel = src_path;
-                    }
-                    String          rel_str = rel.string();
-                    String          ext     = src_path.extension().string();
-                    const AssetKind kind    = asset_kind_of(src_path, Filesystem::is_directory(src_path));
-
-                    auto& item = payload.items[payload.count++];
-                    IG_ASSERT(rel_str.size() < sizeof(item.rel_path), "Asset path exceeds payload buffer");
-                    std::strncpy(item.rel_path, rel_str.c_str(), sizeof(item.rel_path) - 1);
-                    std::strncpy(item.extension, ext.c_str(), sizeof(item.extension) - 1);
-                    item.kind = kind;
-                }
-
-                src.set_payload(payload);
-                if (payload.count > 1)
-                {
-                    int32_t mesh_c = 0, tex_c = 0, mat_c = 0, other_c = 0;
-                    for (uint32_t i = 0; i < payload.count; ++i)
-                    {
-                        const AssetKind tl = payload.items[i].kind;
-                        if (tl == AssetKind::Mesh)
-                        {
-                            ++mesh_c;
-                        }
-                        else if (tl == AssetKind::Texture)
-                        {
-                            ++tex_c;
-                        }
-                        else if (tl == AssetKind::Material)
-                        {
-                            ++mat_c;
-                        }
-                        else
-                        {
-                            ++other_c;
-                        }
-                    }
-                    if (mesh_c)
-                    {
-                        ImGui::Text("%d Mesh", mesh_c);
-                    }
-                    if (tex_c)
-                    {
-                        ImGui::Text("%d Texture", tex_c);
-                    }
-                    if (mat_c)
-                    {
-                        ImGui::Text("%d Material", mat_c);
-                    }
-                    if (other_c)
-                    {
-                        ImGui::Text("%d Other", other_c);
-                    }
-                }
-                else
-                {
-                    ImGui::Text("%s  [%s]", e.display_name.c_str(), asset_kind_info(e.kind).label);
-                }
-            }
+            draw_drag_source(e);
 
             if (e.is_dir)
             {
@@ -954,81 +881,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
 
         if (!renaming)
         {
-            if (auto src = ImExt::DragDrop::Source<AssetDragPayload>())
-            {
-                AssetDragPayload    payload{};
-                std::error_code     ec;
-                const Vector<Path>& drag_set =
-                    m_selection.contains(e.path) ? m_selection.paths() : Vector<Path>{e.path};
-
-                for (const auto& src_path : drag_set)
-                {
-                    if (payload.count >= AssetDragPayload::k_max_items)
-                    {
-                        break;
-                    }
-                    Path rel = Filesystem::relative(src_path, m_model.assets_root(), ec);
-                    if (ec)
-                    {
-                        rel = src_path;
-                    }
-                    String          rel_str = rel.string();
-                    String          ext     = src_path.extension().string();
-                    const AssetKind kind    = asset_kind_of(src_path, Filesystem::is_directory(src_path));
-
-                    auto& item = payload.items[payload.count++];
-                    IG_ASSERT(rel_str.size() < sizeof(item.rel_path), "Asset path exceeds payload buffer");
-                    std::strncpy(item.rel_path, rel_str.c_str(), sizeof(item.rel_path) - 1);
-                    std::strncpy(item.extension, ext.c_str(), sizeof(item.extension) - 1);
-                    item.kind = kind;
-                }
-
-                src.set_payload(payload);
-                if (payload.count > 1)
-                {
-                    int32_t mesh_c = 0, tex_c = 0, mat_c = 0, other_c = 0;
-                    for (uint32_t i = 0; i < payload.count; ++i)
-                    {
-                        const AssetKind tl = payload.items[i].kind;
-                        if (tl == AssetKind::Mesh)
-                        {
-                            ++mesh_c;
-                        }
-                        else if (tl == AssetKind::Texture)
-                        {
-                            ++tex_c;
-                        }
-                        else if (tl == AssetKind::Material)
-                        {
-                            ++mat_c;
-                        }
-                        else
-                        {
-                            ++other_c;
-                        }
-                    }
-                    if (mesh_c)
-                    {
-                        ImGui::Text("%d Mesh", mesh_c);
-                    }
-                    if (tex_c)
-                    {
-                        ImGui::Text("%d Texture", tex_c);
-                    }
-                    if (mat_c)
-                    {
-                        ImGui::Text("%d Material", mat_c);
-                    }
-                    if (other_c)
-                    {
-                        ImGui::Text("%d Other", other_c);
-                    }
-                }
-                else
-                {
-                    ImGui::Text("%s  [%s]", e.display_name.c_str(), asset_kind_info(e.kind).label);
-                }
-            }
+            draw_drag_source(e);
         }
 
         if (!renaming && e.is_dir)
@@ -1062,6 +915,35 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
     {
         draw_entry_context_menu(e);
         ImGui::EndPopup();
+    }
+#endif
+}
+
+void AssetBrowserPanel::draw_drag_source(const AssetDirectoryModel::Entry& e)
+{
+#ifdef ENGINE_IMGUI
+    if (auto src = ImExt::DragDrop::Source<AssetDragPayload>())
+    {
+        const AssetDragPayload payload = build_drag_payload(
+            m_model.assets_root(), m_selection.contains(e.path) ? m_selection.paths() : Vector<Path>{e.path});
+        src.set_payload(payload);
+        if (payload.count <= 1)
+        {
+            ImGui::Text("%s  [%s]", e.display_name.c_str(), asset_kind_info(e.kind).label);
+            return;
+        }
+        const DragCounts counts = count_drag_kinds(payload);
+        const auto       line   = [](int32_t count, const char* label)
+        {
+            if (count)
+            {
+                ImGui::Text("%d %s", count, label);
+            }
+        };
+        line(counts.mesh, "Mesh");
+        line(counts.texture, "Texture");
+        line(counts.material, "Material");
+        line(counts.other, "Other");
     }
 #endif
 }
@@ -1644,33 +1526,7 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
 
 void AssetBrowserPanel::drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy)
 {
-    auto is_cycle = [](const Path& src, const Path& dst) -> bool
-    {
-        if (src == dst)
-        {
-            return true;
-        }
-        std::error_code ec;
-        Path            rel = Filesystem::relative(dst, src, ec);
-        if (ec)
-        {
-            return true;
-        }
-        auto it = rel.begin();
-        return it != rel.end() && it->string() != "..";
-    };
-
-    Vector<Path> srcs;
-    srcs.reserve(p->count);
-    for (uint32_t i = 0; i < p->count; i++)
-    {
-        Path abs_src = m_model.assets_root() / p->items[i].rel_path;
-        if (abs_src.parent_path() == dest || is_cycle(abs_src, dest))
-        {
-            continue;
-        }
-        srcs.push_back(abs_src);
-    }
+    const Vector<Path> srcs = drop_sources(*p, m_model.assets_root(), dest);
 
     if (srcs.empty())
     {

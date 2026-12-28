@@ -39,6 +39,7 @@ private:
     void                draw_grid_view();
     void                draw_list_view();
     void                draw_entry(int32_t index, const AssetDirectoryModel::Entry& e);
+    void                draw_drag_source(const AssetDirectoryModel::Entry& e);
     void                draw_entry_context_menu(const AssetDirectoryModel::Entry& e);
     void                draw_background_context_menu();
     void                begin_new_script(bool split);
