@@ -1,9 +1,9 @@
 #include "edpch.h"
 #include "SceneEditorWorkspace.h"
-#include "EditorSceneOverlay.h"
+#include "Viewport/EditorSceneOverlay.h"
 
-#include "../Commands/SceneCommands.h"
-#include "../Commands/EditorCommands.h"
+#include "Commands/SceneCommands.h"
+#include "Commands/EditorCommands.h"
 #include "UI/Panels/Scene/SceneTreePanel.h"
 #include "UI/Panels/Diagnostics/ConsolePanel.h"
 #include "UI/Panels/Scene/ViewportPanel.h"

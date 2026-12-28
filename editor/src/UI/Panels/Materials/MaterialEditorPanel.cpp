@@ -1,8 +1,8 @@
 #include "edpch.h"
 #include "MaterialEditorPanel.h"
 
-#include "UI/SceneEditor/SceneEditorContext.h"
-#include "UI/Commands/SceneCommands.h"
+#include "Workspace/SceneEditorContext.h"
+#include "Commands/SceneCommands.h"
 #include "UI/ImExt/ImExt.h"
 #include "EditorResourceCache.h"
 #include "Asset/EditorAssetManager.h"

@@ -4,7 +4,7 @@
 #include <Ignis/UI/IImGuiDrawable.h>
 #include "IWorkspace.h"
 #include "../DockManager.h"
-#include "../Commands/CommandDispatcher.h"
+#include "Commands/CommandDispatcher.h"
 
 namespace Ignis
 {

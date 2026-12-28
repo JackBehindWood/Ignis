@@ -8,8 +8,8 @@
 #include <Ignis/Core/FileDialog.h>
 #include <Ignis/Scene/SceneRegistry.h>
 #include <Ignis/Scene/SceneSerializer.h>
-#include "UI/Commands/SceneCommands.h"
-#include "UI/SceneEditor/SceneEditorContext.h"
+#include "Commands/SceneCommands.h"
+#include "Workspace/SceneEditorContext.h"
 
 #ifdef ENGINE_IMGUI
 #include <Ignis/UI/ImGuiLayer.h>

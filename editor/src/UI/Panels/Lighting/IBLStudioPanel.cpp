@@ -5,7 +5,7 @@
 #include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Rendering/Core/RenderSystem.h>
 #include "Project/ProjectManager.h"
-#include "UI/SceneEditor/SceneEditorContext.h"
+#include "Workspace/SceneEditorContext.h"
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Core/FileDialog.h>
 

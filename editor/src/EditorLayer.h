@@ -5,9 +5,9 @@
 
 #ifdef ENGINE_IMGUI
 #include "UI/Panels/PanelRegistry.h"
-#include "UI/Commands/CommandDispatcher.h"
+#include "Commands/CommandDispatcher.h"
 #include "UI/Workspace/WorkspaceManager.h"
-#include "UI/SceneEditor/EditorSceneOverlay.h"
+#include "Viewport/EditorSceneOverlay.h"
 #endif
 
 namespace Ignis

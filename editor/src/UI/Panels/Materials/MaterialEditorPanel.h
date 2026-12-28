@@ -1,6 +1,6 @@
 #pragma once
 #include "UI/Panels/IPanel.h"
-#include "UI/SceneEditor/SceneEditorContext.h"
+#include "Workspace/SceneEditorContext.h"
 #include <Ignis/Asset/Asset.h>
 
 namespace Ignis

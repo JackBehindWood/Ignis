@@ -1,12 +1,12 @@
 #pragma once
 
-#include "../Panels/IWorkspaceData.h"
-#include "../Commands/CommandDispatcher.h"
+#include "UI/Panels/IWorkspaceData.h"
+#include "Commands/CommandDispatcher.h"
 #include <Ignis/Scene/Scene.h>
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/SceneExtractor.h>
 #include <Ignis/Rendering/Pipeline/SceneRenderer.h>
-#include "EditorSceneOverlay.h"
+#include "Viewport/EditorSceneOverlay.h"
 #include <Ignis/Rendering/Pipeline/CameraData.h>
 #include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 

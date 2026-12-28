@@ -2,7 +2,7 @@
 
 #ifdef ENGINE_IMGUI
 #include "WorkspaceManager.h"
-#include "../Commands/EditorCommands.h"
+#include "Commands/EditorCommands.h"
 
 namespace Ignis
 {

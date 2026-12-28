@@ -2,7 +2,7 @@
 
 #include "../Workspace/IWorkspace.h"
 #include "../Panels/PanelRegistry.h"
-#include "SceneEditorContext.h"
+#include "Workspace/SceneEditorContext.h"
 #include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 
 namespace Ignis

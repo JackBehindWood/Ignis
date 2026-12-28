@@ -1,9 +1,9 @@
 #pragma once
 
 #include <Ignis/Asset/Gltf.h>
-#include "CommandDispatcher.h"
-#include "../Workspace/WorkspaceManager.h"
-#include "../SceneEditor/SceneEditorContext.h"
+#include "Commands/CommandDispatcher.h"
+#include "UI/Workspace/WorkspaceManager.h"
+#include "Workspace/SceneEditorContext.h"
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Rendering/Resources/PBRMaterialParams.h>

@@ -2,7 +2,7 @@
 
 #include <Ignis/Math/Mat4.h>
 #include <Ignis/Math/Transform.h>
-#include "UI/SceneEditor/SceneEditorContext.h"
+#include "Workspace/SceneEditorContext.h"
 
 namespace ImExt
 {

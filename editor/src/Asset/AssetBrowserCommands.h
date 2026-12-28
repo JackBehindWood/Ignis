@@ -1,7 +1,7 @@
 #pragma once
 
 #include <Ignis/Foundation/Foundation.h>
-#include "UI/Commands/CommandDispatcher.h"
+#include "Commands/CommandDispatcher.h"
 
 namespace Ignis
 {

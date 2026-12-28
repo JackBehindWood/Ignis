@@ -1,5 +1,5 @@
 #include "edpch.h"
-#include "EditorSceneOverlay.h"
+#include "Viewport/EditorSceneOverlay.h"
 #include "EditorResourceCache.h"
 
 #include <Ignis/Rendering/Core/ShaderBinder.h>

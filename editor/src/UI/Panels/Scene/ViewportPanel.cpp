@@ -1,12 +1,12 @@
 #include "edpch.h"
 #include "ViewportPanel.h"
 #include <Ignis/Reflection/Engine.gen.h>
-#include "UI/Commands/SceneCommands.h"
+#include "Commands/SceneCommands.h"
 
-#include "UI/SceneEditor/SceneEditorContext.h"
+#include "Workspace/SceneEditorContext.h"
 #include "UI/ImExt/ImExt.h"
 #include "EditorResourceCache.h"
-#include "UI/SceneEditor/EditorSceneOverlay.h"
+#include "Viewport/EditorSceneOverlay.h"
 #include <Ignis/Scene/SceneExtractor.h>
 #include <Ignis/Rendering/Pipeline/SceneRenderer.h>
 #include <Ignis/Scene/Entity.h>

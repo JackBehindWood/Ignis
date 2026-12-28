@@ -1,7 +1,7 @@
 #include "edpch.h"
 #include "UI/ComponentInspector.h"
 #include "UI/ImExt/ImExt.h"
-#include "UI/Commands/SceneCommands.h"
+#include "Commands/SceneCommands.h"
 #include "EditorResourceCache.h"
 #include "Asset/EditorAssetManager.h"
 #include "Scripting/ScriptManager.h"

@@ -2,7 +2,7 @@
 #include "ImExt.h"
 
 #include <Ignis/Math/Quat.h>
-#include "UI/SceneEditor/SceneEditorContext.h"
+#include "Workspace/SceneEditorContext.h"
 
 using namespace Ignis;
 

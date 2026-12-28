@@ -1,8 +1,8 @@
 #pragma once
 
-#include "CommandDispatcher.h"
-#include "../Panels/IPanel.h"
-#include "../Workspace/WorkspaceDefinition.h"
+#include "Commands/CommandDispatcher.h"
+#include "UI/Panels/IPanel.h"
+#include "UI/Workspace/WorkspaceDefinition.h"
 
 namespace Ignis
 {

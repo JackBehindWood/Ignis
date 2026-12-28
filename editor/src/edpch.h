@@ -8,7 +8,7 @@
 #include "UI/EditorPayloads.h"
 #include "Logging/ConsoleSink.h"
 #include "UI/ComponentInspector.h"
-#include "UI/Commands/SceneCommands.h"
+#include "Commands/SceneCommands.h"
 #include "ThumbnailRenderer.h"
 #include "EditorResourceCache.h"
 #include "Input/ActionIDs.h"
