@@ -46,16 +46,6 @@ bool is_type(const TypeInfo& type)
     return &type == &Reflect::TypeOf<T>::get();
 }
 
-void draw_sky(SkyComponent& sky)
-{
-    ImGui::Text("Environment: %s", sky.environment.empty() ? "Procedural" : sky.environment.c_str());
-    if (!sky.environment.empty() && ImGui::SmallButton("Use Procedural"))
-    {
-        sky.environment.clear();
-    }
-    ImGui::TextDisabled("Bake an .hdr in IBL Studio to change it.");
-}
-
 struct Section
 {
     Entity                           entity;
@@ -68,6 +58,34 @@ struct Section
 };
 
 using SectionDrawer = void (*)(const Section&);
+
+void draw_sky(const Section& s)
+{
+    auto& sky = *static_cast<SkyComponent*>(s.component);
+    if (InspectorUI::begin_property_table())
+    {
+        // The path is picked in IBL Studio, and the rest describes the atmosphere.
+        InspectorUI::draw_property_rows(
+            s.view, s.type, &sky,
+            [](const Reflect::Property& property, const void* object)
+            {
+                const std::string_view name = property.name;
+                return name == "type" ||
+                       (name != "environment" && static_cast<const SkyComponent*>(object)->type == SkyType::Atmosphere);
+            });
+        InspectorUI::end_property_table();
+    }
+    if (sky.type != SkyType::HDRI)
+    {
+        return;
+    }
+    ImGui::Text("Environment: %s", sky.environment.empty() ? "None" : sky.environment.c_str());
+    if (!sky.environment.empty() && ImGui::SmallButton("Clear"))
+    {
+        sky.environment.clear();
+    }
+    ImGui::TextDisabled("Bake an .hdr in IBL Studio to change it.");
+}
 
 SectionDrawer section_drawer(const TypeInfo& type)
 {
@@ -82,8 +100,7 @@ SectionDrawer section_drawer(const TypeInfo& type)
          }},
         {&Reflect::TypeOf<ScriptComponent>::get(), [](const Section& s)
          { InspectorUI::draw_script(s.view.filter, *static_cast<ScriptComponent*>(s.component), s.locked); }},
-        {&Reflect::TypeOf<SkyComponent>::get(),
-         [](const Section& s) { draw_sky(*static_cast<SkyComponent*>(s.component)); }},
+        {&Reflect::TypeOf<SkyComponent>::get(), draw_sky},
     };
     const auto it = s_drawers.find(&type);
     return it == s_drawers.end() ? nullptr : it->second;

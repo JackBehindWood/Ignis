@@ -53,22 +53,23 @@ float red_off_sphere(Scene& scene, float eye_z)
 
 TEST_SUITE("Sky")
 {
-    TEST_CASE("the_procedural_sky_has_its_sun_where_the_light_comes_from")
+    TEST_CASE("a_sky_without_an_environment_is_black")
     {
-        const FaceSky black(0);
-        Scene         scene;
+        const FaceSky         faces(40);
+        const auto            sky_maps = Renderer::get_global_cache().get_scene_environment();
+        const EnvironmentMaps previous = Renderer::get_global_cache().get_default_environment();
+        Renderer::get_global_cache().set_default_environment(sky_maps);
+
+        Scene scene;
         scene.create_entity("sky").add_component<SkyComponent>().type = SkyType::HDRI;
-        const Math::Vec3f toward                                      = Math::normalized(Math::Vec3f{0.0f, 1.0f, 1.0f});
-        CHECK(red_ahead(scene, toward) == 0.0f);
+        const Math::Vec3f behind                                      = {0.0f, 0.0f, -1.0f};
 
-        Entity sun = scene.create_entity("sun");
-        sun.add_component<DirectionalLightComponent>();
-        IgnisTests::aim(sun, toward * -1.0f);
-        CHECK(red_ahead(scene, toward) > 200.0f);
-        CHECK(red_ahead(scene, {0.0f, 1.0f, -1.0f}) == 0.0f);
+        Renderer::get_global_cache().set_no_scene_environment();
+        CHECK(red_ahead(scene, behind) == 0.0f);
+        Renderer::get_global_cache().set_scene_environment({});
+        CHECK(red_ahead(scene, behind) > 0.0f);
 
-        sun.get_component<DirectionalLightComponent>().intensity = 0.0f;
-        CHECK(red_ahead(scene, toward) == 0.0f);
+        Renderer::get_global_cache().set_default_environment(previous);
     }
 
     TEST_CASE("an_hdr_sky_turns_with_the_yaw_of_its_entity")

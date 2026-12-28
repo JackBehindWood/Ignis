@@ -96,9 +96,9 @@ private:
     void set_project_root(const Path& root, const String& asset_source_dir = "assets");
 
     AssetID         import(const Path& absolute_source, AssetType type);
-    EnvironmentMaps load_environment(const String& sky, bool sun = true);
+    EnvironmentMaps load_environment(const String& sky);
     // Names a bake of `sky`; empty when its file is missing.
-    Optional<uint64_t> environment_key(const String& sky, bool sun = true) const;
+    Optional<uint64_t> environment_key(const String& sky) const;
     Path               environment_file(uint64_t key) const;
     // Removes what the project's cache no longer serves.
     void     prune_project_cache();

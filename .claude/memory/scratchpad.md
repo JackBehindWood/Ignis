@@ -5,6 +5,6 @@
 - [x] 2. transmittance and multiscatter LUTs
 - [x] 3. sky-view and sky on screen
 - [x] 4. image-based light, time sliced
-- [ ] 5. editor: black sky, inspector, IBL Studio, New Scene, gradient sun removed
+- [x] 5. editor: black sky, inspector, IBL Studio, New Scene, gradient sun removed
 - [ ] 6. atmosphere lab scene, docs, roadmap
 - [ ] audit diff vs design; editor with Metal validation; hand-check list

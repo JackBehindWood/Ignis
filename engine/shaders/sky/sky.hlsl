@@ -5,8 +5,6 @@ struct SkyCamera
     float4 right;
     float4 up;
     float4 forward;
-    float4 sun_direction; // towards the sun; w is 1 when there is one to draw
-    float4 sun_colour;
 };
 
 ConstantBuffer<SkyCamera> g_camera : register(b0, space1);
@@ -34,12 +32,6 @@ float4 PSMain(VSOut input) : SV_TARGET
     float3 dir    = normalize(g_camera.forward.xyz + g_camera.right.xyz * input.ndc.x
                               + g_camera.up.xyz * input.ndc.y);
     float3 colour = g_sky.SampleLevel(g_sampler, dir, 0.0).rgb;
-    if (g_camera.sun_direction.w > 0.0)
-    {
-        // The disc and its glow.
-        float alignment = saturate(dot(dir, g_camera.sun_direction.xyz));
-        colour += g_camera.sun_colour.rgb * (pow(alignment, 2000.0) * 20.0 + pow(alignment, 64.0) * 0.35);
-    }
 #if IG_ENCODE
     colour = linear_to_srgb(aces_filmic(colour * exp2(g_camera.right.w)));
 #endif

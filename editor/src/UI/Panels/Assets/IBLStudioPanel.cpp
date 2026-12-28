@@ -108,17 +108,16 @@ void IBLStudioPanel::update(float /*ts*/)
         return fail("Bake Failed");
     }
 
-    auto view = data->scene->registry().view<SkyComponent>();
-    if (view.empty())
+    if (data->scene->registry().view<SkyComponent>().empty())
     {
         Entity entity = data->scene->create_entity("Sky");
         entity.add_component<TransformComponent>();
-        entity.add_component<SkyComponent>().environment = sky;
+        entity.add_component<SkyComponent>();
     }
-    else
-    {
-        view.get<SkyComponent>(view.front()).environment = sky;
-    }
+    auto          view      = data->scene->registry().view<SkyComponent>();
+    SkyComponent& component = view.get<SkyComponent>(view.front());
+    component.type          = SkyType::HDRI;
+    component.environment   = sky;
 
     m_status = "Bake Complete";
     m_state  = BakeState::Done;

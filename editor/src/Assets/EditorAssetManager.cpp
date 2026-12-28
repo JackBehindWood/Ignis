@@ -164,11 +164,11 @@ void EditorAssetManager::ensure_brdf_lut()
                                                       GRIPixelFormat::RG16Float));
 }
 
-Optional<uint64_t> EditorAssetManager::environment_key(const String& sky, bool sun) const
+Optional<uint64_t> EditorAssetManager::environment_key(const String& sky) const
 {
     if (sky.empty())
     {
-        return bake_shader_hash() ^ RuntimePathId::fnv1a(sun ? "procedural-sky-1" : "procedural-sky-sunless-1");
+        return bake_shader_hash() ^ RuntimePathId::fnv1a("procedural-sky-1");
     }
     const Path hdr = m_project_asset_root / sky;
     if (!Filesystem::exists(hdr))
@@ -202,12 +202,9 @@ void EditorAssetManager::prune_project_cache()
     Vector<Path> wanted;
     for (const String& sky : *skies)
     {
-        for (const bool sun : {true, false})
+        if (const Optional<uint64_t> key = environment_key(sky))
         {
-            if (const Optional<uint64_t> key = environment_key(sky, sun))
-            {
-                wanted.push_back(environment_file(*key).filename());
-            }
+            wanted.push_back(environment_file(*key).filename());
         }
     }
 
@@ -228,7 +225,7 @@ void EditorAssetManager::prune_project_cache()
     }
 }
 
-EnvironmentMaps EditorAssetManager::load_environment(const String& sky, bool sun)
+EnvironmentMaps EditorAssetManager::load_environment(const String& sky)
 {
     const auto cube = [](uint32_t size, uint32_t mips)
     {
@@ -244,7 +241,7 @@ EnvironmentMaps EditorAssetManager::load_environment(const String& sky, bool sun
                                             cube(k_irradiance_size, 1), cube(k_prefilter_size, k_prefilter_mips)};
 
     const Path               hdr   = sky.empty() ? Path{} : m_project_asset_root / sky;
-    const Optional<uint64_t> found = environment_key(sky, sun);
+    const Optional<uint64_t> found = environment_key(sky);
     if (!found)
     {
         IG_ERROR("EditorAssetManager: sky not found: {0}", hdr.string());
@@ -259,7 +256,7 @@ EnvironmentMaps EditorAssetManager::load_environment(const String& sky, bool sun
         IBLBakeResult baked;
         if (sky.empty())
         {
-            const Vector<float> pixels = make_procedural_sky(2048, 1024, sun);
+            const Vector<float> pixels = make_procedural_sky(2048, 1024);
             baked                      = m_ibl_baker.bake_environment(pixels.data(), 2048, 1024);
         }
         else
@@ -307,8 +304,12 @@ bool EditorAssetManager::reload_scene_environment(const String& sky)
 {
     // Remembered even on failure, so a bad file is not baked again every frame. The default stands in.
     m_scene_sky = sky;
-    // An empty sky is the procedural one without its baked sun: the scene's light draws it.
-    const EnvironmentMaps maps   = load_environment(sky, false);
+    if (sky.empty())
+    {
+        Renderer::get_global_cache().set_no_scene_environment();
+        return true;
+    }
+    const EnvironmentMaps maps   = load_environment(sky);
     const bool            loaded = static_cast<bool>(maps);
     Renderer::get_global_cache().set_scene_environment(maps);
     return loaded;

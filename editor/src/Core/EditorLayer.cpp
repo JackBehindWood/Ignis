@@ -133,7 +133,10 @@ void EditorLayer::update(Timestep ts)
 
     if (const auto skies = scene.registry().view<SkyComponent>(); !skies.empty())
     {
-        EditorAssetManager::get().set_scene_environment(skies.get<SkyComponent>(skies.front()).environment);
+        if (const SkyComponent& sky = skies.get<SkyComponent>(skies.front()); sky.type == SkyType::HDRI)
+        {
+            EditorAssetManager::get().set_scene_environment(sky.environment);
+        }
     }
 
     m_viewport.extractor.prepare(scene);

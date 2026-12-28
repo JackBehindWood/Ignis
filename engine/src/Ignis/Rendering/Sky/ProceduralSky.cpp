@@ -6,7 +6,7 @@
 namespace Ignis
 {
 
-Vector<float> make_procedural_sky(uint32_t width, uint32_t height, bool sun)
+Vector<float> make_procedural_sky(uint32_t width, uint32_t height)
 {
     using Math::Vec3f;
     const Vec3f k_zenith  = {0.10f, 0.22f, 0.55f};
@@ -31,7 +31,7 @@ Vector<float> make_procedural_sky(uint32_t width, uint32_t height, bool sun)
 
             Vec3f       colour    = up >= 0.0f ? mix(k_horizon, k_zenith, std::sqrt(up))
                                                : mix(k_horizon, k_ground, std::min(1.0f, -up * 12.0f));
-            const float alignment = sun ? std::max(0.0f, Math::dot(dir, sun_dir)) : 0.0f;
+            const float alignment = std::max(0.0f, Math::dot(dir, sun_dir));
             colour = colour + k_sun * (std::pow(alignment, 2000.0f) * 20.0f + std::pow(alignment, 64.0f) * 0.35f);
 
             *out++ = colour.x;
