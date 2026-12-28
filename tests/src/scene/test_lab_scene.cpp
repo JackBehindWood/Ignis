@@ -45,7 +45,7 @@ TEST_SUITE("LabScene")
         REQUIRE(SceneSerializer{}.deserialize(scene, file));
 
         CHECK(count_of<DirectionalLightComponent>(scene) == 2);
-        CHECK(count_of<PointLightComponent>(scene) == 4);
+        CHECK(count_of<PointLightComponent>(scene) == 104); // 100 of them a small crowd for the clusters
         CHECK(count_of<SpotLightComponent>(scene) == 3);
         CHECK(count_of<CameraComponent>(scene) == 1);
         CHECK(count_of<SkyComponent>(scene) == 1);
