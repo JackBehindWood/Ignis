@@ -21,8 +21,8 @@ struct GPUFrameData
     uint32_t      encode_output   = 0;
     float         exposure        = 0.0f; // in EV
     uint32_t      sample_count    = 1;
-    float         _pad1[2]        = {};
-    float         cascade_ends[4] = {}; // view depth where each cascade stops
+    float         sky_rotation[2] = {1.0f, 0.0f}; // cosine and sine of the sky's yaw
+    float         cascade_ends[4] = {};           // view depth where each cascade stops
     Math::Vec3f   camera_forward;
     uint32_t      num_cascades = 0;
     GPUShadowView shadow_views[k_shadow_cascades + k_max_local_shadows];

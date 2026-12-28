@@ -356,10 +356,43 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         break;
     }
 
-    m_scene.frame_data         = fd;
-    m_scene.has_sky            = !scene.registry().view<SkyComponent>().empty();
-    m_scene.sky_camera         = SkyCamera::from_matrices(camera.view, camera.projection);
-    m_scene.sky_camera.right.w = fd.exposure;
+    const auto skies   = scene.registry().view<SkyComponent>();
+    m_scene.has_sky    = !skies.empty();
+    m_scene.sky_camera = SkyCamera::from_matrices(camera.view, camera.projection);
+    SkyCamera& sky     = m_scene.sky_camera;
+    sky.right.w        = fd.exposure;
+    if (m_scene.has_sky && skies.get<SkyComponent>(skies.front()).environment.empty())
+    {
+        // The procedural sky's sun is the first directional light.
+        const auto suns = scene.registry().view<DirectionalLightComponent, TransformComponent>();
+        for (auto [e, light, transform] : suns.each())
+        {
+            const Math::Vec3f toward = transform.light_direction() * -1.0f;
+            const Math::Vec3f colour = light.color * light.intensity;
+            sky.sun_direction        = {toward.x, toward.y, toward.z, light.intensity > 0.0f ? 1.0f : 0.0f};
+            sky.sun_colour           = {colour.x, colour.y, colour.z, 0.0f};
+            break;
+        }
+    }
+    else if (m_scene.has_sky && scene.registry().all_of<TransformComponent>(skies.front()))
+    {
+        // A photographed sky turns with its entity's yaw, sun and all.
+        const auto&       transform = scene.registry().get<TransformComponent>(skies.front());
+        const Math::Vec3f forward   = transform.rotation.rotate({0.0f, 0.0f, 1.0f});
+        const float       yaw       = Math::atan2(forward.x, forward.z);
+        const float       c         = Math::cos(yaw);
+        const float       n         = Math::sin(yaw);
+        fd.sky_rotation[0]          = c;
+        fd.sky_rotation[1]          = n;
+        for (Math::Vec4f* axis : {&sky.right, &sky.up, &sky.forward})
+        {
+            const float ax = axis->x;
+            const float az = axis->z;
+            axis->x        = ax * c - az * n;
+            axis->z        = ax * n + az * c;
+        }
+    }
+    m_scene.frame_data = fd;
 
     return m_scene;
 }

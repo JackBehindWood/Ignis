@@ -81,7 +81,7 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPUFrameData, encode_output),
             MEMBER(GPUFrameData, exposure),
             MEMBER(GPUFrameData, sample_count),
-            MEMBER(GPUFrameData, _pad1),
+            MEMBER(GPUFrameData, sky_rotation),
             MEMBER(GPUFrameData, cascade_ends),
             MEMBER(GPUFrameData, camera_forward),
             MEMBER(GPUFrameData, num_cascades),

@@ -57,7 +57,7 @@ struct FrameUniforms
     uint             encode_output;
     float            exposure;
     uint             sample_count;
-    float2           _pad1;
+    float2           sky_rotation;
     float4           cascade_ends;
     float3           camera_forward;
     uint             num_cascades;

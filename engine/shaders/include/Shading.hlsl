@@ -117,6 +117,14 @@ float3 light_count_colour(SurfaceData s)
     return k_heat[min(count, 4u)] * (0.6 + 0.4 * facing);
 }
 
+// Where a world direction is in the environment maps, which turn with the sky.
+float3 sky_direction(float3 d)
+{
+    float c = g_frame.sky_rotation.x;
+    float n = g_frame.sky_rotation.y;
+    return float3(d.x * c - d.z * n, d.y, d.x * n + d.z * c);
+}
+
 // The lit colour of a surface: linear HDR, or a display colour for the lighting debug views and encoded targets.
 float3 shade_surface(SurfaceData s)
 {
@@ -146,9 +154,9 @@ float3 shade_surface(SurfaceData s)
     static const float k_max_prefilter_mip = 4.0;
     float3 F_ibl       = F_SchlickRoughness(NdotV, F0, s.roughness);
     float3 kD_ibl      = (1.0 - F_ibl) * (1.0 - s.metallic);
-    float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, s.normal).rgb;
+    float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, sky_direction(s.normal)).rgb;
     float3 diffuse_ibl = kD_ibl * s.albedo * irradiance;
-    float3 R           = reflect(-V, s.normal);
+    float3 R           = sky_direction(reflect(-V, s.normal));
     float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, R, s.roughness * k_max_prefilter_mip).rgb;
     float3 specular    = prefiltered * (F_ibl * brdf_s.x + brdf_s.y) * energy;
     direct.specular *= energy;

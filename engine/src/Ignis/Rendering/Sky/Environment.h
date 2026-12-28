@@ -25,6 +25,8 @@ struct alignas(16) SkyCamera
     Math::Vec4f right;
     Math::Vec4f up;
     Math::Vec4f forward;
+    Math::Vec4f sun_direction{}; // towards the sun; w is 1 when there is one to draw
+    Math::Vec4f sun_colour{};    // times its intensity
 
     static SkyCamera from_matrices(const Math::Mat4f& view, const Math::Mat4f& projection)
     {
