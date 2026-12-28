@@ -1,4 +1,3 @@
-#include "edpch.h"
 #include "Commands/CommandDispatcher.h"
 
 namespace Ignis

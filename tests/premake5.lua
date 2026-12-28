@@ -4,10 +4,16 @@ project "IgnisTests"
 
    files { "src/**.cpp" }
 
+   -- Editor logic under test; tools/forge_plugin/boundaries.py reads the same list.
+   for pattern in io.readfile("editor_sources.txt"):gmatch("%S+") do
+      files { "../editor/src/" .. pattern }
+   end
+
    includedirs
    {
       "vendor",
       _MAIN_SCRIPT_DIR .. "/engine/src",
+      _MAIN_SCRIPT_DIR .. "/editor/src",
       _MAIN_SCRIPT_DIR .. "/engine/generated",
       "%{include_dirs.spdlog}",
       "%{include_dirs.SPIRV_Cross}",

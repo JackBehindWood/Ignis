@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Ignis/Foundation/Foundation.h>
+
 namespace Ignis
 {
 

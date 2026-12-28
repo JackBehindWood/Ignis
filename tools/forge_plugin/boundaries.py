@@ -7,7 +7,7 @@ WINDOWING = r"^(imgui|GLFW)/|^imgui\w*\.h$"
 
 
 def ignis_boundaries(project_root: Path) -> BoundarySuite:
-    return BoundarySuite(engine_boundaries(project_root), editor_boundaries())
+    return BoundarySuite(engine_boundaries(project_root), editor_boundaries(project_root))
 
 
 def engine_boundaries(project_root: Path) -> BoundarySpec:
@@ -47,13 +47,23 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     return spec
 
 
-def editor_boundaries() -> BoundarySpec:
+def editor_boundaries(project_root: Path) -> BoundarySpec:
     spec = BoundarySpec(name="editor", root="editor/src")
 
     backends = spec.pattern("backends", r"^IgnisBackend/", allow_empty=True)
     apple = spec.pattern("apple", APPLE, allow_empty=True)
     asset_manager = spec.pattern("asset-manager", r"(^|/)AssetManager\.h$")
     owner = spec.files("editor-asset-manager", "Asset/EditorAssetManager.cpp")
+
+    windowing = spec.pattern("imgui-glfw", WINDOWING)
+    logic = spec.files("logic", "{Commands,Workspace,Viewport}/**")
+    spec.forbid(logic, windowing, because="only UI/ draws")
+
+    listed = (project_root / "tests/editor_sources.txt").read_text().split()
+    tested = spec.files("tested", "{" + ",".join(listed) + "}")
+    project = spec.pattern("project", r"(^|/)Project/")
+    editor_assets = spec.pattern("editor-assets", r"(^|/)EditorAssetManager\.h$")
+    spec.forbid(tested, [project, editor_assets], because="the tests link this file without the editor")
 
     backends.must_not_be_included(because="the editor uses the engine's interfaces")
     apple.must_not_be_included(because="Apple headers stay in IgnisBackend")
