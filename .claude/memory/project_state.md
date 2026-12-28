@@ -1,7 +1,7 @@
 # Project State
 
 ## Current Focus
-**IHT 2.0 on branch IHT-2.0: sessions A (f47fd9e) and B (e5cc59b) committed; session C (script libraries, hot reload, script UI) committed. Editor interaction for B and C not checked by hand.** PBR is merged into local dev (not pushed).
+**Renderer V2.** IHT 2.0 (sessions A, B, C) is merged into local dev; editor interaction for B and C not checked by hand. Next: GPU foundations (frame sync, queue ordering, debug groups and timings, reversed-Z).
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
