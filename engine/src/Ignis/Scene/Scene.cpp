@@ -102,26 +102,47 @@ void Scene::stop_scripts()
     }
 }
 
-Optional<CameraData> Scene::get_primary_camera_data(float aspect) const
+namespace
 {
-    auto cam_view = m_registry.view<const TransformComponent, const CameraComponent>();
-    for (auto [handle, transform, cam_comp] : cam_view.each())
+
+entt::entity find_primary_camera(const entt::registry& registry)
+{
+    auto cameras = registry.view<const TransformComponent, const CameraComponent>();
+    for (auto [handle, transform, cam_comp] : cameras.each())
     {
         // Orthographic is not reversed-Z and the shadow cascades assume perspective.
-        if (!cam_comp.is_primary || cam_comp.camera.projection_type() != SceneCamera::ProjectionType::Perspective)
+        if (cam_comp.is_primary && cam_comp.camera.projection_type() == SceneCamera::ProjectionType::Perspective)
         {
-            continue;
+            return handle;
         }
-
-        const Math::Vec3f forward = transform.rotation.rotate({0.0f, 0.0f, 1.0f});
-        const Math::Vec3f up      = transform.rotation.rotate({0.0f, 1.0f, 0.0f});
-        const Math::Mat4f view    = Math::look_at(transform.position, transform.position + forward, up);
-        SceneCamera       camera  = cam_comp.camera;
-        camera.set_aspect(aspect);
-        const Math::Mat4f proj = camera.get_projection();
-        return CameraData::from_matrices(view, proj, transform.position);
     }
-    return NullOpt;
+    return entt::null;
+}
+
+} // namespace
+
+Optional<CameraData> Scene::get_primary_camera_data(float aspect) const
+{
+    const entt::entity handle = find_primary_camera(m_registry);
+    if (handle == entt::null)
+    {
+        return NullOpt;
+    }
+    const auto [transform, cam_comp] = m_registry.get<const TransformComponent, const CameraComponent>(handle);
+
+    const Math::Vec3f forward = transform.rotation.rotate({0.0f, 0.0f, 1.0f});
+    const Math::Vec3f up      = transform.rotation.rotate({0.0f, 1.0f, 0.0f});
+    const Math::Mat4f view    = Math::look_at(transform.position, transform.position + forward, up);
+    SceneCamera       camera  = cam_comp.camera;
+    camera.set_aspect(aspect);
+    const Math::Mat4f proj = camera.get_projection();
+    return CameraData::from_matrices(view, proj, transform.position);
+}
+
+UUID Scene::primary_camera_id() const
+{
+    const entt::entity handle = find_primary_camera(m_registry);
+    return handle == entt::null ? UUID(UUID::s_invalid) : m_registry.get<const IDComponent>(handle).id;
 }
 
 Entity Scene::find_entity(UUID target_id)

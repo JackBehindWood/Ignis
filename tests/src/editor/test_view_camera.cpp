@@ -73,3 +73,16 @@ TEST_CASE("play camera: which camera a view shows")
     CHECK(without.no_camera);
     CHECK(without.camera.position.x == 9.0f);
 }
+
+TEST_CASE("play camera: the choice names the camera it looks through")
+{
+    Scene      scene;
+    Entity     first = add_camera(scene, {1.0f, 0.0f, 0.0f});
+    const UUID id    = first.get_component<IDComponent>().id;
+    CHECK(choose_view(scene, false, false, k_editor, 1.0f).source == UUID(UUID::s_invalid));
+    CHECK(choose_view(scene, true, false, k_editor, 1.0f).source == id);
+
+    first.get_component<CameraComponent>().is_primary = false;
+    Entity second                                     = add_camera(scene, {2.0f, 0.0f, 0.0f});
+    CHECK(choose_view(scene, true, false, k_editor, 1.0f).source == second.get_component<IDComponent>().id);
+}

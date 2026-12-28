@@ -15,6 +15,8 @@ struct RenderSettings
     uint32_t    msaa_samples = 4;
     uint32_t    target_fps   = 60;
     ShadingPath shading_path = ShadingPath::ForwardPlus;
+    bool        temporal_aa  = true; // the editor viewport; other views decide for themselves
+    float       sharpness    = 0.5f; // of an accumulated frame, 0 to 1
 };
 
 struct EngineSettings

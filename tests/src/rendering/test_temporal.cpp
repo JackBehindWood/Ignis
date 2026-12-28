@@ -455,6 +455,58 @@ TEST_SUITE("Temporal")
         }
     }
 
+    TEST_CASE("overlays_test_against_a_depth_that_does_not_move")
+    {
+        IgnisTests::init_renderer();
+        const Lighting  lighting;
+        const Materials materials;
+        Scene           scene;
+        lit_scene(scene, materials);
+
+        const auto depth_of = [](GRITexture2D* texture)
+        {
+            Vector<uint8_t> bytes;
+            RenderSystem::get_gri()->read_texture_sync(texture, 0, 0, bytes);
+            Vector<float> depth(k_size * k_size);
+            std::memcpy(depth.data(), bytes.data(), depth.size() * sizeof(float));
+            return depth;
+        };
+        for (const uint32_t samples : {1u, 4u})
+        {
+            for (const ShadingPath path : {ShadingPath::ForwardPlus, ShadingPath::Deferred})
+            {
+                const Settings settings(path, samples);
+                Viewer         viewer;
+                viewer.render(scene);
+                const ViewState&    state = viewer.view.state();
+                const Vector<float> plain =
+                    depth_of(state.samples > 1 ? state.resolved_depth_rt.get() : state.depth_rt.get());
+
+                viewer.view.temporal_aa = true;
+                for (uint32_t frame = 0; frame < 4; ++frame)
+                {
+                    viewer.extractor.prepare(scene);
+                    Renderer::begin_frame(nullptr);
+                    RGBuilder                builder;
+                    const SceneRenderHandles drawn = viewer.renderer.render_scene(
+                        viewer.view, viewer.extractor.extract(scene, viewer.camera), builder);
+                    viewer.renderer.render_tonemap(viewer.view, drawn, builder);
+                    CHECK(viewer.renderer.render_overlay_depth(viewer.view, drawn, builder).is_valid());
+                    builder.execute(RenderSystem::get_command_list());
+                    Renderer::end_frame();
+
+                    const Vector<float> still = depth_of(state.overlay_depth_rt.get());
+                    uint32_t            apart = 0;
+                    for (size_t i = 0; i < still.size(); ++i)
+                    {
+                        apart += std::abs(still[i] - plain[i]) > 1e-6f;
+                    }
+                    CHECK(apart == 0);
+                }
+            }
+        }
+    }
+
     TEST_CASE("accumulated_frames_match_in_both_paths")
     {
         IgnisTests::init_renderer();

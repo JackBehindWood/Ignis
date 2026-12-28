@@ -1,6 +1,9 @@
-// The closest sample of each pixel. Depth is reversed, so that is the largest.
+// One sample of each pixel: the closest, or with IG_FARTHEST the farthest. Depth is reversed, so closer is larger.
 #ifndef IG_SAMPLES
 #define IG_SAMPLES 4
+#endif
+#ifndef IG_FARTHEST
+#define IG_FARTHEST 0
 #endif
 Texture2DMS<float> g_depth : register(t0);
 
@@ -12,10 +15,11 @@ float4 VSMain(uint vid : SV_VertexID) : SV_POSITION
 
 float PSMain(float4 position : SV_POSITION) : SV_Depth
 {
-    float depth = 0.0;
+    float depth = IG_FARTHEST ? 1.0 : 0.0;
     for (int i = 0; i < IG_SAMPLES; ++i)
     {
-        depth = max(depth, g_depth.Load(int2(position.xy), i));
+        float sample_depth = g_depth.Load(int2(position.xy), i);
+        depth              = IG_FARTHEST ? min(depth, sample_depth) : max(depth, sample_depth);
     }
     return depth;
 }

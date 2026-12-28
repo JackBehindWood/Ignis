@@ -1,11 +1,97 @@
 #include "edpch.h"
 #include "UI/Panels/Editing/ViewportToolbar.h"
 #include "Assets/EditorResourceCache.h"
+#include "Commands/EditorActions.h"
+#include "UI/ImExt/ActionMenu.h"
+#include <Ignis/Settings/EngineSettingsManager.h>
 
 namespace Ignis
 {
 
-void draw_toolbar_overlay(SceneEditorContext* data)
+namespace
+{
+
+// A button naming the current choice, which opens a popup of the others. True when the mouse is on it.
+template <typename Draw>
+bool dropdown(const char* id, const char* label, const Draw& draw)
+{
+    const String text = String(label) + "  v##" + id;
+    if (ImGui::Button(text.c_str()))
+    {
+        ImGui::OpenPopup(id);
+    }
+    const bool hovered = ImGui::IsItemHovered();
+    if (ImGui::BeginPopup(id))
+    {
+        draw();
+        ImGui::EndPopup();
+    }
+    return hovered;
+}
+
+void rendering_popup(SceneEditorContext& context)
+{
+    const ActionRegistry& actions  = context.actions;
+    const RenderSettings& settings = EngineSettingsManager::get().settings().rendering;
+    const bool            deferred = settings.shading_path == ShadingPath::Deferred;
+
+    ImGui::SeparatorText("Shading");
+    draw_menu(context.menus, actions, "Viewport/Shading");
+    ImGui::SeparatorText("MSAA");
+    if (deferred)
+    {
+        ImGui::TextDisabled("Deferred draws one sample");
+    }
+    draw_menu(context.menus, actions, "Viewport/MSAA");
+    ImGui::SeparatorText("Temporal");
+    draw_menu(context.menus, actions, "Viewport/Temporal");
+
+    float sharpness = settings.sharpness;
+    ImGui::BeginDisabled(!settings.temporal_aa);
+    ImGui::SetNextItemWidth(120.0f);
+    if (ImGui::SliderFloat("Sharpness", &sharpness, 0.0f, 1.0f, "%.2f"))
+    {
+        EngineSettings changed      = EngineSettingsManager::get().settings();
+        changed.rendering.sharpness = sharpness;
+        EngineSettingsManager::get().apply(changed);
+    }
+    ImGui::EndDisabled();
+}
+
+// Camera, view mode and rendering, from the left edge.
+bool draw_view_dropdowns(SceneEditorContext& context, float top)
+{
+    const bool            game     = context.viewport.game_view;
+    const RenderSettings& settings = EngineSettingsManager::get().settings().rendering;
+    const uint32_t        mode     = context.viewport.view.debug_mode;
+
+    String rendering = settings.shading_path == ShadingPath::Deferred ? "Deferred" : "Forward+";
+    if (settings.shading_path == ShadingPath::ForwardPlus && settings.msaa_samples > 1)
+    {
+        rendering += " | MSAA " + std::to_string(settings.msaa_samples) + "x";
+    }
+    if (settings.temporal_aa)
+    {
+        rendering += " | TAA";
+    }
+    const Action* mode_action =
+        mode < std::size(k_debug_view_names) ? context.actions.find(action_id(k_debug_view_names[mode])) : nullptr;
+    const char* mode_label = mode == 0 || !mode_action ? "Lit" : mode_action->label;
+
+    ImGui::SetCursorPos({10.0f, top});
+    bool hovered = dropdown("camera", game ? "Game camera" : "Perspective",
+                            [&] { draw_menu(context.menus, context.actions, "Viewport/Camera"); });
+    ImGui::SameLine();
+    hovered |=
+        dropdown("view_mode", mode_label, [&] { draw_menu(context.menus, context.actions, "Viewport/ViewMode"); });
+    ImGui::SameLine();
+    hovered |= dropdown("rendering", rendering.c_str(), [&] { rendering_popup(context); });
+    return hovered;
+}
+
+} // namespace
+
+bool draw_toolbar_overlay(SceneEditorContext* data)
 {
     auto& cache = EditorResourceCache::get();
 
@@ -28,7 +114,10 @@ void draw_toolbar_overlay(SceneEditorContext* data)
     const float window_width    = ImGui::GetWindowWidth();
     const float total_toolbar_w = 2.0f * k_btn_size + k_spacing;
     const float start_x         = (window_width - total_toolbar_w) * 0.5f;
-    ImGui::SetCursorPos({start_x, k_padding});
+    bool        hovered         = draw_view_dropdowns(*data, k_padding);
+    // Narrow viewports: the play controls move down rather than overlap the dropdowns.
+    const bool crowded = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + k_spacing > start_x;
+    ImGui::SetCursorPos({start_x, crowded ? k_padding + k_btn_size + k_spacing : k_padding});
 
     auto image_btn = [&](const char* id, GRITexture2D* icon, bool accent) -> bool
     {
@@ -50,6 +139,7 @@ void draw_toolbar_overlay(SceneEditorContext* data)
         {
             ImGui::PopStyleColor();
         }
+        hovered |= ImGui::IsItemHovered();
         return clicked;
     };
 
@@ -116,6 +206,7 @@ void draw_toolbar_overlay(SceneEditorContext* data)
 
     ImGui::PopStyleColor(3);
     ImGui::PopStyleVar(3);
+    return hovered;
 }
 
 } // namespace Ignis

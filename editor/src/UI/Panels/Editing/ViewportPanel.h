@@ -52,6 +52,7 @@ private:
     // Orient widget snap state (set in draw(), consumed in update())
     int        m_orient_clicked = -1;
     CameraSnap m_snap;
+    UUID       m_view_source{};
 
     LightHandleDrag  m_handle_drag;
     Optional<String> m_gizmo_before;

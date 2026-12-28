@@ -110,7 +110,11 @@ void EditorLayer::update(Timestep ts)
     InputSystem::begin_frame();
 
     // Before anything is recorded: a change drops the materials recorded commands point at.
-    Renderer::set_shading_path(EngineSettingsManager::get().settings().rendering.shading_path);
+    const RenderSettings& rendering = EngineSettingsManager::get().settings().rendering;
+    Renderer::set_msaa_samples(rendering.msaa_samples);
+    Renderer::set_shading_path(rendering.shading_path);
+    m_viewport.view.temporal_aa = rendering.temporal_aa;
+    m_viewport.view.sharpness   = rendering.sharpness;
 
     EditorAssetManager::get().update(2.0f);
 

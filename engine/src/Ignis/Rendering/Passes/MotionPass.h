@@ -19,6 +19,8 @@ const PipelineEntry* motion_pipeline(const Material& material);
 
 // The one sample depth a multisampled scene's passes after geometry read: the closest sample.
 RGTextureHandle add_depth_resolve(SceneView& view, RGBuilder& builder, RGTextureHandle depth);
+// The farthest sample of each pixel into `flat`, as the tonemap resolves depth for overlays.
+void add_farthest_depth_resolve(RGBuilder& builder, RGTextureHandle depth, RGTextureHandle flat);
 
 // Writes the motion of the view's moved draws and the reactivity of its blended ones. Camera motion is left to the
 // reader, which gets it from depth.

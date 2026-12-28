@@ -12,7 +12,7 @@ ViewChoice choose_view(const Scene& scene, bool playing, bool ejected, const Cam
     }
     if (const Optional<CameraData> camera = scene.get_primary_camera_data(aspect))
     {
-        return {*camera, true};
+        return {*camera, true, false, scene.primary_camera_id()};
     }
     return {editor_camera, false, true};
 }

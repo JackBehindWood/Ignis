@@ -11,7 +11,7 @@ void ForwardPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuild
 {
     const auto [color, depth, draws, gpu_visible, lighting] = inputs;
 
-    add_depth_prepass(view, builder, depth, draws, gpu_visible);
+    add_depth_prepass(view, builder, depth, draws, gpu_visible, view.state().frame);
 
     builder.read_texture(depth);
     read_lighting(builder, lighting);

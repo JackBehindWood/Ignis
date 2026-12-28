@@ -56,10 +56,29 @@ void register_editor_menus(MenuRegistry& menus)
     menus.add("MenuBar/View", "play", action_id("Play.Eject"));
     menus.add("MenuBar/View", "shading", action_id("View.Shading.ForwardPlus"));
     menus.add("MenuBar/View", "shading", action_id("View.Shading.Deferred"));
+    for (const char* name : {"View.MSAA.Off", "View.MSAA.2x", "View.MSAA.4x", "View.TemporalAA"})
+    {
+        menus.add("MenuBar/View", "antialiasing", action_id(name));
+    }
     for (const char* name : k_debug_view_names)
     {
         menus.add("MenuBar/View", "debug", action_id(name));
+        menus.add("Viewport/ViewMode", "debug", action_id(name));
     }
+
+    menus.add("Viewport/Shading", "shading", action_id("View.Shading.ForwardPlus"));
+    menus.add("Viewport/Shading", "shading", action_id("View.Shading.Deferred"));
+    menus.add("Viewport/MSAA", "msaa", action_id("View.MSAA.Off"));
+    menus.add("Viewport/MSAA", "msaa", action_id("View.MSAA.2x"));
+    menus.add("Viewport/MSAA", "msaa", action_id("View.MSAA.4x"));
+    menus.add("Viewport/Temporal", "temporal", action_id("View.TemporalAA"));
+
+    for (const char* name : {"View.Camera.Top", "View.Camera.Bottom", "View.Camera.Front", "View.Camera.Back",
+                             "View.Camera.Left", "View.Camera.Right"})
+    {
+        menus.add("Viewport/Camera", "look", action_id(name));
+    }
+    menus.add("Viewport/Camera", "play", action_id("Play.Eject"));
 }
 
 } // namespace Ignis

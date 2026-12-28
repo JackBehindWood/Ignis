@@ -7,7 +7,7 @@ namespace Ignis
 {
 
 void add_depth_prepass(SceneView& view, RGBuilder& builder, RGTextureHandle depth, const DrawHandles& draws,
-                       RGBufferHandle gpu_visible)
+                       RGBufferHandle gpu_visible, const FrameUniformAllocator::Allocation& frame)
 {
     ViewState& state = view.state();
     if (gpu_visible.is_valid())
@@ -17,7 +17,7 @@ void add_depth_prepass(SceneView& view, RGBuilder& builder, RGTextureHandle dept
     read_draws(builder, draws);
     builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});
     builder.add_pass("DepthPrePass", RGPassType::Graphics,
-                     [&view, &state](const RGResources&, GRICommandList& cmd)
+                     [&view, &state, frame](const RGResources&, GRICommandList& cmd)
                      {
                          if (state.depth_batches.empty() || !state.frame_buffers().entity_data ||
                              !state.frame_buffers().visible_indices)
@@ -37,7 +37,7 @@ void add_depth_prepass(SceneView& view, RGBuilder& builder, RGTextureHandle dept
                              {
                                  current = batch.pipeline;
                                  binder.emplace(cmd, *current);
-                                 bind_view_frame(state, *binder);
+                                 binder->uniform_buffer("g_frame", frame.buffer, frame.offset);
                                  bind_instances(state, *binder);
                              }
                              cmd.set_front_face(batch.mirrored);

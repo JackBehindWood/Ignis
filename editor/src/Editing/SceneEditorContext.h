@@ -53,6 +53,7 @@ struct SceneEditorContext
     Optional<Path>        current_scene_path{};
     Optional<Math::Vec3f> focus_request{};
     Optional<ViewPose>    view_request{}; // the editor camera moves here
+    Optional<int32_t>     snap_request{}; // a CameraSnap face for the editor camera
     MaterialTarget        material_editor_target{};
 };
 

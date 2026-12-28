@@ -46,17 +46,18 @@ const PipelineEntry* motion_pipeline(const Material& material)
     return built ? built->get_pipeline_entry() : nullptr;
 }
 
-RGTextureHandle add_depth_resolve(SceneView& view, RGBuilder& builder, RGTextureHandle depth)
+namespace
 {
-    ViewState&            state = view.state();
-    RGTextureDesc         desc{state.width, state.height, GRIPixelFormat::Depth32Float};
-    const RGTextureHandle flat = builder.create_texture("depth_resolved", desc);
+
+void add_resolve_pass(RGBuilder& builder, RGTextureHandle depth, RGTextureHandle flat, bool farthest)
+{
     builder.read_texture(depth);
     builder.write_depth_stencil(flat, {GRILoadAction::DontCare, GRIStoreAction::Store, k_far_depth});
     builder.add_pass("DepthResolve", RGPassType::Graphics,
-                     [depth](const RGResources& resources, GRICommandList& cmd)
+                     [depth, farthest](const RGResources& resources, GRICommandList& cmd)
                      {
-                         const SharedPtr<Material> material = Renderer::get_global_cache().get_depth_resolve_material();
+                         const SharedPtr<Material> material =
+                             Renderer::get_global_cache().get_depth_resolve_material(farthest);
                          if (!material)
                          {
                              return;
@@ -65,7 +66,22 @@ RGTextureHandle add_depth_resolve(SceneView& view, RGBuilder& builder, RGTexture
                          binder.texture("g_depth", resources.get(depth));
                          cmd.draw_primitives(3);
                      });
+}
+
+} // namespace
+
+RGTextureHandle add_depth_resolve(SceneView& view, RGBuilder& builder, RGTextureHandle depth)
+{
+    ViewState&            state = view.state();
+    RGTextureDesc         desc{state.width, state.height, GRIPixelFormat::Depth32Float};
+    const RGTextureHandle flat = builder.create_texture("depth_resolved", desc);
+    add_resolve_pass(builder, depth, flat, false);
     return flat;
+}
+
+void add_farthest_depth_resolve(RGBuilder& builder, RGTextureHandle depth, RGTextureHandle flat)
+{
+    add_resolve_pass(builder, depth, flat, true);
 }
 
 MotionHandles add_motion_pass(SceneView& view, RGBuilder& builder, RGTextureHandle depth)

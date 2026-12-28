@@ -47,6 +47,12 @@ void ViewportPanel::update(float ts)
     ImGuiIO&            io   = ImGui::GetIO();
     SceneEditorContext* data = &m_context;
 
+    if (data->snap_request)
+    {
+        m_orient_clicked = *data->snap_request;
+        data->snap_request.reset();
+    }
+
     // Snap: start new animation from an orient widget click
     if (m_orient_clicked >= 0)
     {
@@ -94,6 +100,7 @@ void ViewportPanel::update(float ts)
             m_fly_camera.set_orientation(data->view_request->yaw, data->view_request->pitch);
             m_fly_camera.set_position(data->view_request->position);
             data->view_request.reset();
+            data->viewport.view.reset_history();
         }
 
         if (data->focus_request)
@@ -103,6 +110,7 @@ void ViewportPanel::update(float ts)
             float             dist = Math::max(diff.length(), 3.0f);
             m_fly_camera.focus_on(*data->focus_request, dist);
             data->focus_request.reset();
+            data->viewport.view.reset_history();
         }
 
         const float      aspect  = m_extent.height ? static_cast<float>(m_extent.width) / m_extent.height : 1.0f;
@@ -111,6 +119,11 @@ void ViewportPanel::update(float ts)
         data->viewport.camera    = choice.camera;
         data->viewport.game_view = choice.game_view;
         m_no_play_camera         = choice.no_camera;
+        if (choice.source != m_view_source)
+        {
+            m_view_source = choice.source;
+            data->viewport.view.reset_history();
+        }
     }
 }
 
@@ -263,7 +276,7 @@ void ViewportPanel::draw()
         gizmo_intercepted  = gizmo_active || handle_has_mouse;
     }
 
-    draw_toolbar_overlay(data);
+    const bool over_toolbar = draw_toolbar_overlay(data);
 
     const ImVec2 orient_center{vp_min.x + vp_sz.x - 70.0f, vp_min.y + 70.0f};
     m_orient_clicked = ImExt::DrawCameraOrientation(cd.view, orient_center, 50.0f);
@@ -275,12 +288,6 @@ void ViewportPanel::draw()
 
     if (scene_click() && !gizmo_intercepted && !over_orient_widget)
     {
-        ImVec2      win_pos      = ImGui::GetWindowPos();
-        const float tb_half_w    = (2.0f * 28.0f + 4.0f) * 0.5f + 8.0f; // half total width + slop
-        const float tb_cx        = win_pos.x + ImGui::GetWindowWidth() * 0.5f;
-        bool        over_toolbar = (mouse_pos.x >= tb_cx - tb_half_w && mouse_pos.x <= tb_cx + tb_half_w &&
-                                    mouse_pos.y >= win_pos.y && mouse_pos.y <= win_pos.y + 44.0f);
-
         if (!over_toolbar)
         {
             const Ray  ray = screen_to_ray(cd, {mouse_pos.x, mouse_pos.y}, {vp_min.x, vp_min.y}, {vp_sz.x, vp_sz.y});

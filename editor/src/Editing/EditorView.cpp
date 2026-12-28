@@ -12,10 +12,17 @@ void render_editor_view(SceneRenderer& renderer, EditorSceneOverlay& overlay, Ed
     const RenderScene&       rs      = view.extractor.extract(scene, view.camera);
     const SceneRenderHandles handles = renderer.render_scene(view.view, rs, builder);
     // Overlays draw after the tonemap, so their colours reach the screen unchanged.
-    const auto [color, depth] = renderer.render_tonemap(view.view, handles, builder);
+    const SceneRenderHandles shown = renderer.render_tonemap(view.view, handles, builder);
+    const RGTextureHandle    color = shown.color;
+    RGTextureHandle          depth = shown.depth;
     if (view.game_view)
     {
         return;
+    }
+    const RGTextureHandle still = renderer.render_overlay_depth(view.view, handles, builder);
+    if (still.is_valid())
+    {
+        depth = still;
     }
     overlay.draw_grid(view.view, color, depth, materials.grid, builder);
 

@@ -2,7 +2,9 @@
 #include "SceneRenderer.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Passes/CullPass.h"
+#include "Ignis/Rendering/Passes/DepthPrePass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Passes/TemporalPass.h"
@@ -77,7 +79,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         state.previous_view_projection = rs.camera.view_projection;
         const Math::Mat4f& v           = rs.camera.view;
         state.previous_depth_plane     = {v.m[2], v.m[6], v.m[10], v.m[14]};
-        return {output, flat_depth};
+        return {output, flat_depth, inputs.draws, inputs.gpu_visible};
     }
 
     return {color, depth};
@@ -123,6 +125,38 @@ SceneRenderHandles SceneRenderer::render_tonemap(SceneView& view, const SceneRen
                          cmd.draw_primitives(3);
                      });
     return {ldr, depth};
+}
+
+RGTextureHandle SceneRenderer::render_overlay_depth(SceneView& view, const SceneRenderHandles& scene,
+                                                    RGBuilder& builder)
+{
+    ViewState& state = view.state();
+    if (!state.temporal)
+    {
+        return {};
+    }
+    if (!state.overlay_depth_rt)
+    {
+        GRITexture2DDesc desc;
+        desc.width             = state.width;
+        desc.height            = state.height;
+        desc.num_mip_levels    = 1;
+        desc.format            = GRIPixelFormat::Depth32Float;
+        state.overlay_depth_rt = RenderSystem::get_gri()->create_texture2d(desc);
+    }
+    const RGTextureHandle flat   = builder.import_texture("overlay_depth", state.overlay_depth_rt.get());
+    RGTextureHandle       target = flat;
+    if (state.samples > 1)
+    {
+        const RGTextureDesc desc{state.width, state.height, GRIPixelFormat::Depth32Float, 1, state.samples};
+        target = builder.create_texture("overlay_depth_samples", desc);
+    }
+    add_depth_prepass(view, builder, target, scene.draws, scene.gpu_visible, state.overlay_frame);
+    if (state.samples > 1)
+    {
+        add_farthest_depth_resolve(builder, target, flat);
+    }
+    return flat;
 }
 
 } // namespace Ignis

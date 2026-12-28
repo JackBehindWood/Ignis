@@ -76,7 +76,8 @@ struct ViewState
     uint64_t                          scene_revision      = 0;
     uint32_t                          pipeline_generation = 0;
     Vector<MotionDraw>                motion_draws;
-    GRITexture2DPtr                   velocity_rt; // uv motion, the previous view depth, written
+    SharedPtr<GRITexture2D>           overlay_depth_rt; // unjittered, for what draws over an accumulated frame
+    GRITexture2DPtr                   velocity_rt;      // uv motion, the previous view depth, written
     GRITexture2DPtr                   reactive_rt;
     RGHistoryTexture                  color_history; // linear colour, frames accumulated
     RGHistoryTexture                  depth_history; // view depth

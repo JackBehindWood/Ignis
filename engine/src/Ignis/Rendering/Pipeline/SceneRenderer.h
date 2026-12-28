@@ -12,6 +12,8 @@ struct SceneRenderHandles
 {
     RGTextureHandle color;
     RGTextureHandle depth;
+    DrawHandles     draws{};
+    RGBufferHandle  gpu_visible{};
 };
 
 // Orchestrates a view: the work every pipeline shares, the pipeline that draws it, then post. Holds no view state.
@@ -21,6 +23,9 @@ public:
     SceneRenderHandles render_scene(SceneView&, const RenderScene&, RGBuilder&);
     // Resolves and develops the scene; returns the display image and the single-sample depth for overlays.
     SceneRenderHandles render_tonemap(SceneView&, const SceneRenderHandles& scene, RGBuilder&);
+    // A still depth for overlays when the frame accumulates, whose own depth moves with the jitter. Invalid
+    // otherwise: the depth render_tonemap returns then serves.
+    RGTextureHandle render_overlay_depth(SceneView&, const SceneRenderHandles& scene, RGBuilder&);
 
 private:
     ForwardPipeline  m_forward;

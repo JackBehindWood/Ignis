@@ -1,0 +1,36 @@
+#include "igpch.h"
+#include "RenderSettingsYaml.h"
+
+namespace Ignis
+{
+
+namespace
+{
+constexpr const char* k_map      = "rendering";
+constexpr const char* k_deferred = "deferred";
+} // namespace
+
+void read_render_settings(const YamlReader& reader, RenderSettings& out)
+{
+    out.vsync        = reader.get_nested<bool>(k_map, "vsync", out.vsync);
+    out.msaa_samples = reader.get_nested<uint32_t>(k_map, "msaa_samples", out.msaa_samples);
+    out.target_fps   = reader.get_nested<uint32_t>(k_map, "target_fps", out.target_fps);
+    out.shading_path = reader.get_nested<String>(k_map, "shading_path", "") == k_deferred ? ShadingPath::Deferred
+                                                                                          : ShadingPath::ForwardPlus;
+    out.temporal_aa  = reader.get_nested<bool>(k_map, "temporal_aa", out.temporal_aa);
+    out.sharpness    = reader.get_nested<float>(k_map, "sharpness", out.sharpness);
+}
+
+void write_render_settings(YamlWriter& writer, const RenderSettings& settings)
+{
+    writer.begin_map(k_map)
+        .set("vsync", settings.vsync)
+        .set("msaa_samples", settings.msaa_samples)
+        .set("target_fps", settings.target_fps)
+        .set("shading_path", String(settings.shading_path == ShadingPath::Deferred ? k_deferred : "forward_plus"))
+        .set("temporal_aa", settings.temporal_aa)
+        .set("sharpness", settings.sharpness)
+        .end_map();
+}
+
+} // namespace Ignis

@@ -189,10 +189,10 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
                                           ShaderCache::get().get_or_compile(motion, GRIShaderStage::Pixel, opts));
     }
 
-    if (samples > 1)
+    for (uint32_t farthest = 0; farthest < 2 && samples > 1; ++farthest)
     {
         ShaderCompilerOptions opts;
-        opts.defines                       = {{"IG_SAMPLES", std::to_string(samples)}};
+        opts.defines = {{"IG_SAMPLES", std::to_string(samples)}, {"IG_FARTHEST", std::to_string(farthest)}};
         const Path              resolve    = engine_shaders_root / "post" / "depth_resolve.hlsl";
         SharedPtr<RenderShader> resolve_vs = ShaderCache::get().get_or_compile(resolve, GRIShaderStage::Vertex, opts);
         SharedPtr<RenderShader> resolve_ps = ShaderCache::get().get_or_compile(resolve, GRIShaderStage::Pixel, opts);
@@ -202,9 +202,11 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
             ds.depth_func = GRICompareFunc::Always;
             GRIRasterDesc raster;
             raster.cull_mode = GRICullMode::None;
-            s_global_cache.set_depth_resolve_material(s_material_factory.get_or_create(
-                resolve_vs, resolve_ps, "",
-                RenderTargetLayout::single(GRIPixelFormat::Unknown, GRIPixelFormat::Depth32Float), ds, raster, {}));
+            s_global_cache.set_depth_resolve_material(
+                farthest != 0,
+                s_material_factory.get_or_create(
+                    resolve_vs, resolve_ps, "",
+                    RenderTargetLayout::single(GRIPixelFormat::Unknown, GRIPixelFormat::Depth32Float), ds, raster, {}));
         }
     }
 

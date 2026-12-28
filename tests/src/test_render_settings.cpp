@@ -1,0 +1,26 @@
+#include "igpch.h"
+#include "doctest/doctest.h"
+#include "Ignis/Settings/RenderSettingsYaml.h"
+
+using namespace Ignis;
+
+TEST_CASE("render settings: the choices survive a save and a load")
+{
+    const Path     file = Filesystem::temp_directory_path() / "ignis_test_render_settings.yaml";
+    RenderSettings written;
+    written.msaa_samples = 2;
+    written.shading_path = ShadingPath::Deferred;
+    written.temporal_aa  = false;
+    written.sharpness    = 0.25f;
+    YamlWriter writer;
+    write_render_settings(writer, written);
+    REQUIRE(writer.write(file));
+
+    RenderSettings read;
+    read_render_settings(YamlReader(file), read);
+    Filesystem::remove(file);
+    CHECK(read.msaa_samples == 2);
+    CHECK(read.shading_path == ShadingPath::Deferred);
+    CHECK_FALSE(read.temporal_aa);
+    CHECK(read.sharpness == doctest::Approx(0.25f));
+}

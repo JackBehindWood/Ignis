@@ -239,7 +239,9 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Shadow cascades",
                                                      "Lighting only",
                                                      "Light count",
-                                                     "Light clusters"};
+                                                     "Light clusters",
+                                                     "Velocity",
+                                                     "History rejection"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
     {
@@ -265,6 +267,51 @@ void register_editor_actions(SceneEditorContext& context)
     };
     shading("View.Shading.ForwardPlus", "Forward+", ShadingPath::ForwardPlus);
     shading("View.Shading.Deferred", "Deferred", ShadingPath::Deferred);
+
+    const auto msaa = [&](const char* name, const char* label, uint32_t samples)
+    {
+        add({.name  = name,
+             .label = label,
+             .run =
+                 [samples]
+             {
+                 EngineSettings settings         = EngineSettingsManager::get().settings();
+                 settings.rendering.msaa_samples = samples;
+                 EngineSettingsManager::get().apply(settings);
+             },
+             .enabled = []
+             { return EngineSettingsManager::get().settings().rendering.shading_path != ShadingPath::Deferred; },
+             .checked = [samples]
+             { return EngineSettingsManager::get().settings().rendering.msaa_samples == samples; }});
+    };
+    msaa("View.MSAA.Off", "MSAA off", 1);
+    msaa("View.MSAA.2x", "MSAA 2x", 2);
+    msaa("View.MSAA.4x", "MSAA 4x", 4);
+    add({.name  = "View.TemporalAA",
+         .label = "Temporal anti-aliasing",
+         .run =
+             []
+         {
+             EngineSettings settings        = EngineSettingsManager::get().settings();
+             settings.rendering.temporal_aa = !settings.rendering.temporal_aa;
+             EngineSettingsManager::get().apply(settings);
+         },
+         .checked = [] { return EngineSettingsManager::get().settings().rendering.temporal_aa; }});
+
+    // Turns the editor camera where it stands. The faces are CameraSnap's.
+    const auto look = [&](const char* name, const char* label, int32_t face)
+    {
+        add({.name    = name,
+             .label   = label,
+             .run     = [c, face] { c->snap_request = face; },
+             .enabled = [c] { return !c->viewport.game_view; }});
+    };
+    look("View.Camera.Top", "Top", 2);
+    look("View.Camera.Bottom", "Bottom", 3);
+    look("View.Camera.Front", "Front", 4);
+    look("View.Camera.Back", "Back", 5);
+    look("View.Camera.Left", "Left", 1);
+    look("View.Camera.Right", "Right", 0);
 }
 
 } // namespace Ignis

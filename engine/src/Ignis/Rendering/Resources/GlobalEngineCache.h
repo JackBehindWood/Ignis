@@ -157,15 +157,15 @@ public:
         UniqueLock lock(m_mutex);
         m_motion_shaders[variant] = {std::move(vs), std::move(ps)};
     }
-    SharedPtr<Material> get_depth_resolve_material() const
+    SharedPtr<Material> get_depth_resolve_material(bool farthest) const
     {
         SharedLock lock(m_mutex);
-        return m_depth_resolve;
+        return m_depth_resolve[farthest];
     }
-    void set_depth_resolve_material(SharedPtr<Material> material)
+    void set_depth_resolve_material(bool farthest, SharedPtr<Material> material)
     {
         UniqueLock lock(m_mutex);
-        m_depth_resolve = std::move(material);
+        m_depth_resolve[farthest] = std::move(material);
     }
 
     SharedPtr<Material> get_colour_resolve_material() const
@@ -344,7 +344,7 @@ private:
     SharedPtr<RenderShader>                                m_gbuffer_ps_masked;
     SharedPtr<Material>                                    m_deferred_lighting;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
-    SharedPtr<Material>                                    m_depth_resolve;
+    SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_colour_resolve;
     SharedPtr<Material>                                    m_temporal[3];
     SharedPtr<Material>                                    m_temporal_tonemap[2];

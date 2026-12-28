@@ -31,6 +31,8 @@ public:
     Entity find_entity(UUID id);
 
     Optional<CameraData> get_primary_camera_data(float aspect) const;
+    // Of the entity that data comes from; invalid without one.
+    UUID primary_camera_id() const;
 
     struct EntityIterator
     {
