@@ -15,7 +15,6 @@
 #include <Ignis/Core/FileDialog.h>
 #include "Project/ProjectManager.h"
 #include "Scripting/ScriptManager.h"
-#include <Ignis/Rendering/RenderSystem.h>
 
 #ifdef ENGINE_IMGUI
 #endif
@@ -40,6 +39,7 @@ static constexpr PanelId     k_panel_asset_browser   = 5;
 static constexpr PanelId     k_panel_ibl_studio      = 6;
 static constexpr PanelId     k_panel_shader_diag     = 7;
 static constexpr PanelId     k_panel_material_editor = 8;
+static constexpr PanelId     k_panel_gpu_timings     = 9;
 static constexpr WorkspaceId k_workspace_id          = 1;
 } // namespace
 
@@ -331,6 +331,10 @@ void SceneEditorWorkspace::draw_menu_bar()
         {
             m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(k_panel_shader_diag));
         }
+        if (ImGui::MenuItem("GPU Timings..."))
+        {
+            m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(k_panel_gpu_timings));
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Reset Layout"))
         {
@@ -360,15 +364,6 @@ void SceneEditorWorkspace::draw_menu_bar()
             {
                 m_data.scene_renderer->set_debug_mode(i);
             }
-        }
-        ImGui::Separator();
-        if (ImGui::BeginMenu("GPU Timings"))
-        {
-            for (const GRIPassTiming& timing : RenderSystem::get_gri()->get_pass_timings())
-            {
-                ImGui::Text("%6.2f ms  %s", timing.milliseconds, timing.name.c_str());
-            }
-            ImGui::EndMenu();
         }
         ImGui::EndMenu();
     }

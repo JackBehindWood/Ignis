@@ -21,6 +21,7 @@
 #include "UI/Panels/AssetBrowserPanel.h"
 #include "UI/Panels/IBLStudioPanel.h"
 #include "UI/Panels/ShaderCachePanel.h"
+#include "UI/Panels/GpuTimingsPanel.h"
 #include "UI/Panels/MaterialEditorPanel.h"
 #endif
 
@@ -76,6 +77,8 @@ void EditorLayer::attach()
         {6, "IBL Studio", []() -> UniquePtr<IPanel> { return create_unique<IBLStudioPanel>(); }});
     m_panel_registry.register_panel(
         {7, "Shader Cache", []() -> UniquePtr<IPanel> { return create_unique<ShaderCachePanel>(); }});
+    m_panel_registry.register_panel(
+        {9, "GPU Timings", []() -> UniquePtr<IPanel> { return create_unique<GpuTimingsPanel>(); }});
     m_panel_registry.register_panel(
         {8, "Material Editor", []() -> UniquePtr<IPanel> { return create_unique<MaterialEditorPanel>(); }});
 
