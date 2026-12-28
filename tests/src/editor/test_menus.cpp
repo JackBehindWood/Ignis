@@ -42,3 +42,26 @@ TEST_CASE("every submenu of the editor menus exists")
         }
     }
 }
+
+TEST_CASE("lights and cameras can be created from the menu bar and the scene tree")
+{
+    MenuRegistry menus;
+    register_editor_menus(menus);
+    for (const char* name : {"MenuBar/Create", "SceneTree/Create"})
+    {
+        const Menu* menu = menus.find(name);
+        REQUIRE(menu);
+        Vector<ActionID> listed;
+        for (const MenuSection& section : menu->sections)
+        {
+            for (const MenuEntry& entry : section.entries)
+            {
+                listed.push_back(entry.action);
+            }
+        }
+        for (const char* action : {"Create.DirectionalLight", "Create.PointLight", "Create.SpotLight", "Create.Camera"})
+        {
+            CHECK(std::ranges::find(listed, action_id(action)) != listed.end());
+        }
+    }
+}

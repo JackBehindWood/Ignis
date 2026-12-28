@@ -26,6 +26,10 @@ void register_editor_menus(MenuRegistry& menus)
     {
         menus.add(menu, "entity", k_create_empty);
         menus.add(menu, "entity", k_create_sky);
+        menus.add(menu, "entity", k_create_camera);
+        menus.add(menu, "light", k_create_directional_light);
+        menus.add(menu, "light", k_create_point_light);
+        menus.add(menu, "light", k_create_spot_light);
     }
     for (const char* menu : {"MenuBar/Create", "SceneTree/Primitive"})
     {
@@ -36,6 +40,8 @@ void register_editor_menus(MenuRegistry& menus)
     }
     menus.add_submenu("SceneTree/Create", "entity", "SceneTree/Primitive", "Create Primitive");
     menus.add("SceneTree/Entity", "edit", action_id("SceneTree.Destroy"));
+    menus.add("SceneTree/Entity", "view", action_id("Entity.AlignWithView"));
+    menus.add("MenuBar/Edit", "entity", action_id("Entity.AlignWithView"));
 
     menus.add("Asset/Script", "build", k_recompile);
 

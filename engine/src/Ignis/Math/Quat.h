@@ -199,6 +199,17 @@ Quat<T> from_euler(const Vec3<T>& euler)
 
 using Quatf = Quat<float>;
 
+// Turns local +Z, the way cameras look, onto `direction` without roll.
+inline Quatf view_rotation(const Vec3<float>& direction)
+{
+    const Vec3<float> d     = direction.normalized();
+    const float       yaw   = d.x * d.x + d.z * d.z > 1e-12f ? Math::atan2(d.x, d.z) : 0.0f;
+    const float       pitch = Math::asin(Math::clamp(-d.y, -1.0f, 1.0f));
+    const Quatf       turn{0.0f, Math::sin(yaw * 0.5f), 0.0f, Math::cos(yaw * 0.5f)};
+    const Quatf       tilt{Math::sin(pitch * 0.5f), 0.0f, 0.0f, Math::cos(pitch * 0.5f)};
+    return turn * tilt;
+}
+
 // Turns local -Y, the way lights aim, onto `direction` without roll: pitch from straight down, then yaw.
 inline Quatf light_rotation(const Vec3<float>& direction)
 {

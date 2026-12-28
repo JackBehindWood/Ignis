@@ -1,5 +1,6 @@
 #include <Ignis.h>
 #include "Commands/EditorActions.h"
+#include "Commands/AlignWithView.h"
 
 #include "Assets/EditorAssetManager.h"
 #include "Commands/SceneCommands.h"
@@ -171,6 +172,25 @@ void register_editor_actions(SceneEditorContext& context)
     add({.name  = "Create.Sky",
          .label = "Sky",
          .run   = [c] { create(*c, "Sky", [](Entity entity) { entity.add_component<SkyComponent>(); }); }});
+    const auto create_light = [&](const char* name, const char* label, auto component)
+    {
+        add({.name  = name,
+             .label = label,
+             .run   = [c, label]
+             {
+                 create(*c, label, [](Entity entity) { entity.add_component<typename decltype(component)::type>(); });
+             }});
+    };
+    create_light("Create.DirectionalLight", "Directional Light", std::type_identity<DirectionalLightComponent>{});
+    create_light("Create.PointLight", "Point Light", std::type_identity<PointLightComponent>{});
+    create_light("Create.SpotLight", "Spot Light", std::type_identity<SpotLightComponent>{});
+    add({.name  = "Create.Camera",
+         .label = "Camera",
+         .run   = [c] { create(*c, "Camera", [](Entity entity) { entity.add_component<CameraComponent>(); }); }});
+    add({.name    = "Entity.AlignWithView",
+         .label   = "Align With View",
+         .run     = [c] { align_with_view(*c->scene, c->selected_entity, c->viewport.camera, c->dispatcher); },
+         .enabled = [c] { return c->selected_entity.is_valid() && !c->viewport.game_view; }});
     add({.name = "Create.Cube", .label = "Cube", .run = [c] { create(*c, "Cube", primitive(PrimShape::Cube)); }});
     add({.name  = "Create.Sphere",
          .label = "Sphere",

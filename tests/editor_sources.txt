@@ -56,3 +56,4 @@ Editing/ComponentDefaults.*
 Editing/ViewCamera.*
 Editing/LightHandles.*
 Editing/SceneIcons.*
+Commands/AlignWithView.*
