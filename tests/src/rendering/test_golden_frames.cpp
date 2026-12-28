@@ -170,7 +170,45 @@ void build_scene(Scene& scene, const Materials& materials)
     point_light.intensity                              = 6.0f;
 }
 
-void check_frame(const char* name, uint32_t samples, uint32_t debug_mode)
+// Several lights of each type, shadowed and not, so a wrong stride or index changes the image.
+void add_more_lights(Scene& scene)
+{
+    auto& fill        = scene.create_entity("fill").add_component<DirectionalLightComponent>();
+    fill.direction    = {0.7f, -0.5f, 0.2f};
+    fill.color        = {0.3f, 0.5f, 1.0f};
+    fill.intensity    = 0.6f;
+    fill.cast_shadows = false;
+
+    const auto add_point = [&](Math::Vec3f position, Math::Vec3f color, bool shadows)
+    {
+        Entity entity                                       = scene.create_entity("point");
+        entity.add_component<TransformComponent>().position = position;
+        auto& light                                         = entity.add_component<PointLightComponent>();
+        light.color                                         = color;
+        light.intensity                                     = 4.0f;
+        light.radius                                        = 6.0f;
+        light.cast_shadows                                  = shadows;
+    };
+    add_point({1.8f, 1.6f, 1.2f}, {0.2f, 1.0f, 0.4f}, true);
+    add_point({0.0f, 0.5f, -2.0f}, {1.0f, 0.2f, 0.9f}, false);
+
+    const auto add_spot = [&](Math::Vec3f position, Math::Vec3f direction, Math::Vec3f color, bool shadows)
+    {
+        Entity entity                                       = scene.create_entity("spot");
+        entity.add_component<TransformComponent>().position = position;
+        auto& light                                         = entity.add_component<SpotLightComponent>();
+        light.direction                                     = direction;
+        light.color                                         = color;
+        light.intensity                                     = 15.0f;
+        light.inner_cone_angle                              = 15.0f;
+        light.outer_cone_angle                              = 30.0f;
+        light.cast_shadows                                  = shadows;
+    };
+    add_spot({-2.5f, 3.0f, -1.0f}, {0.5f, -0.8f, 0.3f}, {1.0f, 0.9f, 0.2f}, true);
+    add_spot({0.0f, 3.5f, -2.0f}, {0.0f, -0.85f, 0.5f}, {0.3f, 1.0f, 1.0f}, false);
+}
+
+void check_frame(const char* name, uint32_t samples, uint32_t debug_mode, bool many_lights = false)
 {
     IgnisTests::init_renderer();
     Renderer::set_msaa_samples(samples);
@@ -178,6 +216,10 @@ void check_frame(const char* name, uint32_t samples, uint32_t debug_mode)
     const Materials materials;
     Scene           scene;
     build_scene(scene, materials);
+    if (many_lights)
+    {
+        add_more_lights(scene);
+    }
 
     const CameraData        camera = IgnisTests::look_from({0.5f, 3.0f, -5.0f}, {0.0f, 0.6f, 0.0f});
     const IgnisTests::Image image  = IgnisTests::render(scene, camera, k_size, debug_mode);
@@ -216,6 +258,11 @@ TEST_SUITE("GoldenFrames")
     TEST_CASE("the_single_sampled_scene")
     {
         check_frame("scene_msaa1", 1, 0);
+    }
+
+    TEST_CASE("many_lights_of_every_type")
+    {
+        check_frame("scene_lights", 4, 0, true);
     }
 
     TEST_CASE("the_shadow_cascade_view")
