@@ -71,4 +71,32 @@ TEST_SUITE("LabScene")
             }
         }
     }
+
+    TEST_CASE("the_atmosphere_lab_loads_whole_under_a_low_sun")
+    {
+        IgnisTests::init_log();
+        Reflect::register_all_scene_components();
+
+        const Path file = Path(IG_ENGINE_SHADERS_DIR) / ".." / ".." / "editor" / "projects" / "TestProject" / "assets" /
+                          "scenes" / "atmosphere_lab.igscene";
+        Scene      scene;
+        REQUIRE(SceneSerializer{}.deserialize(scene, file));
+
+        REQUIRE(count_of<SkyComponent>(scene) == 1);
+        const auto skies = scene.registry().view<const SkyComponent>();
+        CHECK(skies.get<const SkyComponent>(skies.front()).type == SkyType::Atmosphere);
+
+        REQUIRE(count_of<DirectionalLightComponent>(scene) == 1);
+        const auto        suns   = scene.registry().view<const DirectionalLightComponent, const TransformComponent>();
+        const Math::Vec3f toward = suns.get<const TransformComponent>(suns.front()).light_direction() * -1.0f;
+        CHECK(toward.y > 0.05f);
+        CHECK(toward.y < 0.25f);
+        CHECK(toward.z > 0.8f);
+        CHECK(toward.x < 0.0f);
+
+        const Path out = IgnisTests::make_temp_dir("atmosphere_lab") / "out.igscene";
+        SceneSerializer{}.serialize(scene, out);
+        CHECK(without_carriage_returns(BinaryReader(out).read_all_text()) ==
+              without_carriage_returns(BinaryReader(file).read_all_text()));
+    }
 }

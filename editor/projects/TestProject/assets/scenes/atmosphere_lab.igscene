@@ -1,0 +1,439 @@
+scene:
+  entities:
+    - components:
+        CameraComponent:
+          camera:
+            projection: Perspective
+            fov: 60
+            near_clip: 0.1
+            far_clip: 500
+            ortho_size: 10
+          is_primary: true
+        TransformComponent:
+          position: [0, 2.5, -12]
+          rotation: [0.043619, 0, 0, 0.999048]
+          scale: [1, 1, 1]
+        IDComponent:
+          id: 7002000000000000001
+        NameComponent:
+          name: Camera
+    - components:
+        TransformComponent:
+          position: [0, 6, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        SkyComponent:
+          type: 0
+          environment: ""
+          ground_albedo: [0.3, 0.3, 0.3]
+          rayleigh_scale: 1
+          mie_scale: 1
+          mie_anisotropy: 0.8
+          ozone_scale: 1
+          sun_disc_angle: 0.545
+        IDComponent:
+          id: 7002000000000000002
+        NameComponent:
+          name: Sky
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        PostProcessComponent:
+          exposure: 0
+          shadow_distance: 60
+        IDComponent:
+          id: 7002000000000000003
+        NameComponent:
+          name: Post Process
+    - components:
+        TransformComponent:
+          position: [0, 5, 0]
+          rotation: [0.613381, 0, 0.231839, 0.754993]
+          scale: [1, 1, 1]
+        DirectionalLightComponent:
+          color: [1, 1, 1]
+          intensity: 4
+          cast_shadows: true
+        IDComponent:
+          id: 7002000000000000004
+        NameComponent:
+          name: Sun
+    - components:
+        TransformComponent:
+          position: [0, -0.1, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [24, 0.2, 20]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.4, 0.4, 0.4, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.8
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000005
+        NameComponent:
+          name: Floor
+    - components:
+        TransformComponent:
+          position: [-4, 0.7, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.95, 0.95, 0.95, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.05
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000006
+        NameComponent:
+          name: Metal 0
+    - components:
+        TransformComponent:
+          position: [-4, 0.7, -2.2]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.05
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000007
+        NameComponent:
+          name: Dielectric 0
+    - components:
+        TransformComponent:
+          position: [-2, 0.7, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.95, 0.95, 0.95, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.2875
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000008
+        NameComponent:
+          name: Metal 1
+    - components:
+        TransformComponent:
+          position: [-2, 0.7, -2.2]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.2875
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000009
+        NameComponent:
+          name: Dielectric 1
+    - components:
+        TransformComponent:
+          position: [0, 0.7, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.95, 0.95, 0.95, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.525
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000010
+        NameComponent:
+          name: Metal 2
+    - components:
+        TransformComponent:
+          position: [0, 0.7, -2.2]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.525
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000011
+        NameComponent:
+          name: Dielectric 2
+    - components:
+        TransformComponent:
+          position: [2, 0.7, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.95, 0.95, 0.95, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.7625
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000012
+        NameComponent:
+          name: Metal 3
+    - components:
+        TransformComponent:
+          position: [2, 0.7, -2.2]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.7625
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000013
+        NameComponent:
+          name: Dielectric 3
+    - components:
+        TransformComponent:
+          position: [4, 0.7, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.95, 0.95, 0.95, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 1
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000014
+        NameComponent:
+          name: Metal 4
+    - components:
+        TransformComponent:
+          position: [4, 0.7, -2.2]
+          rotation: [0, 0, 0, 1]
+          scale: [1.4, 1.4, 1.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265925
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000015
+        NameComponent:
+          name: Dielectric 4
+    - components:
+        TransformComponent:
+          position: [-6, 1.5, 1]
+          rotation: [0, 0, 0, 1]
+          scale: [0.3, 3, 0.3]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.7, 0.7, 0.7, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.9
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000016
+        NameComponent:
+          name: Post
+    - components:
+        TransformComponent:
+          position: [6, 1, 1]
+          rotation: [0, 0, 0, 1]
+          scale: [1.5, 2, 1.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.8, 0.8, 0.8, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.9
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000017
+        NameComponent:
+          name: White Block
