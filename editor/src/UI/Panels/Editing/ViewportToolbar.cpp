@@ -11,22 +11,34 @@ namespace Ignis
 namespace
 {
 
-// A button naming the current choice, which opens a popup of the others. True when the mouse is on it.
+// The popup of one of the left buttons, hung under it.
 template <typename Draw>
-bool dropdown(const char* id, const char* label, const Draw& draw)
+void popup_below(const char* id, ImVec2 at, const Draw& draw)
 {
-    const String text = String(label) + "  v##" + id;
-    if (ImGui::Button(text.c_str()))
+    if (!ImGui::IsPopupOpen(id))
     {
-        ImGui::OpenPopup(id);
+        return;
     }
-    const bool hovered = ImGui::IsItemHovered();
+    ImGui::SetNextWindowPos(at);
     if (ImGui::BeginPopup(id))
     {
         draw();
         ImGui::EndPopup();
     }
-    return hovered;
+}
+
+String rendering_summary(const RenderSettings& settings)
+{
+    String text = settings.shading_path == ShadingPath::Deferred ? "Deferred" : "Forward+";
+    if (settings.shading_path == ShadingPath::ForwardPlus && settings.msaa_samples > 1)
+    {
+        text += ", MSAA " + std::to_string(settings.msaa_samples) + "x";
+    }
+    if (settings.temporal_aa)
+    {
+        text += ", TAA";
+    }
+    return text;
 }
 
 void rendering_popup(SceneEditorContext& context)
@@ -58,37 +70,6 @@ void rendering_popup(SceneEditorContext& context)
     ImGui::EndDisabled();
 }
 
-// Camera, view mode and rendering, from the left edge.
-bool draw_view_dropdowns(SceneEditorContext& context, float top)
-{
-    const bool            game     = context.viewport.game_view;
-    const RenderSettings& settings = EngineSettingsManager::get().settings().rendering;
-    const uint32_t        mode     = context.viewport.view.debug_mode;
-
-    String rendering = settings.shading_path == ShadingPath::Deferred ? "Deferred" : "Forward+";
-    if (settings.shading_path == ShadingPath::ForwardPlus && settings.msaa_samples > 1)
-    {
-        rendering += " | MSAA " + std::to_string(settings.msaa_samples) + "x";
-    }
-    if (settings.temporal_aa)
-    {
-        rendering += " | TAA";
-    }
-    const Action* mode_action =
-        mode < std::size(k_debug_view_names) ? context.actions.find(action_id(k_debug_view_names[mode])) : nullptr;
-    const char* mode_label = mode == 0 || !mode_action ? "Lit" : mode_action->label;
-
-    ImGui::SetCursorPos({10.0f, top});
-    bool hovered = dropdown("camera", game ? "Game camera" : "Perspective",
-                            [&] { draw_menu(context.menus, context.actions, "Viewport/Camera"); });
-    ImGui::SameLine();
-    hovered |=
-        dropdown("view_mode", mode_label, [&] { draw_menu(context.menus, context.actions, "Viewport/ViewMode"); });
-    ImGui::SameLine();
-    hovered |= dropdown("rendering", rendering.c_str(), [&] { rendering_popup(context); });
-    return hovered;
-}
-
 } // namespace
 
 bool draw_toolbar_overlay(SceneEditorContext* data)
@@ -103,9 +84,13 @@ bool draw_toolbar_overlay(SceneEditorContext* data)
 
     const ImVec4 k_accent = {0.38f, 0.52f, 0.67f, 1.00f};
 
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {k_spacing, 0.0f});
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {k_frame_pad, k_frame_pad});
+    const auto push_button_style = [&]
+    {
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {k_spacing, 0.0f});
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {k_frame_pad, k_frame_pad});
+    };
+    push_button_style();
 
     ImGui::PushStyleColor(ImGuiCol_Button, {0.08f, 0.08f, 0.08f, 0.72f});
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {0.22f, 0.22f, 0.22f, 0.88f});
@@ -114,10 +99,7 @@ bool draw_toolbar_overlay(SceneEditorContext* data)
     const float window_width    = ImGui::GetWindowWidth();
     const float total_toolbar_w = 2.0f * k_btn_size + k_spacing;
     const float start_x         = (window_width - total_toolbar_w) * 0.5f;
-    bool        hovered         = draw_view_dropdowns(*data, k_padding);
-    // Narrow viewports: the play controls move down rather than overlap the dropdowns.
-    const bool crowded = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + k_spacing > start_x;
-    ImGui::SetCursorPos({start_x, crowded ? k_padding + k_btn_size + k_spacing : k_padding});
+    bool        hovered         = false;
 
     auto image_btn = [&](const char* id, GRITexture2D* icon, bool accent) -> bool
     {
@@ -142,6 +124,48 @@ bool draw_toolbar_overlay(SceneEditorContext* data)
         hovered |= ImGui::IsItemHovered();
         return clicked;
     };
+
+    const bool            game      = data->viewport.game_view;
+    const RenderSettings& rendering = EngineSettingsManager::get().settings().rendering;
+    const uint32_t        mode      = data->viewport.view.debug_mode;
+    const Action*         debug     = mode > 0 && mode < std::size(k_debug_view_names)
+                                          ? data->actions.find(action_id(k_debug_view_names[mode]))
+                                          : nullptr;
+
+    // Camera, view mode and rendering, from the left edge. Each popup opens under its button.
+    const auto menu_button = [&](const char* id, const char* popup, GRITexture2D* icon, bool accent,
+                                 const char* tip) -> ImVec2
+    {
+        if (image_btn(id, icon, accent))
+        {
+            ImGui::OpenPopup(popup);
+        }
+        const ImVec2 below{ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y + k_spacing};
+        if (ImGui::IsItemHovered() && !ImGui::IsPopupOpen(popup))
+        {
+            // Outside the toolbar's tight padding, so the text has room.
+            ImGui::PopStyleVar(3);
+            ImGui::SetTooltip("%s", tip);
+            push_button_style();
+        }
+        return below;
+    };
+
+    ImGui::SetCursorPos({k_padding, k_padding});
+    const ImVec2 camera_at = menu_button("##camera", "camera", cache.get_viewport_camera_icon(), game,
+                                         game ? "Camera: game" : "Camera: editor");
+    ImGui::SameLine();
+    const String mode_tip = String("View mode: ") + (debug ? debug->label : "Lit");
+    const ImVec2 mode_at =
+        menu_button("##view_mode", "view_mode", cache.get_view_mode_icon(), debug != nullptr, mode_tip.c_str());
+    ImGui::SameLine();
+    const String rendering_tip = "Rendering: " + rendering_summary(rendering);
+    const ImVec2 rendering_at =
+        menu_button("##rendering", "rendering", cache.get_rendering_icon(), false, rendering_tip.c_str());
+
+    // Narrow viewports: the play controls move down rather than overlap the buttons on the left.
+    const bool crowded = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + k_spacing > start_x;
+    ImGui::SetCursorPos({start_x, crowded ? k_padding + k_btn_size + k_spacing : k_padding});
 
     SimulationState sim   = data->sim_state;
     GizmoMode&      gizmo = data->gizmo;
@@ -206,6 +230,10 @@ bool draw_toolbar_overlay(SceneEditorContext* data)
 
     ImGui::PopStyleColor(3);
     ImGui::PopStyleVar(3);
+
+    popup_below("camera", camera_at, [&] { draw_menu(data->menus, data->actions, "Viewport/Camera"); });
+    popup_below("view_mode", mode_at, [&] { draw_menu(data->menus, data->actions, "Viewport/ViewMode"); });
+    popup_below("rendering", rendering_at, [&] { rendering_popup(*data); });
     return hovered;
 }
 

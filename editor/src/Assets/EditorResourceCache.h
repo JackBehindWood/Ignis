@@ -54,6 +54,9 @@ public:
     GRITexture2D*       get_camera_icon() const;
     GRITexture2D*       get_area_light_icon() const;
     GRITexture2D*       get_sky_icon() const;
+    GRITexture2D*       get_viewport_camera_icon() const;
+    GRITexture2D*       get_view_mode_icon() const;
+    GRITexture2D*       get_rendering_icon() const;
 
     ThumbnailResult request_thumbnail(const Path& path, AssetKind kind);
     void            tick_thumbnails();
@@ -101,6 +104,9 @@ private:
     GRITexture2DPtr                         m_area_light_icon;
     GRITexture2DPtr                         m_sky_icon;
     GRITexture2DPtr                         m_script_icon;
+    GRITexture2DPtr                         m_viewport_camera_icon;
+    GRITexture2DPtr                         m_view_mode_icon;
+    GRITexture2DPtr                         m_rendering_icon;
     SharedPtr<RenderMesh>                   m_fallback_mesh;
     Array<GRITexture2DPtr, static_cast<size_t>(EditorPrimitives::prim_count())> m_prim_thumbnails{};
     Path                                                                        m_engine_root;
