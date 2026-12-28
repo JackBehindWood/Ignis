@@ -238,10 +238,11 @@ void ScriptManager::build()
     }
     String profile = IG_BUILD_CONFIG;
     std::ranges::transform(profile, profile.begin(), [](unsigned char c) { return std::tolower(c); });
-    const String forge = "forge -p " + profile + " ";
-
-    // Configure every time: a first script or a new .cpp changes the targets.
-    const String command = "cd \"" + String(IG_REPO_DIR) + "\" && " + forge + "configure && " + forge + "compile";
+    // Configure every time: a first script or a new .cpp changes the targets. Then make only the script library:
+    // `forge compile` builds the whole workspace, this editor included.
+    const String target  = "Scripts_" + m_project_root.filename().string();
+    const String command = "cd \"" + String(IG_REPO_DIR) + "\" && forge -p " + profile +
+                           " configure && make -C build -j8 config=" + profile + " " + target;
 
     m_naming     = false;
     m_sources    = find_sources();
