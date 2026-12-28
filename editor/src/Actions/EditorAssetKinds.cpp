@@ -48,6 +48,20 @@ void register_editor_asset_kinds(SceneEditorContext& context, AssetKindRegistry&
         c->dispatcher.enqueue(create_unique<OpenMaterialEditorCmd>(*c, MaterialTarget{UUID{}, material}));
     };
 
+    AssetKindHandlers& scene = kinds.of(AssetKind::Scene);
+    scene.drop_hint          = "Drop to load scene";
+    scene.drop_on_viewport   = [c](const Path& path)
+    {
+        // The same as File > Load Scene, which play mode disables.
+        if (c->sim_state != SimulationState::Stopped)
+        {
+            IG_WARN("Stop play mode to load a scene");
+            return;
+        }
+        c->current_scene_path = path;
+        c->dispatcher.enqueue(create_unique<LoadSceneCmd>(c->scene, path, &c->dispatcher));
+    };
+
     AssetKindHandlers& mesh = kinds.of(AssetKind::Mesh);
     mesh.drop_hint          = "Drop to spawn mesh";
     mesh.drop_on_viewport   = [c](const Path& path)
