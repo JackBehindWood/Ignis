@@ -1,7 +1,7 @@
 # Renderer V2 step 7b (design.md "step 7b: sky atmosphere")
 - [x] 0. HDR yaw reflection test
 - [x] 0b. SceneView::resize MSAA change
-- [ ] 1. SkyComponent fields, scene files, model, CPU transmittance, sun tint
+- [x] 1. SkyComponent fields, scene files, model, CPU transmittance, sun tint
 - [ ] 2. transmittance and multiscatter LUTs
 - [ ] 3. sky-view and sky on screen
 - [ ] 4. image-based light, time sliced

@@ -42,7 +42,14 @@ scene:
           intensity: 2.5
           cast_shadows: false
         SkyComponent:
+          type: 1
           environment: environments/dusk.hdr
+          ground_albedo: [0.3, 0.3, 0.3]
+          rayleigh_scale: 1
+          mie_scale: 1
+          mie_anisotropy: 0.8
+          ozone_scale: 1
+          sun_disc_angle: 0.545
         PostProcessComponent:
           exposure: -1.5
           shadow_distance: 90

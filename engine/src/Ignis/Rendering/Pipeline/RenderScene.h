@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Math/Math.h"
 #include "Ignis/Math/Frustum.h"
 #include "CameraData.h"
@@ -80,18 +81,19 @@ struct DrawProxy
 
 struct RenderScene
 {
-    Vector<GPUInstanceData> instance_data; // indexed by DrawProxy::entity_index
-    Vector<CullProxy>       cull_proxies;  // parallel to instance_data
-    Vector<DrawProxy>       depth_proxies; // sorted front-to-back, opaques only
-    Vector<DrawProxy>       fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
-    GPUFrameData            frame_data;
-    Vector<GPULightData>    lights;  // directional, then point, then spot
-    Math::Frustum           frustum; // camera frustum for GPU cull pass
-    CameraData              camera;
-    Vector<DrawProxy>       caster_proxies; // everything that casts shadows, seen or not
-    float                   shadow_distance = 60.0f;
-    bool                    has_sky         = false;
-    SkyCamera               sky_camera;
+    Vector<GPUInstanceData>    instance_data; // indexed by DrawProxy::entity_index
+    Vector<CullProxy>          cull_proxies;  // parallel to instance_data
+    Vector<DrawProxy>          depth_proxies; // sorted front-to-back, opaques only
+    Vector<DrawProxy>          fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
+    GPUFrameData               frame_data;
+    Vector<GPULightData>       lights;  // directional, then point, then spot
+    Math::Frustum              frustum; // camera frustum for GPU cull pass
+    CameraData                 camera;
+    Vector<DrawProxy>          caster_proxies; // everything that casts shadows, seen or not
+    float                      shadow_distance = 60.0f;
+    bool                       has_sky         = false;
+    SkyCamera                  sky_camera;
+    Optional<AtmosphereParams> atmosphere;
 };
 
 } // namespace Ignis

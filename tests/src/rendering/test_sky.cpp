@@ -57,8 +57,8 @@ TEST_SUITE("Sky")
     {
         const FaceSky black(0);
         Scene         scene;
-        scene.create_entity("sky").add_component<SkyComponent>();
-        const Math::Vec3f toward = Math::normalized(Math::Vec3f{0.0f, 1.0f, 1.0f});
+        scene.create_entity("sky").add_component<SkyComponent>().type = SkyType::HDRI;
+        const Math::Vec3f toward                                      = Math::normalized(Math::Vec3f{0.0f, 1.0f, 1.0f});
         CHECK(red_ahead(scene, toward) == 0.0f);
 
         Entity sun = scene.create_entity("sun");
@@ -75,13 +75,15 @@ TEST_SUITE("Sky")
     {
         const FaceSky faces(40);
         Scene         scene;
-        Entity        sky                             = scene.create_entity("sky");
-        sky.add_component<SkyComponent>().environment = "any.hdr";
-        auto&             transform                   = sky.add_component<TransformComponent>();
-        const Math::Vec3f ahead                       = {0.0f, 0.0f, 1.0f};
-        const float       plus_z                      = red_ahead(scene, ahead);
-        const float       minus_z                     = red_ahead(scene, {0.0f, 0.0f, -1.0f});
-        const float       minus_x                     = red_ahead(scene, {-1.0f, 0.0f, 0.0f});
+        Entity        sky           = scene.create_entity("sky");
+        auto&         hdri          = sky.add_component<SkyComponent>();
+        hdri.type                   = SkyType::HDRI;
+        hdri.environment            = "any.hdr";
+        auto&             transform = sky.add_component<TransformComponent>();
+        const Math::Vec3f ahead     = {0.0f, 0.0f, 1.0f};
+        const float       plus_z    = red_ahead(scene, ahead);
+        const float       minus_z   = red_ahead(scene, {0.0f, 0.0f, -1.0f});
+        const float       minus_x   = red_ahead(scene, {-1.0f, 0.0f, 0.0f});
 
         transform.rotation = Math::Quatf::from_axis_angle({0.0f, 1.0f, 0.0f}, Math::pi);
         CHECK(red_ahead(scene, ahead) == minus_z);
@@ -109,10 +111,12 @@ TEST_SUITE("Sky")
         {
             INFO("metallic " << metallic);
             Scene  scene;
-            Entity sky                                    = scene.create_entity("sky");
-            sky.add_component<SkyComponent>().environment = "any.hdr";
-            auto& transform                               = sky.add_component<TransformComponent>();
-            auto& material = IgnisTests::add_shape(scene, PrimitiveShape::Sphere).get_component<MaterialComponent>();
+            Entity sky       = scene.create_entity("sky");
+            auto&  hdri      = sky.add_component<SkyComponent>();
+            hdri.type        = SkyType::HDRI;
+            hdri.environment = "any.hdr";
+            auto& transform  = sky.add_component<TransformComponent>();
+            auto& material   = IgnisTests::add_shape(scene, PrimitiveShape::Sphere).get_component<MaterialComponent>();
             material.metallic_factor  = metallic;
             material.roughness_factor = metallic > 0.0f ? 0.0f : 1.0f;
 

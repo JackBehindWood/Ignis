@@ -23,7 +23,14 @@ scene:
           rotation: [0, 0, -0, 1]
           scale: [1, 1, 1]
         SkyComponent:
+          type: 1
           environment: environments/test_sunset.hdr
+          ground_albedo: [0.3, 0.3, 0.3]
+          rayleigh_scale: 1
+          mie_scale: 1
+          mie_anisotropy: 0.8
+          ozone_scale: 1
+          sun_disc_angle: 0.545
         IDComponent:
           id: 7001000000000000002
         NameComponent:

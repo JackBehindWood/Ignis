@@ -356,12 +356,36 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         break;
     }
 
-    const auto skies   = scene.registry().view<SkyComponent>();
-    m_scene.has_sky    = !skies.empty();
+    const auto skies = scene.registry().view<SkyComponent>();
+    m_scene.has_sky  = !skies.empty();
+    m_scene.atmosphere.reset();
+    if (m_scene.has_sky && skies.get<SkyComponent>(skies.front()).type == SkyType::Atmosphere)
+    {
+        const SkyComponent& settings = skies.get<SkyComponent>(skies.front());
+        AtmosphereParams    air =
+            make_atmosphere_params({settings.ground_albedo, settings.rayleigh_scale, settings.mie_scale,
+                                    settings.mie_anisotropy, settings.ozone_scale, settings.sun_disc_angle});
+        air.camera_altitude = Math::max(camera.position.y, 0.0f) * 0.001f;
+        if (fd.num_directional_lights > 0)
+        {
+            // The first directional light is the sun; the air between it and the ground colours its light.
+            GPULightData& sun   = m_scene.lights.front();
+            air.sun_direction   = -sun.direction;
+            air.sun_illuminance = sun.color * sun.intensity;
+
+            const Math::Vec3f tint = sun_tint(air, air.sun_direction);
+            sun.color              = {sun.color.x * tint.x, sun.color.y * tint.y, sun.color.z * tint.z};
+            if (tint == Math::Vec3f::zero())
+            {
+                sun.shadow_index = -1;
+            }
+        }
+        m_scene.atmosphere = air;
+    }
     m_scene.sky_camera = SkyCamera::from_matrices(camera.view, camera.projection);
     SkyCamera& sky     = m_scene.sky_camera;
     sky.right.w        = fd.exposure;
-    if (m_scene.has_sky && skies.get<SkyComponent>(skies.front()).environment.empty())
+    if (m_scene.has_sky && !m_scene.atmosphere && skies.get<SkyComponent>(skies.front()).environment.empty())
     {
         // The procedural sky's sun is the first directional light.
         const auto suns = scene.registry().view<DirectionalLightComponent, TransformComponent>();

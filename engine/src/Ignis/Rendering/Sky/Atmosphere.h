@@ -1,0 +1,49 @@
+#pragma once
+
+#include "Ignis/Math/Math.h"
+
+#include <cstddef>
+
+namespace Ignis
+{
+
+// The planet and the air of Hillaire 2020, in kilometres. Mirrored by shaders/sky/Atmosphere.hlsl.
+inline constexpr float k_ground_radius = 6360.0f;
+inline constexpr float k_top_radius    = 6460.0f;
+
+struct alignas(16) AtmosphereParams
+{
+    Math::Vec3f rayleigh_scattering; // per km at sea level
+    float       mie_scattering = 0.0f;
+    Math::Vec3f ozone_absorption;
+    float       mie_absorption = 0.0f;
+    Math::Vec3f ground_albedo;
+    float       mie_anisotropy = 0.0f;
+    Math::Vec3f sun_direction{0.0f, 1.0f, 0.0f}; // towards the sun
+    float       sun_angular_radius = 0.0f;
+    Math::Vec3f sun_illuminance; // outside the atmosphere; zero without a sun
+    float       camera_altitude = 0.0f;
+};
+static_assert(sizeof(AtmosphereParams) == 80);
+static_assert(offsetof(AtmosphereParams, sun_direction) == 48);
+
+struct AtmosphereSettings
+{
+    Math::Vec3f ground_albedo  = {0.3f, 0.3f, 0.3f};
+    float       rayleigh_scale = 1.0f;
+    float       mie_scale      = 1.0f;
+    float       mie_anisotropy = 0.8f;
+    float       ozone_scale    = 1.0f;
+    float       sun_disc_angle = 0.545f; // degrees
+};
+
+AtmosphereParams make_atmosphere_params(const AtmosphereSettings& settings = {});
+
+// What survives the path from an altitude out to space, along a direction with this cosine to the zenith. Zero when
+// the planet is in the way.
+Math::Vec3f transmittance_to_space(const AtmosphereParams& air, float altitude, float cos_zenith);
+
+// What the sun's light keeps on its way to the ground, fading as the disc crosses the horizon.
+Math::Vec3f sun_tint(const AtmosphereParams& air, const Math::Vec3f& toward_sun);
+
+} // namespace Ignis

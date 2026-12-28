@@ -112,13 +112,41 @@ struct DirectionalLightComponent
     bool cast_shadows = true;
 };
 
+IG_ENUM()
+enum class SkyType : uint8_t
+{
+    Atmosphere,
+    HDRI,
+};
+
 // The sky belongs to the scene: without one there is no background and no sky light.
 IG_CLASS(Component, Category = "Scene")
 struct SkyComponent
 {
-    // Equirectangular .hdr, relative to the project's asset folder; empty draws the procedural sky.
+    IG_PROPERTY(Edit, Save)
+    SkyType type = SkyType::Atmosphere;
+
+    // HDRI: an equirectangular .hdr, relative to the project's asset folder; empty is black.
     IG_PROPERTY(Edit, Save)
     String environment;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Ground Albedo", Colour)
+    Math::Vec3f ground_albedo = Math::Vec3f(0.3f, 0.3f, 0.3f);
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Rayleigh", Min = 0, Max = 10, Tooltip = "Air: the blue of the sky")
+    float rayleigh_scale = 1.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Mie", Min = 0, Max = 20, Tooltip = "Haze: the glow around the sun")
+    float mie_scale = 1.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Mie Anisotropy", Min = 0, Max = 0.99)
+    float mie_anisotropy = 0.8f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Ozone", Min = 0, Max = 10)
+    float ozone_scale = 1.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Sun Disc (degrees)", Min = 0, Max = 10)
+    float sun_disc_angle = 0.545f;
 };
 
 // How the scene's image is developed; without one the exposure is 0.

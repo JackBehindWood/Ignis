@@ -67,7 +67,7 @@ TEST_SUITE("Energy")
         auto&         material    = wall.get_component<MaterialComponent>();
         material.metallic_factor  = 1.0f;
         material.roughness_factor = 1.0f;
-        scene.create_entity("sky").add_component<SkyComponent>();
+        scene.create_entity("sky").add_component<SkyComponent>().type = SkyType::HDRI;
 
         // Indirect specular: 1.0 after ACES and gamma is 231; the uncompensated 0.6 is 190.
         const auto image = IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 64, 10);
