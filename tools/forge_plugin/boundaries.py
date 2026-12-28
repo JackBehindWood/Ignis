@@ -35,8 +35,11 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     rendering.must_not_include(asset, scene, inputs, ui, because="the renderer knows no game data")
     spec.forbid([core, asset, rendering, backends], scene, because="the scene sits on top")
     lower = [spec.module(f"Ignis/Rendering/{name}") for name in ("Core", "Resources", "Sky", "GRI", "RenderGraph", "Shaders", "Lighting")]
-    upper = [spec.module(f"Ignis/Rendering/{name}") for name in ("Pipeline", "Shadows")]
+    upper = [spec.module(f"Ignis/Rendering/{name}") for name in ("Pipeline", "Shadows", "Passes")]
     spec.forbid(lower, upper, because="pipelines are built on these, not the other way round")
+    passes = upper[2]
+    orchestrators = spec.files("orchestrators", "Ignis/Rendering/Pipeline/{SceneRenderer,ForwardPipeline}.h")
+    spec.forbid(passes, orchestrators, because="passes are shared by the pipelines that order them")
 
     spec.forbid(engine, metal, unless=gri_factory, because="only the GRI factory picks Metal")
     spec.forbid(engine, spirv, unless=shader_factory, because="only the shader compiler front end reaches SPIR-V")

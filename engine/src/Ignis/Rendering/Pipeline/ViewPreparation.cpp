@@ -1,0 +1,336 @@
+#include "igpch.h"
+#include "ViewPreparation.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Lighting/LightBuffers.h"
+
+namespace Ignis
+{
+namespace
+{
+
+void ensure_gpu_buffers(ViewState& state)
+{
+    if (!state.frame_buffers().entity_data)
+    {
+        GRIBufferDesc d;
+        d.size  = k_max_instances * static_cast<uint32_t>(sizeof(GPUInstanceData));
+        d.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::VertexBuffer) |
+                                              static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+        state.frame_buffers().entity_data = RenderSystem::get_gri()->create_buffer(d);
+    }
+    if (!state.frame_buffers().cull_input)
+    {
+        GRIBufferDesc d;
+        d.size                           = k_max_instances * static_cast<uint32_t>(sizeof(GPUCullInstance));
+        d.usage                          = GRIBufferUsage::StorageBuffer;
+        state.frame_buffers().cull_input = RenderSystem::get_gri()->create_buffer(d);
+    }
+    if (!state.frame_buffers().visible_indices)
+    {
+        GRIBufferDesc d;
+        d.size  = k_max_view_instances * static_cast<uint32_t>(sizeof(uint32_t));
+        d.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
+                                              static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+        state.frame_buffers().visible_indices = RenderSystem::get_gri()->create_buffer(d);
+    }
+    if (!state.frame_buffers().gpu_cull_visible)
+    {
+        GRIBufferDesc d;
+        d.size  = k_max_instances * 2u * static_cast<uint32_t>(sizeof(uint32_t));
+        d.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
+                                              static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+        state.frame_buffers().gpu_cull_visible = RenderSystem::get_gri()->create_buffer(d);
+    }
+    if (!state.frame_buffers().atomic_counter)
+    {
+        GRIBufferDesc d;
+        d.size  = static_cast<uint32_t>(sizeof(uint32_t));
+        d.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
+                                              static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+        state.frame_buffers().atomic_counter = RenderSystem::get_gri()->create_buffer(d);
+    }
+    if (!state.frame_buffers().draw_args)
+    {
+        GRIBufferDesc d;
+        d.size  = k_max_view_batches * static_cast<uint32_t>(sizeof(DrawIndexedArguments));
+        d.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
+                                              static_cast<uint32_t>(GRIBufferUsage::IndirectBuffer) |
+                                              static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+        state.frame_buffers().draw_args = RenderSystem::get_gri()->create_buffer(d);
+    }
+    if (!state.frame_buffers().cull_constants)
+    {
+        GRIBufferDesc d;
+        d.size  = static_cast<uint32_t>(sizeof(GPUCullConstants));
+        d.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::UniformBuffer) |
+                                              static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+        state.frame_buffers().cull_constants = RenderSystem::get_gri()->create_buffer(d);
+    }
+}
+
+void build_shadow_commands(ViewState& state, const RenderScene& rs, Vector<uint32_t>& visible_indices)
+{
+    RenderResourceCache& cache = Renderer::get_resource_cache();
+    for (ShadowDraw& draw : state.shadow_draws)
+    {
+        draw.first_batch = static_cast<uint32_t>(state.shadow_batches.size());
+        for (const DrawProxy& proxy : rs.caster_proxies)
+        {
+            const CullProxy& bounds = rs.cull_proxies[proxy.entity_index];
+            if (!casts_into(draw.view, bounds.world_center, bounds.world_radius))
+            {
+                continue;
+            }
+            if (visible_indices.size() >= k_max_view_instances || state.shadow_batches.size() >= k_max_view_batches / 2)
+            {
+                IG_CORE_WARN("SceneRenderer: too many shadow casters, some shadows are missing");
+                break;
+            }
+            SharedPtr<Material> mat = cache.find_material(proxy.mat_key);
+            if (!mat || !mat->get_shadow_entry())
+            {
+                continue;
+            }
+
+            const bool merge = state.shadow_batches.size() > draw.first_batch &&
+                               state.shadow_batches.back().pso_id == proxy.depth_pso_id &&
+                               state.shadow_batches.back().buffer_id == proxy.buffer_id &&
+                               state.shadow_batches.back().args.first_index == proxy.slot.first_index &&
+                               state.shadow_batches.back().mirrored == proxy.mirrored;
+            if (!merge)
+            {
+                DrawBatch batch{};
+                batch.args.index_count   = proxy.slot.index_count;
+                batch.args.first_index   = proxy.slot.first_index;
+                batch.args.base_vertex   = proxy.slot.base_vertex;
+                batch.args.base_instance = static_cast<uint32_t>(visible_indices.size());
+                batch.pipeline           = mat->get_shadow_entry();
+                batch.material           = mat->is_masked() ? mat.get() : nullptr;
+                batch.buffer_id          = proxy.buffer_id;
+                batch.mirrored           = proxy.mirrored;
+                batch.pso_id             = proxy.depth_pso_id;
+                state.shadow_batches.push_back(batch);
+            }
+            state.shadow_batches.back().args.instance_count++;
+            visible_indices.push_back(proxy.entity_index);
+        }
+        draw.batch_count = static_cast<uint32_t>(state.shadow_batches.size()) - draw.first_batch;
+    }
+}
+
+void build_commands(ViewState& state, const RenderScene& rs)
+{
+    state.depth_batches.clear();
+    state.fwd_batches.clear();
+
+    if (rs.depth_proxies.empty() && rs.fwd_proxies.empty() && rs.caster_proxies.empty())
+    {
+        return;
+    }
+
+    RenderResourceCache& cache = Renderer::get_resource_cache();
+
+    Vector<uint32_t> cpu_visible_indices;
+    cpu_visible_indices.reserve(rs.depth_proxies.size() + rs.fwd_proxies.size());
+    uint32_t total_visible = 0;
+
+    // --- Depth pre-pass (opaques, already sorted front-to-back) ---
+    for (const DrawProxy& proxy : rs.depth_proxies)
+    {
+        if (total_visible >= k_max_instances)
+        {
+            IG_CORE_ASSERT(false, "SceneRenderer: k_max_instances exceeded in depth pre-pass");
+            break;
+        }
+
+        SharedPtr<Material> mat = cache.find_material(proxy.mat_key);
+        if (!mat)
+        {
+            continue;
+        }
+
+        const PipelineEntry* depth_pipeline = mat->get_depth_entry();
+
+        const bool merge = !state.depth_batches.empty() && state.depth_batches.back().pso_id == proxy.depth_pso_id &&
+                           state.depth_batches.back().buffer_id == proxy.buffer_id &&
+                           state.depth_batches.back().args.first_index == proxy.slot.first_index &&
+                           state.depth_batches.back().mirrored == proxy.mirrored;
+        if (!merge)
+        {
+            DrawBatch batch;
+            batch.args.index_count    = proxy.slot.index_count;
+            batch.args.instance_count = 0;
+            batch.args.first_index    = proxy.slot.first_index;
+            batch.args.base_vertex    = proxy.slot.base_vertex;
+            batch.args.base_instance  = total_visible;
+            batch.mesh                = nullptr; // global batcher mesh — resolved at draw time
+            batch.pipeline            = depth_pipeline;
+            batch.material            = mat->is_masked() ? mat.get() : nullptr;
+            batch.buffer_id           = proxy.buffer_id;
+            batch.mirrored            = proxy.mirrored;
+            batch.pso_id              = proxy.depth_pso_id;
+            batch.material_id         = 0;
+            state.depth_batches.push_back(batch);
+        }
+        state.depth_batches.back().args.instance_count++;
+        cpu_visible_indices.push_back(proxy.entity_index);
+        total_visible++;
+    }
+
+    // --- Forward pass (already sorted by fwd_key) ---
+    for (const DrawProxy& proxy : rs.fwd_proxies)
+    {
+        if (total_visible >= k_max_instances)
+        {
+            IG_CORE_ASSERT(false, "SceneRenderer: k_max_instances exceeded in forward pass");
+            break;
+        }
+
+        SharedPtr<Material> mat = cache.find_material(proxy.mat_key);
+        if (!mat)
+        {
+            continue;
+        }
+
+        const bool transparent = proxy.is_transparent;
+        const bool merge       = !transparent && !state.fwd_batches.empty() &&
+                                 state.fwd_batches.back().buffer_id == proxy.buffer_id &&
+                                 state.fwd_batches.back().args.first_index == proxy.slot.first_index &&
+                                 state.fwd_batches.back().mirrored == proxy.mirrored &&
+                                 state.fwd_batches.back().pso_id == proxy.material_id &&
+                                 state.fwd_batches.back().material_id == proxy.material_id;
+        if (!merge)
+        {
+            DrawBatch batch;
+            batch.args.index_count    = proxy.slot.index_count;
+            batch.args.instance_count = 0;
+            batch.args.first_index    = proxy.slot.first_index;
+            batch.args.base_vertex    = proxy.slot.base_vertex;
+            batch.args.base_instance  = total_visible;
+            batch.mesh                = nullptr;
+            batch.pipeline            = mat->get_pipeline_entry();
+            batch.material            = mat.get();
+            batch.buffer_id           = proxy.buffer_id;
+            batch.mirrored            = proxy.mirrored;
+            batch.pso_id              = proxy.material_id;
+            batch.material_id         = proxy.material_id;
+            state.fwd_batches.push_back(batch);
+        }
+        state.fwd_batches.back().args.instance_count++;
+        cpu_visible_indices.push_back(proxy.entity_index);
+        total_visible++;
+    }
+
+    build_shadow_commands(state, rs, cpu_visible_indices);
+
+    if (cpu_visible_indices.empty())
+    {
+        return;
+    }
+
+    IG_CORE_ASSERT(state.frame_buffers().visible_indices && state.frame_buffers().draw_args,
+                   "SceneRenderer: GPU buffers not allocated");
+
+    RenderSystem::get_gri()->update_buffer(state.frame_buffers().visible_indices.get(), cpu_visible_indices.data(),
+                                           static_cast<uint32_t>(cpu_visible_indices.size() * sizeof(uint32_t)));
+
+    const uint32_t total_batches =
+        static_cast<uint32_t>(state.depth_batches.size() + state.fwd_batches.size() + state.shadow_batches.size());
+    IG_CORE_ASSERT(total_batches <= k_max_view_batches, "SceneRenderer: k_max_batches exceeded");
+
+    Vector<DrawIndexedArguments> all_args;
+    all_args.reserve(total_batches);
+    for (const DrawBatch& b : state.depth_batches)
+    {
+        all_args.push_back(b.args);
+    }
+    for (const DrawBatch& b : state.fwd_batches)
+    {
+        all_args.push_back(b.args);
+    }
+    for (const DrawBatch& b : state.shadow_batches)
+    {
+        all_args.push_back(b.args);
+    }
+
+    RenderSystem::get_gri()->update_buffer(state.frame_buffers().draw_args.get(), all_args.data(),
+                                           static_cast<uint32_t>(total_batches * sizeof(DrawIndexedArguments)));
+}
+
+} // namespace
+
+void prepare_view(SceneView& view, const RenderScene& rs)
+{
+    ViewState& state = view.state();
+    IG_ASSERT(state.color_rt && state.depth_rt && state.ldr_rt, "prepare_view: call resize() first");
+
+    GPUFrameData fd   = rs.frame_data;
+    fd.debug_mode     = view.debug_mode;
+    state.exposure    = fd.exposure;
+    fd.sample_count   = state.samples;
+    state.frame_index = Renderer::get_frame_allocator().get_frame_index();
+
+    state.shadow_batches.clear();
+    state.shadow_draws.clear();
+    state.light_data = rs.lights;
+    for (const ShadowView& shadow : build_shadow_views(rs.camera, rs.shadow_distance, fd, state.light_data))
+    {
+        state.shadow_draws.push_back({shadow, {}, 0, 0});
+    }
+    state.frame  = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
+    state.lights = upload_lights(Renderer::get_frame_allocator(), state.light_data);
+    for (ShadowDraw& draw : state.shadow_draws)
+    {
+        GPUFrameData light_frame    = fd;
+        light_frame.view_projection = draw.view.view_projection;
+        light_frame.sample_count    = 1;
+        draw.frame                  = Renderer::get_frame_allocator().allocate(&light_frame, sizeof(light_frame));
+    }
+
+    // Upload instance data and cull proxies to persistent GPU buffers.
+    const uint32_t entity_count = static_cast<uint32_t>(rs.instance_data.size());
+    if (entity_count > 0)
+    {
+        ensure_gpu_buffers(state);
+        IG_CORE_ASSERT(entity_count <= k_max_instances, "SceneRenderer: entity_count exceeds k_max_instances");
+
+        for (uint32_t i = 0; i < entity_count; ++i)
+        {
+            RenderSystem::get_gri()->update_buffer(state.frame_buffers().entity_data.get(), &rs.instance_data[i],
+                                                   static_cast<uint32_t>(sizeof(GPUInstanceData)),
+                                                   i * static_cast<uint32_t>(sizeof(GPUInstanceData)));
+        }
+
+        for (uint32_t i = 0; i < entity_count; ++i)
+        {
+            const CullProxy& proxy = rs.cull_proxies[i];
+            GPUCullInstance  ci;
+            ci.world_center = proxy.world_center;
+            ci.world_radius = proxy.world_radius;
+            ci.entity_index = i;
+            ci._pad[0] = ci._pad[1] = ci._pad[2] = 0;
+            RenderSystem::get_gri()->update_buffer(state.frame_buffers().cull_input.get(), &ci,
+                                                   static_cast<uint32_t>(sizeof(GPUCullInstance)),
+                                                   i * static_cast<uint32_t>(sizeof(GPUCullInstance)));
+        }
+
+        GPUCullConstants cc;
+        for (int32_t i = 0; i < 6; ++i)
+        {
+            cc.planes[i].normal = Math::Vec3f(rs.frustum.planes[i].x, rs.frustum.planes[i].y, rs.frustum.planes[i].z);
+            cc.planes[i].d      = rs.frustum.planes[i].w;
+        }
+        cc.instance_count = entity_count;
+        cc._pad[0] = cc._pad[1] = cc._pad[2] = 0;
+        RenderSystem::get_gri()->update_buffer(state.frame_buffers().cull_constants.get(), &cc,
+                                               sizeof(GPUCullConstants));
+
+        const uint32_t zero = 0;
+        RenderSystem::get_gri()->update_buffer(state.frame_buffers().atomic_counter.get(), &zero, sizeof(uint32_t));
+    }
+
+    build_commands(state, rs);
+}
+
+} // namespace Ignis
