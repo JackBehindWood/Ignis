@@ -11,7 +11,8 @@ using namespace Ignis;
 namespace
 {
 
-constexpr uint32_t k_width  = 1440;
+constexpr uint32_t k_width  = 2560;
+constexpr uint32_t k_height = 1440;
 constexpr int      k_frames = 40;
 
 void build_scene(Scene& scene, uint32_t lights)
@@ -42,7 +43,7 @@ void build_scene(Scene& scene, uint32_t lights)
     }
 }
 
-void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samples)
+void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samples, bool temporal, bool moving = false)
 {
     Renderer::set_msaa_samples(samples);
     Renderer::set_shading_path(path);
@@ -53,8 +54,12 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
     SceneRenderer  renderer;
     SceneView      view;
     extractor.prepare(scene);
-    view.resize(k_width, k_width);
-    const CameraData camera = IgnisTests::look_from({0.0f, 12.0f, -22.0f}, {0.0f, 0.0f, -2.0f});
+    view.resize(k_width, k_height);
+    view.temporal_aa = temporal;
+    const Math::Vec3f eye{0.0f, 12.0f, -22.0f};
+    const CameraData  camera = CameraData::from_matrices(
+        Math::look_at(eye, {0.0f, 0.0f, -2.0f}, Math::Vec3f{0.0f, 1.0f, 0.0f}),
+        Math::perspective_reversed(0.7854f, static_cast<float>(k_width) / k_height, 0.1f, 100.0f), eye);
 
     UnorderedMap<String, Vector<float>> passes;
     Vector<float>                       totals;
@@ -62,6 +67,15 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
     RGBuilder                           builder;
     for (int i = 0; i < k_frames; ++i)
     {
+        if (moving)
+        {
+            for (auto [handle, transform, mesh] :
+                 scene.registry().view<TransformComponent, MeshRendererComponent>().each())
+            {
+                transform.position.y += i % 2 == 0 ? 0.01f : -0.01f;
+            }
+            extractor.prepare(scene);
+        }
         Renderer::begin_frame(nullptr);
         renderer.render_tonemap(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
         const auto start = std::chrono::steady_clock::now();
@@ -107,12 +121,18 @@ TEST_SUITE("ShadingCost")
             return;
         }
         IgnisTests::init_renderer();
-        for (const uint32_t lights : {1u, 100u, 1000u})
+        for (const uint32_t lights : {100u, 1000u})
         {
-            measure("forward+ 1x", lights, ShadingPath::ForwardPlus, 1);
-            measure("forward+ 4x", lights, ShadingPath::ForwardPlus, 4);
-            measure("deferred   ", lights, ShadingPath::Deferred, 4);
+            for (const bool temporal : {false, true})
+            {
+                const char* suffix = temporal ? "+taa" : "    ";
+                measure((String("forward+ 1x") + suffix).c_str(), lights, ShadingPath::ForwardPlus, 1, temporal);
+                measure((String("forward+ 4x") + suffix).c_str(), lights, ShadingPath::ForwardPlus, 4, temporal);
+                measure((String("deferred   ") + suffix).c_str(), lights, ShadingPath::Deferred, 4, temporal);
+            }
         }
+        measure("forward+ 4x+taa moving", 100u, ShadingPath::ForwardPlus, 4, true, true);
+        measure("deferred+taa moving   ", 100u, ShadingPath::Deferred, 4, true, true);
         Renderer::set_shading_path(ShadingPath::ForwardPlus);
         Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
     }

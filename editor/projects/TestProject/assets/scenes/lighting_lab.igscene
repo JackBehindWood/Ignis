@@ -850,3 +850,298 @@ scene:
           id: 7001000000000000202
         NameComponent:
           name: Polished Plate
+    - components:
+        TransformComponent:
+          position: [-6.9, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000301
+        NameComponent:
+          name: Grille Bar 0
+    - components:
+        TransformComponent:
+          position: [-6.72, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000302
+        NameComponent:
+          name: Grille Bar 1
+    - components:
+        TransformComponent:
+          position: [-6.54, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000303
+        NameComponent:
+          name: Grille Bar 2
+    - components:
+        TransformComponent:
+          position: [-6.36, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000304
+        NameComponent:
+          name: Grille Bar 3
+    - components:
+        TransformComponent:
+          position: [-6.18, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000305
+        NameComponent:
+          name: Grille Bar 4
+    - components:
+        TransformComponent:
+          position: [-6, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000306
+        NameComponent:
+          name: Grille Bar 5
+    - components:
+        TransformComponent:
+          position: [-5.82, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000307
+        NameComponent:
+          name: Grille Bar 6
+    - components:
+        TransformComponent:
+          position: [-5.64, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000308
+        NameComponent:
+          name: Grille Bar 7
+    - components:
+        TransformComponent:
+          position: [-5.46, 0.8, -4]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 1.6, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.85, 0.85, 0.85, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000309
+        NameComponent:
+          name: Grille Bar 8
+    - components:
+        TransformComponent:
+          position: [0, 1.8, 0.8]
+          rotation: [0, 0, -0, 1]
+          scale: [0.8, 0.8, 0.8]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.95, 0.6, 0.15, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000310
+        NameComponent:
+          name: Spinning Cube
+        ScriptComponent:
+          script_class: Spinner
+          properties:
+            speed: 45
+            axis: [0, 1, 0]
