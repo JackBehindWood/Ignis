@@ -1,6 +1,5 @@
-#include "edpch.h"
+#include <Ignis.h>
 #include "Viewport/EditorSceneOverlay.h"
-#include "EditorResourceCache.h"
 
 #include <Ignis/Rendering/Core/ShaderBinder.h>
 #include <Ignis/Scene/Components/Components.h>
@@ -17,24 +16,6 @@
 
 namespace Ignis
 {
-
-void EditorSceneOverlay::resize(uint32_t w, uint32_t h, float pixel_scale)
-{
-    m_pixel_scale = pixel_scale;
-    if (w == 0 || h == 0 || (w == m_width && h == m_height))
-    {
-        return;
-    }
-    m_width  = w;
-    m_height = h;
-
-    GRITexture2DDesc desc;
-    desc.width          = w;
-    desc.height         = h;
-    desc.num_mip_levels = 1;
-    desc.format         = GRIPixelFormat::RGBA8Unorm;
-    m_sel_mask_rt       = RenderSystem::get_gri()->create_texture2d(desc);
-}
 
 SharedPtr<Material> EditorSceneOverlay::selection_material(bool masked, GRICullMode cull)
 {
@@ -62,9 +43,8 @@ SharedPtr<Material> EditorSceneOverlay::selection_material(bool masked, GRICullM
 }
 
 void EditorSceneOverlay::draw_grid(const SceneView& view, RGTextureHandle color, RGTextureHandle depth,
-                                   RGBuilder& builder)
+                                   Material* grid_mat, RGBuilder& builder)
 {
-    Material* grid_mat = EditorResourceCache::get().get_material(EditorMaterial::Grid).get();
     if (!grid_mat)
     {
         return;
@@ -83,7 +63,7 @@ void EditorSceneOverlay::draw_grid(const SceneView& view, RGTextureHandle color,
 RGTextureHandle EditorSceneOverlay::draw_selection_mask(const SceneView& view, Entity selected, RGTextureHandle depth,
                                                         RGBuilder& builder)
 {
-    if (!selected.is_valid() || !m_sel_mask_rt)
+    if (!selected.is_valid())
     {
         return {};
     }
@@ -123,7 +103,9 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(const SceneView& view, E
     const FrameUniformAllocator::Allocation instance =
         Renderer::get_frame_allocator().allocate(&inst, sizeof(GPUInstanceData));
 
-    RGTextureHandle mask_rt = builder.import_texture("sel_mask", m_sel_mask_rt.get());
+    const RGTextureDesc   mask_desc{view.get_output()->get_width(), view.get_output()->get_height(),
+                                    GRIPixelFormat::RGBA8Unorm};
+    const RGTextureHandle mask_rt = builder.create_texture("sel_mask", mask_desc);
     builder.write_render_target(0, mask_rt, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.read_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, k_far_depth});
 
@@ -153,14 +135,14 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(const SceneView& view, E
     return mask_rt;
 }
 
-void EditorSceneOverlay::draw_outline_composite(RGTextureHandle color, RGTextureHandle mask_rt, RGBuilder& builder)
+void EditorSceneOverlay::draw_outline_composite(RGTextureHandle color, RGTextureHandle mask_rt, Material* outline_mat,
+                                                float pixel_scale, RGBuilder& builder)
 {
-    Material* outline_mat = EditorResourceCache::get().get_material(EditorMaterial::SelectionOutline).get();
     if (!mask_rt.is_valid() || !outline_mat)
     {
         return;
     }
-    const OutlineParams                     params{{0.26f, 0.59f, 1.0f, 1.0f}, m_pixel_scale, {}};
+    const OutlineParams                     params{{0.26f, 0.59f, 1.0f, 1.0f}, pixel_scale, {}};
     const FrameUniformAllocator::Allocation uniforms =
         Renderer::get_frame_allocator().allocate(&params, sizeof(params));
 

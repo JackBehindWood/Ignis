@@ -1,13 +1,13 @@
 #pragma once
 
 #include <Ignis.h>
-#include <Ignis/Scene/SceneExtractor.h>
+#include <Ignis/Rendering/RenderGraph/RGBuilder.h>
+#include "Viewport/EditorView.h"
 
 #ifdef ENGINE_IMGUI
 #include "UI/Panels/PanelRegistry.h"
 #include "Commands/CommandDispatcher.h"
 #include "UI/Workspace/WorkspaceManager.h"
-#include "Viewport/EditorSceneOverlay.h"
 #endif
 
 namespace Ignis
@@ -15,20 +15,20 @@ namespace Ignis
 class EditorLayer : public Layer
 {
 private:
-    Scene          m_active_scene;
-    SceneExtractor m_extractor;
-    SceneRenderer  m_scene_renderer;
-    SceneView      m_scene_view;
-    bool           m_scene_ready = false;
+    Scene              m_active_scene;
+    EditorView         m_viewport;
+    SceneRenderer      m_scene_renderer;
+    EditorSceneOverlay m_overlay;
+    RGBuilder          m_builder;
+    bool               m_scene_ready = false;
     // A copy of the edit scene, alive from Play to Stop.
     UniquePtr<Scene> m_play_scene;
 
 #ifdef ENGINE_IMGUI
-    EditorSceneOverlay m_overlay;
-    PanelRegistry      m_panel_registry;
-    CommandDispatcher  m_dispatcher;
-    WorkspaceManager   m_workspace_manager{m_panel_registry, m_dispatcher};
-    InputContext       m_global_editor_ctx{"EditorGlobal", 100};
+    PanelRegistry     m_panel_registry;
+    CommandDispatcher m_dispatcher;
+    WorkspaceManager  m_workspace_manager{m_panel_registry, m_dispatcher};
+    InputContext      m_global_editor_ctx{"EditorGlobal", 100};
 #endif
 
 public:

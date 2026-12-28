@@ -5,6 +5,7 @@
 #include "Project/ProjectManager.h"
 #include "Scripting/ScriptManager.h"
 #include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 #include <Ignis/Core/FileDialog.h>
 #include <Ignis/Scene/SceneRegistry.h>
 #include <Ignis/Scene/SceneSerializer.h>
@@ -56,8 +57,7 @@ void EditorLayer::attach()
     GRIViewport*   viewport = Application::get().get_window().get_viewport();
     const uint32_t init_w   = viewport ? viewport->get_width() : 1280u;
     const uint32_t init_h   = viewport ? viewport->get_height() : 720u;
-    m_scene_view.resize(init_w, init_h);
-    m_overlay.resize(init_w, init_h);
+    m_viewport.view.resize(init_w, init_h);
 
     m_scene_ready = true;
 
@@ -73,8 +73,8 @@ void EditorLayer::attach()
     m_panel_registry.add<ShaderCachePanel>();
     m_panel_registry.add<GpuTimingsPanel>();
 
-    m_workspace_manager.register_workspace(create_unique<SceneEditorWorkspace>(
-        m_active_scene, m_extractor, m_scene_renderer, m_scene_view, m_overlay, m_panel_registry, m_dispatcher));
+    m_workspace_manager.register_workspace(
+        create_unique<SceneEditorWorkspace>(m_active_scene, m_viewport, m_panel_registry, m_dispatcher));
 
     m_workspace_manager.activate(1);
 
@@ -216,7 +216,7 @@ void EditorLayer::update(Timestep ts)
         EditorAssetManager::get().set_scene_environment(skies.get<SkyComponent>(skies.front()).environment);
     }
 
-    m_extractor.prepare(scene);
+    m_viewport.extractor.prepare(scene);
 }
 
 #ifdef ENGINE_IMGUI
@@ -271,6 +271,28 @@ void EditorLayer::render()
     {
         EditorResourceCache::get().flush_render_thumbnails();
     }
+
+    if (!m_scene_ready)
+    {
+        return;
+    }
+
+    Entity selected;
+#ifdef ENGINE_IMGUI
+    if (auto* data = static_cast<SceneEditorData*>(m_workspace_manager.active_data()))
+    {
+        selected = data->selected_entity->is_valid() ? *data->selected_entity : Entity{};
+    }
+#endif
+    auto&                  cache = EditorResourceCache::get();
+    const OverlayMaterials materials{cache.get_material(EditorMaterial::Grid).get(),
+                                     cache.get_material(EditorMaterial::SelectionOutline).get()};
+
+    Renderer::begin_frame(Application::get().get_window().get_viewport());
+    render_editor_view(m_scene_renderer, m_overlay, m_viewport, m_play_scene ? *m_play_scene : m_active_scene, selected,
+                       materials, m_builder);
+    m_builder.execute(RenderSystem::get_command_list());
+    Renderer::end_frame();
 }
 
 void EditorLayer::event(Event& event)

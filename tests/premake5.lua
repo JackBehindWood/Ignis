@@ -29,6 +29,7 @@ project "IgnisTests"
    {
       "YAML_CPP_STATIC_DEFINE",
       'IG_ENGINE_SHADERS_DIR="' .. _MAIN_SCRIPT_DIR .. '/engine/shaders"',
+      'IG_EDITOR_SHADERS_DIR="' .. _MAIN_SCRIPT_DIR .. '/editor/resources/shaders"',
       'IG_TEST_DATA_DIR="' .. _MAIN_SCRIPT_DIR .. '/tests/data"',
       'IG_TEST_SCRIPTS_DIR="' .. _MAIN_SCRIPT_DIR .. '/editor/projects/TestProject/build/bin/' .. outputdir .. '"',
    }

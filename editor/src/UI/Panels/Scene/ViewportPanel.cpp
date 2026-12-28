@@ -6,15 +6,10 @@
 #include "Workspace/SceneEditorContext.h"
 #include "UI/ImExt/ImExt.h"
 #include "EditorResourceCache.h"
-#include "Viewport/EditorSceneOverlay.h"
-#include <Ignis/Scene/SceneExtractor.h>
-#include <Ignis/Rendering/Pipeline/SceneRenderer.h>
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Rendering/Core/Renderer.h>
-#include <Ignis/Rendering/Core/RenderSystem.h>
 #include <Ignis/Rendering/Resources/RenderMesh.h>
-#include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 #include <Ignis/Core/Application.h>
 
 namespace Ignis
@@ -432,18 +427,13 @@ void ViewportPanel::update(float ts, IWorkspaceData* ctx)
             data->focus_request.reset();
         }
 
-        data->camera_data = m_fly_camera.get_camera_data();
+        data->viewport->camera = m_fly_camera.get_camera_data();
     }
 }
 
 void ViewportPanel::draw(IWorkspaceData* ctx)
 {
-    SceneEditorData*    data      = static_cast<SceneEditorData*>(ctx);
-    SceneExtractor&     extractor = *data->extractor;
-    SceneRenderer&      sr        = *data->scene_renderer;
-    SceneView&          view      = *data->scene_view;
-    EditorSceneOverlay& overlay   = *data->overlay;
-    RGBuilder&          builder   = *data->builder;
+    SceneEditorData* data = static_cast<SceneEditorData*>(ctx);
 
     const ImVec2       avail = ImGui::GetContentRegionAvail();
     const ImVec2       scale = ImGui::GetIO().DisplayFramebufferScale;
@@ -459,33 +449,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
                                                       static_cast<float>(m_extent.height) / scale.y}
                                              : avail;
 
-    GRIViewport* viewport = Application::get().get_window().get_viewport();
-
-    Renderer::begin_frame(viewport);
-
-    GRICommandList& cmd = RenderSystem::get_command_list();
-
-    Entity selected = (data->selected_entity && data->selected_entity->is_valid()) ? *data->selected_entity : Entity{};
-    const RenderScene& rs = extractor.extract(*data->scene, data->camera_data);
-
-    const SceneRenderHandles scene_handles = sr.render_scene(view, rs, builder);
-    // Overlays draw after the tonemap, so their colours reach the screen unchanged.
-    const auto [ldr_handle, depth_handle] = sr.render_tonemap(view, scene_handles, builder);
-    overlay.draw_grid(view, ldr_handle, depth_handle, builder);
-
-    if (selected.is_valid())
-    {
-        RGTextureHandle mask_rt = overlay.draw_selection_mask(view, selected, depth_handle, builder);
-        if (mask_rt.is_valid())
-        {
-            overlay.draw_outline_composite(ldr_handle, mask_rt, builder);
-        }
-    }
-
-    builder.execute(cmd);
-    Renderer::end_frame();
-
-    GRITexture2D* color_rt = view.get_output();
+    GRITexture2D* color_rt = data->viewport->view.get_output();
     if (color_rt)
     {
         ImTextureID tex_id = reinterpret_cast<ImTextureID>(color_rt->get_native_handle());
@@ -592,7 +556,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     // Viewport bounds — valid after ImGui::Image above
     const ImVec2      vp_min = ImGui::GetItemRectMin();
     const ImVec2      vp_sz  = image_size;
-    const CameraData& cd     = data->camera_data;
+    const CameraData& cd     = data->viewport->camera;
 
     bool gizmo_intercepted = false;
 
@@ -682,8 +646,8 @@ void ViewportPanel::flush_resize(IWorkspaceData* ctx)
     }
 
     SceneEditorData* data = static_cast<SceneEditorData*>(ctx);
-    data->scene_view->resize(m_pending_extent.width, m_pending_extent.height);
-    data->overlay->resize(m_pending_extent.width, m_pending_extent.height, m_pending_pixel_scale);
+    data->viewport->view.resize(m_pending_extent.width, m_pending_extent.height);
+    data->viewport->pixel_scale = m_pending_pixel_scale;
     m_fly_camera.set_aspect(static_cast<float>(m_pending_extent.width) / static_cast<float>(m_pending_extent.height));
     m_extent         = m_pending_extent;
     m_pixel_scale    = m_pending_pixel_scale;

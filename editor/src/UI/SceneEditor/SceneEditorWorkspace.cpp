@@ -1,6 +1,5 @@
 #include "edpch.h"
 #include "SceneEditorWorkspace.h"
-#include "Viewport/EditorSceneOverlay.h"
 
 #include "Commands/SceneCommands.h"
 #include "Commands/EditorCommands.h"
@@ -42,21 +41,16 @@ inline constexpr ImGuiShortcutString get_shortcut_name(ActionID id)
 }
 } // namespace Utils
 
-SceneEditorWorkspace::SceneEditorWorkspace(Scene& scene, SceneExtractor& extractor, SceneRenderer& sr, SceneView& view,
-                                           EditorSceneOverlay& overlay, PanelRegistry& registry,
+SceneEditorWorkspace::SceneEditorWorkspace(Scene& scene, EditorView& viewport, PanelRegistry& registry,
                                            CommandDispatcher& dispatcher)
     : m_viewport_ctx("EditorViewport", k_viewport_mappings, std::size(k_viewport_mappings), 200)
 {
     m_data.scene           = &scene;
-    m_data.extractor       = &extractor;
-    m_data.scene_renderer  = &sr;
-    m_data.scene_view      = &view;
-    m_data.overlay         = &overlay;
+    m_data.viewport        = &viewport;
     m_data.selected_entity = &m_selected_entity;
     m_data.sim_state       = &m_sim_state;
     m_data.gizmo           = &m_gizmo;
     m_data.dispatcher      = &dispatcher;
-    m_data.builder         = &m_builder;
 
     m_def = make_definition(registry);
 
@@ -343,13 +337,13 @@ void SceneEditorWorkspace::draw_menu_bar()
                                                          "Indirect diffuse",
                                                          "Indirect specular",
                                                          "Shadow cascades"};
-        uint32_t                     current          = m_data.scene_view->debug_mode;
+        uint32_t                     current          = m_data.viewport->view.debug_mode;
         for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
         {
             bool selected = (current == i);
             if (ImGui::MenuItem(k_debug_labels[i], nullptr, selected))
             {
-                m_data.scene_view->debug_mode = i;
+                m_data.viewport->view.debug_mode = i;
             }
         }
         ImGui::EndMenu();
