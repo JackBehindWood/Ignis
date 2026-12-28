@@ -160,6 +160,13 @@ Optional<Pair<Math::Vec2f, Math::Vec2f>> project_segment(const Math::Mat4f& view
     return Pair<Math::Vec2f, Math::Vec2f>{*from, *to};
 }
 
+float ring_turn(float screen_angle, const Math::Vec3f& axis, const Math::Vec3f& view_forward)
+{
+    return axis.dot(view_forward) < 0.0f ? -screen_angle : screen_angle;
+}
+
+static constexpr float k_camera_preview_depth = 4.0f;
+
 Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspect)
 {
     Vector<ShapeSegment> lines;
@@ -201,22 +208,30 @@ Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspe
             const float depth = spot.radius * Math::cos(angle);
             const float width = spot.radius * Math::sin(angle);
             circle(origin + d * depth, cone_side(transform, 0), cone_side(transform, 2), width, inner);
-            for (uint8_t side = 0; side < 4; ++side)
+            for (uint8_t side = 0; side < 4 && !inner; ++side)
             {
-                lines.push_back({origin, origin + d * depth + cone_side(transform, side) * width, inner});
+                lines.push_back({origin, origin + d * depth + cone_side(transform, side) * width});
             }
         };
         cone(spot.outer_cone_angle, false);
         cone(spot.inner_cone_angle, true);
+        lines.push_back({origin, origin + d * spot.radius, true});
     }
     if (entity.has_component<DirectionalLightComponent>())
     {
-        const Math::Vec3f tip  = origin + d * arrow_length;
-        const Math::Vec3f neck = origin + d * (arrow_length * 0.8f);
+        // Parallel rays out of a disc, with the middle one carrying the arrow head.
+        const Math::Vec3f x      = cone_side(transform, 0);
+        const Math::Vec3f z      = cone_side(transform, 2);
+        const float       radius = arrow_length * 0.3f;
+        const Math::Vec3f tip    = origin + d * arrow_length;
+        const Math::Vec3f neck   = origin + d * (arrow_length * 0.8f);
+        circle(origin, x, z, radius, false);
         lines.push_back({origin, tip});
         for (uint8_t side = 0; side < 4; ++side)
         {
-            lines.push_back({tip, neck + cone_side(transform, side) * (arrow_length * 0.1f)});
+            const Math::Vec3f out = cone_side(transform, side);
+            lines.push_back({tip, neck + out * (arrow_length * 0.1f)});
+            lines.push_back({origin + out * radius, origin + out * radius + d * (arrow_length * 0.7f)});
         }
     }
     if (entity.has_component<CameraComponent>())
@@ -237,7 +252,8 @@ Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspe
             return std::array{corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)};
         };
         const auto near_side = rectangle(camera.near_clip());
-        const auto far_side  = rectangle(camera.far_clip());
+        // Cut short: the true far plane is off the screen and says nothing about which way the camera looks.
+        const auto far_side = rectangle(Math::min(camera.far_clip(), k_camera_preview_depth));
         for (size_t i = 0; i < 4; ++i)
         {
             const size_t next = (i + 1) % 4;

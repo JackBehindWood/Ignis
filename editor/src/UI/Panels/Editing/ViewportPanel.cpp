@@ -327,7 +327,8 @@ bool ViewportPanel::light_handle_input(float arrow_length, ImVec2 vp_min, ImVec2
             m_handle_drag.begin(data.selected_entity, *hot);
         }
     }
-    draw_light_handles(light_handles(data.selected_entity, arrow_length), hot, camera, vp_min, vp_size);
+    draw_light_handles(data.selected_entity, light_handles(data.selected_entity, arrow_length), hot, camera, vp_min,
+                       vp_size);
     return hot.has_value();
 }
 

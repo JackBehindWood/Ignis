@@ -140,12 +140,42 @@ TEST_CASE("viewport: each light has its own outline")
 
     entity.add_component<SpotLightComponent>();
     const auto spot = entity_shapes(entity);
-    CHECK(spot.size() == 2 * (48 + 4));
-    CHECK(std::ranges::count_if(spot, &ShapeSegment::inner) == 48 + 4);
+    CHECK(spot.size() == 2 * 48 + 4 + 1);
+    CHECK(std::ranges::count_if(spot, &ShapeSegment::inner) == 48 + 1);
     entity.remove_component<SpotLightComponent>();
 
     entity.add_component<DirectionalLightComponent>();
-    CHECK(entity_shapes(entity).size() == 5);
+    CHECK(entity_shapes(entity).size() == 5 + 48 + 4);
+}
+
+TEST_CASE("viewport: a camera draws a short frustum however far it sees")
+{
+    Scene  scene;
+    Entity entity = scene.create_entity();
+    entity.add_component<CameraComponent>().camera.set_perspective(60.0f, 0.1f, 200.0f);
+    const auto lines = entity_shapes(entity);
+    REQUIRE_FALSE(lines.empty());
+    for (const ShapeSegment& line : lines)
+    {
+        CHECK(line.a.z <= 4.01f);
+        CHECK(line.b.z <= 4.01f);
+    }
+}
+
+TEST_CASE("viewport: a ring turns the way the mouse goes round it")
+{
+    const Math::Mat4f view = Math::look_at<float>({0, 0, -5}, {0, 0, 0}, {0, 1, 0});
+    const Math::Mat4f vp   = Math::perspective_reversed(Math::radians(60.0f), 1.0f, 0.1f, 100.0f) * view;
+    for (const float side : {1.0f, -1.0f})
+    {
+        // Clockwise on screen takes the point right of the centre downwards.
+        const Math::Vec3f axis{0, 0, side};
+        const auto        turned =
+            Math::Quatf::from_axis_angle(axis, ring_turn(0.2f, axis, {0, 0, 1})).rotate({1.0f, 0.0f, 0.0f});
+        const auto point = project_to_screen(vp, turned, {0, 0}, {100, 100}, 0.0f);
+        REQUIRE(point);
+        CHECK(point->y > 50.0f);
+    }
 }
 
 TEST_CASE("viewport: a point behind the camera does not project")

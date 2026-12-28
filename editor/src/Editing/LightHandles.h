@@ -25,6 +25,9 @@ struct LightHandle
 // The drag points of an entity's lights. `arrow_length` is the sun arrow's, which the host scales with distance.
 Vector<LightHandle> light_handles(Entity entity, float arrow_length);
 
+// What a handle changes and its value now.
+String handle_label(Entity entity, const LightHandle& handle);
+
 // The handle nearest to the mouse within `radius` pixels.
 Optional<LightHandle> pick_handle(const Vector<LightHandle>& handles, const Math::Mat4f& view_projection,
                                   const Math::Vec2f& min, const Math::Vec2f& size, const Math::Vec2f& mouse,

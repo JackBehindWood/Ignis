@@ -143,3 +143,20 @@ TEST_CASE("light handles: a cancelled drag leaves no trace")
     CHECK(f.entity.get_component<PointLightComponent>().radius == 2.0f);
     CHECK_FALSE(f.dispatcher.can_undo());
 }
+
+TEST_CASE("light handles: each says what it changes and its value")
+{
+    Scene  scene;
+    Entity entity         = scene.create_entity();
+    auto&  spot           = entity.add_component<SpotLightComponent>();
+    spot.radius           = 14.0f;
+    spot.inner_cone_angle = 18.0f;
+    spot.outer_cone_angle = 28.0f;
+    CHECK(handle_label(entity, {LightHandleKind::SpotRange}) == "Range 14.0 m");
+    CHECK(handle_label(entity, {LightHandleKind::SpotOuter}) == "Outer angle 28 deg");
+    CHECK(handle_label(entity, {LightHandleKind::SpotInner}) == "Inner angle 18 deg");
+    entity.add_component<PointLightComponent>().radius = 6.0f;
+    CHECK(handle_label(entity, {LightHandleKind::PointRadius}) == "Radius 6.0 m");
+    CHECK(handle_label(entity, {LightHandleKind::SunDirection}) == "Sun direction");
+}
+

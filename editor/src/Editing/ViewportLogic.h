@@ -39,6 +39,9 @@ Math::Vec3f cone_side(const TransformComponent& transform, uint8_t side);
 // `aspect` the camera's.
 Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length = 2.0f, float aspect = 16.0f / 9.0f);
 
+// The from_axis_angle angle that turns a gizmo ring the way the mouse went round it (clockwise positive).
+float ring_turn(float screen_angle, const Math::Vec3f& axis, const Math::Vec3f& view_forward);
+
 // Both ends of a world line on screen, cut where it passes behind the camera; none when all of it is behind.
 Optional<Pair<Math::Vec2f, Math::Vec2f>> project_segment(const Math::Mat4f& view_projection, Math::Vec3f a,
                                                          Math::Vec3f b, const Math::Vec2f& min,

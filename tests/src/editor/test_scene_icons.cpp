@@ -92,6 +92,6 @@ TEST_CASE("scene icons: a camera is drawn as its frustum")
         reach.x = Math::max(reach.x, line.a.x);
         reach.z = Math::max(reach.z, line.a.z);
     }
-    CHECK(reach.z == doctest::Approx(10.0f));
-    CHECK(reach.x == doctest::Approx(20.0f));
+    CHECK(reach.z == doctest::Approx(4.0f)); // cut short of the far plane at 10
+    CHECK(reach.x == doctest::Approx(8.0f));
 }

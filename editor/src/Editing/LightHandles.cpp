@@ -130,6 +130,29 @@ Vector<LightHandle> light_handles(Entity entity, float arrow_length)
     return handles;
 }
 
+String handle_label(Entity entity, const LightHandle& handle)
+{
+    const auto value = [](const char* format, float number)
+    {
+        char text[48];
+        snprintf(text, sizeof(text), format, number);
+        return String(text);
+    };
+    switch (handle.kind)
+    {
+        case LightHandleKind::PointRadius:
+            return value("Radius %.1f m", entity.get_component<PointLightComponent>().radius);
+        case LightHandleKind::SpotRange:
+            return value("Range %.1f m", entity.get_component<SpotLightComponent>().radius);
+        case LightHandleKind::SpotOuter:
+            return value("Outer angle %.0f deg", entity.get_component<SpotLightComponent>().outer_cone_angle);
+        case LightHandleKind::SpotInner:
+            return value("Inner angle %.0f deg", entity.get_component<SpotLightComponent>().inner_cone_angle);
+        default:
+            return "Sun direction";
+    }
+}
+
 Optional<LightHandle> pick_handle(const Vector<LightHandle>& handles, const Math::Mat4f& view_projection,
                                   const Math::Vec2f& min, const Math::Vec2f& size, const Math::Vec2f& mouse,
                                   float radius)

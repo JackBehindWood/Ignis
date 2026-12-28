@@ -1,5 +1,6 @@
 #include "edpch.h"
 #include "ImExt.h"
+#include "Editing/ViewportLogic.h"
 
 #include <Ignis/Math/Quat.h>
 #include "Editing/SceneEditorContext.h"
@@ -296,12 +297,7 @@ static bool draw_rotate(Math::Transformf& t, const ImExt::GizmoCtx& ctx, ImVec2 
         const float facing =
             k_axes[g_drag.axis].x * cam_fwd.x + k_axes[g_drag.axis].y * cam_fwd.y + k_axes[g_drag.axis].z * cam_fwd.z;
 
-        if (facing > 0.0f)
-        {
-            delta_angle = -delta_angle;
-        }
-
-        g_drag.angle_accum += delta_angle;
+        g_drag.angle_accum += Ignis::ring_turn(delta_angle, k_axes[g_drag.axis], cam_fwd);
         t.rotation = Math::Quatf::from_axis_angle(k_axes[g_drag.axis], g_drag.angle_accum) * g_drag.rot0;
         modified   = true;
     }
@@ -331,7 +327,7 @@ static bool draw_rotate(Math::Transformf& t, const ImExt::GizmoCtx& ctx, ImVec2 
             const ImVec2 ss0 = world_to_screen(p0_ws, ctx.view_proj, ctx.vp_min, ctx.vp_size, &front0);
             const ImVec2 ss1 = world_to_screen(p1_ws, ctx.view_proj, ctx.vp_min, ctx.vp_size, &front1);
 
-            const bool front = facing >= 0.0f;
+            const bool front = facing <= 0.0f; // facing the camera, not away from it
             ImU32      col;
             float      lw;
             if (active)
@@ -347,7 +343,7 @@ static bool draw_rotate(Math::Transformf& t, const ImExt::GizmoCtx& ctx, ImVec2 
             else
             {
                 col = front ? k_col[ax] : k_col_dim[ax];
-                lw  = front ? 2.0f : 1.2f;
+                lw  = front ? 3.0f : 1.2f;
             }
 
             // FIX (Item 2): Reject lines where either endpoint passes behind the camera's near plane
@@ -361,19 +357,21 @@ static bool draw_rotate(Math::Transformf& t, const ImExt::GizmoCtx& ctx, ImVec2 
 
     if (g_drag.axis != -1 && io.MouseDown[0] && Math::abs(g_drag.angle_accum) > 0.001f)
     {
-        const int     ax      = g_drag.axis;
-        const float   a_start = g_drag.grab_angle;
-        const float   a_end   = g_drag.grab_angle + g_drag.angle_accum;
-        constexpr int k_arc   = 32;
+        const int     ax    = g_drag.axis;
+        constexpr int k_arc = 32;
+
+        const Math::Vec3f grab  = k_tan1[ax] * (Math::cos(g_drag.grab_angle) * handle_len) +
+                                  k_tan2[ax] * (Math::sin(g_drag.grab_angle) * handle_len);
+        const auto        swept = [&](int k)
+        {
+            const float angle = g_drag.angle_accum * float(k) / float(k_arc);
+            return t.position + Math::Quatf::from_axis_angle(k_axes[ax], angle).rotate(grab);
+        };
 
         for (int k = 0; k < k_arc; ++k)
         {
-            const float       a0 = a_start + (a_end - a_start) * float(k) / float(k_arc);
-            const float       a1 = a_start + (a_end - a_start) * float(k + 1) / float(k_arc);
-            const Math::Vec3f w0 =
-                t.position + k_tan1[ax] * (Math::cos(a0) * handle_len) + k_tan2[ax] * (Math::sin(a0) * handle_len);
-            const Math::Vec3f w1 =
-                t.position + k_tan1[ax] * (Math::cos(a1) * handle_len) + k_tan2[ax] * (Math::sin(a1) * handle_len);
+            const Math::Vec3f w0 = swept(k);
+            const Math::Vec3f w1 = swept(k + 1);
 
             bool   f0 = false, f1 = false;
             ImVec2 arc_ss0 = world_to_screen(w0, ctx.view_proj, ctx.vp_min, ctx.vp_size, &f0);
