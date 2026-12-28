@@ -146,6 +146,28 @@ public:
         m_gbuffer_ps        = std::move(ps);
         m_gbuffer_ps_masked = std::move(ps_masked);
     }
+    // Vertex and pixel shaders of the motion pass: opaque, masked, blended.
+    Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> get_motion_shaders(uint32_t variant) const
+    {
+        SharedLock lock(m_mutex);
+        return m_motion_shaders[variant];
+    }
+    void set_motion_shaders(uint32_t variant, SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps)
+    {
+        UniqueLock lock(m_mutex);
+        m_motion_shaders[variant] = {std::move(vs), std::move(ps)};
+    }
+    SharedPtr<Material> get_depth_resolve_material() const
+    {
+        SharedLock lock(m_mutex);
+        return m_depth_resolve;
+    }
+    void set_depth_resolve_material(SharedPtr<Material> material)
+    {
+        UniqueLock lock(m_mutex);
+        m_depth_resolve = std::move(material);
+    }
+
     SharedPtr<Material> get_deferred_lighting_material() const
     {
         SharedLock lock(m_mutex);
@@ -271,32 +293,34 @@ public:
     }
 
 private:
-    mutable SharedMutex             m_mutex;
-    SharedPtr<RenderTexture2D>      m_brdf_lut;
-    EnvironmentMaps                 m_default_environment;
-    EnvironmentMaps                 m_scene_environment;
-    bool                            m_no_scene_environment = false;
-    SharedPtr<Material>             m_sky_material;
-    SharedPtr<Material>             m_preview_material;
-    SharedPtr<Material>             m_sky_encoded_material;
-    SharedPtr<Material>             m_tonemap_material;
-    SharedPtr<Material>             m_passthrough_material;
-    SharedPtr<RenderShader>         m_pbr_vs;
-    SharedPtr<RenderShader>         m_pbr_ps;
-    SharedPtr<RenderShader>         m_pbr_ps_masked;
-    SharedPtr<RenderShader>         m_pbr_depth_ps;
-    SharedPtr<RenderShader>         m_gbuffer_ps;
-    SharedPtr<RenderShader>         m_gbuffer_ps_masked;
-    SharedPtr<Material>             m_deferred_lighting;
-    SharedPtr<RenderShader>         m_error_vs;
-    SharedPtr<RenderShader>         m_error_ps;
-    SharedPtr<ComputePipelineEntry> m_cull;
-    SharedPtr<ComputePipelineEntry> m_light_clusters;
-    AtmospherePipelines             m_atmosphere;
-    uint32_t                        m_default_white_idx  = 0;
-    uint32_t                        m_default_normal_idx = 0;
-    uint32_t                        m_default_black_idx  = 0;
-    uint32_t                        m_default_gray_idx   = 0;
+    mutable SharedMutex                                    m_mutex;
+    SharedPtr<RenderTexture2D>                             m_brdf_lut;
+    EnvironmentMaps                                        m_default_environment;
+    EnvironmentMaps                                        m_scene_environment;
+    bool                                                   m_no_scene_environment = false;
+    SharedPtr<Material>                                    m_sky_material;
+    SharedPtr<Material>                                    m_preview_material;
+    SharedPtr<Material>                                    m_sky_encoded_material;
+    SharedPtr<Material>                                    m_tonemap_material;
+    SharedPtr<Material>                                    m_passthrough_material;
+    SharedPtr<RenderShader>                                m_pbr_vs;
+    SharedPtr<RenderShader>                                m_pbr_ps;
+    SharedPtr<RenderShader>                                m_pbr_ps_masked;
+    SharedPtr<RenderShader>                                m_pbr_depth_ps;
+    SharedPtr<RenderShader>                                m_gbuffer_ps;
+    SharedPtr<RenderShader>                                m_gbuffer_ps_masked;
+    SharedPtr<Material>                                    m_deferred_lighting;
+    Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
+    SharedPtr<Material>                                    m_depth_resolve;
+    SharedPtr<RenderShader>                                m_error_vs;
+    SharedPtr<RenderShader>                                m_error_ps;
+    SharedPtr<ComputePipelineEntry>                        m_cull;
+    SharedPtr<ComputePipelineEntry>                        m_light_clusters;
+    AtmospherePipelines                                    m_atmosphere;
+    uint32_t                                               m_default_white_idx  = 0;
+    uint32_t                                               m_default_normal_idx = 0;
+    uint32_t                                               m_default_black_idx  = 0;
+    uint32_t                                               m_default_gray_idx   = 0;
 };
 
 } // namespace Ignis

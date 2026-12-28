@@ -16,6 +16,10 @@ void SceneView::resize(uint32_t w, uint32_t h)
         return;
     }
 
+    m_state.velocity_rt  = nullptr;
+    m_state.reactive_rt  = nullptr;
+    m_state.jitter_frame = 0;
+
     m_state.width  = w;
     m_state.height = h;
 
@@ -48,7 +52,7 @@ void SceneView::resize(uint32_t w, uint32_t h)
 
 void SceneView::bind_frame(ShaderBinder& binder) const
 {
-    binder.uniform_buffer("g_frame", m_state.frame.buffer, m_state.frame.offset);
+    binder.uniform_buffer("g_frame", m_state.overlay_frame.buffer, m_state.overlay_frame.offset);
 }
 
 } // namespace Ignis

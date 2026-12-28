@@ -52,7 +52,7 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
                              {
                                  current = pipeline;
                                  binder.emplace(cmd, *current);
-                                 view.bind_frame(*binder);
+                                 bind_view_frame(state, *binder);
                                  bind_instances(state, *binder);
                              }
                              cmd.set_front_face(batch.mirrored);

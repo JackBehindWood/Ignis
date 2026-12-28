@@ -70,6 +70,7 @@ void Renderer::set_shading_path(ShadingPath path)
 
 void Renderer::rebuild_scene_pipelines()
 {
+    ++s_generation;
     s_resource_cache.clear_materials();
     if (!s_config.engine_shaders.empty())
     {
@@ -177,6 +178,35 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     SharedPtr<RenderShader> gbuffer_ps_masked = ShaderCache::get().get_or_compile(
         engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, gbuffer_opts);
     s_global_cache.set_gbuffer_shaders(std::move(gbuffer_ps), std::move(gbuffer_ps_masked));
+
+    const Path motion = engine_shaders_root / "geometry" / "motion.hlsl";
+    for (uint32_t variant = 0; variant < 3; ++variant)
+    {
+        ShaderCompilerOptions opts;
+        opts.defines = {{"IG_MASKED", variant == 1 ? "1" : "0"}, {"IG_BLENDED", variant == 2 ? "1" : "0"}};
+        s_global_cache.set_motion_shaders(variant,
+                                          ShaderCache::get().get_or_compile(motion, GRIShaderStage::Vertex, opts),
+                                          ShaderCache::get().get_or_compile(motion, GRIShaderStage::Pixel, opts));
+    }
+
+    if (samples > 1)
+    {
+        ShaderCompilerOptions opts;
+        opts.defines                       = {{"IG_SAMPLES", std::to_string(samples)}};
+        const Path              resolve    = engine_shaders_root / "post" / "depth_resolve.hlsl";
+        SharedPtr<RenderShader> resolve_vs = ShaderCache::get().get_or_compile(resolve, GRIShaderStage::Vertex, opts);
+        SharedPtr<RenderShader> resolve_ps = ShaderCache::get().get_or_compile(resolve, GRIShaderStage::Pixel, opts);
+        if (resolve_vs && resolve_ps)
+        {
+            GRIDepthStencilDesc ds;
+            ds.depth_func = GRICompareFunc::Always;
+            GRIRasterDesc raster;
+            raster.cull_mode = GRICullMode::None;
+            s_global_cache.set_depth_resolve_material(s_material_factory.get_or_create(
+                resolve_vs, resolve_ps, "",
+                RenderTargetLayout::single(GRIPixelFormat::Unknown, GRIPixelFormat::Depth32Float), ds, raster, {}));
+        }
+    }
 
     const Path              deferred    = engine_shaders_root / "lighting" / "deferred.hlsl";
     SharedPtr<RenderShader> deferred_vs = ShaderCache::get().get_or_compile(deferred, GRIShaderStage::Vertex);

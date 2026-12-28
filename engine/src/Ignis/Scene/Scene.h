@@ -13,6 +13,11 @@ class Scene
 {
 public:
     Scene();
+    // Changes with the whole content: nothing rendered from an earlier revision carries over.
+    uint64_t revision() const
+    {
+        return m_revision;
+    }
 
     // `wanted` brings a destroyed entity back under its old handle, which undo history still holds.
     Entity create_entity(StringView name = "Entity", entt::entity wanted = entt::null);
@@ -79,10 +84,17 @@ public:
     }
 
 private:
+    static uint64_t next_revision()
+    {
+        static std::atomic<uint64_t> s_next{1};
+        return s_next++;
+    }
+
     void on_script_component_added(entt::registry& registry, entt::entity handle);
     void on_script_component_removed(entt::registry& registry, entt::entity handle);
 
     entt::registry m_registry;
+    uint64_t       m_revision = next_revision();
 };
 
 } // namespace Ignis

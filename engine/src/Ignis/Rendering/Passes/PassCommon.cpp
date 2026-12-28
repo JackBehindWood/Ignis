@@ -7,6 +7,11 @@
 namespace Ignis
 {
 
+void bind_view_frame(const ViewState& state, ShaderBinder& binder)
+{
+    binder.uniform_buffer("g_frame", state.frame.buffer, state.frame.offset);
+}
+
 void bind_instances(ViewState& state, ShaderBinder& binder)
 {
     binder.storage_buffer("g_instances", state.frame_buffers().entity_data.get());

@@ -210,6 +210,14 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     m_scene.shadow_distance = 60.0f;
     m_scene.cull_proxies.clear();
     m_vis_scratch.clear();
+    m_worlds.clear();
+    m_previous_by_instance.clear();
+    if (m_revision != scene.revision())
+    {
+        m_previous_worlds.clear();
+        m_revision = scene.revision();
+    }
+    m_scene.scene_revision = m_revision;
 
     RenderResourceCache& cache = Renderer::get_resource_cache();
 
@@ -305,6 +313,13 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             gid.padding[0] = gid.padding[1] = gid.padding[2] = 0;
             m_scene.instance_data.push_back(gid);
 
+            // Something new has not moved.
+            const uint64_t owner = id_comp ? static_cast<uint64_t>(id_comp->id) : static_cast<uint64_t>(entity);
+            const uint64_t key   = owner * 0x9E3779B97F4A7C15ull + submesh_index;
+            const auto     last  = m_previous_worlds.find(key);
+            m_previous_by_instance.push_back(last == m_previous_worlds.end() ? world : last->second);
+            m_worlds.insert_or_assign(key, world);
+
             CullProxy cull;
             cull.world_center = world_center;
             cull.world_radius = world_radius;
@@ -329,6 +344,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     // CPU frustum cull — split visible candidates into depth (opaques) and fwd lists.
     m_scene.depth_proxies.clear();
     m_scene.fwd_proxies.clear();
+    m_scene.moved.clear();
     m_scene.frustum = camera.frustum;
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_scene.cull_proxies.size()); ++i)
@@ -338,7 +354,13 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         {
             continue;
         }
-        const DrawProxy& dp = m_vis_scratch[i];
+        const DrawProxy&   dp       = m_vis_scratch[i];
+        const Math::Mat4f& previous = m_previous_by_instance[dp.entity_index];
+        if (!dp.is_transparent &&
+            std::memcmp(&previous, &m_scene.instance_data[dp.entity_index].world_matrix, sizeof(Math::Mat4f)) != 0)
+        {
+            m_scene.moved.push_back({dp, previous});
+        }
         if (!dp.is_transparent)
         {
             m_scene.depth_proxies.push_back(dp);
@@ -354,6 +376,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     std::sort(m_scene.fwd_proxies.begin(), m_scene.fwd_proxies.end(),
               [](const DrawProxy& a, const DrawProxy& b) { return a.sort_key_fwd < b.sort_key_fwd; });
 
+    m_previous_worlds.swap(m_worlds);
     m_scene.camera = camera;
     m_scene.caster_proxies.clear();
     for (const DrawProxy& proxy : m_vis_scratch)

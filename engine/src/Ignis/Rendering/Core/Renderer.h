@@ -33,7 +33,12 @@ public:
     // 1, 2 or 4. Cached materials are dropped, so their owners build them again.
     static void set_msaa_samples(uint32_t samples);
     // As set_msaa_samples, and like it only between frames. Deferred draws single sampled.
-    static void     set_shading_path(ShadingPath path);
+    static void set_shading_path(ShadingPath path);
+    // Changes whenever the path or sample count does, so views drop what they accumulated.
+    static uint32_t get_pipeline_generation()
+    {
+        return s_generation;
+    }
     static uint32_t get_scene_samples()
     {
         return s_config.shading_path == ShadingPath::Deferred ? 1u : s_config.msaa_samples;
@@ -115,6 +120,7 @@ private:
     static void rebuild_scene_pipelines();
 
     inline static RendererConfig        s_config;
+    inline static uint32_t              s_generation = 0;
     inline static Vector<GRIBufferPtr>  s_retired;
     inline static RenderResourceCache   s_resource_cache;
     inline static MaterialFactory       s_material_factory;

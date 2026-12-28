@@ -119,7 +119,7 @@ LightList punctual_lights(float3 world_pos)
     {
         return list;
     }
-    float4 clip  = mul(g_frame.view_projection, float4(world_pos, 1.0));
+    float4 clip  = mul(g_frame.cluster_view_projection, float4(world_pos, 1.0));
     float2 uv    = saturate(clip.xy / clip.w * 0.5 + 0.5);
     uint2  tile  = min(uint2(uv * float2(CLUSTER_COLUMNS, CLUSTER_ROWS)),
                        uint2(CLUSTER_COLUMNS - 1u, CLUSTER_ROWS - 1u));

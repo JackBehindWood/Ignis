@@ -17,7 +17,12 @@ public:
     {
         return m_state.ldr_rt.get();
     }
-    // Binds the frame data of the last render, for passes drawn over it.
+    // The next render starts its accumulation again: for camera cuts.
+    void reset_history()
+    {
+        m_state.jitter_frame = 0;
+    }
+    // Binds the frame data of the last render without its jitter, for passes drawn over it.
     void bind_frame(ShaderBinder& binder) const;
 
     // For the code that renders the view.
@@ -29,6 +34,8 @@ public:
     uint32_t debug_mode = 0;
     // Off shades every light for every surface: the same image, slower.
     bool clustered_lights = true;
+    // Jitters the camera and accumulates over frames. Off in the debug views.
+    bool temporal_aa = false;
 
 private:
     ViewState m_state;

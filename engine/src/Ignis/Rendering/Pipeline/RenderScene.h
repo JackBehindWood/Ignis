@@ -56,6 +56,12 @@ struct GPUCullInstance
     uint32_t    _pad[3];      // 12 bytes
 }; // 32 bytes
 
+struct GPUMotionInstance
+{
+    Math::Mat4f world;
+    Math::Mat4f previous_world;
+};
+
 struct GPUCullConstants
 {
     FrustumPlane planes[6];      //  96 bytes
@@ -79,6 +85,13 @@ struct DrawProxy
     uint64_t mat_key;        // material asset key → Material* via RenderResourceCache
 };
 
+// A draw whose transform changed since the last extract.
+struct MovedProxy
+{
+    DrawProxy   proxy;
+    Math::Mat4f previous_world;
+};
+
 struct RenderScene
 {
     Vector<GPUInstanceData>    instance_data; // indexed by DrawProxy::entity_index
@@ -94,6 +107,8 @@ struct RenderScene
     bool                       has_sky         = false;
     SkyCamera                  sky_camera;
     Optional<AtmosphereParams> atmosphere;
+    Vector<MovedProxy>         moved; // visible ones
+    uint64_t                   scene_revision = 0;
 };
 
 } // namespace Ignis

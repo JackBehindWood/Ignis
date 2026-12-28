@@ -37,7 +37,7 @@ void add_depth_prepass(SceneView& view, RGBuilder& builder, RGTextureHandle dept
                              {
                                  current = batch.pipeline;
                                  binder.emplace(cmd, *current);
-                                 view.bind_frame(*binder);
+                                 bind_view_frame(state, *binder);
                                  bind_instances(state, *binder);
                              }
                              cmd.set_front_face(batch.mirrored);

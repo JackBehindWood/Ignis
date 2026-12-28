@@ -16,6 +16,8 @@ struct DrawHandles
     RGBufferHandle args;
 };
 
+// The frame data the scene is drawn with, jitter and all.
+void bind_view_frame(const ViewState& state, ShaderBinder& binder);
 void bind_instances(ViewState& state, ShaderBinder& binder);
 // Sets the batcher's vertex and index buffers; false when no geometry has been uploaded.
 bool bind_scene_geometry(GRICommandList& cmd);

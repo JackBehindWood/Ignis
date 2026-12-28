@@ -37,7 +37,7 @@ EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const 
 void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& resources, const LightingHandles& lighting,
                    const EnvironmentMaps& environment)
 {
-    view.bind_frame(binder);
+    bind_view_frame(view.state(), binder);
     Renderer::bind_ibl(binder, environment);
     bind_lights(binder, view.state().lights, lighting.clusters.is_valid() ? resources.get(lighting.clusters) : nullptr);
     if (GRITexture2D* atlas = resources.try_get(lighting.shadows.cascades))
@@ -114,7 +114,13 @@ void draw_lit_batches(SceneView& view, const RGResources& resources, GRICommandL
 
 SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHandles& lighting)
 {
-    return {rs.has_sky && view.debug_mode == 0, scene_environment(view, rs, lighting), rs.sky_camera, rs.atmosphere,
+    // Jittered with the geometry, so the horizon and the sun's disc are anti-aliased too.
+    const Math::Vec2f jitter = view.state().jitter;
+    SkyCamera         camera = rs.sky_camera;
+    camera.forward.x -= camera.right.x * jitter.x + camera.up.x * jitter.y;
+    camera.forward.y -= camera.right.y * jitter.x + camera.up.y * jitter.y;
+    camera.forward.z -= camera.right.z * jitter.x + camera.up.z * jitter.y;
+    return {rs.has_sky && view.debug_mode == 0, scene_environment(view, rs, lighting), camera, rs.atmosphere,
             lighting.atmosphere};
 }
 

@@ -1,0 +1,21 @@
+#pragma once
+
+#include "Ignis/Rendering/Passes/PassCommon.h"
+#include "Ignis/Rendering/Core/PipelineEntry.h"
+
+namespace Ignis
+{
+class RGBuilder;
+class Material;
+
+// What the motion pass draws a material with; null when its shader has not compiled.
+const PipelineEntry* motion_pipeline(const Material& material);
+
+// The one sample depth a multisampled scene's passes after geometry read: the closest sample.
+RGTextureHandle add_depth_resolve(SceneView& view, RGBuilder& builder, RGTextureHandle depth);
+
+// Writes the motion of the view's moved draws and the reactivity of its blended ones. Camera motion is left to the
+// reader, which gets it from depth.
+void add_motion_pass(SceneView& view, RGBuilder& builder, RGTextureHandle depth);
+
+} // namespace Ignis

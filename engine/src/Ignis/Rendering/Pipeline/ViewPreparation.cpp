@@ -4,6 +4,8 @@
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Lighting/LightBuffers.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
+#include "Ignis/Rendering/Passes/MotionPass.h"
+#include "Ignis/Rendering/Pipeline/Jitter.h"
 
 namespace Ignis
 {
@@ -279,6 +281,71 @@ void build_commands(ViewState& state, const RenderScene& rs)
                                            static_cast<uint32_t>(total_batches * sizeof(DrawIndexedArguments)));
 }
 
+void build_motion(ViewState& state, const RenderScene& rs)
+{
+    state.motion_draws.clear();
+    if (!state.temporal)
+    {
+        return;
+    }
+    if (!state.velocity_rt)
+    {
+        GRITexture2DDesc desc;
+        desc.width        = state.width;
+        desc.height       = state.height;
+        desc.format       = GRIPixelFormat::RGBA16Float;
+        state.velocity_rt = RenderSystem::get_gri()->create_texture2d(desc);
+        desc.format       = GRIPixelFormat::R8Unorm;
+        state.reactive_rt = RenderSystem::get_gri()->create_texture2d(desc);
+    }
+
+    RenderResourceCache&      cache = Renderer::get_resource_cache();
+    Vector<GPUMotionInstance> instances;
+    const auto                add = [&](const DrawProxy& proxy, const Math::Mat4f& previous)
+    {
+        const SharedPtr<Material> material = cache.find_material(proxy.mat_key);
+        if (!material || instances.size() >= k_max_instances)
+        {
+            return;
+        }
+        const PipelineEntry* pipeline = motion_pipeline(*material);
+        if (!pipeline)
+        {
+            return;
+        }
+        state.motion_draws.push_back({pipeline, material.get(), proxy.slot, proxy.mirrored});
+        instances.push_back({rs.instance_data[proxy.entity_index].world_matrix, previous});
+    };
+    // Blended surfaces come after, so they are tested against everything opaque.
+    for (const MovedProxy& moved : rs.moved)
+    {
+        add(moved.proxy, moved.previous_world);
+    }
+    for (const DrawProxy& proxy : rs.fwd_proxies)
+    {
+        if (proxy.is_transparent)
+        {
+            add(proxy, rs.instance_data[proxy.entity_index].world_matrix);
+        }
+    }
+    if (instances.empty())
+    {
+        return;
+    }
+
+    GRIBufferPtr& buffer = state.frame_buffers().motion;
+    if (!buffer)
+    {
+        GRIBufferDesc desc;
+        desc.size  = k_max_instances * static_cast<uint32_t>(sizeof(GPUMotionInstance));
+        desc.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
+                                                 static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+        buffer     = RenderSystem::get_gri()->create_buffer(desc);
+    }
+    RenderSystem::get_gri()->update_buffer(buffer.get(), instances.data(),
+                                           static_cast<uint32_t>(instances.size() * sizeof(GPUMotionInstance)));
+}
+
 } // namespace
 
 void prepare_view(SceneView& view, const RenderScene& rs)
@@ -302,7 +369,32 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         state.shadow_draws.push_back({shadow, {}, 0, 0});
     }
     prepare_light_clusters(state, rs.camera, fd, view.clustered_lights);
-    state.frame = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
+    fd.cluster_view_projection = rs.camera.view_projection;
+    GPUFrameData overlay       = fd;
+    state.jitter               = {0.0f, 0.0f};
+    state.temporal             = view.temporal_aa && view.debug_mode == 0;
+    if (!state.temporal || state.scene_revision != rs.scene_revision ||
+        state.pipeline_generation != Renderer::get_pipeline_generation())
+    {
+        state.jitter_frame        = 0;
+        state.scene_revision      = rs.scene_revision;
+        state.pipeline_generation = Renderer::get_pipeline_generation();
+    }
+    const bool        first       = state.jitter_frame == 0;
+    const Math::Mat4f view_matrix = rs.camera.view;
+    const Math::Vec4f depth_plane{view_matrix.m[2], view_matrix.m[6], view_matrix.m[10], view_matrix.m[14]};
+    if (first)
+    {
+        state.previous_view_projection = rs.camera.view_projection;
+        state.previous_depth_plane     = depth_plane;
+    }
+    if (state.temporal)
+    {
+        state.jitter       = jitter_ndc(state.jitter_frame++, state.width, state.height);
+        fd.view_projection = offset_clip(rs.camera.view_projection, state.jitter);
+    }
+    state.frame         = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
+    state.overlay_frame = Renderer::get_frame_allocator().allocate(&overlay, sizeof(overlay));
     upload_view_lights(state);
     for (ShadowDraw& draw : state.shadow_draws)
     {
@@ -355,6 +447,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     }
 
     build_commands(state, rs);
+    build_motion(state, rs);
 }
 
 } // namespace Ignis

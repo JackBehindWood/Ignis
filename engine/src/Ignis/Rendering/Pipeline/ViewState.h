@@ -10,6 +10,15 @@
 namespace Ignis
 {
 
+// A draw of the motion pass: an opaque one that moved, or a blended one.
+struct MotionDraw
+{
+    const PipelineEntry* pipeline;
+    const Material*      material;
+    MeshSlot             slot;
+    bool                 mirrored;
+};
+
 struct DrawBatch
 {
     DrawIndexedArguments args;
@@ -45,6 +54,7 @@ struct ViewState
         GRIBufferPtr cull_constants;   // GPUCullConstants
         GRIBufferPtr entity_data;      // GPUInstanceData[k_max_instances]
         GRIBufferPtr lights;           // GPULightData, directional then punctual
+        GRIBufferPtr motion;           // GPUMotionInstance, one per motion draw
     };
 
     FrameBuffers& frame_buffers()
@@ -56,6 +66,17 @@ struct ViewState
     AtmosphereState                   atmosphere;
     uint32_t                          frame_index = 0;
     FrameUniformAllocator::Allocation frame{};
+    FrameUniformAllocator::Allocation overlay_frame{}; // the same without jitter
+    Math::Vec2f                       jitter;          // of this frame, in normalised device coordinates
+    uint32_t                          jitter_frame = 0;
+    bool                              temporal     = false; // this frame accumulates
+    Math::Mat4f                       previous_view_projection;
+    Math::Vec4f                       previous_depth_plane;
+    uint64_t                          scene_revision      = 0;
+    uint32_t                          pipeline_generation = 0;
+    Vector<MotionDraw>                motion_draws;
+    GRITexture2DPtr                   velocity_rt; // uv motion, the previous view depth, written
+    GRITexture2DPtr                   reactive_rt;
     FrameUniformAllocator::Allocation lights{};
     Vector<GPULightData>              light_data; // this view's copy, with its shadow indices
     bool                              clustered = false;

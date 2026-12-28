@@ -44,6 +44,12 @@ private:
 
     RenderScene       m_scene;       // reused each frame — capacity retained in its vectors
     Vector<DrawProxy> m_vis_scratch; // pre-frustum-cull all-candidate list
+
+    // World matrices by entity and submesh, of the last extract and of this one.
+    UnorderedMap<uint64_t, Math::Mat4f> m_previous_worlds;
+    UnorderedMap<uint64_t, Math::Mat4f> m_worlds;
+    Vector<Math::Mat4f>                 m_previous_by_instance;
+    uint64_t                            m_revision = 0;
 };
 
 } // namespace Ignis

@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Passes/CullPass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
+#include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
@@ -59,6 +60,14 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     else
     {
         m_forward.add_passes(view, rs, builder, inputs);
+    }
+    if (state.temporal)
+    {
+        const RGTextureHandle flat_depth = state.samples > 1 ? add_depth_resolve(view, builder, depth) : depth;
+        add_motion_pass(view, builder, flat_depth);
+        state.previous_view_projection = rs.camera.view_projection;
+        const Math::Mat4f& v           = rs.camera.view;
+        state.previous_depth_plane     = {v.m[2], v.m[6], v.m[10], v.m[14]};
     }
 
     return {color, depth};

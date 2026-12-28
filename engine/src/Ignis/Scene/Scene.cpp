@@ -52,6 +52,7 @@ void Scene::destroy_entity(Entity entity)
 void Scene::clear()
 {
     m_registry.clear();
+    m_revision = next_revision();
 }
 
 void Scene::update(float ts)

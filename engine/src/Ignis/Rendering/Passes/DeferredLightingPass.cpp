@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "DeferredLightingPass.h"
 #include "Ignis/Math/Projection.h"
+#include "Ignis/Rendering/Pipeline/Jitter.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
@@ -20,15 +21,16 @@ struct DeferredParams
 
 } // namespace
 
-Math::Mat4f inverse_view_projection_at_camera(const CameraData& camera)
+Math::Mat4f inverse_view_projection_at_camera(const CameraData& camera, const Math::Vec2f& jitter)
 {
-    Math::Mat4f rotation   = camera.view;
-    rotation.m[12]         = 0.0f;
-    rotation.m[13]         = 0.0f;
-    rotation.m[14]         = 0.0f;
-    const bool perspective = camera.projection.m[11] != 0.0f;
-    return rotation.transposed() * (perspective ? Math::inverse_perspective_mat(camera.projection)
-                                                : Math::inverse_ortho_lh_mat(camera.projection));
+    Math::Mat4f rotation          = camera.view;
+    rotation.m[12]                = 0.0f;
+    rotation.m[13]                = 0.0f;
+    rotation.m[14]                = 0.0f;
+    const bool        perspective = camera.projection.m[11] != 0.0f;
+    const Math::Mat4f inverse = rotation.transposed() * (perspective ? Math::inverse_perspective_mat(camera.projection)
+                                                                     : Math::inverse_ortho_lh_mat(camera.projection));
+    return inverse * offset_clip(Math::Mat4f::identity(), {-jitter.x, -jitter.y});
 }
 
 void add_deferred_lighting_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder, RGTextureHandle color,
@@ -42,7 +44,7 @@ void add_deferred_lighting_pass(SceneView& view, const RenderScene& rs, RGBuilde
     read_lighting(builder, lighting);
     builder.write_render_target(0, color, {GRILoadAction::Load, GRIStoreAction::Store, {}});
 
-    const DeferredParams params{inverse_view_projection_at_camera(rs.camera),
+    const DeferredParams params{inverse_view_projection_at_camera(rs.camera, state.jitter),
                                 {1.0f / static_cast<float>(state.width), 1.0f / static_cast<float>(state.height)},
                                 {}};
     builder.add_pass("DeferredLighting", RGPassType::Graphics,
