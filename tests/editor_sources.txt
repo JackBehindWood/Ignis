@@ -58,3 +58,5 @@ Editing/LightHandles.*
 Editing/SceneIcons.*
 Commands/AlignWithView.*
 Editing/StartupScene.*
+Editing/CameraBookmarks.*
+Editing/Screenshot.*

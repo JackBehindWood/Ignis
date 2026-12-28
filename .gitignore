@@ -51,3 +51,6 @@ forge.local.toml
 
 # Baked environment and BRDF LUT caches
 *.igtc
+
+# viewport screenshots
+editor/projects/*/screenshots/

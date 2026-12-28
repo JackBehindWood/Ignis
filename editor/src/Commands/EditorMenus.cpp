@@ -52,7 +52,10 @@ void register_editor_menus(MenuRegistry& menus)
     menus.add("Asset/Context", "clipboard", action_id("AssetBrowser.Copy"));
     menus.add("Asset/Context", "clipboard", action_id("AssetBrowser.Cut"));
 
+    menus.add("MenuBar/View", "show", action_id("View.Grid"));
     menus.add("MenuBar/View", "show", action_id("View.Icons"));
+    menus.add("MenuBar/View", "show", action_id("View.CleanView"));
+    menus.add("MenuBar/View", "capture", action_id("View.Screenshot"));
     menus.add("MenuBar/View", "play", action_id("Play.Eject"));
     menus.add("MenuBar/View", "shading", action_id("View.Shading.ForwardPlus"));
     menus.add("MenuBar/View", "shading", action_id("View.Shading.Deferred"));
@@ -84,6 +87,16 @@ void register_editor_menus(MenuRegistry& menus)
     {
         menus.add("Viewport/Camera", "Look from", action_id(name));
     }
+    for (const char* name : {"View.Bookmark.Go1", "View.Bookmark.Go2", "View.Bookmark.Go3", "View.Bookmark.Go4"})
+    {
+        menus.add("Viewport/Camera", "Bookmarks", action_id(name));
+    }
+    for (const char* name :
+         {"View.Bookmark.Save1", "View.Bookmark.Save2", "View.Bookmark.Save3", "View.Bookmark.Save4"})
+    {
+        menus.add("Viewport/SaveBookmark", "", action_id(name));
+    }
+    menus.add_submenu("Viewport/Camera", "Bookmarks", "Viewport/SaveBookmark", "Save here");
     menus.add("Viewport/Camera", "While playing", action_id("Play.Eject"));
 }
 

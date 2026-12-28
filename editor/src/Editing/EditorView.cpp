@@ -15,7 +15,7 @@ void render_editor_view(SceneRenderer& renderer, EditorSceneOverlay& overlay, Ed
     const SceneRenderHandles shown = renderer.render_tonemap(view.view, handles, builder);
     const RGTextureHandle    color = shown.color;
     RGTextureHandle          depth = shown.depth;
-    if (view.game_view)
+    if (view.game_view || view.clean)
     {
         return;
     }
@@ -24,7 +24,10 @@ void render_editor_view(SceneRenderer& renderer, EditorSceneOverlay& overlay, Ed
     {
         depth = still;
     }
-    overlay.draw_grid(view.view, color, depth, materials.grid, builder);
+    if (view.show_grid)
+    {
+        overlay.draw_grid(view.view, color, depth, materials.grid, builder);
+    }
 
     const RGTextureHandle mask = overlay.draw_selection_mask(view.view, selected, depth, builder);
     overlay.draw_outline_composite(color, mask, materials.outline, view.pixel_scale, builder);

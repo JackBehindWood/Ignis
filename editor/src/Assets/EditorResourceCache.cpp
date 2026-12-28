@@ -64,6 +64,7 @@ void EditorResourceCache::shutdown()
     m_viewport_camera_icon.reset();
     m_view_mode_icon.reset();
     m_rendering_icon.reset();
+    m_clean_view_icon.reset();
     for (auto& t : m_prim_thumbnails)
     {
         t.reset();
@@ -336,6 +337,7 @@ void EditorResourceCache::load_icons()
     m_viewport_camera_icon = load_png(icons / "viewport_camera.png");
     m_view_mode_icon       = load_png(icons / "viewport_view_mode.png");
     m_rendering_icon       = load_png(icons / "viewport_rendering.png");
+    m_clean_view_icon      = load_png(icons / "viewport_clean.png");
 
     m_tex_placeholder_icon = make_solid_icon(128, 128, 128, 255);
     m_mesh_icon            = make_solid_icon(0, 140, 140, 255);
@@ -402,6 +404,11 @@ GRITexture2D* EditorResourceCache::get_view_mode_icon() const
 {
     SharedLock lock(m_mutex);
     return m_view_mode_icon.get();
+}
+
+GRITexture2D* EditorResourceCache::get_clean_view_icon() const
+{
+    return m_clean_view_icon.get();
 }
 
 GRITexture2D* EditorResourceCache::get_rendering_icon() const

@@ -98,4 +98,9 @@ TEST_CASE("two editor views in one graph each draw their own selection outline")
     a.game_view = true;
     submit([&](RGBuilder& builder) { frame.draw(a, left, builder); });
     CHECK(read(a) == unselected);
+
+    a.game_view = false;
+    a.clean     = true;
+    submit([&](RGBuilder& builder) { frame.draw(a, left, builder); });
+    CHECK(read(a) == unselected);
 }

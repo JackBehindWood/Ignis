@@ -50,6 +50,9 @@ public:
 
     bool window_resized(WindowResizeEvent& e);
 
+private:
+    void save_screenshot();
+
 #ifdef ENGINE_IMGUI
 private:
     void sync_play_mode();

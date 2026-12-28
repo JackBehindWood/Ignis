@@ -165,6 +165,45 @@ void register_editor_actions(SceneEditorContext& context)
          .label   = "Show Icons",
          .run     = [c] { c->show_icons = !c->show_icons; },
          .checked = [c] { return c->show_icons; }});
+    add({.name    = "View.Grid",
+         .label   = "Show Grid",
+         .run     = [c] { c->show_grid = !c->show_grid; },
+         .checked = [c] { return c->show_grid; }});
+    add({.name          = "View.CleanView",
+         .label         = "Clean View",
+         .default_chord = {Key::G, Modifier::Shift},
+         .run           = [c] { c->clean_view = !c->clean_view; },
+         .checked       = [c] { return c->clean_view; }});
+    add({.name          = "View.Screenshot",
+         .label         = "Save Viewport Screenshot",
+         .default_chord = {Key::P, Modifier::Shift},
+         .run           = [c] { c->screenshot_requested = true; },
+         .enabled       = [] { return ProjectManager::get().is_open(); }});
+
+    static constexpr const char* k_recall_names[] = {"View.Bookmark.Go1", "View.Bookmark.Go2", "View.Bookmark.Go3",
+                                                     "View.Bookmark.Go4"};
+    static constexpr const char* k_save_names[] = {"View.Bookmark.Save1", "View.Bookmark.Save2", "View.Bookmark.Save3",
+                                                   "View.Bookmark.Save4"};
+    static constexpr const char* k_recall_labels[] = {"Bookmark 1", "Bookmark 2", "Bookmark 3", "Bookmark 4"};
+    static constexpr const char* k_save_labels[]   = {"Save bookmark 1", "Save bookmark 2", "Save bookmark 3",
+                                                      "Save bookmark 4"};
+    static constexpr KeyCode     k_slot_keys[]     = {Key::D1, Key::D2, Key::D3, Key::D4};
+    for (uint32_t i = 0; i < k_camera_bookmarks; ++i)
+    {
+        add({.name          = k_recall_names[i],
+             .label         = k_recall_labels[i],
+             .scope         = ActionScope::Viewport,
+             .default_chord = {k_slot_keys[i]},
+             .run           = [c, i] { c->view_request = c->bookmarks.get(c->scene_key(), i); },
+             .enabled = [c, i] { return !c->viewport.game_view && c->bookmarks.get(c->scene_key(), i).has_value(); }});
+        add({.name          = k_save_names[i],
+             .label         = k_save_labels[i],
+             .scope         = ActionScope::Viewport,
+             .default_chord = {k_slot_keys[i], Modifier::Shift},
+             .run           = [c, i] { c->bookmark_request = i; },
+             .enabled       = [c] { return !c->viewport.game_view; }});
+    }
+
     add({.name    = "Scripts.Recompile",
          .label   = "Recompile Scripts",
          .run     = [] { ScriptManager::get().rebuild(); },

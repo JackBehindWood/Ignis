@@ -302,6 +302,18 @@ bool draw_toolbar_overlay(SceneEditorContext* data)
     const ImVec2 rendering_at =
         menu_button("##rendering", "rendering", cache.get_rendering_icon(), false, rendering_tip.c_str());
 
+    ImGui::SameLine();
+    if (image_btn("##clean_view", cache.get_clean_view_icon(), data->clean_view))
+    {
+        data->actions.run(action_id("View.CleanView"));
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::PopStyleVar(3);
+        ImGui::SetTooltip("Clean view: hide grid, icons, outline and gizmos (Shift+G)");
+        push_button_style();
+    }
+
     // Narrow viewports: the play controls move down rather than overlap the buttons on the left.
     const bool crowded = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + k_spacing > start_x;
     ImGui::SetCursorPos({start_x, crowded ? k_padding + k_btn_size + k_spacing : k_padding});

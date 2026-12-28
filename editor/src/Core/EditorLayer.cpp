@@ -5,6 +5,9 @@
 #include "Project/EditorSettingsManager.h"
 #include "Project/ProjectManager.h"
 #include "Project/ScriptManager.h"
+#include "Editing/Screenshot.h"
+#include <chrono>
+#include <format>
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Commands/EditorActions.h"
@@ -61,6 +64,7 @@ void EditorLayer::attach()
     m_scene_ready = true;
 
     const ProjectDescriptor& project = ProjectManager::get().descriptor();
+    m_context.bookmarks.load(project.root / ".ignis" / "camera_bookmarks.yaml");
     if (!project.startup_scene.empty())
     {
         // The path is kept only when the load worked: Save would otherwise overwrite a broken file.
@@ -202,10 +206,46 @@ void EditorLayer::render()
     const OverlayMaterials materials{cache.get_material(EditorMaterial::Grid).get(),
                                      cache.get_material(EditorMaterial::SelectionOutline).get()};
 
+    // A screenshot takes this frame without its overlays.
+    const bool capture   = m_context.screenshot_requested;
+    m_viewport.show_grid = m_context.show_grid;
+    m_viewport.clean     = m_context.clean_view || capture;
+
     Renderer::begin_frame(Application::get().get_window().get_viewport());
     render_editor_view(m_scene_renderer, m_overlay, m_viewport, m_play.scene(), selected, materials, m_builder);
     m_builder.execute(RenderSystem::get_command_list());
     Renderer::end_frame();
+
+    if (capture)
+    {
+        m_context.screenshot_requested = false;
+        save_screenshot();
+    }
+}
+
+void EditorLayer::save_screenshot()
+{
+    GRITexture2D* output = m_viewport.view.get_output();
+    if (!output || !ProjectManager::get().is_open())
+    {
+        return;
+    }
+    Vector<uint8_t> pixels;
+    RenderSystem::get_gri()->read_texture_sync(output, 0, 0, pixels);
+
+    const auto   now = std::chrono::floor<std::chrono::milliseconds>(std::chrono::system_clock::now());
+    const String stem =
+        m_context.current_scene_path ? m_context.current_scene_path->stem().string() : String("untitled");
+    const Path file =
+        ProjectManager::get().descriptor().root / "screenshots" / std::format("{}_{:%Y%m%d_%H%M%S}.png", stem, now);
+    if (write_png_bgra(file, pixels, output->get_width(), output->get_height()))
+    {
+        IG_INFO("Screenshot saved to {}", file.string());
+    }
+    else
+    {
+        IG_ERROR("Screenshot could not be written to {}", file.string());
+    }
 }
 
 void EditorLayer::event(Event& event)

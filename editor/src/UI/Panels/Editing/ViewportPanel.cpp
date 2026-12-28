@@ -95,6 +95,15 @@ void ViewportPanel::update(float ts)
 
     if (data)
     {
+        if (data->bookmark_request)
+        {
+            const Math::Vec3f position = m_fly_camera.get_camera_data().position;
+            data->bookmarks.set(data->scene_key(), *data->bookmark_request,
+                                {position, m_fly_camera.get_yaw(), m_fly_camera.get_pitch()});
+            data->bookmarks.save();
+            data->bookmark_request.reset();
+        }
+
         if (data->view_request)
         {
             m_fly_camera.set_orientation(data->view_request->yaw, data->view_request->pitch);
@@ -229,10 +238,12 @@ void ViewportPanel::draw()
 
     bool gizmo_intercepted = false;
 
-    const Vector<SceneIcon> icons = data->scene && data->show_icons ? scene_icons(*data->scene) : Vector<SceneIcon>{};
+    const Vector<SceneIcon> icons =
+        data->scene && data->icons_visible() ? scene_icons(*data->scene) : Vector<SceneIcon>{};
     draw_scene_icons(icons, data->selected_entity, cd, vp_min, vp_sz);
 
-    if (data->selected_entity.is_valid() && data->selected_entity.has_component<TransformComponent>())
+    if (!data->clean_view && data->selected_entity.is_valid() &&
+        data->selected_entity.has_component<TransformComponent>())
     {
         const Math::Vec3f position = data->selected_entity.get_component<TransformComponent>().position;
         const float       arrow    = Math::max((position - cd.position).length() * 0.18f, 0.75f);
