@@ -46,8 +46,8 @@ ProbeIn VSMain(uint id : SV_VertexID)
     ds.depth_write = false;
     GRIRasterDesc raster;
     raster.cull_mode    = GRICullMode::None;
-    const auto material = Renderer::get_material_factory().get_or_create(vs, ps, "", GRIPixelFormat::RGBA8Unorm,
-                                                                         GRIPixelFormat::Unknown, ds, raster, {});
+    const auto material = Renderer::get_material_factory().get_or_create(
+        vs, ps, "", RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown), ds, raster, {});
 
     GRITexture2DDesc target_desc;
     target_desc.width      = 4;

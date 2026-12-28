@@ -55,7 +55,7 @@ TEST_SUITE("ShaderRecompile")
         REQUIRE(vs);
         REQUIRE(ps);
         SharedPtr<Material> material = Renderer::get_material_factory().get_or_create(
-            vs, ps, "", GRIPixelFormat::BGRA8Unorm, GRIPixelFormat::Depth32Float);
+            vs, ps, "", RenderTargetLayout::single(GRIPixelFormat::BGRA8Unorm, GRIPixelFormat::Depth32Float));
         // Held so the old pipeline's address cannot be handed out again.
         const GRIPipelineState* before      = material->get_pipeline_state();
         const uint64_t          before_hash = record_of(source, GRIShaderStage::Pixel).bytecode_hash;

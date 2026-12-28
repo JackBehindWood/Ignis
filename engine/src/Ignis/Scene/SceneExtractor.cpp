@@ -36,8 +36,7 @@ void register_scene_mesh(uint64_t key, const AssetMesh& mesh)
 
 void SceneExtractor::prepare(Scene& scene)
 {
-    AssetManager&        am        = AssetManager::get();
-    const GRIPixelFormat depth_fmt = Renderer::get_config().depth_format;
+    AssetManager& am = AssetManager::get();
 
     // Fallback material — created once; used for any entity whose material isn't ready.
     if (!Renderer::get_resource_cache().find_material(k_fallback_material_key))
@@ -54,7 +53,7 @@ void SceneExtractor::prepare(Scene& scene)
             GRIBufferPtr params_buf = RenderSystem::get_gri()->create_buffer(buf_desc, &defaults);
 
             SharedPtr<Material> fallback = Renderer::get_material_factory().create_with_params(
-                vs, ps, "standard_mesh", GRIPixelFormat::RGBA16Float, depth_fmt, {}, {}, {}, std::move(params_buf),
+                vs, ps, "standard_mesh", Renderer::get_scene_layout(), {}, {}, {}, true, std::move(params_buf),
                 defaults);
             Renderer::get_resource_cache().register_material(k_fallback_material_key, std::move(fallback));
         }

@@ -38,7 +38,7 @@ bool draws_with(bool front_face_ccw)
     GRIRasterDesc raster;
     raster.front_face_ccw              = front_face_ccw;
     const SharedPtr<Material> material = Renderer::get_material_factory().get_or_create(
-        vs, ps, "", GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown, ds, raster, {});
+        vs, ps, "", RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown), ds, raster, {});
 
     GRITexture2DDesc target_desc;
     target_desc.width      = 4;

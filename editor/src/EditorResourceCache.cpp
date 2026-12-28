@@ -225,8 +225,9 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
                     blend.alpha_op   = GRIBlendOp::Add;
                 }
                 compiled_mat = Renderer::get_material_factory().get_or_create(
-                    mat_vs, mat_ps, asset_mat->get_desc().vertex_layout, GRIPixelFormat::RGBA8Unorm,
-                    GRIPixelFormat::Depth32Float, ds, raster, blend);
+                    mat_vs, mat_ps, asset_mat->get_desc().vertex_layout,
+                    RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float), ds, raster,
+                    blend);
             }
 
             else
@@ -236,7 +237,8 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
                 {
                     compiled_mat = Renderer::get_material_factory().get_or_create(
                         gec.get_error_vs(), gec.get_error_ps(), asset_mat->get_desc().vertex_layout,
-                        GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float, {}, {}, {});
+                        RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float), {}, {},
+                        {});
                 }
             }
 
@@ -447,7 +449,8 @@ void EditorResourceCache::compile_all()
     GRIRasterDesc grid_raster;
     grid_raster.cull_mode                                  = GRICullMode::None;
     m_materials[static_cast<size_t>(EditorMaterial::Grid)] = Renderer::get_material_factory().get_or_create(
-        grid_vs, grid_ps, "", cfg.render_target_format, cfg.depth_format, {}, grid_raster, grid_blend);
+        grid_vs, grid_ps, "", RenderTargetLayout::single(cfg.render_target_format, cfg.depth_format), {}, grid_raster,
+        grid_blend);
 
     SharedPtr<RenderShader> outline_vs =
         m_shader_cache.get_or_compile("outline_composite.hlsl", GRIShaderStage::Vertex);
@@ -467,8 +470,8 @@ void EditorResourceCache::compile_all()
     GRIRasterDesc outline_raster;
     outline_raster.cull_mode                                           = GRICullMode::None;
     m_materials[static_cast<size_t>(EditorMaterial::SelectionOutline)] = Renderer::get_material_factory().get_or_create(
-        outline_vs, outline_ps, "", cfg.render_target_format, GRIPixelFormat::Unknown, outline_ds, outline_raster,
-        outline_blend);
+        outline_vs, outline_ps, "", RenderTargetLayout::single(cfg.render_target_format, GRIPixelFormat::Unknown),
+        outline_ds, outline_raster, outline_blend);
 
     {
         SharedPtr<RenderShader> thumb_vs = Renderer::get_global_cache().get_pbr_vs();
@@ -496,8 +499,9 @@ void EditorResourceCache::compile_all()
 
             m_materials[static_cast<size_t>(EditorMaterial::ThumbnailPreview)] =
                 Renderer::get_material_factory().create_with_params(
-                    thumb_vs, thumb_ps, "standard_mesh", GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float,
-                    thumb_ds, thumb_raster, {}, std::move(params_buf));
+                    thumb_vs, thumb_ps, "standard_mesh",
+                    RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float), thumb_ds,
+                    thumb_raster, {}, false, std::move(params_buf));
         }
     }
 

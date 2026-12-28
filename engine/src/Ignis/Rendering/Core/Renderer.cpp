@@ -31,8 +31,6 @@ static void register_builtin_vertex_layouts()
 void Renderer::init(const RendererConfig& config)
 {
     s_config = config;
-    s_material_factory.set_render_target_format(config.render_target_format);
-    s_material_factory.set_depth_format(config.depth_format);
     s_frame_alloc.init(config.uniform_buffer_size);
     register_builtin_vertex_layouts();
     if (!config.engine_shaders.empty())
@@ -78,8 +76,10 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         ds.depth_write               = samples > 1;
         ds.depth_func                = GRICompareFunc::Always;
         SharedPtr<Material> material = s_material_factory.get_or_create(
-            vs, ps, "", GRIPixelFormat::BGRA8Unorm,
-            samples > 1 ? GRIPixelFormat::Depth32Float : GRIPixelFormat::Unknown, ds, {}, {});
+            vs, ps, "",
+            RenderTargetLayout::single(GRIPixelFormat::BGRA8Unorm,
+                                       samples > 1 ? GRIPixelFormat::Depth32Float : GRIPixelFormat::Unknown),
+            ds, {}, {});
         if (passthrough)
         {
             s_global_cache.set_passthrough_material(std::move(material));
@@ -106,8 +106,10 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
             ds.depth_write         = false;
             ds.depth_func          = GRICompareFunc::GreaterEqual;
             sky_materials[encoded] = s_material_factory.get_or_create(
-                sky_vs, sky_ps, "", encoded ? GRIPixelFormat::RGBA8Unorm : GRIPixelFormat::RGBA16Float,
-                GRIPixelFormat::Depth32Float, ds, {}, {});
+                sky_vs, sky_ps, "",
+                encoded ? RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float)
+                        : get_scene_layout(),
+                ds, {}, {});
         }
     }
     s_global_cache.set_sky_materials(std::move(sky_materials[0]), std::move(sky_materials[1]));
@@ -123,7 +125,8 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         ds.depth_test  = false;
         ds.depth_write = false;
         s_global_cache.set_preview_material(s_material_factory.get_or_create(
-            preview_vs, preview_ps, "", GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown, ds, {}, {}));
+            preview_vs, preview_ps, "", RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown),
+            ds, {}, {}));
     }
 
     s_global_cache.set_error_shaders(

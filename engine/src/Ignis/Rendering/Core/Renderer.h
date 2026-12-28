@@ -55,6 +55,11 @@ public:
     static void set_msaa_samples(uint32_t samples);
 
     static void begin_frame(GRIViewport* viewport);
+    // What scene geometry and the sky draw into: the multisampled HDR targets.
+    static RenderTargetLayout get_scene_layout()
+    {
+        return RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, s_config.depth_format, s_config.msaa_samples);
+    }
     // Holds a replaced buffer until the next frame: recorded commands keep raw pointers until submit.
     static void retire(GRIBufferPtr buffer)
     {

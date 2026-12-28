@@ -244,20 +244,21 @@ GRIPipelineStatePtr MetalGRI::create_graphics_pipeline_state(const GRIPipelineSt
     {
         pipeline_desc->setFragmentFunction(static_cast<MetalPixelShader*>(desc.pixel_shader)->get_function());
     }
-    if (desc.render_target_format != GRIPixelFormat::Unknown)
+    for (uint32_t i = 0; i < desc.num_color_targets; ++i)
     {
-        MTL::RenderPipelineColorAttachmentDescriptor* color_att = pipeline_desc->colorAttachments()->object(0);
-        color_att->setPixelFormat(Utils::metal_pixel_format(desc.render_target_format));
+        const GRIColorTarget&                         target    = desc.color_targets[i];
+        MTL::RenderPipelineColorAttachmentDescriptor* color_att = pipeline_desc->colorAttachments()->object(i);
+        color_att->setPixelFormat(Utils::metal_pixel_format(target.format));
 
-        if (desc.blend.enable)
+        if (target.blend.enable)
         {
             color_att->setBlendingEnabled(true);
-            color_att->setSourceRGBBlendFactor(Utils::metal_blend_factor(desc.blend.src_factor));
-            color_att->setDestinationRGBBlendFactor(Utils::metal_blend_factor(desc.blend.dst_factor));
-            color_att->setRgbBlendOperation(Utils::metal_blend_op(desc.blend.blend_op));
-            color_att->setSourceAlphaBlendFactor(Utils::metal_blend_factor(desc.blend.src_alpha));
-            color_att->setDestinationAlphaBlendFactor(Utils::metal_blend_factor(desc.blend.dst_alpha));
-            color_att->setAlphaBlendOperation(Utils::metal_blend_op(desc.blend.alpha_op));
+            color_att->setSourceRGBBlendFactor(Utils::metal_blend_factor(target.blend.src_factor));
+            color_att->setDestinationRGBBlendFactor(Utils::metal_blend_factor(target.blend.dst_factor));
+            color_att->setRgbBlendOperation(Utils::metal_blend_op(target.blend.blend_op));
+            color_att->setSourceAlphaBlendFactor(Utils::metal_blend_factor(target.blend.src_alpha));
+            color_att->setDestinationAlphaBlendFactor(Utils::metal_blend_factor(target.blend.dst_alpha));
+            color_att->setAlphaBlendOperation(Utils::metal_blend_op(target.blend.alpha_op));
         }
     }
 

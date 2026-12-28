@@ -317,17 +317,23 @@ public:
     virtual ~GRIVertexDeclaration() = default;
 };
 
+struct GRIColorTarget
+{
+    GRIPixelFormat format = GRIPixelFormat::Unknown;
+    GRIBlendDesc   blend;
+};
+
 struct GRIPipelineStateDesc
 {
-    GRIShader*            vertex_shader        = nullptr;
-    GRIShader*            pixel_shader         = nullptr; // nullptr for depth-only passes
-    GRIVertexDeclaration* vertex_declaration   = nullptr;
-    GRIPixelFormat        render_target_format = GRIPixelFormat::RGBA8Unorm; // Unknown = no color attachment
-    GRIPixelFormat        depth_stencil_format = GRIPixelFormat::Unknown;    // Unknown = no depth
+    GRIShader*            vertex_shader      = nullptr;
+    GRIShader*            pixel_shader       = nullptr; // nullptr for depth-only passes
+    GRIVertexDeclaration* vertex_declaration = nullptr;
+    GRIColorTarget        color_targets[max_simultaneous_render_targets]; // contiguous from 0
+    uint32_t              num_color_targets    = 0;
+    GRIPixelFormat        depth_stencil_format = GRIPixelFormat::Unknown; // Unknown = no depth
     GRIPrimitiveTopology  primitive_topology   = GRIPrimitiveTopology::TriangleList;
     GRIDepthStencilDesc   depth_stencil;
     GRIRasterDesc         raster;
-    GRIBlendDesc          blend;
     uint32_t              sample_count = 1;
 };
 

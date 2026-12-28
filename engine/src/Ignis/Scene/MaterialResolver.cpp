@@ -117,8 +117,8 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
 
     SharedPtr<Material> material = Renderer::get_material_factory().create_with_params(
         missing ? gec.get_error_vs() : shaders.vs, missing ? gec.get_error_ps() : shaders.ps, desc.vertex_layout,
-        GRIPixelFormat::RGBA16Float, Renderer::get_config().depth_format, ds, raster, blend_desc, std::move(buffer),
-        params, masked && !missing ? shaders.depth_ps : nullptr);
+        Renderer::get_scene_layout(), ds, raster, blend_desc, true, std::move(buffer), params,
+        masked && !missing ? shaders.depth_ps : nullptr);
     if (missing)
     {
         material->mark_placeholder();

@@ -54,9 +54,9 @@ SharedPtr<Material> EditorSceneOverlay::selection_material(bool masked, GRICullM
     ds.depth_write = false;
     GRIRasterDesc raster;
     raster.cull_mode = cull;
-    return Renderer::get_material_factory().get_or_create(shaders.vs, shaders.ps, "standard_mesh",
-                                                          GRIPixelFormat::RGBA8Unorm,
-                                                          Renderer::get_config().depth_format, ds, raster, {});
+    return Renderer::get_material_factory().get_or_create(
+        shaders.vs, shaders.ps, "standard_mesh",
+        RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, Renderer::get_config().depth_format), ds, raster, {});
 }
 
 void EditorSceneOverlay::draw_grid(RGTextureHandle color, RGTextureHandle depth, RGBuilder& builder)

@@ -10,28 +10,25 @@
 
 namespace Ignis
 {
-// Only the HDR scene targets are multisampled.
-uint32_t MaterialFactory::samples_for(GRIPixelFormat rt_fmt)
-{
-    return rt_fmt == GRIPixelFormat::RGBA16Float ? Renderer::get_config().msaa_samples : 1u;
-}
-
 GRIPipelineStatePtr MaterialFactory::build_pso(const CacheKey& key)
 {
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
     IG_CORE_ASSERT(vd || key.layout.empty(), "MaterialFactory: vertex layout not registered");
 
     GRIPipelineStateDesc desc;
-    desc.vertex_shader        = key.vs->get_shader();
-    desc.pixel_shader         = key.ps ? key.ps->get_shader() : nullptr;
-    desc.vertex_declaration   = const_cast<GRIVertexDeclaration*>(vd);
-    desc.render_target_format = key.rt_format;
-    desc.depth_stencil_format = key.depth_format;
+    desc.vertex_shader      = key.vs->get_shader();
+    desc.pixel_shader       = key.ps ? key.ps->get_shader() : nullptr;
+    desc.vertex_declaration = const_cast<GRIVertexDeclaration*>(vd);
+    desc.num_color_targets  = key.targets.num_colors;
+    for (uint32_t i = 0; i < key.targets.num_colors; ++i)
+    {
+        desc.color_targets[i] = {key.targets.colors[i], key.blend};
+    }
+    desc.depth_stencil_format = key.targets.depth;
     desc.primitive_topology   = GRIPrimitiveTopology::TriangleList;
     desc.depth_stencil        = key.depth_stencil;
     desc.raster               = key.raster;
-    desc.blend                = key.blend;
-    desc.sample_count         = key.samples;
+    desc.sample_count         = key.targets.samples;
 
     return RenderSystem::get_gri()->create_graphics_pipeline_state(desc);
 }
@@ -66,15 +63,10 @@ SharedPtr<PipelineEntry> MaterialFactory::get_depth_entry(const CacheKey&       
     ds.depth_write = true;
     ds.depth_func  = compare;
 
-    CacheKey depth_key{forward_key.vs,
-                       ps.get(),
-                       forward_key.layout,
-                       GRIPixelFormat::Unknown,
-                       GRIPixelFormat::Depth32Float,
-                       ds,
-                       forward_key.raster,
-                       GRIBlendDesc{},
-                       forward_key.samples};
+    const RenderTargetLayout depth_only =
+        RenderTargetLayout::single(GRIPixelFormat::Unknown, GRIPixelFormat::Depth32Float, forward_key.targets.samples);
+    CacheKey depth_key{forward_key.vs,     ps.get(),      forward_key.layout, depth_only, ds,
+                       forward_key.raster, GRIBlendDesc{}};
     return get_entry(depth_key, vs, ps);
 }
 
@@ -147,11 +139,11 @@ bool MaterialFactory::rebuild(const Vector<const RenderShader*>& changed)
 }
 
 SharedPtr<Material> MaterialFactory::get_or_create(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps,
-                                                   const String& layout, GRIPixelFormat rt_fmt,
-                                                   GRIPixelFormat depth_fmt, const GRIDepthStencilDesc& depth_stencil,
+                                                   const String& layout, const RenderTargetLayout& targets,
+                                                   const GRIDepthStencilDesc& depth_stencil,
                                                    const GRIRasterDesc& raster, const GRIBlendDesc& blend)
 {
-    CacheKey key{vs.get(), ps.get(), layout, rt_fmt, depth_fmt, depth_stencil, raster, blend, samples_for(rt_fmt)};
+    CacheKey key{vs.get(), ps.get(), layout, targets, depth_stencil, raster, blend};
 
     auto mat_it = m_mat_cache.find(key);
     if (mat_it != m_mat_cache.end())
@@ -165,10 +157,12 @@ SharedPtr<Material> MaterialFactory::get_or_create(SharedPtr<RenderShader> vs, S
     return mat;
 }
 
-SharedPtr<Material> MaterialFactory::create_with_params(
-    SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps, const String& layout, GRIPixelFormat rt_fmt,
-    GRIPixelFormat depth_fmt, const GRIDepthStencilDesc& depth_stencil, const GRIRasterDesc& raster,
-    const GRIBlendDesc& blend, GRIBufferPtr params, PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps)
+SharedPtr<Material> MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps,
+                                                        const String& layout, const RenderTargetLayout& targets,
+                                                        const GRIDepthStencilDesc& depth_stencil,
+                                                        const GRIRasterDesc& raster, const GRIBlendDesc& blend,
+                                                        bool casts_shadows, GRIBufferPtr params,
+                                                        PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps)
 {
     auto& gc = Renderer::get_global_cache();
     if (!pbr_params.albedo_tex)
@@ -195,15 +189,15 @@ SharedPtr<Material> MaterialFactory::create_with_params(
     {
         pbr_params.emissive_tex = gc.get_default_black_idx();
     }
-    CacheKey key{vs.get(), ps.get(), layout, rt_fmt, depth_fmt, depth_stencil, raster, blend, samples_for(rt_fmt)};
+    CacheKey key{vs.get(), ps.get(), layout, targets, depth_stencil, raster, blend};
 
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
     auto material = create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs, depth_ps), vd,
                                             std::move(params), raster, blend, pbr_params);
-    if (rt_fmt == GRIPixelFormat::RGBA16Float)
+    if (casts_shadows)
     {
-        CacheKey shadow_key = key;
-        shadow_key.samples  = 1;
+        CacheKey shadow_key        = key;
+        shadow_key.targets.samples = 1;
         material->set_shadow_pipeline(get_depth_entry(shadow_key, vs, depth_ps, GRICompareFunc::LessEqual));
     }
     return material;

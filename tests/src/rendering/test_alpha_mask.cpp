@@ -43,7 +43,8 @@ TEST_SUITE("AlphaMask")
         ds.depth_test                      = false;
         ds.depth_write                     = false;
         const SharedPtr<Material> material = Renderer::get_material_factory().get_or_create(
-            vs, ps, "standard_mesh", GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown, ds, {}, {});
+            vs, ps, "standard_mesh", RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Unknown),
+            ds, {}, {});
 
         // Left half see-through, right half solid.
         const uint8_t    texels[8] = {255, 255, 255, 0, 255, 255, 255, 255};
