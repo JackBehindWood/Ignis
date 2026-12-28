@@ -2,7 +2,9 @@
 #include "UI/Panels/Editing/ComponentInspector.h"
 #include "UI/ImExt/ImExt.h"
 #include "Commands/SceneCommands.h"
+#include "Editing/AssetAssignment.h"
 #include "Editing/ComponentList.h"
+#include "Editing/ScriptAssignment.h"
 #include "Assets/EditorResourceCache.h"
 #include "Assets/EditorAssetManager.h"
 #include "Project/ScriptManager.h"
@@ -32,13 +34,6 @@ template <typename T>
 bool is_type(const TypeInfo& type)
 {
     return &type == &Reflect::TypeOf<T>::get();
-}
-
-// The inspector's asset slots take meshes, materials and textures.
-const AssetKindInfo& slot_kind(AssetType type)
-{
-    const bool known = type == AssetType::Mesh || type == AssetType::Material;
-    return asset_kind_info(known ? asset_kind_for(type) : AssetKind::Texture);
 }
 
 GRITexture2D* asset_icon(AssetType type, AssetID id)
@@ -95,14 +90,14 @@ bool draw_asset(const char* label, AssetID& id, AssetType asset_type)
     {
         if (const auto* hover = target.peek())
         {
-            const bool compatible = hover->count > 0 && hover->items[0].kind == kind.kind;
+            const bool compatible = fits_slot(*hover, asset_type);
             target.draw_compat_feedback(compatible, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
             ImGui::SetTooltip(compatible ? "Drop to assign" : "Wrong type — needs %s", kind.label);
         }
         if (const auto* payload = target.accept())
         {
             auto& projects = ProjectManager::get();
-            if (payload->count > 0 && payload->items[0].kind == kind.kind && projects.is_open())
+            if (fits_slot(*payload, asset_type) && projects.is_open())
             {
                 const Path path =
                     projects.descriptor().root / projects.descriptor().asset_source_dir / payload->items[0].rel_path;
@@ -393,8 +388,7 @@ void draw_material_slots(MeshRendererComponent& renderer)
         ImGui::PushID(static_cast<int>(i));
         if (draw_asset(label.c_str(), id, AssetType::Material))
         {
-            renderer.materials.resize(std::max(renderer.materials.size(), submeshes.size()), AssetID{0});
-            renderer.materials[i] = id;
+            set_material_slot(renderer.materials, submeshes.size(), i, id);
         }
         ImGui::PopID();
     }
@@ -410,12 +404,12 @@ void draw_mesh_renderer(const TypeInfo& type, MeshRendererComponent& renderer)
             draw_property(type, property, &renderer);
         }
     }
-    // Slots belong to a mesh, so they are replaced with it.
-    if (renderer.mesh_id != mesh_before)
-    {
-        const Path source  = EditorAssetManager::get().try_get_source_path(renderer.mesh_id);
-        renderer.materials = is_gltf_path(source) ? import_gltf_materials(source) : Vector<AssetID>{};
-    }
+    replace_material_slots(renderer, mesh_before,
+                           [](AssetID mesh)
+                           {
+                               const Path source = EditorAssetManager::get().try_get_source_path(mesh);
+                               return is_gltf_path(source) ? import_gltf_materials(source) : Vector<AssetID>{};
+                           });
     draw_material_slots(renderer);
 }
 
@@ -441,25 +435,6 @@ void draw_material(Entity entity, const TypeInfo& type, MaterialComponent& mater
     }
 }
 
-String save_values(const TypeInfo& type, const void* object)
-{
-    YAML::Emitter out;
-    out << YAML::BeginMap;
-    Reflect::save_fields(type, object, out);
-    out << YAML::EndMap;
-    return out.c_str();
-}
-
-void assign_script(ScriptComponent& component, const String& name)
-{
-    if (name != component.script_class)
-    {
-        component.script_class = name;
-        component.saved_properties.clear();
-    }
-}
-
-// A script's class is named after its file.
 void accept_script_drop(ScriptComponent& component)
 {
     auto target = ImExt::DragDrop::Target<AssetDragPayload>();
@@ -467,9 +442,8 @@ void accept_script_drop(ScriptComponent& component)
     {
         return;
     }
-    const auto* hover = target.peek();
-    // The header declares the class; a .cpp only holds its method bodies.
-    const bool compatible = hover && hover->count > 0 && std::strcmp(hover->items[0].extension, ".h") == 0;
+    const auto* hover      = target.peek();
+    const bool  compatible = hover && is_script_drop(*hover);
     target.draw_compat_feedback(compatible, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
 
     const auto* dropped = target.accept();
@@ -477,7 +451,7 @@ void accept_script_drop(ScriptComponent& component)
     {
         return;
     }
-    const String name = Path(dropped->items[0].rel_path).stem().string();
+    const String name = script_name(*dropped);
     assign_script(component, name);
     if (!Reflect::TypeRegistry::find(name, TypeKind::Script))
     {
@@ -671,24 +645,11 @@ void draw_saved_script(const TypeInfo& type, ScriptComponent& component)
 {
     const auto temporary = type.script->create();
     void*      object    = type.script->object(*temporary);
-    YAML::Node saved     = YAML::Load(component.saved_properties);
-    if (saved.IsMap())
-    {
-        Reflect::load_fields(type, object, saved);
-    }
+    load_values(type, object, component.saved_properties);
 
     const String before = save_values(type, object);
     draw_script_properties(type, object);
-    const String after = save_values(type, object);
-    if (after == before)
-    {
-        return;
-    }
-    for (const auto& entry : YAML::Load(after))
-    {
-        saved[entry.first.as<std::string>()] = entry.second;
-    }
-    component.saved_properties = YAML::Dump(saved);
+    merge_values(type, object, before, component.saved_properties);
 }
 
 void draw_script(ScriptComponent& component, bool locked)

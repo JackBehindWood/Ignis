@@ -43,3 +43,5 @@ Assets/Browser/BrowserParts.*
 Commands/ComponentStateCmd.h
 Editing/ComponentList.*
 Editing/ComponentEdits.*
+Editing/AssetAssignment.*
+Editing/ScriptAssignment.*
