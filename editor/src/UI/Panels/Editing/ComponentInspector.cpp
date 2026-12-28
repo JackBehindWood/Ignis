@@ -2,6 +2,7 @@
 #include "UI/Panels/Editing/ComponentInspector.h"
 #include "UI/ImExt/ImExt.h"
 #include "Commands/SceneCommands.h"
+#include "Editing/ComponentList.h"
 #include "Assets/EditorResourceCache.h"
 #include "Assets/EditorAssetManager.h"
 #include "Project/ScriptManager.h"
@@ -31,25 +32,6 @@ template <typename T>
 bool is_type(const TypeInfo& type)
 {
     return &type == &Reflect::TypeOf<T>::get();
-}
-
-// "cast_shadows" becomes "Cast Shadows".
-String prettify(StringView name)
-{
-    String label;
-    bool   upper = true;
-    for (const char c : name)
-    {
-        if (c == '_')
-        {
-            label += ' ';
-            upper = true;
-            continue;
-        }
-        label += upper ? static_cast<char>(std::toupper(static_cast<unsigned char>(c))) : c;
-        upper = false;
-    }
-    return label;
 }
 
 // The inspector's asset slots take meshes, materials and textures.
@@ -359,22 +341,6 @@ void draw_value(const char* label, const TypeInfo& type, void* value, const Prop
     }
 }
 
-bool is_enabled(const TypeInfo& type, const Property& property, void* object)
-{
-    if (!property.meta.edit_if)
-    {
-        return true;
-    }
-    for (const Property& other : type.properties)
-    {
-        if (std::strcmp(other.name, property.meta.edit_if) == 0 && other.type().value == ValueKind::Bool)
-        {
-            return *static_cast<const bool*>(other.get(object));
-        }
-    }
-    return true;
-}
-
 void draw_property(const TypeInfo& type, const Property& property, void* object)
 {
     const String label = property.meta.display_name ? String(property.meta.display_name) : prettify(property.name);
@@ -453,7 +419,7 @@ void draw_mesh_renderer(const TypeInfo& type, MeshRendererComponent& renderer)
     draw_material_slots(renderer);
 }
 
-void draw_material(Entity entity, const TypeInfo& type, MaterialComponent& material, CommandDispatcher* dispatcher,
+void draw_material(Entity entity, const TypeInfo& type, MaterialComponent& material, CommandDispatcher& dispatcher,
                    SceneEditorContext& context)
 {
     for (const Property& property : type.properties)
@@ -471,10 +437,7 @@ void draw_material(Entity entity, const TypeInfo& type, MaterialComponent& mater
     if (ImGui::SmallButton("Edit Material..."))
     {
         const UUID id = entity.get_component<IDComponent>().id;
-        if (dispatcher)
-        {
-            dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(context, MaterialTarget{id, AssetID{}}));
-        }
+        dispatcher.enqueue(create_unique<OpenMaterialEditorCmd>(context, MaterialTarget{id, AssetID{}}));
     }
 }
 
@@ -770,62 +733,6 @@ void draw_sky(SkyComponent& sky)
 
 } // namespace
 
-bool ComponentInspector::is_listed(const TypeInfo& type)
-{
-    return !is_type<IDComponent>(type) && !is_type<NameComponent>(type);
-}
-
-String ComponentInspector::title(const TypeInfo& type)
-{
-    if (type.meta.display_name)
-    {
-        return type.meta.display_name;
-    }
-    StringView name = type.name;
-    if (name.ends_with("Component"))
-    {
-        name.remove_suffix(9);
-    }
-    String title;
-    for (const char c : name)
-    {
-        if (std::isupper(static_cast<unsigned char>(c)) && !title.empty())
-        {
-            title += ' ';
-        }
-        title += c;
-    }
-    return title;
-}
-
-void ComponentInspector::add(Scene& scene, Entity entity, const TypeInfo& type, CommandDispatcher* dispatcher)
-{
-    type.component->add(entity);
-    if (is_type<MeshRendererComponent>(type))
-    {
-        entity.get_component<MeshRendererComponent>().mesh_id = EditorResourceCache::get().get_fallback_mesh_id();
-    }
-    if (dispatcher)
-    {
-        commit_component(*dispatcher, scene, entity, type, NullOpt);
-    }
-}
-
-void ComponentInspector::track(Entity entity, const TypeInfo& type, Optional<String> before)
-{
-    if (snapshot_component(entity, type) == before)
-    {
-        return;
-    }
-    const UUID id      = entity.get_component<IDComponent>().id;
-    const bool pending = std::ranges::any_of(m_pending, [&](const PendingEdit& edit)
-                                             { return edit.entity == id && edit.type == &type; });
-    if (!pending)
-    {
-        m_pending.push_back({id, &type, std::move(before)});
-    }
-}
-
 void ComponentInspector::draw_name(Entity entity)
 {
     if (!entity.has_component<NameComponent>())
@@ -841,16 +748,16 @@ void ComponentInspector::draw_name(Entity entity)
     if (ImGui::InputText("Name", buffer, sizeof(buffer), ImGuiInputTextFlags_EnterReturnsTrue))
     {
         name = buffer;
-        track(entity, type, std::move(before));
+        m_edits.track(entity, type, std::move(before));
     }
 }
 
-void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, CommandDispatcher* dispatcher)
+void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, CommandDispatcher& dispatcher)
 {
     ImGui::PushID(type.name);
     bool       keep     = true;
     const bool closable = !is_type<TransformComponent>(type);
-    String     header   = title(type);
+    String     header   = component_title(type);
     if (is_type<ScriptComponent>(type))
     {
         const String& script = static_cast<ScriptComponent*>(type.component->get(entity))->script_class;
@@ -892,11 +799,11 @@ void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, Comma
         ImGui::PopItemWidth();
     }
 
-    track(entity, type, std::move(before));
+    m_edits.track(entity, type, std::move(before));
     ImGui::PopID();
 }
 
-void ComponentInspector::draw(Scene& scene, Entity entity, CommandDispatcher* dispatcher, bool playing)
+void ComponentInspector::draw(Scene& scene, Entity entity, CommandDispatcher& dispatcher, bool playing)
 {
     m_locked = playing;
     ImGui::PushID(static_cast<int>(static_cast<uint32_t>(entity)));
@@ -918,22 +825,10 @@ void ComponentInspector::draw(Scene& scene, Entity entity, CommandDispatcher* di
     ImGui::PopID();
 
     // A drag changes the value every frame but is one step of history, recorded when it ends.
-    if (ImGui::IsAnyItemActive())
+    if (!ImGui::IsAnyItemActive())
     {
-        return;
+        m_edits.flush(scene, dispatcher);
     }
-    if (dispatcher)
-    {
-        for (PendingEdit& edit : m_pending)
-        {
-            Entity target = scene.find_entity(edit.entity);
-            if (target.is_valid())
-            {
-                commit_component(*dispatcher, scene, target, *edit.type, std::move(edit.before));
-            }
-        }
-    }
-    m_pending.clear();
 }
 
 } // namespace Ignis

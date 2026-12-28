@@ -1,6 +1,8 @@
 #include "edpch.h"
 #include "PropertyPanel.h"
 
+#include "Assets/EditorResourceCache.h"
+#include "Editing/ComponentList.h"
 #include "Editing/SceneEditorContext.h"
 #include <Ignis/Reflection/TypeRegistry.h>
 
@@ -24,7 +26,7 @@ void PropertyPanel::draw()
         return;
     }
 
-    m_inspector.draw(*data->scene, *selected, &data->dispatcher, data->sim_state != SimulationState::Stopped);
+    m_inspector.draw(*data->scene, *selected, data->dispatcher, data->sim_state != SimulationState::Stopped);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -54,9 +56,10 @@ void PropertyPanel::draw_add_component_popup(SceneEditorContext* data, Entity* s
 
         auto draw_popup_item = [&](const Reflect::TypeInfo& type)
         {
-            if (ImGui::MenuItem(ComponentInspector::title(type).c_str()))
+            if (ImGui::MenuItem(component_title(type).c_str()))
             {
-                ComponentInspector::add(*data->scene, *selected, type, &data->dispatcher);
+                add_component(*data->scene, *selected, type, EditorResourceCache::get().get_fallback_mesh_id(),
+                              data->dispatcher);
                 m_component_search[0] = '\0';
             }
         };
@@ -69,14 +72,14 @@ void PropertyPanel::draw_add_component_popup(SceneEditorContext* data, Entity* s
 
         for (const Reflect::TypeInfo* type : Reflect::TypeRegistry::of_kind(Reflect::TypeKind::Component))
         {
-            if (!ComponentInspector::is_listed(*type) || type->component->has(*selected))
+            if (!is_listed(*type) || type->component->has(*selected))
             {
                 continue;
             }
             attached_all = false;
 
             const String category = type->meta.category ? type->meta.category : "";
-            if (!str_icontains(ComponentInspector::title(*type).c_str(), m_component_search) &&
+            if (!str_icontains(component_title(*type).c_str(), m_component_search) &&
                 !(!category.empty() && str_icontains(category.c_str(), m_component_search)))
             {
                 continue;
