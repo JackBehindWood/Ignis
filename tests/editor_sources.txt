@@ -38,3 +38,4 @@ Assets/Browser/AssetDrag*
 Assets/Browser/IAssetFiles.h
 Assets/Browser/AssetFileCommands.*
 Assets/Browser/AssetClipboard.*
+Assets/Browser/AssetRename.*

@@ -123,7 +123,7 @@ void AssetBrowserPanel::update(float ts)
         m_model.shutdown();
         m_clipboard.clear();
         m_selection.clear();
-        m_renaming_path.clear();
+        m_rename.cancel();
     }
 }
 
@@ -150,11 +150,7 @@ void AssetBrowserPanel::draw()
         return;
     }
 
-    if (!m_new_script.empty() && m_new_script.parent_path() != m_model.current_dir())
-    {
-        m_renaming_path = m_new_script;
-        commit_rename();
-    }
+    apply_rename(m_rename.leave_folder(m_model.current_dir()));
 
     draw_breadcrumb();
     draw_favorites_bar();
@@ -663,7 +659,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
             ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
         }
 
-        bool renaming = (e.path == m_renaming_path);
+        bool renaming = m_rename.is_renaming(e.path);
 
         if (renaming)
         {
@@ -676,19 +672,18 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
                              {k_thumbnail_size, k_thumbnail_size});
             }
             ImGui::SetNextItemWidth(k_thumbnail_size);
-            if (m_focus_rename)
+            if (m_rename.take_focus())
             {
                 ImGui::SetKeyboardFocusHere();
-                m_focus_rename = false;
             }
-            if (ImGui::InputText("##rename", m_rename_buf, sizeof(m_rename_buf),
+            if (ImGui::InputText("##rename", m_rename.buffer(), AssetRename::k_buffer_size,
                                  ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
             {
-                commit_rename();
+                apply_rename(m_rename.commit());
             }
             if (ImGui::IsItemDeactivated() && !ImGui::IsItemActive())
             {
-                commit_rename();
+                apply_rename(m_rename.commit());
             }
             ImGui::EndGroup();
         }
@@ -815,7 +810,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
     }
     else
     {
-        bool renaming    = (e.path == m_renaming_path);
+        bool renaming    = m_rename.is_renaming(e.path);
         bool clicked     = ImGui::Selectable(renaming ? "##sel" : e.display_name.c_str(), selected,
                                              ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap);
         bool sel_hovered = !renaming && ImGui::IsItemHovered();
@@ -825,19 +820,18 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
         {
             ImGui::SameLine();
             ImGui::SetNextItemWidth(-1.0f);
-            if (m_focus_rename)
+            if (m_rename.take_focus())
             {
                 ImGui::SetKeyboardFocusHere();
-                m_focus_rename = false;
             }
-            if (ImGui::InputText("##rename", m_rename_buf, sizeof(m_rename_buf),
+            if (ImGui::InputText("##rename", m_rename.buffer(), AssetRename::k_buffer_size,
                                  ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
             {
-                commit_rename();
+                apply_rename(m_rename.commit());
             }
             if (ImGui::IsItemDeactivated() && !ImGui::IsItemActive())
             {
-                commit_rename();
+                apply_rename(m_rename.commit());
             }
         }
 
@@ -886,7 +880,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
             }
         }
 
-        if (e.path != m_renaming_path)
+        if (!m_rename.is_renaming(e.path))
         {
             ImGui::OpenPopupOnItemClick("##entry_ctx", ImGuiPopupFlags_MouseButtonRight);
         }
@@ -945,9 +939,7 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
     }
     if (ImGui::MenuItem("Rename"))
     {
-        m_renaming_path = e.path;
-        std::strncpy(m_rename_buf, e.display_name.c_str(), sizeof(m_rename_buf) - 1);
-        m_rename_buf[sizeof(m_rename_buf) - 1] = '\0';
+        m_rename.begin(e.path, e.display_name);
         ImGui::SetKeyboardFocusHere(-1);
     }
     draw_menu(m_context.menus, m_context.actions, "Asset/Context");
@@ -1510,38 +1502,24 @@ void AssetBrowserPanel::begin_new_script(bool split)
     {
         return;
     }
-    m_new_script    = file;
-    m_renaming_path = file;
-    m_focus_rename  = true;
-    std::snprintf(m_rename_buf, sizeof(m_rename_buf), "%s", file.stem().string().c_str());
+    m_rename.begin_script(file);
     m_model.refresh();
 }
 
-void AssetBrowserPanel::commit_rename()
+void AssetBrowserPanel::apply_rename(const RenameOutcome& outcome)
 {
-    // A new script is named, not moved: its class takes the name too.
-    if (!m_new_script.empty() && m_renaming_path == m_new_script)
+    switch (outcome.kind)
     {
-        const Path name = m_rename_buf;
-        ScriptManager::get().finish_script(m_new_script,
-                                           name.extension() == ".h" ? name.stem().string() : name.string());
-        m_new_script.clear();
-        m_renaming_path.clear();
-        m_model.refresh();
-        return;
+        case RenameOutcome::Kind::FinishScript:
+            ScriptManager::get().finish_script(outcome.path, outcome.name);
+            m_model.refresh();
+            break;
+        case RenameOutcome::Kind::Rename:
+            m_context.dispatcher.commit(create_unique<RenameAssetCmd>(m_files, outcome.path, outcome.target));
+            break;
+        case RenameOutcome::Kind::None:
+            break;
     }
-    if (m_renaming_path.empty() || m_rename_buf[0] == '\0')
-    {
-        m_renaming_path.clear();
-        return;
-    }
-
-    Path new_path = m_renaming_path.parent_path() / m_rename_buf;
-    if (new_path != m_renaming_path)
-    {
-        m_context.dispatcher.commit(create_unique<RenameAssetCmd>(m_files, m_renaming_path, new_path));
-    }
-    m_renaming_path.clear();
 }
 
 } // namespace Ignis

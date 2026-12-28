@@ -5,6 +5,7 @@
 #include "Assets/AssetDirectoryModel.h"
 #include "Assets/EditorAssetFiles.h"
 #include "Assets/Browser/AssetClipboard.h"
+#include "Assets/Browser/AssetRename.h"
 #include "Assets/Browser/AssetSelection.h"
 
 namespace Ignis
@@ -46,7 +47,7 @@ private:
     void                draw_dependency_popup();
     void                draw_delete_confirm_modal();
     void                draw_paste_confirm_modal();
-    void                commit_rename();
+    void                apply_rename(const RenameOutcome& outcome);
     void                draw_hover_tooltip(const AssetDirectoryModel::Entry& e) const;
     void                draw_asset_status_badge(const AssetDirectoryModel::Entry& e) const;
     void                drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy);
@@ -62,12 +63,8 @@ private:
     // ---- UI-local state ----
     NavRequest m_nav = NavRequest::None;
 
-    Path m_renaming_path;
-    // Created but not named yet.
-    Path m_new_script;
-    bool m_focus_rename    = false;
-    char m_rename_buf[256] = {};
-    bool m_is_grid_view    = true;
+    AssetRename m_rename;
+    bool        m_is_grid_view = true;
 
     AssetSelection m_selection;
 
