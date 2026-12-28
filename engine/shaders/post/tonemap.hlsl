@@ -3,7 +3,8 @@
 
 struct TonemapParams
 {
-    float exposure; // in EV
+    float exposure;  // in EV
+    float sharpness; // 0 to 1
 };
 ConstantBuffer<TonemapParams> g_params : register(b0, space3);
 
@@ -71,6 +72,28 @@ PSOut PSMain(VSOut input)
     o.colour = float4(display(colour / IG_SAMPLES), 1.0);
     o.depth  = depth;
     return o;
+}
+#elif IG_SHARPEN
+// Contrast adaptive: each pixel is pushed from its four neighbours, less where it already stands out.
+float4 PSMain(VSOut input) : SV_TARGET
+{
+    uint width, height;
+    g_hdr.GetDimensions(width, height);
+    int2 pixel = int2(input.pos.xy);
+    int2 last  = int2(width, height) - 1;
+
+    float3 centre = develop(g_hdr.Load(int3(pixel, 0)).rgb);
+    float3 n      = develop(g_hdr.Load(int3(clamp(pixel + int2(0, -1), int2(0, 0), last), 0)).rgb);
+    float3 s      = develop(g_hdr.Load(int3(clamp(pixel + int2(0, 1), int2(0, 0), last), 0)).rgb);
+    float3 w      = develop(g_hdr.Load(int3(clamp(pixel + int2(-1, 0), int2(0, 0), last), 0)).rgb);
+    float3 e      = develop(g_hdr.Load(int3(clamp(pixel + int2(1, 0), int2(0, 0), last), 0)).rgb);
+    float3 low    = min(centre, min(min(n, s), min(w, e)));
+    float3 high   = max(centre, max(max(n, s), max(w, e)));
+
+    float3 room   = sqrt(saturate(min(low, 1.0 - high) / max(high, 1e-4)));
+    float3 weight = -room * lerp(0.0, 0.2, g_params.sharpness);
+    float3 colour = saturate((centre + weight * (n + s + w + e)) / (1.0 + 4.0 * weight));
+    return float4(display(colour), 1.0);
 }
 #else
 float4 PSMain(VSOut input) : SV_TARGET

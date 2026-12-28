@@ -6,6 +6,7 @@
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
 #include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/RenderGraph/RGHistory.h"
 
 namespace Ignis
 {
@@ -77,6 +78,9 @@ struct ViewState
     Vector<MotionDraw>                motion_draws;
     GRITexture2DPtr                   velocity_rt; // uv motion, the previous view depth, written
     GRITexture2DPtr                   reactive_rt;
+    RGHistoryTexture                  color_history; // linear colour, frames accumulated
+    RGHistoryTexture                  depth_history; // view depth
+    uint32_t                          debug_mode = 0;
     FrameUniformAllocator::Allocation lights{};
     Vector<GPULightData>              light_data; // this view's copy, with its shadow indices
     bool                              clustered = false;

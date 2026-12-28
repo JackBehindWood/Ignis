@@ -12,6 +12,8 @@ namespace Ignis
 namespace
 {
 
+constexpr float k_temporal_mip_bias = -0.5f;
+
 void ensure_gpu_buffers(ViewState& state)
 {
     if (!state.frame_buffers().entity_data)
@@ -356,7 +358,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     view.resize(state.width, state.height);
 
     GPUFrameData fd   = rs.frame_data;
-    fd.debug_mode     = view.debug_mode;
+    fd.debug_mode     = view.scene_debug_mode();
     state.exposure    = fd.exposure;
     fd.sample_count   = state.samples;
     state.frame_index = Renderer::get_frame_allocator().get_frame_index();
@@ -372,10 +374,11 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.cluster_view_projection = rs.camera.view_projection;
     GPUFrameData overlay       = fd;
     state.jitter               = {0.0f, 0.0f};
-    state.temporal             = view.temporal_aa && view.debug_mode == 0;
+    state.temporal             = view.temporal_aa && view.scene_debug_mode() == 0;
     if (!state.temporal || state.scene_revision != rs.scene_revision ||
-        state.pipeline_generation != Renderer::get_pipeline_generation())
+        state.pipeline_generation != Renderer::get_pipeline_generation() || state.debug_mode != view.debug_mode)
     {
+        state.debug_mode          = view.debug_mode;
         state.jitter_frame        = 0;
         state.scene_revision      = rs.scene_revision;
         state.pipeline_generation = Renderer::get_pipeline_generation();
@@ -385,6 +388,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     const Math::Vec4f depth_plane{view_matrix.m[2], view_matrix.m[6], view_matrix.m[10], view_matrix.m[14]};
     if (first)
     {
+        state.color_history.invalidate();
+        state.depth_history.invalidate();
         state.previous_view_projection = rs.camera.view_projection;
         state.previous_depth_plane     = depth_plane;
     }
@@ -393,6 +398,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         state.jitter       = jitter_ndc(state.jitter_frame++, state.width, state.height);
         fd.view_projection = offset_clip(rs.camera.view_projection, state.jitter);
     }
+    // Jittered frames resolve finer texture detail than one does.
+    fd.mip_bias         = state.temporal ? k_temporal_mip_bias : 0.0f;
     state.frame         = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
     state.overlay_frame = Renderer::get_frame_allocator().allocate(&overlay, sizeof(overlay));
     upload_view_lights(state);

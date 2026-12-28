@@ -86,6 +86,7 @@ enum class GRIPixelFormat
     RGBA8Unorm_sRGB,
     RGB10A2Unorm,
     R8Unorm,
+    R16Float,
 };
 
 constexpr uint32_t bytes_per_texel(GRIPixelFormat format)
@@ -98,6 +99,8 @@ constexpr uint32_t bytes_per_texel(GRIPixelFormat format)
             return 8;
         case GRIPixelFormat::R8Unorm:
             return 1;
+        case GRIPixelFormat::R16Float:
+            return 2;
         default:
             return 4;
     }

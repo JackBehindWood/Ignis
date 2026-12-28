@@ -67,6 +67,8 @@ struct FrameUniforms
     float4           cluster_params;
     ShadowView       shadow_views[36];
     float4x4         cluster_view_projection;
+    float            mip_bias;
+    float3           _pad1;
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 

@@ -168,6 +168,39 @@ public:
         m_depth_resolve = std::move(material);
     }
 
+    SharedPtr<Material> get_colour_resolve_material() const
+    {
+        SharedLock lock(m_mutex);
+        return m_colour_resolve;
+    }
+    void set_colour_resolve_material(SharedPtr<Material> material)
+    {
+        UniqueLock lock(m_mutex);
+        m_colour_resolve = std::move(material);
+    }
+    // 0 accumulates; 1 and 2 also write the motion and rejection debug pictures.
+    SharedPtr<Material> get_temporal_material(uint32_t debug_view) const
+    {
+        SharedLock lock(m_mutex);
+        return m_temporal[debug_view];
+    }
+    void set_temporal_material(uint32_t debug_view, SharedPtr<Material> material)
+    {
+        UniqueLock lock(m_mutex);
+        m_temporal[debug_view] = std::move(material);
+    }
+    // The tonemap of an accumulated frame: one sample, no depth, sharpened.
+    SharedPtr<Material> get_temporal_tonemap_material(bool passthrough) const
+    {
+        SharedLock lock(m_mutex);
+        return m_temporal_tonemap[passthrough];
+    }
+    void set_temporal_tonemap_material(bool passthrough, SharedPtr<Material> material)
+    {
+        UniqueLock lock(m_mutex);
+        m_temporal_tonemap[passthrough] = std::move(material);
+    }
+
     SharedPtr<Material> get_deferred_lighting_material() const
     {
         SharedLock lock(m_mutex);
@@ -312,6 +345,9 @@ private:
     SharedPtr<Material>                                    m_deferred_lighting;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve;
+    SharedPtr<Material>                                    m_colour_resolve;
+    SharedPtr<Material>                                    m_temporal[3];
+    SharedPtr<Material>                                    m_temporal_tonemap[2];
     SharedPtr<RenderShader>                                m_error_vs;
     SharedPtr<RenderShader>                                m_error_ps;
     SharedPtr<ComputePipelineEntry>                        m_cull;

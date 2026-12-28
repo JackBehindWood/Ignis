@@ -6,6 +6,9 @@ namespace Ignis
 {
 class ShaderBinder;
 
+// Debug views from here on show the accumulation itself, so they keep it running: motion, then rejection.
+inline constexpr uint32_t k_first_temporal_debug_mode = 15;
+
 // Everything that differs per view or lives across its frames. A view is rendered at most once per frame.
 class SceneView
 {
@@ -36,6 +39,14 @@ public:
     bool clustered_lights = true;
     // Jitters the camera and accumulates over frames. Off in the debug views.
     bool temporal_aa = false;
+    // Of the accumulated image, 0 to 1.
+    float sharpness = 0.5f;
+
+    // The debug view the scene's own passes draw.
+    uint32_t scene_debug_mode() const
+    {
+        return debug_mode >= k_first_temporal_debug_mode ? 0 : debug_mode;
+    }
 
 private:
     ViewState m_state;

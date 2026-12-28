@@ -36,7 +36,7 @@ static void remap_static_samplers(spirv_cross::CompilerMSL& msl, const spirv_cro
     {
         const bool is_material = resource.name == "g_material_sampler";
         const bool is_shadow   = resource.name == "g_shadow_sampler";
-        if (!is_material && !is_shadow && resource.name != "g_ibl_sampler")
+        if (!is_material && !is_shadow && resource.name != "g_ibl_sampler" && resource.name != "g_history_sampler")
         {
             continue;
         }

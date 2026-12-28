@@ -5,6 +5,7 @@
 #include "Ignis/Rendering/Passes/CullPass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
+#include "Ignis/Rendering/Passes/TemporalPass.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
@@ -63,11 +64,20 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     }
     if (state.temporal)
     {
-        const RGTextureHandle flat_depth = state.samples > 1 ? add_depth_resolve(view, builder, depth) : depth;
-        add_motion_pass(view, builder, flat_depth);
+        RGTextureHandle flat_color = color;
+        RGTextureHandle flat_depth = depth;
+        if (state.samples > 1)
+        {
+            flat_depth = add_depth_resolve(view, builder, depth);
+            flat_color = add_colour_resolve(view, rs, builder, color);
+        }
+        const MotionHandles   motion = add_motion_pass(view, builder, flat_depth);
+        const RGTextureHandle output = add_temporal_pass(view, rs, builder, flat_color, flat_depth, motion);
+
         state.previous_view_projection = rs.camera.view_projection;
         const Math::Mat4f& v           = rs.camera.view;
         state.previous_depth_plane     = {v.m[2], v.m[6], v.m[10], v.m[14]};
+        return {output, flat_depth};
     }
 
     return {color, depth};
@@ -75,14 +85,18 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
 
 SceneRenderHandles SceneRenderer::render_tonemap(SceneView& view, const SceneRenderHandles& scene, RGBuilder& builder)
 {
-    ViewState&               state = view.state();
-    const GlobalEngineCache& gec   = Renderer::get_global_cache();
-    SharedPtr<Material>      tonemap_mat =
-        view.debug_mode == 0 ? gec.get_tonemap_material() : gec.get_passthrough_material();
-    RGTextureHandle ldr   = builder.import_texture("scene_ldr", state.ldr_rt.get());
-    RGTextureHandle depth = scene.depth;
+    ViewState&               state       = view.state();
+    const GlobalEngineCache& gec         = Renderer::get_global_cache();
+    const bool               passthrough = view.debug_mode != 0;
+    // An accumulated frame has one sample, and its depth is already single sampled.
+    const bool          resolved    = state.temporal || !state.resolved_depth_rt;
+    SharedPtr<Material> tonemap_mat = state.temporal ? gec.get_temporal_tonemap_material(passthrough)
+                                      : passthrough  ? gec.get_passthrough_material()
+                                                     : gec.get_tonemap_material();
+    RGTextureHandle     ldr         = builder.import_texture("scene_ldr", state.ldr_rt.get());
+    RGTextureHandle     depth       = scene.depth;
     builder.read_texture(scene.color);
-    if (state.resolved_depth_rt)
+    if (!resolved)
     {
         builder.read_texture(scene.depth);
         depth = builder.import_texture("scene_depth_resolved", state.resolved_depth_rt.get());
@@ -90,18 +104,19 @@ SceneRenderHandles SceneRenderer::render_tonemap(SceneView& view, const SceneRen
     }
     builder.write_render_target(0, ldr, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.add_pass("Tonemap", RGPassType::Graphics,
-                     [&state, tonemap_mat, scene](const RGResources& resources, GRICommandList& cmd)
+                     [&state, tonemap_mat, scene, resolved, sharpness = view.sharpness](const RGResources& resources,
+                                                                                        GRICommandList&    cmd)
                      {
                          if (!tonemap_mat)
                          {
                              return;
                          }
                          ShaderBinder binder(cmd, *tonemap_mat->get_pipeline_entry());
-                         const float  params[4] = {state.exposure, 0.0f, 0.0f, 0.0f};
+                         const float  params[4] = {state.exposure, sharpness, 0.0f, 0.0f};
                          const auto   uniforms  = Renderer::get_frame_allocator().allocate(params, sizeof(params));
                          binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
                          binder.texture("g_hdr", resources.get(scene.color));
-                         if (state.resolved_depth_rt)
+                         if (!resolved)
                          {
                              binder.texture("g_depth", resources.get(scene.depth));
                          }

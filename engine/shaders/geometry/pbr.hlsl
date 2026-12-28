@@ -55,30 +55,24 @@ static const float k_min_roughness = 0.045;
 #if IG_DEPTH_ONLY
 void PSMain(PixelIn input, out uint coverage : SV_Coverage)
 {
-    coverage = material_coverage(g_material_textures[g_material.albedo_tex].Sample(g_material_sampler, input.uv).a,
+    coverage = material_coverage(material_sample(g_material.albedo_tex, input.uv).a,
                                  input.uv);
 }
 #else
 // The material's values as it gave them, before any clamping, and its albedo sample.
 SurfaceData material_surface(PixelIn input, out float4 albedo_sample)
 {
-    albedo_sample = g_material_textures[g_material.albedo_tex].Sample(
-                               g_material_sampler, input.uv);
+    albedo_sample = material_sample(g_material.albedo_tex, input.uv);
     float3 albedo        = albedo_sample.rgb * g_material.albedo_colour.rgb;
 
-    float3 normal_ts = g_material_textures[g_material.normal_tex].Sample(
-                           g_material_sampler, input.uv).xyz * 2.0 - 1.0;
+    float3 normal_ts = material_sample(g_material.normal_tex, input.uv).xyz * 2.0 - 1.0;
 
-    float roughness = g_material_textures[g_material.roughness_tex].Sample(
-                          g_material_sampler, input.uv).g
+    float roughness = material_sample(g_material.roughness_tex, input.uv).g
                       * g_material.roughness_factor;
-    float metallic  = g_material_textures[g_material.metallic_tex].Sample(
-                          g_material_sampler, input.uv).b
+    float metallic  = material_sample(g_material.metallic_tex, input.uv).b
                       * g_material.metallic_factor;
-    float ao        = g_material_textures[g_material.ao_tex].Sample(
-                          g_material_sampler, input.uv).r;
-    float3 emissive = g_material_textures[g_material.emissive_tex].Sample(
-                          g_material_sampler, input.uv).rgb
+    float ao        = material_sample(g_material.ao_tex, input.uv).r;
+    float3 emissive = material_sample(g_material.emissive_tex, input.uv).rgb
                       * g_material.emissive_colour.rgb
                       * g_material.emissive_intensity;
 

@@ -68,7 +68,7 @@ RGTextureHandle add_depth_resolve(SceneView& view, RGBuilder& builder, RGTexture
     return flat;
 }
 
-void add_motion_pass(SceneView& view, RGBuilder& builder, RGTextureHandle depth)
+MotionHandles add_motion_pass(SceneView& view, RGBuilder& builder, RGTextureHandle depth)
 {
     ViewState&            state    = view.state();
     const RGTextureHandle velocity = builder.import_texture("velocity", state.velocity_rt.get());
@@ -110,6 +110,7 @@ void add_motion_pass(SceneView& view, RGBuilder& builder, RGTextureHandle depth)
                                                                    draw.slot.base_vertex);
                          }
                      });
+    return {velocity, reactive};
 }
 
 } // namespace Ignis

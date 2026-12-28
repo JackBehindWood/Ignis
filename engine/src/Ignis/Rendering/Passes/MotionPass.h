@@ -8,6 +8,12 @@ namespace Ignis
 class RGBuilder;
 class Material;
 
+struct MotionHandles
+{
+    RGTextureHandle velocity;
+    RGTextureHandle reactive;
+};
+
 // What the motion pass draws a material with; null when its shader has not compiled.
 const PipelineEntry* motion_pipeline(const Material& material);
 
@@ -16,6 +22,6 @@ RGTextureHandle add_depth_resolve(SceneView& view, RGBuilder& builder, RGTexture
 
 // Writes the motion of the view's moved draws and the reactivity of its blended ones. Camera motion is left to the
 // reader, which gets it from depth.
-void add_motion_pass(SceneView& view, RGBuilder& builder, RGTextureHandle depth);
+MotionHandles add_motion_pass(SceneView& view, RGBuilder& builder, RGTextureHandle depth);
 
 } // namespace Ignis

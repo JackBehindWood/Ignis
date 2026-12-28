@@ -208,6 +208,50 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         }
     }
 
+    const auto fullscreen = [&](const Path& source, const ShaderCompilerOptions& opts,
+                                const RenderTargetLayout& targets) -> SharedPtr<Material>
+    {
+        SharedPtr<RenderShader> vs = ShaderCache::get().get_or_compile(source, GRIShaderStage::Vertex, opts);
+        SharedPtr<RenderShader> ps = ShaderCache::get().get_or_compile(source, GRIShaderStage::Pixel, opts);
+        if (!vs || !ps)
+        {
+            return nullptr;
+        }
+        GRIDepthStencilDesc ds;
+        ds.depth_test  = false;
+        ds.depth_write = false;
+        GRIRasterDesc raster;
+        raster.cull_mode = GRICullMode::None;
+        return s_material_factory.get_or_create(vs, ps, "", targets, ds, raster, {});
+    };
+    if (samples > 1)
+    {
+        ShaderCompilerOptions opts;
+        opts.defines = {{"IG_SAMPLES", std::to_string(samples)}};
+        s_global_cache.set_colour_resolve_material(
+            fullscreen(engine_shaders_root / "post" / "colour_resolve.hlsl", opts,
+                       RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown)));
+    }
+    for (uint32_t debug_view = 0; debug_view < 3; ++debug_view)
+    {
+        RenderTargetLayout targets = RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown);
+        targets.colors[1]          = GRIPixelFormat::R16Float;
+        targets.colors[2]          = debug_view != 0 ? GRIPixelFormat::RGBA16Float : GRIPixelFormat::Unknown;
+        targets.num_colors         = debug_view != 0 ? 3 : 2;
+        ShaderCompilerOptions opts;
+        opts.defines = {{"IG_DEBUG_VIEW", std::to_string(debug_view)}};
+        s_global_cache.set_temporal_material(debug_view,
+                                             fullscreen(engine_shaders_root / "post" / "temporal.hlsl", opts, targets));
+    }
+    for (const bool passthrough : {false, true})
+    {
+        ShaderCompilerOptions opts;
+        opts.defines = {{"IG_PASSTHROUGH", passthrough ? "1" : "0"}, {"IG_SAMPLES", "1"}, {"IG_SHARPEN", "1"}};
+        s_global_cache.set_temporal_tonemap_material(
+            passthrough, fullscreen(engine_shaders_root / "post" / "tonemap.hlsl", opts,
+                                    RenderTargetLayout::single(GRIPixelFormat::BGRA8Unorm, GRIPixelFormat::Unknown)));
+    }
+
     const Path              deferred    = engine_shaders_root / "lighting" / "deferred.hlsl";
     SharedPtr<RenderShader> deferred_vs = ShaderCache::get().get_or_compile(deferred, GRIShaderStage::Vertex);
     SharedPtr<RenderShader> deferred_ps = ShaderCache::get().get_or_compile(deferred, GRIShaderStage::Pixel);

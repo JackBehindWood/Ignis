@@ -120,7 +120,7 @@ SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHand
     camera.forward.x -= camera.right.x * jitter.x + camera.up.x * jitter.y;
     camera.forward.y -= camera.right.y * jitter.x + camera.up.y * jitter.y;
     camera.forward.z -= camera.right.z * jitter.x + camera.up.z * jitter.y;
-    return {rs.has_sky && view.debug_mode == 0, scene_environment(view, rs, lighting), camera, rs.atmosphere,
+    return {rs.has_sky && view.scene_debug_mode() == 0, scene_environment(view, rs, lighting), camera, rs.atmosphere,
             lighting.atmosphere};
 }
 

@@ -1,3 +1,9 @@
+// A material texture, a little sharper than its footprint asks while frames accumulate.
+float4 material_sample(uint index, float2 uv)
+{
+    return g_material_textures[index].SampleBias(g_material_sampler, uv, g_frame.mip_bias);
+}
+
 // Averaging alpha down the mip chain loses coverage, so cutouts would thin with distance.
 float mip_alpha(float texture_alpha, float2 uv)
 {
@@ -5,7 +11,7 @@ float mip_alpha(float texture_alpha, float2 uv)
     g_material_textures[g_material.albedo_tex].GetDimensions(width, height);
     float2 dx  = ddx(uv * float2(width, height));
     float2 dy  = ddy(uv * float2(width, height));
-    float  lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+    float  lod = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))) + g_frame.mip_bias);
     return texture_alpha * (1.0 + lod * 0.25);
 }
 
