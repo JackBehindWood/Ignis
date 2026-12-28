@@ -1,5 +1,9 @@
 #pragma once
 
+#include "Ignis/Foundation/Vector.h"
+
+#include "Ignis/Foundation/String.h"
+
 #include <Ignis/Foundation/Memory.h>
 
 namespace Ignis
@@ -293,12 +297,29 @@ struct GRISamplerDesc
     bool clamp_to_edge = true;
 };
 
+enum class GRIBindingKind : uint8_t
+{
+    Buffer,
+    Texture,
+};
+
+// A buffer or texture one stage of a pipeline reads, which a draw must therefore have bound.
+struct GRIRequiredBinding
+{
+    GRIBinding     slot;
+    GRIBindingKind kind  = GRIBindingKind::Buffer;
+    GRIShaderStage stage = GRIShaderStage::Vertex;
+    String         name;
+};
+
 struct GRIComputePipelineStateDesc
 {
     GRIShader* compute_shader     = nullptr;
     uint32_t   threadgroup_size_x = 1;
     uint32_t   threadgroup_size_y = 1;
     uint32_t   threadgroup_size_z = 1;
+
+    Vector<GRIRequiredBinding> required_bindings;
 };
 
 } // namespace Ignis

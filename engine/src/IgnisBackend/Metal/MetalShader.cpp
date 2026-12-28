@@ -229,7 +229,9 @@ GRIComputePipelineStatePtr MetalGRI::create_compute_pipeline_state(const GRIComp
     }
 
     const MTL::Size tg{desc.threadgroup_size_x, desc.threadgroup_size_y, desc.threadgroup_size_z};
-    return create_shared<MetalComputePipelineState>(pso, tg);
+    auto            state    = create_shared<MetalComputePipelineState>(pso, tg);
+    state->required_bindings = desc.required_bindings;
+    return state;
 }
 
 GRIPipelineStatePtr MetalGRI::create_graphics_pipeline_state(const GRIPipelineStateDesc& desc)
@@ -310,10 +312,12 @@ GRIPipelineStatePtr MetalGRI::create_graphics_pipeline_state(const GRIPipelineSt
         return nullptr;
     }
 
-    return create_shared<MetalPipelineState>(
+    auto state = create_shared<MetalPipelineState>(
         pso, depth_stencil_state, Utils::metal_primitive_type(desc.primitive_topology),
         Utils::metal_cull_mode(desc.raster.cull_mode), Utils::metal_fill_mode(desc.raster.fill_mode),
         desc.raster.front_face_ccw ? MTL::WindingCounterClockwise : MTL::WindingClockwise);
+    state->required_bindings = desc.required_bindings;
+    return state;
 }
 
 MetalVertexShader::MetalVertexShader(MTL::Function* function)

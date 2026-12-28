@@ -10,6 +10,37 @@
 
 namespace Ignis
 {
+static MergedPipelineReflection merge_layout(const RenderShader* vs, const RenderShader* ps);
+
+// Samplers have defaults and bindless arrays are filled by the backend, so neither is checked.
+static Vector<GRIRequiredBinding> required_bindings(const MergedPipelineReflection& layout)
+{
+    constexpr Pair<uint8_t, GRIShaderStage> k_stages[] = {{kStageBit_Vertex, GRIShaderStage::Vertex},
+                                                          {kStageBit_Pixel, GRIShaderStage::Pixel},
+                                                          {kStageBit_Compute, GRIShaderStage::Compute}};
+    Vector<GRIRequiredBinding>              required;
+    for (const MergedResourceBinding& resource : layout.bindings)
+    {
+        if (resource.is_unbounded || resource.type == MergedResourceType::SeparateSampler)
+        {
+            continue;
+        }
+        const bool buffer =
+            resource.type == MergedResourceType::UniformBuffer || resource.type == MergedResourceType::StorageBuffer;
+        for (const auto& [bit, stage] : k_stages)
+        {
+            if (resource.stage_mask & bit)
+            {
+                required.push_back({{resource.set, resource.binding},
+                                    buffer ? GRIBindingKind::Buffer : GRIBindingKind::Texture,
+                                    stage,
+                                    resource.name});
+            }
+        }
+    }
+    return required;
+}
+
 GRIPipelineStatePtr MaterialFactory::build_pso(const CacheKey& key)
 {
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
@@ -29,6 +60,8 @@ GRIPipelineStatePtr MaterialFactory::build_pso(const CacheKey& key)
     desc.depth_stencil        = key.depth_stencil;
     desc.raster               = key.raster;
     desc.sample_count         = key.targets.samples;
+
+    desc.required_bindings = required_bindings(merge_layout(key.vs, key.ps));
 
     return RenderSystem::get_gri()->create_graphics_pipeline_state(desc);
 }
@@ -78,6 +111,7 @@ GRIComputePipelineStatePtr MaterialFactory::build_compute_pso(const RenderShader
     desc.threadgroup_size_x = refl.threadgroup_size_x ? refl.threadgroup_size_x : 64;
     desc.threadgroup_size_y = refl.threadgroup_size_y ? refl.threadgroup_size_y : 1;
     desc.threadgroup_size_z = refl.threadgroup_size_z ? refl.threadgroup_size_z : 1;
+    desc.required_bindings  = required_bindings(MergedPipelineReflection::merge_compute(refl));
     return RenderSystem::get_gri()->create_compute_pipeline_state(desc);
 }
 

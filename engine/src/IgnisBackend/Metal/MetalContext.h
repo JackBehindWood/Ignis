@@ -2,6 +2,7 @@
 
 #include <Ignis/Rendering/GRI/GRI.h>
 #include <Ignis/Rendering/GRI/GRIContext.h>
+#include <Ignis/Rendering/GRI/GRIBindingTracker.h>
 #include "MetalDevice.h"
 #include "MetalStateCache.h"
 #include "MetalCommandEncoder.h"
@@ -23,6 +24,8 @@ private:
     MetalComputeCommandEncoder* m_compute_encoder;
     MTL::Size                   m_active_threadgroup_size;
     MTL::SamplerState*          m_default_sampler;
+    GRIBindingTracker           m_bindings;
+    void                        check_bindings() const;
     MetalBindlessArray          m_bindless_array;
 
     struct Frame

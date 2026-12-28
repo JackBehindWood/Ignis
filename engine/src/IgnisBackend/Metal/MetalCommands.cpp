@@ -377,6 +377,7 @@ void MetalCommandContext::set_index_buffer(GRIBuffer* buffer, GRIIndexFormat for
 
 void MetalCommandContext::draw_indexed_primitives(uint32_t index_count, uint32_t first_index, int32_t vertex_offset)
 {
+    check_bindings();
     IG_CORE_ASSERT(m_render_encoder, "draw_indexed_primitives called with no active render pass");
     IG_CORE_ASSERT(m_state_cache.get_index_buffer(), "draw_indexed_primitives called with no index buffer bound");
 
@@ -392,6 +393,7 @@ void MetalCommandContext::draw_indexed_primitives(uint32_t index_count, uint32_t
 // Buffers are indexed by set, textures and samplers by binding.
 void MetalCommandContext::set_uniform_buffer(GRIBuffer* buffer, GRIBinding slot, GRIShaderStage stage, uint32_t offset)
 {
+    m_bindings.bind(slot, GRIBindingKind::Buffer, stage);
     MetalBuffer* metal_buffer = resource_cast<GRIBuffer>(buffer);
     if (stage == GRIShaderStage::Vertex)
     {
@@ -412,6 +414,7 @@ void MetalCommandContext::set_uniform_buffer(GRIBuffer* buffer, GRIBinding slot,
 
 void MetalCommandContext::set_texture(GRITexture2D* texture, GRIBinding binding, GRIShaderStage stage)
 {
+    m_bindings.bind(binding, GRIBindingKind::Texture, stage);
     const uint32_t  slot      = binding.binding;
     MetalTexture2D* metal_tex = resource_cast<GRITexture2D>(texture);
     if (stage == GRIShaderStage::Pixel)
@@ -438,6 +441,7 @@ void MetalCommandContext::set_graphics_pipeline_state(GRIPipelineState* pipeline
 {
     IG_CORE_ASSERT(m_render_encoder, "set_graphics_pipeline_state called with no active render encoder");
     MetalPipelineState* pso = resource_cast<GRIPipelineState>(pipeline_state);
+    m_bindings.reset(&pipeline_state->required_bindings);
     m_render_encoder->get()->setRenderPipelineState(pso->get_pipeline_state());
     if (pso->get_depth_stencil_state())
     {
@@ -472,6 +476,7 @@ void MetalCommandContext::set_depth_bias(float constant, float slope, bool clamp
 
 void MetalCommandContext::draw_primitives(uint32_t vertex_count, uint32_t first_vertex)
 {
+    check_bindings();
     IG_CORE_ASSERT(m_render_encoder, "draw_primitives called with no active render encoder");
     m_render_encoder->get()->drawPrimitives(m_state_cache.get_primitive_type(), first_vertex, vertex_count);
 }
@@ -480,6 +485,7 @@ void MetalCommandContext::draw_indexed_primitives_instanced(uint32_t index_count
                                                             uint32_t base_instance, uint32_t first_index,
                                                             int32_t vertex_offset)
 {
+    check_bindings();
     IG_CORE_ASSERT(m_render_encoder, "draw_indexed_primitives_instanced called with no active render pass");
     IG_CORE_ASSERT(m_state_cache.get_index_buffer(),
                    "draw_indexed_primitives_instanced called with no index buffer bound");
@@ -505,6 +511,7 @@ void MetalCommandContext::set_compute_pipeline_state(GRIComputePipelineState* ps
         open_compute_encoder();
     }
 
+    m_bindings.reset(&pso->required_bindings);
     auto* mpso                = static_cast<MetalComputePipelineState*>(pso);
     m_active_threadgroup_size = mpso->get_threadgroup_size();
     m_compute_encoder->get()->setComputePipelineState(mpso->get_pso());
@@ -518,6 +525,7 @@ void MetalCommandContext::set_storage_buffer(GRIBuffer* buffer, GRIBinding slot,
 void MetalCommandContext::set_storage_texture(GRITexture2D* texture, GRIBinding slot, uint32_t mip_level,
                                               uint32_t array_slice)
 {
+    m_bindings.bind(slot, GRIBindingKind::Texture, GRIShaderStage::Compute);
     IG_CORE_ASSERT(m_compute_encoder, "set_storage_texture: no active compute encoder");
     resource_cast<GRITexture2D>(texture)->bind_storage(m_compute_encoder->get(), slot.binding, mip_level, array_slice);
 }
@@ -529,14 +537,22 @@ void MetalCommandContext::set_compute_sampler(GRISamplerState* sampler, GRIBindi
     m_compute_encoder->get()->setSamplerState(resource_cast<GRISamplerState>(sampler)->get_sampler(), slot.binding);
 }
 
+void MetalCommandContext::check_bindings() const
+{
+    [[maybe_unused]] const GRIRequiredBinding* unbound = m_bindings.missing();
+    IG_CORE_ASSERT(!unbound, "a draw or dispatch reads a resource nothing bound: " + unbound->name);
+}
+
 void MetalCommandContext::dispatch(uint32_t x, uint32_t y, uint32_t z)
 {
+    check_bindings();
     IG_CORE_ASSERT(m_compute_encoder, "dispatch: no active compute encoder");
     m_compute_encoder->get()->dispatchThreadgroups(MTL::Size{x, y, z}, m_active_threadgroup_size);
 }
 
 void MetalCommandContext::draw_indexed_primitives_indirect(GRIBuffer* args_buf, uint32_t byte_offset)
 {
+    check_bindings();
     IG_CORE_ASSERT(m_render_encoder, "draw_indexed_primitives_indirect: no active render encoder");
     IG_CORE_ASSERT(m_state_cache.get_index_buffer(), "draw_indexed_primitives_indirect: no index buffer bound");
     auto* mb = static_cast<MetalBuffer*>(args_buf);

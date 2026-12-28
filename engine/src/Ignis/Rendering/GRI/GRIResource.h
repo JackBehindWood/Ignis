@@ -245,6 +245,8 @@ public:
     {
     }
     virtual ~GRIComputePipelineState() = default;
+
+    Vector<GRIRequiredBinding> required_bindings;
 };
 
 class GRISamplerState : public GRIResource
@@ -335,6 +337,8 @@ struct GRIPipelineStateDesc
     GRIDepthStencilDesc   depth_stencil;
     GRIRasterDesc         raster;
     uint32_t              sample_count = 1;
+
+    Vector<GRIRequiredBinding> required_bindings;
 };
 
 class GRIPipelineState : public GRIResource
@@ -345,6 +349,8 @@ public:
     {
     }
     virtual ~GRIPipelineState() = default;
+
+    Vector<GRIRequiredBinding> required_bindings;
 };
 
 struct GRIViewportDesc
