@@ -55,3 +55,4 @@ Editing/ComponentClipboard.*
 Editing/ComponentDefaults.*
 Editing/ViewCamera.*
 Editing/LightHandles.*
+Editing/SceneIcons.*

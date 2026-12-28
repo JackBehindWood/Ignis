@@ -132,20 +132,20 @@ TEST_CASE("viewport: each light has its own outline")
     Scene  scene;
     Entity entity = scene.create_entity("L");
     entity.add_component<TransformComponent>();
-    CHECK(light_shapes(entity).empty());
+    CHECK(entity_shapes(entity).empty());
 
     entity.add_component<PointLightComponent>();
-    CHECK(light_shapes(entity).size() == 3 * 48);
+    CHECK(entity_shapes(entity).size() == 3 * 48);
     entity.remove_component<PointLightComponent>();
 
     entity.add_component<SpotLightComponent>();
-    const auto spot = light_shapes(entity);
+    const auto spot = entity_shapes(entity);
     CHECK(spot.size() == 2 * (48 + 4));
-    CHECK(std::ranges::count_if(spot, &LightSegment::inner) == 48 + 4);
+    CHECK(std::ranges::count_if(spot, &ShapeSegment::inner) == 48 + 4);
     entity.remove_component<SpotLightComponent>();
 
     entity.add_component<DirectionalLightComponent>();
-    CHECK(light_shapes(entity).size() == 5);
+    CHECK(entity_shapes(entity).size() == 5);
 }
 
 TEST_CASE("viewport: a point behind the camera does not project")

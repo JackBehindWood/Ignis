@@ -2,6 +2,7 @@
 
 #include "Assets/AssetKindRegistry.h"
 #include "Assets/Browser/AssetDragPayload.h"
+#include <Ignis/Foundation/Pair.h>
 #include <Ignis/Math/Mat4.h>
 #include <Ignis/Math/MeshVertex.h>
 #include <Ignis/Scene/Components/Components.h>
@@ -24,7 +25,7 @@ Entity pick_entity(Scene& scene, const Ray& ray, const Function<Optional<MeshGeo
 Optional<Math::Vec2f> project_to_screen(const Math::Mat4f& view_projection, const Math::Vec3f& point,
                                         const Math::Vec2f& min, const Math::Vec2f& size, float near_w);
 
-struct LightSegment
+struct ShapeSegment
 {
     Math::Vec3f a;
     Math::Vec3f b;
@@ -34,8 +35,14 @@ struct LightSegment
 // The four directions a spot light's rim lines and handles go: its own +X, -X, +Z and -Z.
 Math::Vec3f cone_side(const TransformComponent& transform, uint8_t side);
 
-// World lines showing the range and shape of an entity's lights. `arrow_length` is the sun arrow's.
-Vector<LightSegment> light_shapes(Entity entity, float arrow_length = 2.0f);
+// World lines showing the range and shape of an entity's lights and camera. `arrow_length` is the sun arrow's and
+// `aspect` the camera's.
+Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length = 2.0f, float aspect = 16.0f / 9.0f);
+
+// Both ends of a world line on screen, cut where it passes behind the camera; none when all of it is behind.
+Optional<Pair<Math::Vec2f, Math::Vec2f>> project_segment(const Math::Mat4f& view_projection, Math::Vec3f a,
+                                                         Math::Vec3f b, const Math::Vec2f& min,
+                                                         const Math::Vec2f& size);
 
 // The turn of the camera after a click on the orientation widget.
 // The ray from the camera through a screen position, the inverse of project_to_screen.

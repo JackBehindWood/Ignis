@@ -58,6 +58,8 @@ void EditorResourceCache::shutdown()
     m_pause_icon.reset();
     m_stop_icon.reset();
     m_gizmo_icon.reset();
+    m_camera_icon.reset();
+    m_sky_icon.reset();
     for (auto& t : m_prim_thumbnails)
     {
         t.reset();
@@ -322,6 +324,8 @@ void EditorResourceCache::load_icons()
     m_stop_icon      = load_png(icons / "stop_icon.png");
     m_gizmo_icon     = load_png(icons / "gizmo_icon.png");
     m_light_icon     = load_png(icons / "light_icon.png");
+    m_camera_icon    = load_png(icons / "camera_icon.png");
+    m_sky_icon       = load_png(icons / "sky_icon.png");
     m_script_icon    = load_png(icons / "script_icon.png");
 
     m_tex_placeholder_icon = make_solid_icon(128, 128, 128, 255);
@@ -335,6 +339,18 @@ GRITexture2D* EditorResourceCache::get_light_icon() const
 {
     SharedLock lock(m_mutex);
     return m_light_icon.get();
+}
+
+GRITexture2D* EditorResourceCache::get_camera_icon() const
+{
+    SharedLock lock(m_mutex);
+    return m_camera_icon.get();
+}
+
+GRITexture2D* EditorResourceCache::get_sky_icon() const
+{
+    SharedLock lock(m_mutex);
+    return m_sky_icon.get();
 }
 
 GRITexture2D* EditorResourceCache::get_play_icon() const

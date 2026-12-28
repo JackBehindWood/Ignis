@@ -5,7 +5,7 @@
 #include "Commands/SceneCommands.h"
 #include "Editing/ViewCamera.h"
 #include "Editing/ViewportLogic.h"
-#include "UI/Panels/Editing/ViewportLightOverlay.h"
+#include "UI/Panels/Editing/ViewportIconOverlay.h"
 #include "UI/Panels/Editing/ViewportToolbar.h"
 
 #include "Editing/SceneEditorContext.h"
@@ -209,16 +209,15 @@ void ViewportPanel::draw()
 
     bool gizmo_intercepted = false;
 
-    if (data->scene)
-    {
-        draw_light_icons(*data->scene, cd, vp_min, vp_sz);
-    }
+    const Vector<SceneIcon> icons = data->scene && data->show_icons ? scene_icons(*data->scene) : Vector<SceneIcon>{};
+    draw_scene_icons(icons, data->selected_entity, cd, vp_min, vp_sz);
 
     if (data->selected_entity.is_valid() && data->selected_entity.has_component<TransformComponent>())
     {
         const Math::Vec3f position = data->selected_entity.get_component<TransformComponent>().position;
         const float       arrow    = Math::max((position - cd.position).length() * 0.18f, 0.75f);
-        draw_light_shapes(data->selected_entity, arrow, cd, vp_min, vp_sz);
+        const float       aspect   = vp_sz.y > 0.0f ? vp_sz.x / vp_sz.y : 1.0f;
+        draw_entity_shapes(data->selected_entity, arrow, aspect, cd, vp_min, vp_sz);
         const bool handle_has_mouse = light_handle_input(arrow, vp_min, vp_sz);
 
         ImExt::GizmoCtx gctx;
@@ -280,7 +279,12 @@ void ViewportPanel::draw()
             const Ray  ray = screen_to_ray(cd, {mouse_pos.x, mouse_pos.y}, {vp_min.x, vp_min.y}, {vp_sz.x, vp_sz.y});
             const auto geometry = [](AssetID id)
             { return StaticGeometryBatcher::get().get_geometry(static_cast<uint64_t>(id)); };
-            Entity hit_entity = pick_entity(*data->scene, ray, geometry);
+            Entity hit_entity = pick_icon(icons, cd.view_projection, {vp_min.x, vp_min.y}, {vp_sz.x, vp_sz.y},
+                                          {mouse_pos.x, mouse_pos.y}, data->selected_entity);
+            if (!hit_entity.is_valid())
+            {
+                hit_entity = pick_entity(*data->scene, ray, geometry);
+            }
 
             data->selected_entity = hit_entity;
         }

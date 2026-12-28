@@ -132,9 +132,37 @@ Math::Vec3f cone_side(const TransformComponent& transform, uint8_t side)
     return transform.rotation.rotate(axis) * (side % 2 == 0 ? 1.0f : -1.0f);
 }
 
-Vector<LightSegment> light_shapes(Entity entity, float arrow_length)
+Optional<Pair<Math::Vec2f, Math::Vec2f>> project_segment(const Math::Mat4f& view_projection, Math::Vec3f a,
+                                                         Math::Vec3f b, const Math::Vec2f& min, const Math::Vec2f& size)
 {
-    Vector<LightSegment> lines;
+    constexpr float k_near = 0.01f;
+    const float     wa     = (view_projection * Math::Vec4f(a, 1.0f)).w;
+    const float     wb     = (view_projection * Math::Vec4f(b, 1.0f)).w;
+    if (wa <= k_near && wb <= k_near)
+    {
+        return NullOpt;
+    }
+    // w is linear along the line, so the cut is where it reaches the near limit, a hair in front of it.
+    if (wa <= k_near)
+    {
+        a = a + (b - a) * ((2.0f * k_near - wa) / (wb - wa));
+    }
+    else if (wb <= k_near)
+    {
+        b = b + (a - b) * ((2.0f * k_near - wb) / (wa - wb));
+    }
+    const auto from = project_to_screen(view_projection, a, min, size, k_near);
+    const auto to   = project_to_screen(view_projection, b, min, size, k_near);
+    if (!from || !to)
+    {
+        return NullOpt;
+    }
+    return Pair<Math::Vec2f, Math::Vec2f>{*from, *to};
+}
+
+Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspect)
+{
+    Vector<ShapeSegment> lines;
     if (!entity.has_component<TransformComponent>())
     {
         return lines;
@@ -190,6 +218,39 @@ Vector<LightSegment> light_shapes(Entity entity, float arrow_length)
         {
             lines.push_back({tip, neck + cone_side(transform, side) * (arrow_length * 0.1f)});
         }
+    }
+    if (entity.has_component<CameraComponent>())
+    {
+        const SceneCamera& camera  = entity.get_component<CameraComponent>().camera;
+        const Math::Vec3f  forward = transform.rotation.rotate({0.0f, 0.0f, 1.0f});
+        const Math::Vec3f  right   = transform.rotation.rotate({1.0f, 0.0f, 0.0f});
+        const Math::Vec3f  up      = transform.rotation.rotate({0.0f, 1.0f, 0.0f});
+        const bool         lens    = camera.projection_type() == SceneCamera::ProjectionType::Perspective;
+
+        // Corners of the view at a depth, anticlockwise from the bottom left.
+        const auto rectangle = [&](float depth)
+        {
+            const float half =
+                lens ? Math::tan(Math::radians(camera.fov()) * 0.5f) * depth : camera.ortho_size() * 0.5f;
+            const auto corner = [&](float x, float y)
+            { return origin + forward * depth + right * (x * half * aspect) + up * (y * half); };
+            return std::array{corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)};
+        };
+        const auto near_side = rectangle(camera.near_clip());
+        const auto far_side  = rectangle(camera.far_clip());
+        for (size_t i = 0; i < 4; ++i)
+        {
+            const size_t next = (i + 1) % 4;
+            lines.push_back({near_side[i], near_side[next]});
+            lines.push_back({far_side[i], far_side[next]});
+            lines.push_back({near_side[i], far_side[i]});
+        }
+        const Math::Vec3f top  = (far_side[2] + far_side[3]) * 0.5f;
+        const Math::Vec3f peak = top + up * ((far_side[2] - far_side[1]).length() * 0.2f);
+        const Math::Vec3f half = (far_side[2] - far_side[3]) * 0.2f;
+        lines.push_back({top - half, top + half});
+        lines.push_back({top - half, peak});
+        lines.push_back({top + half, peak});
     }
     return lines;
 }

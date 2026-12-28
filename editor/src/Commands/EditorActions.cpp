@@ -158,6 +158,10 @@ void register_editor_actions(SceneEditorContext& context)
          .run           = [c] { c->ejected = !c->ejected; },
          .enabled       = [stopped] { return !stopped(); },
          .checked       = [c] { return c->ejected; }});
+    add({.name    = "View.Icons",
+         .label   = "Show Icons",
+         .run     = [c] { c->show_icons = !c->show_icons; },
+         .checked = [c] { return c->show_icons; }});
     add({.name    = "Scripts.Recompile",
          .label   = "Recompile Scripts",
          .run     = [] { ScriptManager::get().rebuild(); },

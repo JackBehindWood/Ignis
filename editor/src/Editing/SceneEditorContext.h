@@ -45,9 +45,10 @@ struct SceneEditorContext
     AssetKindRegistry& kinds;
 
     Entity                selected_entity{};
-    SimulationState       sim_state = SimulationState::Stopped;
-    bool                  ejected   = false; // during play, back to the editor camera and tools
-    GizmoMode             gizmo     = GizmoMode::Translate;
+    SimulationState       sim_state  = SimulationState::Stopped;
+    bool                  ejected    = false; // during play, back to the editor camera and tools
+    GizmoMode             gizmo      = GizmoMode::Translate;
+    bool                  show_icons = true;
     Optional<Path>        current_scene_path{};
     Optional<Math::Vec3f> focus_request{};
     MaterialTarget        material_editor_target{};
