@@ -214,6 +214,14 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         s_global_cache.set_temporal_material(debug_view,
                                              fullscreen(engine_shaders_root / "post" / "temporal.hlsl", opts, targets));
     }
+    for (const bool up : {false, true})
+    {
+        ShaderCompilerOptions opts;
+        opts.defines = {{"IG_UP", up ? "1" : "0"}};
+        s_global_cache.set_bloom_material(
+            up, fullscreen(engine_shaders_root / "post" / "bloom.hlsl", opts,
+                           RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown)));
+    }
     for (const bool passthrough : {false, true})
     {
         ShaderCompilerOptions opts;

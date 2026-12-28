@@ -148,8 +148,9 @@ inline void build_scene(Scene& scene, const Materials& materials)
         .material_id = materials.blended;
 
     scene.create_entity("sky").add_component<SkyComponent>().type = SkyType::HDRI;
-    scene.create_entity("post").add_component<PostProcessComponent>().ev100 =
-        Photometry::ev100_from_legacy_exposure(-1.5f);
+    auto& post = scene.create_entity("post").add_component<PostProcessComponent>();
+    post.ev100 = Photometry::ev100_from_legacy_exposure(-1.5f);
+    post.bloom = false;
 
     Entity lamp = scene.create_entity("sun");
     auto&  sun  = lamp.add_component<DirectionalLightComponent>();

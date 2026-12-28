@@ -182,6 +182,43 @@ TEST_SUITE("Post")
         }
     }
 
+    TEST_CASE("bloom_spreads_light_without_making_any")
+    {
+        IgnisTests::init_renderer();
+        const auto frame = [](float size, float nits, bool bloom, float intensity)
+        {
+            Scene  scene;
+            Entity quad = IgnisTests::add_shape(scene, PrimitiveShape::Plane, {0.0f, 0.0f, 0.0f}, {size, size, size});
+            auto&  material             = quad.get_component<MaterialComponent>();
+            material.emissive_colour    = {1.0f, 1.0f, 1.0f, 1.0f};
+            material.emissive_intensity = nits;
+            auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
+            post.bloom                  = bloom;
+            post.bloom_intensity        = intensity;
+            return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 128);
+        };
+
+        // A field that fills the view has nowhere to spread to.
+        const auto plain = frame(40.0f, 3000.0f, false, 0.0f);
+        const auto full  = frame(40.0f, 3000.0f, true, 1.0f);
+        CHECK(std::abs(full.at(0.0f, 0.0f).x - plain.at(0.0f, 0.0f).x) <= 1.0f);
+        CHECK(std::abs(full.at(0.8f, 0.8f).x - plain.at(0.8f, 0.8f).x) <= 1.0f);
+
+        CHECK(frame(0.3f, 4.0e5f, true, 0.0f).bgra == frame(0.3f, 4.0e5f, false, 0.0f).bgra);
+
+        const auto  glow  = frame(0.3f, 4.0e5f, true, 0.2f);
+        const float near_ = glow.at(0.15f, 0.0f).x;
+        const float mid   = glow.at(0.35f, 0.0f).x;
+        const float far_  = glow.at(0.8f, 0.0f).x;
+        CHECK(near_ > 20.0f);
+        CHECK(near_ > mid);
+        CHECK(mid > far_);
+
+        // An infinite pixel stays where it is.
+        const auto broken = frame(0.3f, std::numeric_limits<float>::infinity(), true, 0.2f);
+        CHECK(broken.at(0.8f, 0.0f).x < 40.0f);
+    }
+
     TEST_CASE("each_tonemapper_matches_its_reference")
     {
         struct Operator
@@ -210,6 +247,7 @@ TEST_SUITE("Post")
                                             1.0f};
                 material.emissive_intensity = Photometry::legacy_nits(scale);
                 auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
+                post.bloom                  = false;
                 post.tonemapper             = op.tonemapper;
                 post.agx_look               = op.look;
 

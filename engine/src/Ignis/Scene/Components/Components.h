@@ -198,6 +198,15 @@ struct PostProcessComponent
                 Tooltip = "The camera's exposure value: each step up halves the brightness. About 15 is a sunny day")
     float ev100 = Photometry::k_default_ev100;
 
+    IG_PROPERTY(Edit, Save, DisplayName = "Bloom", Tooltip = "Bright light spills around what it comes from")
+    bool bloom = true;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Bloom Intensity", Min = 0, Max = 1)
+    float bloom_intensity = 0.04f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Bloom Scatter", Min = 0, Max = 0.95, Tooltip = "How far the light spreads")
+    float bloom_scatter = 0.7f;
+
     IG_PROPERTY(Edit, Save, DisplayName = "Exposure Mode",
                 Tooltip = "Manual: the EV100 above. Auto: the camera follows the image")
     ExposureMode exposure_mode = ExposureMode::Manual;

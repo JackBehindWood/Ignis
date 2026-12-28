@@ -191,6 +191,7 @@ void upgrade_from_version_1(YAML::Node components)
             YAML::convert<float>::decode(value, exposure);
         }
         post.remove("exposure");
+        post["bloom"] = false;
         post["ev100"] = Photometry::ev100_from_legacy_exposure(exposure);
     }
 }

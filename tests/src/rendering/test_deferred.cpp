@@ -171,9 +171,10 @@ void add_stage(Scene& scene, SkyType sky = SkyType::HDRI)
         .get_component<MaterialComponent>()
         .albedo_colour                                            = {0.35f, 0.35f, 0.35f, 1.0f};
     scene.create_entity("sky").add_component<SkyComponent>().type = sky;
-    scene.create_entity("post").add_component<PostProcessComponent>().ev100 =
-        Photometry::ev100_from_legacy_exposure(-1.5f);
-    Entity lamp                                               = scene.create_entity("sun");
+    auto& post  = scene.create_entity("post").add_component<PostProcessComponent>();
+    post.ev100  = Photometry::ev100_from_legacy_exposure(-1.5f);
+    post.bloom  = false;
+    Entity lamp = scene.create_entity("sun");
     lamp.add_component<DirectionalLightComponent>().intensity = Photometry::legacy_lux(1.5f);
     IgnisTests::aim(lamp, {-0.3f, -0.8f, 0.5f});
 }

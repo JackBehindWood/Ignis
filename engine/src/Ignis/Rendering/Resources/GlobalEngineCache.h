@@ -100,6 +100,17 @@ public:
         SharedLock lock(m_mutex);
         return m_output[passthrough];
     }
+    SharedPtr<Material> get_bloom_material(bool up) const
+    {
+        SharedLock lock(m_mutex);
+        return m_bloom[up];
+    }
+    void set_bloom_material(bool up, SharedPtr<Material> material)
+    {
+        UniqueLock lock(m_mutex);
+        m_bloom[up] = std::move(material);
+    }
+
     void set_output_material(bool passthrough, SharedPtr<Material> material)
     {
         UniqueLock lock(m_mutex);
@@ -314,6 +325,8 @@ public:
         m_develop[1][1].reset();
         m_output[0].reset();
         m_output[1].reset();
+        m_bloom[0].reset();
+        m_bloom[1].reset();
         m_pbr_vs.reset();
         m_pbr_ps.reset();
         m_pbr_ps_masked.reset();
@@ -345,6 +358,7 @@ private:
     SharedPtr<Material>                                    m_sky_encoded_material;
     SharedPtr<Material>                                    m_develop[2][2];
     SharedPtr<Material>                                    m_output[2];
+    SharedPtr<Material>                                    m_bloom[2];
     SharedPtr<RenderShader>                                m_pbr_vs;
     SharedPtr<RenderShader>                                m_pbr_ps;
     SharedPtr<RenderShader>                                m_pbr_ps_masked;

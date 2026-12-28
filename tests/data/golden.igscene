@@ -55,6 +55,9 @@ scene:
           sun_disc_angle: 0.545
         PostProcessComponent:
           ev100: 14.524678
+          bloom: false
+          bloom_intensity: 0.1
+          bloom_scatter: 0.5
           exposure_mode: 1
           compensation: 1.5
           metering: 2

@@ -44,6 +44,9 @@ scene:
           scale: [1, 1, 1]
         PostProcessComponent:
           ev100: 13.524678
+          bloom: true
+          bloom_intensity: 0.04
+          bloom_scatter: 0.7
           exposure_mode: 0
           compensation: 0
           metering: 1

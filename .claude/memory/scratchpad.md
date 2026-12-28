@@ -7,7 +7,7 @@
 - [x] 3 pre-exposure, manual EV100, atmosphere unit sun
 - [x] 4 physical units, versioned conversion
 - [x] 5 auto exposure
-- [ ] 6 bloom
+- [x] 6 bloom
 - [ ] 7 grading, vignette, 3D textures, LUT asset
 - [ ] 8 inspector, debug views, popup
 - [ ] 8b multi-workspace support
