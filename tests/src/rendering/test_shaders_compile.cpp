@@ -55,9 +55,10 @@ TEST_SUITE("ShaderSources")
     TEST_CASE("shaders_named_in_code_exist")
     {
         const Path engine(IG_ENGINE_SHADERS_DIR);
-        for (const char* file : {"pbr.hlsl", "error.hlsl", "selection_mask.hlsl", "sky.hlsl", "tonemap.hlsl",
-                                 "cull.hlsl", "ibl/preview.hlsl", "ibl/equirect_to_cube.hlsl", "ibl/irradiance.hlsl",
-                                 "ibl/prefilter.hlsl", "ibl/brdf_lut.hlsl"})
+        for (const char* file :
+             {"geometry/pbr.hlsl", "geometry/error.hlsl", "geometry/selection_mask.hlsl", "sky/sky.hlsl",
+              "post/tonemap.hlsl", "compute/cull.hlsl", "ibl/preview.hlsl", "ibl/equirect_to_cube.hlsl",
+              "ibl/irradiance.hlsl", "ibl/prefilter.hlsl", "ibl/brdf_lut.hlsl"})
         {
             INFO(file);
             CHECK(Filesystem::exists(engine / file));

@@ -77,7 +77,7 @@ TEST_SUITE("MaterialAsset")
         CHECK(out.albedo_tex == AssetID(11));
         CHECK_FALSE(out.normal_tex);
         CHECK(out.emissive_tex == desc.emissive_tex);
-        CHECK(loaded->get_shader_source() == Path(IG_ENGINE_SHADERS_DIR) / "pbr.hlsl");
+        CHECK(loaded->get_shader_source() == Path(IG_ENGINE_SHADERS_DIR) / "geometry" / "pbr.hlsl");
         AssetManager::get().shutdown();
     }
 
@@ -177,7 +177,7 @@ TEST_SUITE("MaterialAsset")
         CHECK(placeholder->is_placeholder());
         CHECK(resolve_material(id) == placeholder);
 
-        write(BinaryReader(Path(IG_ENGINE_SHADERS_DIR) / "pbr.hlsl").read_all_text());
+        write(BinaryReader(Path(IG_ENGINE_SHADERS_DIR) / "geometry" / "pbr.hlsl").read_all_text());
         SharedPtr<Material> compiled = placeholder;
         for (int i = 0; i < 4000 && compiled->is_placeholder(); ++i)
         {

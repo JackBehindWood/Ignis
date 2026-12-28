@@ -65,7 +65,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     {
         ShaderCompilerOptions opts;
         opts.defines = {{"IG_PASSTHROUGH", passthrough ? "1" : "0"}, {"IG_SAMPLES", std::to_string(samples)}};
-        const Path              source = engine_shaders_root / "tonemap.hlsl";
+        const Path              source = engine_shaders_root / "post" / "tonemap.hlsl";
         SharedPtr<RenderShader> vs     = ShaderCache::get().get_or_compile(source, GRIShaderStage::Vertex, opts);
         SharedPtr<RenderShader> ps     = ShaderCache::get().get_or_compile(source, GRIShaderStage::Pixel, opts);
         if (!vs || !ps)
@@ -94,11 +94,11 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     for (const bool encoded : {false, true})
     {
         ShaderCompilerOptions sky_opts;
-        sky_opts.defines = {{"IG_ENCODE", encoded ? "1" : "0"}};
-        SharedPtr<RenderShader> sky_vs =
-            ShaderCache::get().get_or_compile(engine_shaders_root / "sky.hlsl", GRIShaderStage::Vertex, sky_opts);
-        SharedPtr<RenderShader> sky_ps =
-            ShaderCache::get().get_or_compile(engine_shaders_root / "sky.hlsl", GRIShaderStage::Pixel, sky_opts);
+        sky_opts.defines               = {{"IG_ENCODE", encoded ? "1" : "0"}};
+        SharedPtr<RenderShader> sky_vs = ShaderCache::get().get_or_compile(engine_shaders_root / "sky" / "sky.hlsl",
+                                                                           GRIShaderStage::Vertex, sky_opts);
+        SharedPtr<RenderShader> sky_ps = ShaderCache::get().get_or_compile(engine_shaders_root / "sky" / "sky.hlsl",
+                                                                           GRIShaderStage::Pixel, sky_opts);
         if (sky_vs && sky_ps)
         {
             GRIDepthStencilDesc ds;
@@ -127,24 +127,24 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     }
 
     s_global_cache.set_error_shaders(
-        ShaderCache::get().get_or_compile(engine_shaders_root / "error.hlsl", GRIShaderStage::Vertex),
-        ShaderCache::get().get_or_compile(engine_shaders_root / "error.hlsl", GRIShaderStage::Pixel));
+        ShaderCache::get().get_or_compile(engine_shaders_root / "geometry" / "error.hlsl", GRIShaderStage::Vertex),
+        ShaderCache::get().get_or_compile(engine_shaders_root / "geometry" / "error.hlsl", GRIShaderStage::Pixel));
 
     ShaderCompilerOptions pbr_opaque_opts;
     pbr_opaque_opts.defines = {{"IG_MASKED", "0"}};
     ShaderCompilerOptions pbr_masked_opts;
     pbr_masked_opts.defines = {{"IG_MASKED", "1"}};
 
-    SharedPtr<RenderShader> pbr_vs =
-        ShaderCache::get().get_or_compile(engine_shaders_root / "pbr.hlsl", GRIShaderStage::Vertex, pbr_opaque_opts);
-    SharedPtr<RenderShader> pbr_ps =
-        ShaderCache::get().get_or_compile(engine_shaders_root / "pbr.hlsl", GRIShaderStage::Pixel, pbr_opaque_opts);
-    SharedPtr<RenderShader> pbr_ps_masked =
-        ShaderCache::get().get_or_compile(engine_shaders_root / "pbr.hlsl", GRIShaderStage::Pixel, pbr_masked_opts);
+    SharedPtr<RenderShader> pbr_vs = ShaderCache::get().get_or_compile(engine_shaders_root / "geometry" / "pbr.hlsl",
+                                                                       GRIShaderStage::Vertex, pbr_opaque_opts);
+    SharedPtr<RenderShader> pbr_ps = ShaderCache::get().get_or_compile(engine_shaders_root / "geometry" / "pbr.hlsl",
+                                                                       GRIShaderStage::Pixel, pbr_opaque_opts);
+    SharedPtr<RenderShader> pbr_ps_masked = ShaderCache::get().get_or_compile(
+        engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, pbr_masked_opts);
     ShaderCompilerOptions pbr_depth_opts;
-    pbr_depth_opts.defines = {{"IG_MASKED", "1"}, {"IG_DEPTH_ONLY", "1"}};
-    SharedPtr<RenderShader> pbr_depth_ps =
-        ShaderCache::get().get_or_compile(engine_shaders_root / "pbr.hlsl", GRIShaderStage::Pixel, pbr_depth_opts);
+    pbr_depth_opts.defines               = {{"IG_MASKED", "1"}, {"IG_DEPTH_ONLY", "1"}};
+    SharedPtr<RenderShader> pbr_depth_ps = ShaderCache::get().get_or_compile(
+        engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, pbr_depth_opts);
     if (pbr_vs && pbr_ps)
     {
         GRIShader* pbr_ps_raw = pbr_ps->get_shader();
@@ -215,8 +215,8 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     cull_opts.stages[0] = {GRIShaderStage::Compute};
     cull_opts.count     = 1;
 
-    SharedPtr<RenderShader> cs =
-        ShaderCache::get().get_or_compile(engine_shaders_root / "cull.hlsl", GRIShaderStage::Compute, cull_opts);
+    SharedPtr<RenderShader> cs = ShaderCache::get().get_or_compile(engine_shaders_root / "compute" / "cull.hlsl",
+                                                                   GRIShaderStage::Compute, cull_opts);
     if (cs)
     {
         SharedPtr<ComputePipelineEntry> cull = s_material_factory.get_or_create_compute(cs);

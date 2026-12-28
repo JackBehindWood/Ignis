@@ -47,7 +47,8 @@ TEST_SUITE("BindingLayout")
     {
         for (const char* masked : {"0", "1"})
         {
-            const String msl = compile_to_msl("pbr.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_MASKED", masked}}).msl;
+            const String msl =
+                compile_to_msl("geometry/pbr.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_MASKED", masked}}).msl;
             CHECK_FALSE(contains(msl, "Overlapping binding"));
             CHECK(contains(msl, "g_material_textures [[id(0)]]"));
             CHECK(contains(msl, "spvDescriptorSet0 [[buffer(0)]]"));
@@ -64,7 +65,7 @@ TEST_SUITE("BindingLayout")
 
     TEST_CASE("pbr_vertex_stage_storage_buffers")
     {
-        const String msl = compile_to_msl("pbr.hlsl", "VSMain", GRIShaderStage::Vertex).msl;
+        const String msl = compile_to_msl("geometry/pbr.hlsl", "VSMain", GRIShaderStage::Vertex).msl;
         CHECK(contains(msl, "g_frame [[buffer(1)]]"));
         CHECK(contains(msl, "g_instances [[buffer(27)]]"));
         CHECK(contains(msl, "g_visible_indices [[buffer(28)]]"));
@@ -72,17 +73,17 @@ TEST_SUITE("BindingLayout")
 
     TEST_CASE("system_shaders_have_no_overlapping_bindings")
     {
-        const String tonemap = compile_to_msl("tonemap.hlsl", "PSMain", GRIShaderStage::Pixel).msl;
+        const String tonemap = compile_to_msl("post/tonemap.hlsl", "PSMain", GRIShaderStage::Pixel).msl;
         CHECK_FALSE(contains(tonemap, "Overlapping binding"));
         CHECK(contains(tonemap, "g_hdr [[texture(0)]]"));
         CHECK(contains(tonemap, "g_sampler [[sampler(0)]]"));
-        CHECK_FALSE(
-            contains(compile_to_msl("cull.hlsl", "CSMain", GRIShaderStage::Compute).msl, "Overlapping binding"));
+        CHECK_FALSE(contains(compile_to_msl("compute/cull.hlsl", "CSMain", GRIShaderStage::Compute).msl,
+                             "Overlapping binding"));
     }
 
     TEST_CASE("sky_binds_its_cube_and_camera")
     {
-        const String msl = compile_to_msl("sky.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_ENCODE", "0"}}).msl;
+        const String msl = compile_to_msl("sky/sky.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_ENCODE", "0"}}).msl;
         CHECK_FALSE(contains(msl, "Overlapping binding"));
         CHECK(contains(msl, "g_sky [[texture(0)]]"));
         CHECK(contains(msl, "g_sampler [[sampler(0)]]"));
@@ -102,7 +103,7 @@ TEST_SUITE("BindingLayout")
     TEST_CASE("tonemap_passthrough_keeps_the_same_bindings")
     {
         const String msl =
-            compile_to_msl("tonemap.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_PASSTHROUGH", "1"}}).msl;
+            compile_to_msl("post/tonemap.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_PASSTHROUGH", "1"}}).msl;
         CHECK_FALSE(contains(msl, "Overlapping binding"));
         CHECK(contains(msl, "g_hdr [[texture(0)]]"));
         CHECK(contains(msl, "g_sampler [[sampler(0)]]"));
@@ -110,7 +111,8 @@ TEST_SUITE("BindingLayout")
 
     TEST_CASE("only_the_material_sampler_is_anisotropic")
     {
-        const String msl      = compile_to_msl("pbr.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_MASKED", "0"}}).msl;
+        const String msl =
+            compile_to_msl("geometry/pbr.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_MASKED", "0"}}).msl;
         const size_t material = msl.find("constexpr sampler g_material_sampler");
         const size_t ibl      = msl.find("constexpr sampler g_ibl_sampler");
         REQUIRE(material != String::npos);
@@ -121,7 +123,7 @@ TEST_SUITE("BindingLayout")
 
     TEST_CASE("includes_are_reported_as_dependencies")
     {
-        const Vector<Path> files = compile_to_msl("pbr.hlsl", "PSMain", GRIShaderStage::Pixel).included_files;
+        const Vector<Path> files = compile_to_msl("geometry/pbr.hlsl", "PSMain", GRIShaderStage::Pixel).included_files;
         for (const char* expected : {"Ignis.hlsl", "Bindings.hlsl", "BRDF.hlsl"})
         {
             CHECK(std::any_of(files.begin(), files.end(),

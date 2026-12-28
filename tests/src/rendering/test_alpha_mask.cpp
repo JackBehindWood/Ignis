@@ -33,7 +33,7 @@ TEST_SUITE("AlphaMask")
 
         ShaderCompilerOptions opts;
         opts.defines      = {{"IG_MASKED", "1"}};
-        const Path source = Path(IG_ENGINE_SHADERS_DIR) / "selection_mask.hlsl";
+        const Path source = Path(IG_ENGINE_SHADERS_DIR) / "geometry" / "selection_mask.hlsl";
         const auto vs     = ShaderCache::get().get_or_compile(source, GRIShaderStage::Vertex, opts);
         const auto ps     = ShaderCache::get().get_or_compile(source, GRIShaderStage::Pixel, opts);
         REQUIRE(vs);

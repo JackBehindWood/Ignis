@@ -19,7 +19,7 @@ static Path resolve_shader(const AssetMetadata& metadata, const String& shader)
     const AssetManagerConfig& config = AssetManager::get().config();
     if (shader.starts_with(k_engine_prefix))
     {
-        return config.engine_shaders_root / shader.substr(std::strlen(k_engine_prefix));
+        return config.engine_shaders_root / "geometry" / shader.substr(std::strlen(k_engine_prefix));
     }
     const Path root = config.asset_root.empty() ? metadata.source_path.parent_path().parent_path() : config.asset_root;
     return root / shader;

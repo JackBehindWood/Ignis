@@ -41,7 +41,7 @@ SharedPtr<Material> EditorSceneOverlay::selection_material(bool masked, GRICullM
     {
         ShaderCompilerOptions opts;
         opts.defines      = {{"IG_MASKED", masked ? "1" : "0"}};
-        const Path source = Renderer::get_config().engine_shaders / "selection_mask.hlsl";
+        const Path source = Renderer::get_config().engine_shaders / "geometry" / "selection_mask.hlsl";
         shaders.vs        = ShaderCache::get().get_or_compile(source, GRIShaderStage::Vertex, opts);
         shaders.ps        = ShaderCache::get().get_or_compile(source, GRIShaderStage::Pixel, opts);
     }
