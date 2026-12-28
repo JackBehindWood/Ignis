@@ -51,3 +51,5 @@ Core/ConsoleView.*
 Utils/UIUtils.h
 Assets/Browser/AssetFilter.*
 Assets/Browser/BrowserState.*
+Editing/ComponentClipboard.*
+Editing/ComponentDefaults.*
