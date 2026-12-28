@@ -48,6 +48,9 @@ struct ShadowView
 #define DEBUG_MODE_LIGHT_COUNT       13u
 #define DEBUG_MODE_LIGHT_CLUSTERS    14u
 
+// What one old, unitless step of light was worth, which display-only views still draw by (Photometry.h).
+static const float k_legacy_scale = 10000.0;
+
 struct FrameUniforms
 {
     float4x4         view_projection;

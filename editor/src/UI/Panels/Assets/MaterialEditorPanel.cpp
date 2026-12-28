@@ -214,7 +214,7 @@ void MaterialEditorPanel::draw()
     dirty |= ImGui::ColorEdit4("Emissive Colour", desc.emissive_colour.data, ImGuiColorEditFlags_AlphaBar);
     dirty |= ImExt::SliderFloat("Roughness", &desc.roughness_factor, 0.0f, 1.0f);
     dirty |= ImExt::SliderFloat("Metallic", &desc.metallic_factor, 0.0f, 1.0f);
-    dirty |= ImGui::DragFloat("Emissive Intensity", &desc.emissive_intensity, 0.1f, 0.0f, 100.0f);
+    dirty |= ImGui::DragFloat("Emissive (nits)", &desc.emissive_intensity, 100.0f, 0.0f, 1000000.0f, "%.0f");
 
     // Blending and culling are pipeline state, which only a .mat stores.
     int mode = static_cast<int>(desc.alpha_mode);

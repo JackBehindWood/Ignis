@@ -147,26 +147,27 @@ inline void build_scene(Scene& scene, const Materials& materials)
         .get_component<MaterialComponent>()
         .material_id = materials.blended;
 
-    scene.create_entity("sky").add_component<SkyComponent>().type              = SkyType::HDRI;
-    scene.create_entity("post").add_component<PostProcessComponent>().exposure = -1.5f;
+    scene.create_entity("sky").add_component<SkyComponent>().type = SkyType::HDRI;
+    scene.create_entity("post").add_component<PostProcessComponent>().ev100 =
+        Photometry::ev100_from_legacy_exposure(-1.5f);
 
     Entity lamp = scene.create_entity("sun");
     auto&  sun  = lamp.add_component<DirectionalLightComponent>();
     IgnisTests::aim(lamp, {-0.3f, -0.8f, 0.5f});
-    sun.intensity = 1.5f;
+    sun.intensity = Photometry::legacy_lux(1.5f);
 
     Entity spot                                       = scene.create_entity("spot");
     spot.add_component<TransformComponent>().position = {2.0f, 3.0f, -1.0f};
     auto& spot_light                                  = spot.add_component<SpotLightComponent>();
     IgnisTests::aim(spot, {-0.5f, -0.8f, 0.3f});
     spot_light.color     = {0.4f, 0.6f, 1.0f};
-    spot_light.intensity = 12.0f;
+    spot_light.intensity = Photometry::legacy_spot_lumens(12.0f);
 
     Entity point                                       = scene.create_entity("point");
     point.add_component<TransformComponent>().position = {-1.0f, 2.2f, -1.2f};
     auto& point_light                                  = point.add_component<PointLightComponent>();
     point_light.color                                  = {1.0f, 0.5f, 0.3f};
-    point_light.intensity                              = 6.0f;
+    point_light.intensity                              = Photometry::legacy_point_lumens(6.0f);
 }
 
 // Several lights of each type, shadowed and not, so a wrong stride or index changes the image.
@@ -176,7 +177,7 @@ inline void add_more_lights(Scene& scene)
     auto&  fill = lamp.add_component<DirectionalLightComponent>();
     IgnisTests::aim(lamp, {0.7f, -0.5f, 0.2f});
     fill.color        = {0.3f, 0.5f, 1.0f};
-    fill.intensity    = 0.6f;
+    fill.intensity    = Photometry::legacy_lux(0.6f);
     fill.cast_shadows = false;
 
     const auto add_point = [&](Math::Vec3f position, Math::Vec3f color, bool shadows)
@@ -185,7 +186,7 @@ inline void add_more_lights(Scene& scene)
         entity.add_component<TransformComponent>().position = position;
         auto& light                                         = entity.add_component<PointLightComponent>();
         light.color                                         = color;
-        light.intensity                                     = 4.0f;
+        light.intensity                                     = Photometry::legacy_point_lumens(4.0f);
         light.radius                                        = 6.0f;
         light.cast_shadows                                  = shadows;
     };
@@ -199,7 +200,7 @@ inline void add_more_lights(Scene& scene)
         auto& light                                         = entity.add_component<SpotLightComponent>();
         IgnisTests::aim(entity, direction);
         light.color            = color;
-        light.intensity        = 15.0f;
+        light.intensity        = Photometry::legacy_spot_lumens(15.0f);
         light.inner_cone_angle = 15.0f;
         light.outer_cone_angle = 30.0f;
         light.cast_shadows     = shadows;

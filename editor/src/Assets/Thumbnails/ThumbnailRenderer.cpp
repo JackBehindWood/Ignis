@@ -27,6 +27,8 @@ static void make_thumbnail_frame_data(Math::Vec3f center, float radius, GPUFrame
     out.view_projection  = proj * view;
     out.camera_world_pos = eye;
     out.encode_output    = 1;
+    // Emissive is authored in nits; this view lights itself with a sun of old, unitless brightness.
+    out.pre_exposure = 1.0f / Photometry::k_legacy_scale;
 
     out.num_directional_lights = 1;
 }

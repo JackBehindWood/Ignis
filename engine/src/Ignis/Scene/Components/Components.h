@@ -2,6 +2,7 @@
 
 #include "Ignis/Asset/Asset.h"
 #include "Ignis/Math/Math.h"
+#include "Ignis/Math/Photometry.h"
 
 #include "IDComponent.h"
 #include "NameComponent.h"
@@ -71,8 +72,8 @@ struct MaterialComponent
     Math::LinearColour emissive_colour = {0.0f, 0.0f, 0.0f, 0.0f};
     IG_PROPERTY(Edit, Save, Min = 0, Max = 1)
     float alpha_cutoff = 0.0f;
-    IG_PROPERTY(Edit, Save, Min = 0, Max = 100)
-    float emissive_intensity = 1.0f;
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 1000000, DisplayName = "Emissive (nits)")
+    float emissive_intensity = Photometry::k_legacy_scale;
     IG_PROPERTY(Edit, Save, DisplayName = "Roughness", Min = 0, Max = 1)
     float roughness_factor = 0.5f;
     IG_PROPERTY(Edit, Save, DisplayName = "Metallic", Min = 0, Max = 1)
@@ -106,7 +107,7 @@ struct DirectionalLightComponent
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
     IG_PROPERTY(Edit, Save, Min = 0)
-    float intensity = 1.0f;
+    float intensity = Photometry::legacy_lux(1.0f); // lux
 
     IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
@@ -133,6 +134,10 @@ struct SkyComponent
     // HDRI: an equirectangular .hdr, relative to the project's asset folder; empty is black.
     IG_PROPERTY(Edit, Save)
     String environment;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Brightness (nits)", Min = 0, Max = 1000000,
+                Tooltip = "HDRI: what a white texel of the picture is worth")
+    float intensity = Photometry::k_legacy_scale;
 
     IG_PROPERTY(Edit, Save, DisplayName = "Ground Albedo", Colour)
     Math::Vec3f ground_albedo = Math::Vec3f(0.3f, 0.3f, 0.3f);
@@ -174,9 +179,9 @@ enum class AgXLook : uint8_t
 IG_CLASS(Component, Category = "Scene")
 struct PostProcessComponent
 {
-    IG_PROPERTY(Edit, Save, DisplayName = "Exposure (EV)", Min = -8, Max = 8,
-                Tooltip = "In EV: each step doubles the brightness")
-    float exposure = 0.0f; // in EV: each step doubles the brightness
+    IG_PROPERTY(Edit, Save, DisplayName = "Exposure (EV100)", Min = -6, Max = 22,
+                Tooltip = "The camera's exposure value: each step up halves the brightness. About 15 is a sunny day")
+    float ev100 = Photometry::k_default_ev100;
 
     IG_PROPERTY(Edit, Save,
                 Tooltip = "ACES: filmic contrast. PBR Neutral: true material colours. AgX: soft, natural highlights")
@@ -196,7 +201,7 @@ struct PointLightComponent
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
     IG_PROPERTY(Edit, Save, Min = 0)
-    float intensity = 1.0f;
+    float intensity = Photometry::legacy_point_lumens(1.0f); // lumens
 
     IG_PROPERTY(Edit, Save, Min = 0)
     float radius = 10.0f;
@@ -212,7 +217,7 @@ struct SpotLightComponent
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
     IG_PROPERTY(Edit, Save, Min = 0)
-    float intensity = 1.0f;
+    float intensity = Photometry::legacy_spot_lumens(1.0f); // lumens
 
     IG_PROPERTY(Edit, Save, Min = 0)
     float radius = 10.0f;
@@ -235,7 +240,7 @@ struct RectLightComponent
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
     IG_PROPERTY(Edit, Save, Min = 0)
-    float intensity = 1.0f;
+    float intensity = Photometry::legacy_rect_lumens(1.0f); // lumens
 
     IG_PROPERTY(Edit, Save, Min = 0)
     float radius = 10.0f;

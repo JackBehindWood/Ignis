@@ -155,7 +155,7 @@ TEST_SUITE("Post")
             glow.emissive_colour                                = {0.9f, 0.6f, 0.3f, 1.0f};
             Entity panel                                        = scene.create_entity("panel");
             panel.add_component<TransformComponent>().position  = {-2.0f, 2.0f, -1.0f};
-            panel.add_component<RectLightComponent>().intensity = 6.0f;
+            panel.add_component<RectLightComponent>().intensity = Photometry::legacy_rect_lumens(6.0f);
             IgnisTests::aim(panel, {0.5f, -0.8f, 0.3f});
 
             for (const ShadingPath path : {ShadingPath::ForwardPlus, ShadingPath::Deferred})
@@ -208,7 +208,7 @@ TEST_SUITE("Post")
                 auto&       material     = quad.get_component<MaterialComponent>();
                 material.emissive_colour = {srgb(colour[0] / scale), srgb(colour[1] / scale), srgb(colour[2] / scale),
                                             1.0f};
-                material.emissive_intensity = scale;
+                material.emissive_intensity = Photometry::legacy_nits(scale);
                 auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
                 post.tonemapper             = op.tonemapper;
                 post.agx_look               = op.look;

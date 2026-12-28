@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "MaterialSource.h"
+#include "Ignis/Math/Photometry.h"
 
 #include "Ignis/Foundation/YamlStream.h"
 
@@ -70,7 +71,14 @@ bool read_material_source(const Path& path, MaterialDesc& out)
         read_value(root, "vertex_layout", desc.vertex_layout);
         read_value(root, "two_sided", desc.two_sided);
         read_value(root, "alpha_cutoff", desc.alpha_cutoff);
+        // Version 1 files held emissive as a unitless factor.
+        const bool old          = !root["version"];
+        desc.emissive_intensity = old ? 1.0f : desc.emissive_intensity;
         read_value(root, "emissive_intensity", desc.emissive_intensity);
+        if (old)
+        {
+            desc.emissive_intensity = Photometry::legacy_nits(desc.emissive_intensity);
+        }
         read_value(root, "roughness_factor", desc.roughness_factor);
         read_value(root, "metallic_factor", desc.metallic_factor);
         read_colour(root["albedo_colour"], desc.albedo_colour);
@@ -108,6 +116,7 @@ bool write_material_source(const Path& path, const MaterialDesc& desc)
     YamlWriter     writer;
     YAML::Emitter& out = writer.emitter();
 
+    writer.set("version", 2);
     writer.set("shader", desc.shader);
     writer.set("vertex_layout", desc.vertex_layout);
     writer.set("alpha_mode", String(k_alpha_modes[static_cast<size_t>(desc.alpha_mode)]));

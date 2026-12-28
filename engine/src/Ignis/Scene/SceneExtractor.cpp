@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "SceneExtractor.h"
+#include <numbers>
 #include "Components/Components.h"
 #include "Ignis/Asset/AssetManager.h"
 #include "Ignis/Asset/AssetMesh.h"
@@ -137,7 +138,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.position     = scene.registry().get<TransformComponent>(e).position;
         gl.radius       = lc.radius;
         gl.color        = lc.color;
-        gl.intensity    = lc.intensity;
+        gl.intensity    = lc.intensity / (4.0f * std::numbers::pi_v<float>); // lumens to candela
         gl.shadow_index = lc.cast_shadows ? 0 : -1;
         add(e, gl);
     }
@@ -150,7 +151,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.position                  = tc.position;
         gl.radius                    = lc.radius;
         gl.color                     = lc.color;
-        gl.intensity                 = lc.intensity;
+        gl.intensity                 = lc.intensity / std::numbers::pi_v<float>;
         gl.direction                 = tc.light_direction();
 
         // Half angles in degrees, 0 <= inner < outer <= 90 (KHR_lights_punctual).
@@ -176,7 +177,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.position     = tc.position;
         gl.radius       = lc.radius;
         gl.color        = lc.color;
-        gl.intensity    = lc.intensity;
+        gl.intensity    = lc.intensity / std::numbers::pi_v<float>; // over its area in the shader: nits
         gl.direction    = tc.rotation.rotate({1.0f, 0.0f, 0.0f}) * half_x;
         gl.angle_scale  = v.x;
         gl.angle_offset = v.y;
@@ -432,11 +433,11 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     add_punctual_lights(scene, camera);
     fd.num_punctual_lights = static_cast<uint32_t>(m_scene.lights.size()) - fd.num_directional_lights;
 
-    m_scene.post = {};
+    m_scene.post          = {};
+    m_scene.post.exposure = Photometry::exposure_from_ev100(Photometry::k_default_ev100);
     for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
     {
-        fd.exposure             = post.exposure;
-        m_scene.post.exposure   = post.exposure;
+        m_scene.post.exposure   = Photometry::exposure_from_ev100(post.ev100);
         m_scene.post.tonemapper = static_cast<uint32_t>(post.tonemapper);
         m_scene.post.agx_look   = static_cast<uint32_t>(post.agx_look);
         m_scene.shadow_distance = post.shadow_distance;
@@ -445,8 +446,12 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
 
     const auto skies = scene.registry().view<SkyComponent>();
     m_scene.has_sky  = !skies.empty();
+    if (m_scene.has_sky)
+    {
+        const float nits     = skies.get<SkyComponent>(skies.front()).intensity;
+        m_scene.sky_radiance = {nits, nits, nits};
+    }
     m_scene.atmosphere.reset();
-    m_scene.sky_radiance = {1.0f, 1.0f, 1.0f};
     if (m_scene.has_sky && skies.get<SkyComponent>(skies.front()).type == SkyType::Atmosphere)
     {
         const SkyComponent& settings = skies.get<SkyComponent>(skies.front());

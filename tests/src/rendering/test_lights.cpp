@@ -53,7 +53,7 @@ TEST_SUITE("Lights")
         IgnisTests::aim(light, {0.0f, 0.0f, 1.0f});
         spot.inner_cone_angle = 10.0f;
         spot.outer_cone_angle = 20.0f;
-        spot.intensity        = 20.0f;
+        spot.intensity        = Photometry::legacy_spot_lumens(20.0f);
 
         const auto  image    = view(scene);
         const float centre   = image.at(0.0f, 0.0f).x;
@@ -72,7 +72,7 @@ TEST_SUITE("Lights")
         wall.get_component<MaterialComponent>().albedo_colour = {1.0f, 0.0f, 0.0f, 1.0f};
         Entity light                                          = scene.create_entity("point");
         light.add_component<TransformComponent>().position    = {0.0f, 0.0f, -3.0f};
-        light.add_component<PointLightComponent>().intensity  = 20.0f;
+        light.add_component<PointLightComponent>().intensity  = Photometry::legacy_point_lumens(20.0f);
 
         const auto lit  = view(scene).at(0.0f, 0.0f);
         const auto only = view(scene, 12).at(0.0f, 0.0f);
@@ -120,7 +120,7 @@ TEST_SUITE("Lights")
             {
                 Entity light                                         = scene.create_entity("point");
                 light.add_component<TransformComponent>().position   = {0.0f, 0.0f, -2.0f};
-                light.add_component<PointLightComponent>().intensity = intensity;
+                light.add_component<PointLightComponent>().intensity = Photometry::legacy_point_lumens(intensity);
             }
             return view(scene).at(0.0f, 0.0f).x;
         };
@@ -158,7 +158,7 @@ TEST_SUITE("Lights")
             light.add_component<TransformComponent>().position = {0.0f, 0.0f, z};
             auto& point                                        = light.add_component<PointLightComponent>();
             point.radius                                       = 2.0f;
-            point.intensity                                    = intensity;
+            point.intensity                                    = Photometry::legacy_point_lumens(intensity);
         };
         add_point(0.0f, 1.0f);
         add_point(20.0f, 5.0f); // brighter, but small on screen
@@ -166,7 +166,7 @@ TEST_SUITE("Lights")
         spot.add_component<TransformComponent>().position = {0.0f, 0.0f, -4.0f};
         auto& cone                                        = spot.add_component<SpotLightComponent>();
         cone.radius                                       = 2.0f;
-        cone.intensity                                    = 3.0f;
+        cone.intensity                                    = Photometry::legacy_spot_lumens(3.0f);
 
         SceneExtractor     extractor;
         const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
@@ -184,13 +184,14 @@ TEST_SUITE("Lights")
         {
             Entity light = scene.create_entity("point");
             light.add_component<TransformComponent>();
-            light.add_component<PointLightComponent>().intensity = i < 10 ? 0.5f : 1.0f;
+            light.add_component<PointLightComponent>().intensity =
+                Photometry::legacy_point_lumens(i < 10 ? 0.5f : 1.0f);
         }
 
         SceneExtractor     extractor;
         const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
         REQUIRE(rs.lights.size() == k_max_punctual_lights);
-        CHECK(rs.lights.back().intensity == 1.0f);
+        CHECK(rs.lights.back().intensity == doctest::Approx(Photometry::legacy_lux(1.0f)));
     }
 
     TEST_CASE("a_scene_without_lights_draws_black")
@@ -209,8 +210,9 @@ TEST_SUITE("Lights")
             Entity light = scene.create_entity("sun");
             auto&  sun   = light.add_component<DirectionalLightComponent>();
             IgnisTests::aim(light, {0.0f, 0.0f, 1.0f});
-            sun.intensity                                                              = intensity;
-            scene.create_entity("post").add_component<PostProcessComponent>().exposure = exposure;
+            sun.intensity = Photometry::legacy_lux(intensity);
+            scene.create_entity("post").add_component<PostProcessComponent>().ev100 =
+                Photometry::ev100_from_legacy_exposure(exposure);
             return view(scene).at(0.0f, 0.0f).x;
         };
         CHECK(shade(1.0f, 1.0f) == doctest::Approx(shade(2.0f, 0.0f)).epsilon(0.01));

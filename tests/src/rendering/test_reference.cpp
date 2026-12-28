@@ -32,13 +32,13 @@ IgnisTests::Image lit_sphere(float roughness, float metallic, bool point)
     {
         light.add_component<TransformComponent>().position = {1.0f, 1.0f, -2.0f};
         auto& lc                                           = light.add_component<PointLightComponent>();
-        lc.intensity                                       = 8.0f;
+        lc.intensity                                       = Photometry::legacy_point_lumens(8.0f);
     }
     else
     {
         auto& lc = light.add_component<DirectionalLightComponent>();
         IgnisTests::aim(light, {-0.5f, -0.5f, 0.7f});
-        lc.intensity = 3.0f;
+        lc.intensity = Photometry::legacy_lux(3.0f);
     }
     return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -4.0f}));
 }

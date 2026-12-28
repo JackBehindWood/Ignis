@@ -169,11 +169,12 @@ void add_stage(Scene& scene, SkyType sky = SkyType::HDRI)
 {
     IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {8.0f, 0.2f, 8.0f})
         .get_component<MaterialComponent>()
-        .albedo_colour                                                         = {0.35f, 0.35f, 0.35f, 1.0f};
-    scene.create_entity("sky").add_component<SkyComponent>().type              = sky;
-    scene.create_entity("post").add_component<PostProcessComponent>().exposure = -1.5f;
-    Entity lamp                                                                = scene.create_entity("sun");
-    lamp.add_component<DirectionalLightComponent>().intensity                  = 1.5f;
+        .albedo_colour                                            = {0.35f, 0.35f, 0.35f, 1.0f};
+    scene.create_entity("sky").add_component<SkyComponent>().type = sky;
+    scene.create_entity("post").add_component<PostProcessComponent>().ev100 =
+        Photometry::ev100_from_legacy_exposure(-1.5f);
+    Entity lamp                                               = scene.create_entity("sun");
+    lamp.add_component<DirectionalLightComponent>().intensity = Photometry::legacy_lux(1.5f);
     IgnisTests::aim(lamp, {-0.3f, -0.8f, 0.5f});
 }
 
@@ -187,7 +188,7 @@ void add_point(Scene& scene, Math::Vec3f position, float intensity)
 {
     Entity entity                                         = scene.create_entity("point");
     entity.add_component<TransformComponent>().position   = position;
-    entity.add_component<PointLightComponent>().intensity = intensity;
+    entity.add_component<PointLightComponent>().intensity = Photometry::legacy_point_lumens(intensity);
 }
 
 void add_roughness_sweep(Scene& scene)
@@ -227,7 +228,7 @@ void add_area_light(Scene& scene)
     auto&  transform                                           = entity.add_component<TransformComponent>();
     transform.position                                         = {0.0f, 2.5f, 1.0f};
     transform.scale                                            = {2.5f, 1.0f, 1.0f};
-    entity.add_component<RectLightComponent>().intensity       = 8.0f;
+    entity.add_component<RectLightComponent>().intensity       = Photometry::legacy_rect_lumens(8.0f);
 }
 
 void add_emissive(Scene& scene)

@@ -1,4 +1,5 @@
 scene:
+  version: 2
   entities:
     - components:
         CameraComponent:
@@ -25,6 +26,7 @@ scene:
         SkyComponent:
           type: 1
           environment: environments/test_sunset.hdr
+          intensity: 10000
           ground_albedo: [0.3, 0.3, 0.3]
           rayleigh_scale: 1
           mie_scale: 1
@@ -41,7 +43,7 @@ scene:
           rotation: [0, 0, -0, 1]
           scale: [1, 1, 1]
         PostProcessComponent:
-          exposure: -0.5
+          ev100: 13.524678
           tonemapper: 0
           agx_look: 0
           shadow_distance: 60
@@ -65,7 +67,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.8
           metallic_factor: 0
           albedo_tex: 0
@@ -94,7 +96,7 @@ scene:
           albedo_colour: [0.65, 0.62, 0.58, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.9
           metallic_factor: 0
           albedo_tex: 0
@@ -123,7 +125,7 @@ scene:
           albedo_colour: [1, 0.78, 0.35, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.05
           metallic_factor: 1
           albedo_tex: 0
@@ -152,7 +154,7 @@ scene:
           albedo_colour: [0.8, 0.12, 0.1, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.05
           metallic_factor: 0
           albedo_tex: 0
@@ -181,7 +183,7 @@ scene:
           albedo_colour: [1, 0.78, 0.35, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.25
           metallic_factor: 1
           albedo_tex: 0
@@ -210,7 +212,7 @@ scene:
           albedo_colour: [0.8, 0.12, 0.1, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.25
           metallic_factor: 0
           albedo_tex: 0
@@ -239,7 +241,7 @@ scene:
           albedo_colour: [1, 0.78, 0.35, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 1
           albedo_tex: 0
@@ -268,7 +270,7 @@ scene:
           albedo_colour: [0.8, 0.12, 0.1, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -297,7 +299,7 @@ scene:
           albedo_colour: [1, 0.78, 0.35, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.75
           metallic_factor: 1
           albedo_tex: 0
@@ -326,7 +328,7 @@ scene:
           albedo_colour: [0.8, 0.12, 0.1, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.75
           metallic_factor: 0
           albedo_tex: 0
@@ -355,7 +357,7 @@ scene:
           albedo_colour: [1, 0.78, 0.35, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 1
           albedo_tex: 0
@@ -384,7 +386,7 @@ scene:
           albedo_colour: [0.8, 0.12, 0.1, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -413,7 +415,7 @@ scene:
           albedo_colour: [0.8, 0.8, 0.8, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0.5
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 6001000000000000001
@@ -442,7 +444,7 @@ scene:
           albedo_colour: [0.8, 0.8, 0.8, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -471,7 +473,7 @@ scene:
           albedo_colour: [0.8, 0.8, 0.8, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -500,7 +502,7 @@ scene:
           albedo_colour: [0.1, 0.5, 0.9, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -529,7 +531,7 @@ scene:
           albedo_colour: [0.8, 0.8, 0.8, 1]
           emissive_colour: [0.2, 1, 0.5, 1]
           alpha_cutoff: 0
-          emissive_intensity: 4
+          emissive_intensity: 40000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -558,7 +560,7 @@ scene:
           albedo_colour: [0.3, 0.7, 0.3, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -587,7 +589,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.3
           metallic_factor: 0
           albedo_tex: 0
@@ -616,7 +618,7 @@ scene:
           albedo_colour: [0.8, 0.8, 0.8, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -636,7 +638,7 @@ scene:
           scale: [1, 1, 1]
         DirectionalLightComponent:
           color: [1, 0.85, 0.65]
-          intensity: 1.5
+          intensity: 15000
           cast_shadows: true
           atmosphere_sun: true
         IDComponent:
@@ -650,7 +652,7 @@ scene:
           scale: [1, 1, 1]
         DirectionalLightComponent:
           color: [0.45, 0.6, 1]
-          intensity: 0.3
+          intensity: 3000
           cast_shadows: false
           atmosphere_sun: false
         IDComponent:
@@ -664,7 +666,7 @@ scene:
           scale: [1, 1, 1]
         PointLightComponent:
           color: [1, 0.15, 0.1]
-          intensity: 8
+          intensity: 1005309.7
           radius: 8
           cast_shadows: true
         IDComponent:
@@ -678,7 +680,7 @@ scene:
           scale: [1, 1, 1]
         PointLightComponent:
           color: [0.2, 1, 0.3]
-          intensity: 6
+          intensity: 753982.25
           radius: 8
           cast_shadows: true
         IDComponent:
@@ -692,7 +694,7 @@ scene:
           scale: [1, 1, 1]
         PointLightComponent:
           color: [0.2, 0.4, 1]
-          intensity: 8
+          intensity: 1005309.7
           radius: 8
           cast_shadows: true
         IDComponent:
@@ -706,7 +708,7 @@ scene:
           scale: [1, 1, 1]
         PointLightComponent:
           color: [1, 0.2, 0.9]
-          intensity: 3
+          intensity: 376991.12
           radius: 8
           cast_shadows: false
         IDComponent:
@@ -720,7 +722,7 @@ scene:
           scale: [1, 1, 1]
         SpotLightComponent:
           color: [1, 0.9, 0.5]
-          intensity: 40
+          intensity: 1256637.1
           radius: 14
           inner_cone_angle: 18
           outer_cone_angle: 28
@@ -736,7 +738,7 @@ scene:
           scale: [1, 1, 1]
         SpotLightComponent:
           color: [0.4, 1, 1]
-          intensity: 40
+          intensity: 1256637.1
           radius: 14
           inner_cone_angle: 18
           outer_cone_angle: 28
@@ -752,7 +754,7 @@ scene:
           scale: [1, 1, 1]
         SpotLightComponent:
           color: [1, 1, 1]
-          intensity: 40
+          intensity: 1256637.1
           radius: 14
           inner_cone_angle: 18
           outer_cone_angle: 28
@@ -777,7 +779,7 @@ scene:
           albedo_colour: [0.9, 0.9, 0.9, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 1
           albedo_tex: 0
@@ -806,7 +808,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [1, 0.9, 0.8, 1]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.8
           metallic_factor: 0
           albedo_tex: 0
@@ -817,7 +819,7 @@ scene:
           emissive_tex: 0
         RectLightComponent:
           color: [1, 0.9, 0.8]
-          intensity: 6
+          intensity: 188495.56
           radius: 8
         IDComponent:
           id: 7001000000000000201
@@ -839,7 +841,7 @@ scene:
           albedo_colour: [0.9, 0.9, 0.9, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.2
           metallic_factor: 1
           albedo_tex: 0
@@ -868,7 +870,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -897,7 +899,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -926,7 +928,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -955,7 +957,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -984,7 +986,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1013,7 +1015,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1042,7 +1044,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1071,7 +1073,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1100,7 +1102,7 @@ scene:
           albedo_colour: [0.85, 0.85, 0.85, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1129,7 +1131,7 @@ scene:
           albedo_colour: [0.95, 0.6, 0.15, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1163,7 +1165,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [1, 0.5, 0.25, 1]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1192,7 +1194,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [1, 0.5, 0.25, 1]
           alpha_cutoff: 0
-          emissive_intensity: 4
+          emissive_intensity: 40000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1221,7 +1223,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [1, 0.5, 0.25, 1]
           alpha_cutoff: 0
-          emissive_intensity: 16
+          emissive_intensity: 160000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1250,7 +1252,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [1, 0.5, 0.25, 1]
           alpha_cutoff: 0
-          emissive_intensity: 64
+          emissive_intensity: 640000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1279,7 +1281,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [1, 1, 1, 1]
           alpha_cutoff: 0
-          emissive_intensity: 64
+          emissive_intensity: 640000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1308,7 +1310,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1337,7 +1339,7 @@ scene:
           albedo_colour: [0.03125, 0.03125, 0.03125, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1366,7 +1368,7 @@ scene:
           albedo_colour: [0.125, 0.125, 0.125, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1395,7 +1397,7 @@ scene:
           albedo_colour: [0.25, 0.25, 0.25, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1424,7 +1426,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1453,7 +1455,7 @@ scene:
           albedo_colour: [1, 1, 1, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1482,7 +1484,7 @@ scene:
           albedo_colour: [1, 0, 0, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1511,7 +1513,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [1, 0, 0, 1]
           alpha_cutoff: 0
-          emissive_intensity: 16
+          emissive_intensity: 160000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1540,7 +1542,7 @@ scene:
           albedo_colour: [0, 1, 0, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1569,7 +1571,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [0, 1, 0, 1]
           alpha_cutoff: 0
-          emissive_intensity: 16
+          emissive_intensity: 160000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1598,7 +1600,7 @@ scene:
           albedo_colour: [0, 0, 1, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1627,7 +1629,7 @@ scene:
           albedo_colour: [0, 0, 0, 1]
           emissive_colour: [0, 0, 1, 1]
           alpha_cutoff: 0
-          emissive_intensity: 16
+          emissive_intensity: 160000
           roughness_factor: 0.5
           metallic_factor: 0
           albedo_tex: 0
@@ -1656,7 +1658,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1685,7 +1687,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1714,7 +1716,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1743,7 +1745,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1772,7 +1774,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0
@@ -1801,7 +1803,7 @@ scene:
           albedo_colour: [0.5, 0.5, 0.5, 1]
           emissive_colour: [0, 0, 0, 0]
           alpha_cutoff: 0
-          emissive_intensity: 1
+          emissive_intensity: 10000
           roughness_factor: 1
           metallic_factor: 0
           albedo_tex: 0

@@ -5,7 +5,7 @@
 - [x] 1 PostSettings, pass split, resolve first, dither, sharpen moved
 - [x] 2 AgX, PBR Neutral, shared tonemap include
 - [x] 3 pre-exposure, manual EV100, atmosphere unit sun
-- [ ] 4 physical units, versioned conversion
+- [x] 4 physical units, versioned conversion
 - [ ] 5 auto exposure
 - [ ] 6 bloom
 - [ ] 7 grading, vignette, 3D textures, LUT asset

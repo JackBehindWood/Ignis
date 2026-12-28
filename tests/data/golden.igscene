@@ -1,4 +1,5 @@
 scene:
+  version: 2
   entities:
     - components:
         CameraComponent:
@@ -26,7 +27,7 @@ scene:
           albedo_colour: [0.1, 0.2, 0.3, 0.4]
           emissive_colour: [0.5, 0.6, 0.7, 0.8]
           alpha_cutoff: 0.25
-          emissive_intensity: 3
+          emissive_intensity: 30000
           roughness_factor: 0.75
           metallic_factor: 0.125
           albedo_tex: 15
@@ -39,12 +40,13 @@ scene:
           texture_id: 21
         DirectionalLightComponent:
           color: [0.9, 0.8, 0.7]
-          intensity: 2.5
+          intensity: 25000
           cast_shadows: false
           atmosphere_sun: true
         SkyComponent:
           type: 1
           environment: environments/dusk.hdr
+          intensity: 2500
           ground_albedo: [0.3, 0.3, 0.3]
           rayleigh_scale: 1
           mie_scale: 1
@@ -52,18 +54,18 @@ scene:
           ozone_scale: 1
           sun_disc_angle: 0.545
         PostProcessComponent:
-          exposure: -1.5
+          ev100: 14.524678
           tonemapper: 2
           agx_look: 2
           shadow_distance: 90
         PointLightComponent:
           color: [0.2, 0.4, 0.6]
-          intensity: 8
+          intensity: 1005309.7
           radius: 25
           cast_shadows: false
         SpotLightComponent:
           color: [0.3, 0.2, 0.1]
-          intensity: 6
+          intensity: 188495.56
           radius: 15
           inner_cone_angle: 12
           outer_cone_angle: 44

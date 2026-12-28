@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Math/Photometry.h"
 #include "Ignis/Asset/Asset.h"
 #include "Ignis/Math/LinearColour.h"
 
@@ -23,7 +24,7 @@ struct MaterialDesc
     float              alpha_cutoff       = 0.5f;
     Math::LinearColour albedo_colour      = {1.0f, 1.0f, 1.0f, 1.0f};
     Math::LinearColour emissive_colour    = {0.0f, 0.0f, 0.0f, 0.0f};
-    float              emissive_intensity = 1.0f;
+    float              emissive_intensity = Photometry::k_legacy_scale; // nits
     float              roughness_factor   = 0.5f;
     float              metallic_factor    = 0.0f;
     AssetID            albedo_tex;

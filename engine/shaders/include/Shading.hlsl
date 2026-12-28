@@ -28,7 +28,7 @@ bool material_debug_view(SurfaceData s, out float3 colour)
         case DEBUG_MODE_ROUGHNESS: colour = s.roughness.xxx; return true;
         case DEBUG_MODE_METALLIC:  colour = s.metallic.xxx; return true;
         case DEBUG_MODE_OCCLUSION: colour = s.occlusion.xxx; return true;
-        case DEBUG_MODE_EMISSIVE:  colour = linear_to_srgb(saturate(s.emissive)); return true;
+        case DEBUG_MODE_EMISSIVE:  colour = linear_to_srgb(saturate(s.emissive / k_legacy_scale)); return true;
         default:                   return false;
     }
 }
@@ -276,7 +276,7 @@ float3 shade_surface(SurfaceData s)
             static const float3 k_tints[5] = { float3(1, 0.3, 0.3), float3(0.3, 1, 0.3), float3(0.3, 0.3, 1),
                                                float3(1, 1, 0.3), float3(1, 1, 1) };
             float3 tint = k_tints[min(shadow_cascade(s.world_pos), 4u)];
-            return tint * linear_to_srgb(saturate(direct.diffuse / g_frame.pre_exposure + s.albedo * 0.1));
+            return tint * linear_to_srgb(saturate(direct.diffuse / (g_frame.pre_exposure * k_legacy_scale) + s.albedo * 0.1));
         }
         float3 term = direct.diffuse;
         if (g_frame.debug_mode == DEBUG_MODE_DIRECT_SPECULAR)   term = direct.specular;

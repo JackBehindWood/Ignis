@@ -35,7 +35,7 @@ void build_crowd(Scene& scene)
             IgnisTests::aim(entity, {random(-1.0f, 1.0f), -1.0f, random(-1.0f, 1.0f)});
             spot.color            = color;
             spot.radius           = random(0.5f, 5.0f);
-            spot.intensity        = 2.0f;
+            spot.intensity        = Photometry::legacy_spot_lumens(2.0f);
             spot.inner_cone_angle = 5.0f;
             spot.outer_cone_angle = random(10.0f, 90.0f);
             spot.cast_shadows     = i % 30 == 0;
@@ -47,14 +47,14 @@ void build_crowd(Scene& scene)
             IgnisTests::aim(entity, {random(-1.0f, 1.0f), random(-1.0f, 0.5f), random(-1.0f, 1.0f)});
             rect.color     = color;
             rect.radius    = random(0.5f, 4.0f);
-            rect.intensity = 0.6f;
+            rect.intensity = Photometry::legacy_rect_lumens(0.6f);
         }
         else
         {
             auto& point        = entity.add_component<PointLightComponent>();
             point.color        = color;
             point.radius       = random(0.3f, 3.0f);
-            point.intensity    = 0.4f;
+            point.intensity    = Photometry::legacy_point_lumens(0.4f);
             point.cast_shadows = i % 50 == 1;
         }
     }
@@ -115,7 +115,7 @@ TEST_SUITE("LightClusters")
             {
                 Entity light                                         = scene.create_entity("point");
                 light.add_component<TransformComponent>().position   = {0.0f, 0.0f, -1.0f};
-                light.add_component<PointLightComponent>().intensity = 0.01f;
+                light.add_component<PointLightComponent>().intensity = Photometry::legacy_point_lumens(0.01f);
             }
         };
         const CameraData camera = IgnisTests::look_from({0.0f, 0.0f, -5.0f});
@@ -143,7 +143,7 @@ TEST_SUITE("LightClusters")
         {
             Entity light                                         = scene.create_entity("point");
             light.add_component<TransformComponent>().position   = {0.0f, 0.0f, -1.0f};
-            light.add_component<PointLightComponent>().intensity = 0.01f;
+            light.add_component<PointLightComponent>().intensity = Photometry::legacy_point_lumens(0.01f);
         }
         const CameraData camera = IgnisTests::look_from({0.0f, 0.0f, -5.0f});
         CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x > 20.0f);

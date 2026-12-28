@@ -25,7 +25,7 @@ Entity add_rect(Scene& scene, const Rect& rect)
 {
     Entity light                                       = scene.create_entity("rect");
     auto&  component                                   = light.add_component<RectLightComponent>();
-    component.intensity                                = rect.intensity;
+    component.intensity                                = Photometry::legacy_rect_lumens(rect.intensity);
     component.radius                                   = rect.radius;
     light.get_component<TransformComponent>().position = rect.position;
     light.get_component<TransformComponent>().scale    = {rect.width, 1.0f, rect.depth};
@@ -232,7 +232,7 @@ TEST_SUITE("AreaLights")
                 [&](Scene& scene)
                 {
                     auto& light        = place(scene).template add_component<PointLightComponent>();
-                    light.intensity    = intensity;
+                    light.intensity    = Photometry::legacy_point_lumens(intensity);
                     light.radius       = 100.0f;
                     light.cast_shadows = false;
                 });
@@ -240,7 +240,7 @@ TEST_SUITE("AreaLights")
                 [&](Scene& scene)
                 {
                     auto& light        = place(scene).template add_component<SpotLightComponent>();
-                    light.intensity    = intensity;
+                    light.intensity    = Photometry::legacy_spot_lumens(intensity);
                     light.radius       = 100.0f;
                     light.cast_shadows = false;
                 });
@@ -254,7 +254,7 @@ TEST_SUITE("AreaLights")
                 [&](Scene& scene)
                 {
                     auto& light        = place(scene).template add_component<DirectionalLightComponent>();
-                    light.intensity    = intensity / 16.0f;
+                    light.intensity    = Photometry::legacy_lux(intensity / 16.0f);
                     light.cast_shadows = false;
                 });
             CHECK(point.x > 50.0f);

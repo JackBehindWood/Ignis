@@ -15,7 +15,7 @@ TEST_SUITE("SceneView")
         Entity lamp = scene.create_entity("sun");
         auto&  sun  = lamp.add_component<DirectionalLightComponent>();
         IgnisTests::aim(lamp, {-0.3f, -0.8f, 0.5f});
-        sun.intensity = 2.0f;
+        sun.intensity = Photometry::legacy_lux(2.0f);
 
         const CameraData        front       = IgnisTests::look_from({0.0f, 4.0f, -6.0f});
         const CameraData        side        = IgnisTests::look_from({5.0f, 2.0f, -1.0f});

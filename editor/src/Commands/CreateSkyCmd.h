@@ -22,7 +22,7 @@ struct CreateSkyCmd : IReversibleCommand
     {
         entity.get_component<TransformComponent>().rotation = Math::light_rotation({-0.45f, -0.65f, 0.60f});
         auto& light                                         = entity.add_component<DirectionalLightComponent>();
-        light.intensity                                     = 2.0f;
+        light.intensity                                     = Photometry::legacy_lux(2.0f);
         light.atmosphere_sun                                = true;
     }
 

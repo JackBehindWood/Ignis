@@ -38,7 +38,7 @@ void build_scene(Scene& scene, uint32_t lights)
                                                                next() * 36.0f - 18.0f};
         auto& light                                         = entity.add_component<PointLightComponent>();
         light.radius                                        = 4.0f;
-        light.intensity                                     = 3.0f;
+        light.intensity                                     = Photometry::legacy_point_lumens(3.0f);
         light.cast_shadows                                  = false;
     }
 }

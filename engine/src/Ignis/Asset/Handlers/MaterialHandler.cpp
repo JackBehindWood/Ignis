@@ -9,7 +9,7 @@
 namespace Ignis
 {
 
-static constexpr AssetBlobHeader k_material_header = {{'I', 'G', 'M', 'T'}, 4};
+static constexpr AssetBlobHeader k_material_header = {{'I', 'G', 'M', 'T'}, 5};
 static constexpr const char*     k_engine_prefix   = "engine:";
 
 // ---------------------------------------------------------------------------

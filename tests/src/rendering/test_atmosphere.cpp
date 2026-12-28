@@ -12,7 +12,7 @@ GPULightData extracted_sun(Math::Vec3f toward, SkyType sky_type)
     Scene scene;
     scene.create_entity("sky").add_component<SkyComponent>().type = sky_type;
     Entity sun                                                    = scene.create_entity("sun");
-    sun.add_component<DirectionalLightComponent>().intensity      = 2.0f;
+    sun.add_component<DirectionalLightComponent>().intensity      = Photometry::legacy_lux(2.0f);
     IgnisTests::aim(sun, toward * -1.0f);
 
     SceneExtractor extractor;
@@ -60,7 +60,7 @@ Math::Vec3f sky_towards(Math::Vec3f view, Math::Vec3f toward_sun, float intensit
     Scene scene;
     scene.create_entity("sky").add_component<SkyComponent>().sun_disc_angle = 5.0f;
     Entity sun                                                              = scene.create_entity("sun");
-    sun.add_component<DirectionalLightComponent>().intensity                = intensity;
+    sun.add_component<DirectionalLightComponent>().intensity                = Photometry::legacy_lux(intensity);
     IgnisTests::aim(sun, Math::normalized(toward_sun) * -1.0f);
     const Math::Vec3f eye = {0.0f, 1.0f, 0.0f};
     return IgnisTests::render(scene, IgnisTests::look_from(eye, eye + Math::normalized(view))).at(0.0f, 0.0f);
@@ -83,7 +83,7 @@ struct Ball
         IgnisTests::init_renderer();
         scene.create_entity("sky").add_component<SkyComponent>();
         sun                                                      = scene.create_entity("sun");
-        sun.add_component<DirectionalLightComponent>().intensity = 4.0f;
+        sun.add_component<DirectionalLightComponent>().intensity = Photometry::legacy_lux(4.0f);
         move_sun(toward_sun);
         IgnisTests::add_shape(scene, PrimitiveShape::Sphere);
         view.resize(64, 64);
@@ -136,7 +136,7 @@ Math::Vec3f chosen_sun(float first_intensity, bool first_ticked, float second_in
     {
         Entity entity        = scene.create_entity("light");
         auto&  light         = entity.add_component<DirectionalLightComponent>();
-        light.intensity      = intensity;
+        light.intensity      = Photometry::legacy_lux(intensity);
         light.atmosphere_sun = ticked;
         IgnisTests::aim(entity, toward * -1.0f);
     };

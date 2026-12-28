@@ -58,7 +58,7 @@ String resave(const String& yaml, const char* folder, Scene& scene)
 
 String entity(const String& components)
 {
-    return "scene:\n  entities:\n    - components:\n" + components;
+    return "scene:\n  version: 2\n  entities:\n    - components:\n" + components;
 }
 
 } // namespace
@@ -89,7 +89,7 @@ TEST_SUITE("SceneReflection")
         const auto view = scene.registry().view<PointLightComponent>();
         REQUIRE_FALSE(view.empty());
         const auto& light = view.get<PointLightComponent>(view.front());
-        CHECK(light.intensity == 1.0f);
+        CHECK(light.intensity == Photometry::legacy_point_lumens(1.0f));
         CHECK(light.radius == 4.0f);
         CHECK(light.color.x == 1.0f);
         CHECK(light.color.y == 1.0f);

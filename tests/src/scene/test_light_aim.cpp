@@ -44,7 +44,8 @@ TEST_SUITE("LightAim")
     TEST_CASE("a_light_or_camera_added_alone_gets_a_transform")
     {
         Scene scene;
-        CHECK(scene.create_entity("a").add_component<DirectionalLightComponent>().intensity == 1.0f);
+        CHECK(scene.create_entity("a").add_component<DirectionalLightComponent>().intensity ==
+              Photometry::legacy_lux(1.0f));
         for (Entity entity : scene.get_entities())
         {
             REQUIRE(entity.has_component<TransformComponent>());

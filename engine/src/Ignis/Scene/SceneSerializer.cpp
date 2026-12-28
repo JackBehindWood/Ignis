@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "SceneSerializer.h"
+#include "Ignis/Math/Photometry.h"
 #include "Scene.h"
 #include "Entity.h"
 #include "UnknownData.h"
@@ -16,6 +17,8 @@ namespace Ignis
 
 namespace
 {
+
+constexpr int k_scene_version = 2;
 
 void save_unknown(const Vector<UnknownEntry>& entries, YAML::Emitter& out)
 {
@@ -157,6 +160,41 @@ void aim_from_old_direction(Entity e, UnknownData& unknown)
     }
 }
 
+// Version 1 held unitless brightness and an exposure in stops around them.
+void upgrade_from_version_1(YAML::Node components)
+{
+    const auto scale = [&](const char* component, const char* field, float (*convert)(float))
+    {
+        if (!components[component])
+        {
+            return;
+        }
+        // A missing or unreadable value was the old default of one.
+        float old = 1.0f;
+        if (const YAML::Node value = components[component][field])
+        {
+            YAML::convert<float>::decode(value, old);
+        }
+        components[component][field] = convert(old);
+    };
+    scale("DirectionalLightComponent", "intensity", Photometry::legacy_lux);
+    scale("PointLightComponent", "intensity", Photometry::legacy_point_lumens);
+    scale("SpotLightComponent", "intensity", Photometry::legacy_spot_lumens);
+    scale("RectLightComponent", "intensity", Photometry::legacy_rect_lumens);
+    scale("MaterialComponent", "emissive_intensity", Photometry::legacy_nits);
+
+    if (YAML::Node post = components["PostProcessComponent"])
+    {
+        float exposure = 0.0f;
+        if (const YAML::Node value = post["exposure"])
+        {
+            YAML::convert<float>::decode(value, exposure);
+        }
+        post.remove("exposure");
+        post["ev100"] = Photometry::ev100_from_legacy_exposure(exposure);
+    }
+}
+
 void read_entity(Entity e, const YAML::Node& entity_node)
 {
     const YAML::Node components_node = entity_node["components"];
@@ -192,6 +230,7 @@ void SceneSerializer::serialize(const Scene& scene, const Path& path)
 {
     YamlWriter writer;
     writer.begin_map("scene");
+    writer.set("version", k_scene_version);
     writer.begin_sequence("entities");
 
     YAML::Emitter& out = writer.emitter();
@@ -236,8 +275,13 @@ bool SceneSerializer::deserialize(Scene& scene, const Path& path)
         return true;
     }
 
+    const bool old = !scene_node["version"] || scene_node["version"].as<int>(1) < k_scene_version;
     for (const auto& entity_node : entities_node)
     {
+        if (old && entity_node["components"])
+        {
+            upgrade_from_version_1(entity_node["components"]);
+        }
         Entity e = scene.create_entity_raw();
         read_entity(e, entity_node);
         // Undo and references address entities by UUID, so every one needs its own.

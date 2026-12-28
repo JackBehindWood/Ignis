@@ -36,5 +36,5 @@ float4 PSMain(VertexOut input) : SV_TARGET
     float3 n       = normalize(input.world_normal);
     float  n_dot_l = saturate(dot(n, k_sun_dir));
     float3 color   = k_base_color * (k_ambient + k_sun_color * n_dot_l);
-    return float4(ignis_expose(color), 1.0);
+    return float4(ignis_expose(color * 10000.0), 1.0);
 }
