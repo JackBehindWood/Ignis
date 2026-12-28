@@ -19,6 +19,9 @@ public:
     void changed() override;
     Path trash_dir() const override;
 
+    // Told of every move that succeeded.
+    Function<void(const Path&, const Path&)> on_moved;
+
 private:
     AssetDirectoryModel& m_model;
 };

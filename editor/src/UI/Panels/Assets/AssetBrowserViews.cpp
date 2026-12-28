@@ -185,8 +185,8 @@ void AssetBrowserPanel::draw_list_view()
             if (m_col_show_tags)
             {
                 ImGui::TableSetColumnIndex(col++);
-                auto tag_it = m_asset_tags.find(de.path.string());
-                if (tag_it != m_asset_tags.end() && !tag_it->second.empty())
+                auto tag_it = m_state.tags.find(de.path.string());
+                if (tag_it != m_state.tags.end() && !tag_it->second.empty())
                 {
                     String tags_line;
                     for (const auto& t : tag_it->second)
@@ -210,7 +210,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry&
 #ifdef ENGINE_IMGUI
     bool selected = m_selection.contains(e.path);
 
-    if (m_is_grid_view)
+    if (m_state.grid_view)
     {
         if (selected)
         {
@@ -570,8 +570,8 @@ void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) 
     }
     ImGui::TextDisabled("Size:  %.1f KB", (double)e.file_size / 1024.0);
 
-    auto tag_it = m_asset_tags.find(e.path.string());
-    if (tag_it != m_asset_tags.end() && !tag_it->second.empty())
+    auto tag_it = m_state.tags.find(e.path.string());
+    if (tag_it != m_state.tags.end() && !tag_it->second.empty())
     {
         ImGui::Separator();
         String tags_line;

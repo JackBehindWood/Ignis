@@ -118,19 +118,19 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
     }
 
     ImGui::Separator();
-    auto fav_it = std::find(m_favorites.begin(), m_favorites.end(), e.path);
-    if (fav_it != m_favorites.end())
+    auto fav_it = std::find(m_state.favorites.begin(), m_state.favorites.end(), e.path);
+    if (fav_it != m_state.favorites.end())
     {
         if (ImGui::MenuItem("Unpin from Favorites"))
         {
-            m_context.dispatcher.commit(create_unique<UnpinFavoriteCmd>(&m_favorites, e.path));
+            m_context.dispatcher.commit(create_unique<UnpinFavoriteCmd>(&m_state.favorites, e.path));
         }
     }
     else
     {
         if (ImGui::MenuItem("Pin to Favorites"))
         {
-            m_context.dispatcher.commit(create_unique<PinFavoriteCmd>(&m_favorites, e.path));
+            m_context.dispatcher.commit(create_unique<PinFavoriteCmd>(&m_state.favorites, e.path));
         }
     }
 
@@ -142,8 +142,8 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
         m_open_add_tag = true;
     }
 
-    auto tag_it = m_asset_tags.find(e.path.string());
-    if (tag_it != m_asset_tags.end() && !tag_it->second.empty())
+    auto tag_it = m_state.tags.find(e.path.string());
+    if (tag_it != m_state.tags.end() && !tag_it->second.empty())
     {
         ImGui::TextDisabled("Tags:");
         for (int32_t i = 0; i < (int32_t)tag_it->second.size(); i++)
@@ -153,7 +153,7 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
             if (ImGui::MenuItem(label.c_str()))
             {
                 String removed_tag = tag_it->second[i];
-                m_context.dispatcher.commit(create_unique<RemoveTagCmd>(&m_asset_tags, e.path.string(), removed_tag));
+                m_context.dispatcher.commit(create_unique<RemoveTagCmd>(&m_state.tags, e.path.string(), removed_tag));
                 ImGui::PopID();
                 break;
             }
@@ -246,7 +246,7 @@ void AssetBrowserPanel::draw_add_tag_modal()
     confirm |= ImGui::Button("Add");
     if (confirm && m_tag_buf[0] != '\0')
     {
-        m_context.dispatcher.commit(create_unique<AddTagCmd>(&m_asset_tags, m_tag_target.string(), String(m_tag_buf)));
+        m_context.dispatcher.commit(create_unique<AddTagCmd>(&m_state.tags, m_tag_target.string(), String(m_tag_buf)));
         m_tag_buf[0] = '\0';
         ImGui::CloseCurrentPopup();
     }

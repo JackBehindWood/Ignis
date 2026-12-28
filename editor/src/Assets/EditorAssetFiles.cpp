@@ -8,7 +8,12 @@ namespace Ignis
 
 bool EditorAssetFiles::move(const Path& from, const Path& to, std::error_code& ec)
 {
-    return EditorAssetManager::get().move_file(from, to, ec);
+    const bool moved = EditorAssetManager::get().move_file(from, to, ec);
+    if (moved && on_moved)
+    {
+        on_moved(from, to);
+    }
+    return moved;
 }
 
 void EditorAssetFiles::changed()

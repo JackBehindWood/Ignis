@@ -21,11 +21,13 @@ namespace Ignis
 AssetBrowserPanel::AssetBrowserPanel(SceneEditorContext& context)
     : m_context(context)
 {
+    m_files.on_moved = [this](const Path& from, const Path& to) { follow_move(m_state, from, to); };
     register_actions();
 }
 
 AssetBrowserPanel::~AssetBrowserPanel()
 {
+    store_state();
     m_context.actions.remove(this);
     m_model.shutdown();
 }
@@ -77,8 +79,10 @@ void AssetBrowserPanel::update(float ts)
         Path  new_root = desc.root / desc.asset_source_dir;
         if (new_root != m_model.assets_root())
         {
+            store_state();
             m_model.shutdown();
             m_model.init(new_root);
+            open_state(new_root);
             m_selection.clear();
         }
         else
@@ -87,14 +91,33 @@ void AssetBrowserPanel::update(float ts)
             m_selection.prune(m_model.entries());
         }
 
+        store_state();
+
         EditorResourceCache::get().tick_thumbnails();
     }
     else if (!m_model.assets_root().empty())
     {
+        store_state();
         m_model.shutdown();
         m_clipboard.clear();
         m_selection.clear();
         m_rename.cancel();
+    }
+}
+
+void AssetBrowserPanel::open_state(const Path& assets_root)
+{
+    m_state       = load_browser_state(assets_root.parent_path() / ".ignis" / "asset_browser.yaml", assets_root);
+    m_saved_state = m_state;
+}
+
+void AssetBrowserPanel::store_state()
+{
+    const Path& root = m_model.assets_root();
+    if (!root.empty() && m_state != m_saved_state)
+    {
+        save_browser_state(root.parent_path() / ".ignis" / "asset_browser.yaml", root, m_state);
+        m_saved_state = m_state;
     }
 }
 
@@ -149,7 +172,7 @@ void AssetBrowserPanel::draw()
 
         ImGui::TableSetColumnIndex(1);
         ImGui::BeginChild("##content_scroll", {0.0f, content_h}, ImGuiChildFlags_None);
-        if (m_is_grid_view)
+        if (m_state.grid_view)
         {
             draw_grid_view();
         }
@@ -261,26 +284,26 @@ void AssetBrowserPanel::draw_breadcrumb()
 void AssetBrowserPanel::draw_favorites_bar()
 {
 #ifdef ENGINE_IMGUI
-    if (m_favorites.empty() && m_recent.paths().empty())
+    if (m_state.favorites.empty() && m_recent.paths().empty())
     {
         return;
     }
 
-    if (!m_favorites.empty())
+    if (!m_state.favorites.empty())
     {
         ImGui::TextDisabled("Favs:");
-        for (int32_t i = 0; i < (int32_t)m_favorites.size(); i++)
+        for (int32_t i = 0; i < (int32_t)m_state.favorites.size(); i++)
         {
             ImGui::SameLine();
             ImGui::PushID(i);
-            String name = m_favorites[i].filename().string();
+            String name = m_state.favorites[i].filename().string();
             if (ImGui::SmallButton(name.c_str()))
             {
-                m_model.navigate_to(m_favorites[i]);
+                m_model.navigate_to(m_state.favorites[i]);
             }
             if (ImGui::IsItemHovered())
             {
-                ImGui::SetTooltip("%s", m_favorites[i].string().c_str());
+                ImGui::SetTooltip("%s", m_state.favorites[i].string().c_str());
             }
             ImGui::PopID();
         }
@@ -346,9 +369,9 @@ void AssetBrowserPanel::draw_toolbar()
     ImGui::EndDisabled();
 
     ImGui::SameLine();
-    if (ImGui::SmallButton(m_is_grid_view ? "List" : "Grid"))
+    if (ImGui::SmallButton(m_state.grid_view ? "List" : "Grid"))
     {
-        m_is_grid_view = !m_is_grid_view;
+        m_state.grid_view = !m_state.grid_view;
     }
 #endif
 }
@@ -373,13 +396,13 @@ void AssetBrowserPanel::handle_keyboard_nav()
 #ifdef ENGINE_IMGUI
     const NavRequest nav     = std::exchange(m_nav, NavRequest::None);
     int32_t          columns = 1;
-    if (m_is_grid_view)
+    if (m_state.grid_view)
     {
         columns = std::max(static_cast<int32_t>(ImGui::GetContentRegionAvail().x / (k_thumbnail_size + 8.0f)), 1);
     }
     const auto& entries = m_model.entries();
     if (const auto next =
-            nav_target(nav, m_selection.anchor(), static_cast<int32_t>(entries.size()), columns, m_is_grid_view))
+            nav_target(nav, m_selection.anchor(), static_cast<int32_t>(entries.size()), columns, m_state.grid_view))
     {
         m_selection.select_single(*next, entries);
     }

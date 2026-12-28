@@ -7,6 +7,7 @@
 #include "Assets/Browser/AssetClipboard.h"
 #include "Assets/Browser/AssetRename.h"
 #include "Assets/Browser/BrowserParts.h"
+#include "Assets/Browser/BrowserState.h"
 #include "Assets/Browser/AssetSelection.h"
 
 namespace Ignis
@@ -65,13 +66,16 @@ private:
     NavRequest m_nav = NavRequest::None;
 
     AssetRename m_rename;
-    bool        m_is_grid_view = true;
 
     AssetSelection m_selection;
 
-    Vector<Path>                         m_favorites;
-    RecentFiles                          m_recent;
-    UnorderedMap<String, Vector<String>> m_asset_tags;
+    BrowserState m_state;
+    // As last written, to notice changes from commands and undo.
+    BrowserState m_saved_state;
+    void         open_state(const Path& assets_root);
+    void         store_state();
+
+    RecentFiles m_recent;
 
     Path m_tag_target;
     char m_tag_buf[64]  = {};
