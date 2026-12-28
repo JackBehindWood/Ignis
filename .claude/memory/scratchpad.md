@@ -9,5 +9,5 @@
 - [x] 7. Create menu entries, Align With View
 - [ ] 8. debug views
 - [ ] 9. sun and sky
-- [ ] 10. docs and memory
+- [x] 10. docs and memory
 - [ ] audit diff vs design; editor with Metal validation; hand-check list
