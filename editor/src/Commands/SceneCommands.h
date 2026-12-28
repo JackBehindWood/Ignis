@@ -3,6 +3,7 @@
 #include <Ignis/Asset/Gltf.h>
 #include "Commands/CommandDispatcher.h"
 #include "Commands/CreateEntityCmd.h"
+#include "Commands/LoadSceneCmd.h"
 #include "Workspace/SceneEditorContext.h"
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
@@ -153,30 +154,6 @@ struct NewSceneCmd : IEditorCommand
         light.intensity                  = 2.0f;
         context.dispatcher.clear_history();
         context.current_scene_path = NullOpt;
-    }
-};
-
-struct LoadSceneCmd : IEditorCommand
-{
-    Scene*             scene;
-    Path               path;
-    CommandDispatcher* dispatcher;
-
-    LoadSceneCmd(Scene* s, Path p, CommandDispatcher* d)
-        : scene(s),
-          path(std::move(p)),
-          dispatcher(d)
-    {
-    }
-
-    void execute() override
-    {
-        SceneSerializer serializer;
-        if (!serializer.deserialize(*scene, path))
-        {
-            IG_ERROR("LoadSceneCmd: failed to deserialize '{}'", path.string());
-        }
-        dispatcher->clear_history();
     }
 };
 

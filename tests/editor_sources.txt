@@ -14,3 +14,4 @@ Asset/Types/AssetKind*
 Thumbnails/ThumbnailRenderer.*
 Thumbnails/ThumbnailCache.*
 Thumbnails/PreviewSphere.*
+Commands/LoadSceneCmd.h
