@@ -4,12 +4,16 @@
 #include "Commands/EditorActions.h"
 #include "UI/ImExt/ActionMenu.h"
 #include <Ignis/Settings/EngineSettingsManager.h>
+#include <imgui_internal.h>
 
 namespace Ignis
 {
 
 namespace
 {
+
+constexpr ImVec4 k_accent      = {0.38f, 0.52f, 0.67f, 1.00f};
+constexpr float  k_popup_width = 240.0f;
 
 // The popup of one of the left buttons, hung under it.
 template <typename Draw>
@@ -19,11 +23,132 @@ void popup_below(const char* id, ImVec2 at, const Draw& draw)
     {
         return;
     }
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12.0f, 10.0f});
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {6.0f, 8.0f});
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8.0f, 5.0f});
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 6.0f);
     ImGui::SetNextWindowPos(at);
+    ImGui::SetNextWindowSizeConstraints({k_popup_width, 0.0f}, {FLT_MAX, FLT_MAX});
     if (ImGui::BeginPopup(id))
     {
         draw();
         ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar(5);
+}
+
+// A separator heading like any other, with an arrow, that folds what is under it. True while open.
+bool folding_heading(const char* name, bool holds_current)
+{
+    ImGuiStorage* storage = ImGui::GetStateStorage();
+    const ImGuiID id      = ImGui::GetID(name);
+    if (holds_current && ImGui::IsWindowAppearing())
+    {
+        storage->SetBool(id, true);
+    }
+    bool open = storage->GetBool(id, false);
+
+    const float size = ImGui::GetFontSize() * 0.5f;
+    const float gap  = ImGui::GetStyle().ItemInnerSpacing.x;
+    ImGui::SeparatorTextEx(0, name, name + std::strlen(name), size + gap);
+    if (ImGui::IsItemClicked())
+    {
+        open = !open;
+        storage->SetBool(id, open);
+    }
+
+    const ImVec2 min    = ImGui::GetItemRectMin();
+    const ImVec2 centre = {min.x + ImGui::GetStyle().SeparatorTextPadding.x + ImGui::CalcTextSize(name).x + gap +
+                               size * 0.5f,
+                           (min.y + ImGui::GetItemRectMax().y) * 0.5f};
+    const float  half   = size * 0.5f;
+    const ImU32  colour = ImGui::GetColorU32(ImGui::IsItemHovered() ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+    ImDrawList*  draw   = ImGui::GetWindowDrawList();
+    if (open)
+    {
+        draw->AddTriangleFilled({centre.x - half, centre.y - half * 0.6f}, {centre.x + half, centre.y - half * 0.6f},
+                                {centre.x, centre.y + half * 0.8f}, colour);
+    }
+    else
+    {
+        draw->AddTriangleFilled({centre.x - half * 0.6f, centre.y - half}, {centre.x + half * 0.8f, centre.y},
+                                {centre.x - half * 0.6f, centre.y + half}, colour);
+    }
+    return open;
+}
+
+// A menu's sections, each under its name. Folding ones start shut, but for the one holding the current choice.
+void titled_menu(const SceneEditorContext& context, StringView name, bool folding)
+{
+    const Menu* menu = context.menus.find(name);
+    if (!menu)
+    {
+        return;
+    }
+    for (const MenuSection& section : menu->sections)
+    {
+        if (!section.name.empty() && folding)
+        {
+            const auto current = [&](const MenuEntry& entry)
+            {
+                const Action* action = context.actions.find(entry.action);
+                return action && action->checked && action->checked();
+            };
+            if (!folding_heading(section.name.c_str(),
+                                 std::any_of(section.entries.begin(), section.entries.end(), current)))
+            {
+                continue;
+            }
+        }
+        else if (!section.name.empty())
+        {
+            ImGui::SeparatorText(section.name.c_str());
+        }
+        for (const MenuEntry& entry : section.entries)
+        {
+            action_menu_item(context.actions, entry.action);
+        }
+    }
+}
+
+struct Choice
+{
+    const char* label;
+    const char* action;
+};
+
+// One of several, as a row of equal buttons with the current one lit.
+template <size_t N>
+void segmented(const ActionRegistry& actions, const Choice (&choices)[N])
+{
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float width   = (ImGui::GetContentRegionAvail().x - spacing * (N - 1)) / N;
+    for (size_t i = 0; i < N; ++i)
+    {
+        const ActionID id     = action_id(choices[i].action);
+        const Action*  action = actions.find(id);
+        const bool     chosen = action && action->checked && action->checked();
+        if (i > 0)
+        {
+            ImGui::SameLine();
+        }
+        ImGui::BeginDisabled(!actions.can_run(id));
+        if (chosen)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Button, k_accent);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, k_accent);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, k_accent);
+        }
+        if (ImGui::Button(choices[i].label, {width, 0.0f}))
+        {
+            actions.run(id);
+        }
+        if (chosen)
+        {
+            ImGui::PopStyleColor(3);
+        }
+        ImGui::EndDisabled();
     }
 }
 
@@ -45,29 +170,45 @@ void rendering_popup(SceneEditorContext& context)
 {
     const ActionRegistry& actions  = context.actions;
     const RenderSettings& settings = EngineSettingsManager::get().settings().rendering;
-    const bool            deferred = settings.shading_path == ShadingPath::Deferred;
 
     ImGui::SeparatorText("Shading");
-    draw_menu(context.menus, actions, "Viewport/Shading");
+    segmented(actions, {{"Forward+", "View.Shading.ForwardPlus"}, {"Deferred", "View.Shading.Deferred"}});
+
     ImGui::SeparatorText("MSAA");
-    if (deferred)
+    segmented(actions, {{"Off##msaa", "View.MSAA.Off"}, {"2x", "View.MSAA.2x"}, {"4x", "View.MSAA.4x"}});
+    if (settings.shading_path == ShadingPath::Deferred)
     {
         ImGui::TextDisabled("Deferred draws one sample");
     }
-    draw_menu(context.menus, actions, "Viewport/MSAA");
-    ImGui::SeparatorText("Temporal");
-    draw_menu(context.menus, actions, "Viewport/Temporal");
 
+    ImGui::SeparatorText("Temporal anti-aliasing");
+    bool temporal = settings.temporal_aa;
+    if (ImGui::Checkbox("Enabled", &temporal))
+    {
+        actions.run(action_id("View.TemporalAA"));
+    }
     float sharpness = settings.sharpness;
     ImGui::BeginDisabled(!settings.temporal_aa);
-    ImGui::SetNextItemWidth(120.0f);
-    if (ImGui::SliderFloat("Sharpness", &sharpness, 0.0f, 1.0f, "%.2f"))
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Sharpness");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::SliderFloat("##sharpness", &sharpness, 0.0f, 1.0f, "%.2f"))
     {
         EngineSettings changed      = EngineSettingsManager::get().settings();
         changed.rendering.sharpness = sharpness;
         EngineSettingsManager::get().apply(changed);
     }
     ImGui::EndDisabled();
+}
+
+void camera_popup(const SceneEditorContext& context)
+{
+    titled_menu(context, "Viewport/Camera", false);
+    if (context.sim_state == SimulationState::Stopped)
+    {
+        ImGui::TextDisabled("Press Play to use the game camera");
+    }
 }
 
 } // namespace
@@ -81,8 +222,6 @@ bool draw_toolbar_overlay(SceneEditorContext* data)
     constexpr float k_frame_pad = 2.0f;
     constexpr float k_btn_size  = k_img_size + 2.0f * k_frame_pad; // total button footprint: 28px
     constexpr float k_spacing   = 4.0f;
-
-    const ImVec4 k_accent = {0.38f, 0.52f, 0.67f, 1.00f};
 
     const auto push_button_style = [&]
     {
@@ -231,8 +370,8 @@ bool draw_toolbar_overlay(SceneEditorContext* data)
     ImGui::PopStyleColor(3);
     ImGui::PopStyleVar(3);
 
-    popup_below("camera", camera_at, [&] { draw_menu(data->menus, data->actions, "Viewport/Camera"); });
-    popup_below("view_mode", mode_at, [&] { draw_menu(data->menus, data->actions, "Viewport/ViewMode"); });
+    popup_below("camera", camera_at, [&] { camera_popup(*data); });
+    popup_below("view_mode", mode_at, [&] { titled_menu(*data, "Viewport/ViewMode", true); });
     popup_below("rendering", rendering_at, [&] { rendering_popup(*data); });
     return hovered;
 }

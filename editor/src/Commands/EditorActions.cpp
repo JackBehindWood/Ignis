@@ -225,7 +225,7 @@ void register_editor_actions(SceneEditorContext& context)
     gizmo("Viewport.GizmoRotate", "Rotate", Key::R, GizmoMode::Rotate);
     gizmo("Viewport.GizmoScale", "Scale", Key::S, GizmoMode::Scale);
 
-    static constexpr const char* k_debug_labels[] = {"None",
+    static constexpr const char* k_debug_labels[] = {"Lit",
                                                      "Albedo",
                                                      "Normals",
                                                      "Roughness",
@@ -281,8 +281,13 @@ void register_editor_actions(SceneEditorContext& context)
              },
              .enabled = []
              { return EngineSettingsManager::get().settings().rendering.shading_path != ShadingPath::Deferred; },
-             .checked = [samples]
-             { return EngineSettingsManager::get().settings().rendering.msaa_samples == samples; }});
+             // What is drawn: deferred shows off, and the chosen level returns with Forward+.
+             .checked =
+                 [samples]
+             {
+                 const RenderSettings& rendering = EngineSettingsManager::get().settings().rendering;
+                 return (rendering.shading_path == ShadingPath::Deferred ? 1u : rendering.msaa_samples) == samples;
+             }});
     };
     msaa("View.MSAA.Off", "MSAA off", 1);
     msaa("View.MSAA.2x", "MSAA 2x", 2);

@@ -63,22 +63,28 @@ void register_editor_menus(MenuRegistry& menus)
     for (const char* name : k_debug_view_names)
     {
         menus.add("MenuBar/View", "debug", action_id(name));
-        menus.add("Viewport/ViewMode", "debug", action_id(name));
     }
 
-    menus.add("Viewport/Shading", "shading", action_id("View.Shading.ForwardPlus"));
-    menus.add("Viewport/Shading", "shading", action_id("View.Shading.Deferred"));
-    menus.add("Viewport/MSAA", "msaa", action_id("View.MSAA.Off"));
-    menus.add("Viewport/MSAA", "msaa", action_id("View.MSAA.2x"));
-    menus.add("Viewport/MSAA", "msaa", action_id("View.MSAA.4x"));
-    menus.add("Viewport/Temporal", "temporal", action_id("View.TemporalAA"));
+    // In a Viewport menu the section's name is its heading.
+    const auto view_modes = [&](const char* heading, uint32_t first, uint32_t last)
+    {
+        for (uint32_t i = first; i <= last; ++i)
+        {
+            menus.add("Viewport/ViewMode", heading, action_id(k_debug_view_names[i]));
+        }
+    };
+    view_modes("", 0, 0);
+    view_modes("Material", 1, 6);
+    view_modes("Lighting", 7, 12);
+    view_modes("Lights", 13, 14);
+    view_modes("Temporal", 15, std::size(k_debug_view_names) - 1);
 
     for (const char* name : {"View.Camera.Top", "View.Camera.Bottom", "View.Camera.Front", "View.Camera.Back",
                              "View.Camera.Left", "View.Camera.Right"})
     {
-        menus.add("Viewport/Camera", "look", action_id(name));
+        menus.add("Viewport/Camera", "Look from", action_id(name));
     }
-    menus.add("Viewport/Camera", "play", action_id("Play.Eject"));
+    menus.add("Viewport/Camera", "While playing", action_id("Play.Eject"));
 }
 
 } // namespace Ignis
