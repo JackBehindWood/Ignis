@@ -17,6 +17,7 @@ struct GizmoCtx
     Math::Mat4f view;
     Math::Mat4f proj;
     Math::Vec3f cam_pos;
+    bool        blocked = false; // something else has the mouse; draw, but start no drag
 };
 
 struct WorldRay

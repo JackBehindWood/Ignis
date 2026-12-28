@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/Workspace/IPanel.h"
+#include "Editing/LightHandles.h"
 #include "Editing/SceneEditorContext.h"
 #include "Editing/ViewportLogic.h"
 #include <Ignis/Scene/FlyCamera.h>
@@ -31,6 +32,9 @@ public:
     ImGuiWindowFlags get_window_flags() const override;
 
 private:
+    // Runs and draws the selected light's handles; true when one has the mouse.
+    bool light_handle_input(float arrow_length, ImVec2 vp_min, ImVec2 vp_size);
+
     SceneEditorContext& m_context;
     FlyCamera           m_fly_camera;
     bool                m_hovered        = false;
@@ -47,6 +51,7 @@ private:
     int        m_orient_clicked = -1;
     CameraSnap m_snap;
 
+    LightHandleDrag  m_handle_drag;
     Optional<String> m_gizmo_before;
     bool             m_gizmo_was_active = false;
 };

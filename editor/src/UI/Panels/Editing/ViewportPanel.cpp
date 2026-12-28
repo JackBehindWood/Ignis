@@ -184,6 +184,18 @@ void ViewportPanel::draw()
     const ImVec2      vp_sz  = image_size;
     const CameraData& cd     = data->viewport.camera;
 
+    // A drag ends with its release, or when what it drags is no longer in front of the user.
+    if (m_handle_drag.active())
+    {
+        const Entity& selected = data->selected_entity;
+        const bool    kept     = !data->viewport.game_view && selected.is_valid() &&
+                                 selected.get_component<IDComponent>().id == m_handle_drag.entity();
+        if (!kept || !ImGui::IsMouseDown(0))
+        {
+            m_handle_drag.end(*data->scene, data->dispatcher);
+        }
+    }
+
     if (data->viewport.game_view)
     {
         draw_toolbar_overlay(data);
@@ -204,7 +216,10 @@ void ViewportPanel::draw()
 
     if (data->selected_entity.is_valid() && data->selected_entity.has_component<TransformComponent>())
     {
-        draw_light_shapes(data->selected_entity, cd, vp_min, vp_sz);
+        const Math::Vec3f position = data->selected_entity.get_component<TransformComponent>().position;
+        const float       arrow    = Math::max((position - cd.position).length() * 0.18f, 0.75f);
+        draw_light_shapes(data->selected_entity, arrow, cd, vp_min, vp_sz);
+        const bool handle_has_mouse = light_handle_input(arrow, vp_min, vp_sz);
 
         ImExt::GizmoCtx gctx;
         gctx.vp_min    = vp_min;
@@ -213,6 +228,7 @@ void ViewportPanel::draw()
         gctx.view      = cd.view;
         gctx.proj      = cd.projection;
         gctx.cam_pos   = cd.position;
+        gctx.blocked   = handle_has_mouse;
 
         const Reflect::TypeInfo& transform_type = Reflect::TypeOf<TransformComponent>::get();
         if (!m_gizmo_was_active)
@@ -238,7 +254,7 @@ void ViewportPanel::draw()
         }
 
         m_gizmo_was_active = gizmo_active;
-        gizmo_intercepted  = gizmo_active;
+        gizmo_intercepted  = gizmo_active || handle_has_mouse;
     }
 
     draw_toolbar_overlay(data);
@@ -272,6 +288,40 @@ void ViewportPanel::draw()
             data->selected_entity = hit_entity;
         }
     }
+}
+
+bool ViewportPanel::light_handle_input(float arrow_length, ImVec2 vp_min, ImVec2 vp_size)
+{
+    SceneEditorContext&       data    = m_context;
+    const CameraData&         camera  = data.viewport.camera;
+    const Vector<LightHandle> handles = light_handles(data.selected_entity, arrow_length);
+    const ImVec2              mouse   = ImGui::GetMousePos();
+
+    Optional<LightHandle> hot;
+    if (m_handle_drag.active())
+    {
+        hot = m_handle_drag.handle();
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape))
+        {
+            m_handle_drag.cancel(*data.scene);
+        }
+        else
+        {
+            const ImExt::WorldRay ray = ImExt::screen_to_world_ray(mouse, vp_min, vp_size, camera);
+            m_handle_drag.update(*data.scene, {ray.origin, ray.dir}, arrow_length);
+        }
+    }
+    else if (m_hovered && !ImExt::IsGizmoActive())
+    {
+        hot = pick_handle(handles, camera.view_projection, {vp_min.x, vp_min.y}, {vp_size.x, vp_size.y},
+                          {mouse.x, mouse.y}, 8.0f);
+        if (hot && ImGui::IsMouseClicked(0))
+        {
+            m_handle_drag.begin(data.selected_entity, *hot);
+        }
+    }
+    draw_light_handles(light_handles(data.selected_entity, arrow_length), hot, camera, vp_min, vp_size);
+    return hot.has_value();
 }
 
 void ViewportPanel::flush_resize()

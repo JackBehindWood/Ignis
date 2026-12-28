@@ -3,7 +3,7 @@
 - [x] 1. aim by rotation + conversion
 - [x] 2. play camera + eject
 - [x] 3. handle logic + drag undo
-- [ ] 4. handles in the viewport
+- [x] 4. handles in the viewport
 - [ ] 5. mesh picking
 - [ ] 6. scene icons, picking, camera drawing
 - [ ] 7. Create menu entries, Align With View

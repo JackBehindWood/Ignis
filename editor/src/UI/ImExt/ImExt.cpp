@@ -108,7 +108,7 @@ static bool draw_translate(Math::Transformf& t, const ImExt::GizmoCtx& ctx, ImVe
     }
 
     int hov = -1;
-    if (g_drag.axis == -1)
+    if (g_drag.axis == -1 && !ctx.blocked)
     {
         for (int i = 0; i < 3; ++i)
         {
@@ -242,7 +242,7 @@ static bool draw_rotate(Math::Transformf& t, const ImExt::GizmoCtx& ctx, ImVec2 
     int hov     = -1;
     int hov_seg = 0;
 
-    if (g_drag.axis == -1)
+    if (g_drag.axis == -1 && !ctx.blocked)
     {
         for (int ax = 0; ax < 3 && hov == -1; ++ax)
         {
@@ -421,7 +421,7 @@ static bool draw_scale(Math::Transformf& t, const ImExt::GizmoCtx& ctx, ImVec2 e
     }
 
     int hov = -1;
-    if (g_drag.axis == -1)
+    if (g_drag.axis == -1 && !ctx.blocked)
     {
         for (int i = 0; i < 3; ++i)
         {
