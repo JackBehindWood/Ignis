@@ -80,4 +80,13 @@ bool is_on_path(const Path& folder, const Path& current, const Path& root)
     return false;
 }
 
+Optional<Path> parent_folder(const Path& current, const Path& root)
+{
+    if (current.empty() || current == root)
+    {
+        return NullOpt;
+    }
+    return current.parent_path();
+}
+
 } // namespace Ignis

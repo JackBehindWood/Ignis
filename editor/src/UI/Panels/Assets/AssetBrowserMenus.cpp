@@ -13,6 +13,7 @@
 
 #ifdef ENGINE_IMGUI
 #include "UI/ImExt/ImExt.h"
+#include "UI/ImExt/Widgets.h"
 #endif
 
 namespace Ignis
@@ -22,15 +23,6 @@ namespace
 {
 
 constexpr ActionID k_paste = action_id("AssetBrowser.Paste");
-
-Vector<Path> get_asset_dependencies(const Path&)
-{
-    return {};
-}
-Vector<Path> get_asset_references(const Path&)
-{
-    return {};
-}
 
 } // namespace
 
@@ -49,13 +41,13 @@ void AssetBrowserPanel::draw_paste_confirm_modal()
         ImGui::TextUnformatted("Do you want to completely overwrite the existing items?");
         ImGui::Separator();
 
-        if (ImGui::Button("Overwrite", {120.0f, 0.0f}))
+        if (ImExt::DialogButton("Overwrite", ImExt::ButtonKind::Danger))
         {
             m_clipboard.overwrite_pending(m_context.dispatcher, m_files);
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Cancel", {120.0f, 0.0f}))
+        if (ImExt::DialogButton("Cancel", ImExt::ButtonKind::Secondary))
         {
             m_clipboard.cancel_pending();
             ImGui::CloseCurrentPopup();
@@ -77,7 +69,7 @@ void AssetBrowserPanel::draw_delete_confirm_modal()
         ImGui::TextDisabled("Files move to .ignis_trash/ — restore via undo.");
         ImGui::Separator();
 
-        if (ImGui::Button("Delete", {120.0f, 0.0f}))
+        if (ImExt::DialogButton("Delete", ImExt::ButtonKind::Danger))
         {
             Path trash = m_model.assets_root().parent_path() / ".ignis_trash";
             m_context.dispatcher.commit(create_unique<DeleteAssetsCmd>(m_files, m_selection.paths(), trash));
@@ -85,7 +77,7 @@ void AssetBrowserPanel::draw_delete_confirm_modal()
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Cancel", {120.0f, 0.0f}))
+        if (ImExt::DialogButton("Cancel", ImExt::ButtonKind::Secondary))
         {
             ImGui::CloseCurrentPopup();
         }
@@ -107,7 +99,6 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
     if (ImGui::MenuItem("Rename"))
     {
         m_rename.begin(e.path, e.display_name);
-        ImGui::SetKeyboardFocusHere(-1);
     }
     draw_menu(m_context.menus, m_context.actions, "Asset/Context");
     const FixedInputString<32> paste_keys = chord_label(m_context.actions.chord(*m_context.actions.find(k_paste)));
@@ -162,11 +153,6 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
     }
 
     ImGui::Separator();
-    if (ImGui::MenuItem("Show Dependencies..."))
-    {
-        m_dep_popup_target = e.path;
-        m_open_dep_popup   = true;
-    }
     if (ImGui::MenuItem("Show in Finder"))
     {
         Shell::reveal_in_file_manager(e.path.parent_path());
@@ -177,14 +163,11 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
 void AssetBrowserPanel::draw_background_context_menu()
 {
 #ifdef ENGINE_IMGUI
-    static char s_new_folder_buf[256] = {};
-
     if (ImGui::BeginPopupContextWindow("##bg_ctx", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
     {
         if (ImGui::MenuItem("Create Folder"))
         {
-            s_new_folder_buf[0] = '\0';
-            ImGui::OpenPopup("##new_folder");
+            m_open_new_folder = true;
         }
         if (ImGui::MenuItem("New Script"))
         {
@@ -200,7 +183,17 @@ void AssetBrowserPanel::draw_background_context_menu()
         }
         ImGui::EndPopup();
     }
+#endif
+}
 
+void AssetBrowserPanel::draw_new_folder_modal()
+{
+#ifdef ENGINE_IMGUI
+    if (std::exchange(m_open_new_folder, false))
+    {
+        m_folder_buf[0] = '\0';
+        ImGui::OpenPopup("##new_folder");
+    }
     ImVec2 center = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, {0.5f, 0.5f});
     if (ImGui::BeginPopupModal("##new_folder", nullptr,
@@ -208,21 +201,21 @@ void AssetBrowserPanel::draw_background_context_menu()
     {
         ImGui::TextUnformatted("Folder name:");
         ImGui::SetNextItemWidth(200.0f);
-        bool confirm = ImGui::InputText("##foldername", s_new_folder_buf, sizeof(s_new_folder_buf),
+        bool confirm = ImGui::InputText("##foldername", m_folder_buf, sizeof(m_folder_buf),
                                         ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
         ImGui::SameLine();
-        confirm |= ImGui::Button("Create");
-        if (confirm && s_new_folder_buf[0] != '\0')
+        confirm |= ImExt::DialogButton("Create", ImExt::ButtonKind::Primary);
+        if (confirm && m_folder_buf[0] != '\0')
         {
-            Path new_dir = m_model.current_dir() / s_new_folder_buf;
+            Path new_dir = m_model.current_dir() / m_folder_buf;
             m_context.dispatcher.commit(create_unique<CreateFolderCmd>(m_files, new_dir));
-            s_new_folder_buf[0] = '\0';
+            m_folder_buf[0] = '\0';
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Cancel"))
+        if (ImExt::DialogButton("Cancel", ImExt::ButtonKind::Secondary))
         {
-            s_new_folder_buf[0] = '\0';
+            m_folder_buf[0] = '\0';
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
@@ -252,78 +245,6 @@ void AssetBrowserPanel::draw_add_tag_modal()
     }
     ImGui::SameLine();
     if (ImGui::Button("Cancel"))
-    {
-        ImGui::CloseCurrentPopup();
-    }
-
-    ImGui::EndPopup();
-#endif
-}
-
-void AssetBrowserPanel::draw_dependency_popup()
-{
-#ifdef ENGINE_IMGUI
-    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({520.0f, 360.0f}, ImGuiCond_Appearing);
-    if (!ImGui::BeginPopupModal("##dep_view", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize))
-    {
-        return;
-    }
-
-    ImGui::TextUnformatted(m_dep_popup_target.filename().string().c_str());
-    ImGui::Separator();
-
-    Vector<Path> refs = get_asset_references(m_dep_popup_target);
-    Vector<Path> deps = get_asset_dependencies(m_dep_popup_target);
-
-    float close_h = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
-    float list_h  = ImGui::GetContentRegionAvail().y - close_h;
-    float half_w  = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-
-    auto draw_path_list = [&](const Vector<Path>& paths, const char* child_id)
-    {
-        ImGui::BeginChild(child_id, {half_w, list_h}, true);
-        if (paths.empty())
-        {
-            ImGui::TextDisabled("None");
-        }
-        else
-        {
-            for (int32_t i = 0; i < (int32_t)paths.size(); i++)
-            {
-                ImGui::PushID(i);
-                String name = paths[i].filename().string();
-                if (ImGui::Selectable(name.c_str(), false, ImGuiSelectableFlags_AllowDoubleClick) &&
-                    ImGui::IsMouseDoubleClicked(0))
-                {
-                    ImGui::CloseCurrentPopup();
-                    m_model.navigate_to(paths[i].parent_path());
-                    m_selection.set(paths[i]);
-                }
-                if (ImGui::IsItemHovered())
-                {
-                    ImGui::SetTooltip("%s", paths[i].string().c_str());
-                }
-                ImGui::PopID();
-            }
-        }
-        ImGui::EndChild();
-    };
-
-    ImGui::BeginGroup();
-    ImGui::TextDisabled("References  (%d)", (int32_t)refs.size());
-    draw_path_list(refs, "##dep_refs");
-    ImGui::EndGroup();
-
-    ImGui::SameLine();
-
-    ImGui::BeginGroup();
-    ImGui::TextDisabled("Dependencies  (%d)", (int32_t)deps.size());
-    draw_path_list(deps, "##dep_deps");
-    ImGui::EndGroup();
-
-    if (ImGui::Button("Close"))
     {
         ImGui::CloseCurrentPopup();
     }

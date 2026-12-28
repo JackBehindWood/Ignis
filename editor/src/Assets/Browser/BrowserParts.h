@@ -53,4 +53,7 @@ Vector<TreeItem> list_directory(const Path& dir);
 // True when `folder` is `current` or one of its parents below `root`.
 bool is_on_path(const Path& folder, const Path& current, const Path& root);
 
+// The folder above `current`; none at the asset root.
+Optional<Path> parent_folder(const Path& current, const Path& root);
+
 } // namespace Ignis

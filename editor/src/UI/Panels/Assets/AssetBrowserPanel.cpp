@@ -13,6 +13,7 @@
 
 #ifdef ENGINE_IMGUI
 #include "UI/ImExt/ImExt.h"
+#include "UI/ImExt/Widgets.h"
 #endif
 
 namespace Ignis
@@ -56,6 +57,28 @@ void AssetBrowserPanel::register_actions()
         "AssetBrowser.Paste", "Paste", {Key::V, Modifier::Super},
         [this] { m_clipboard.paste_into(m_model.current_dir(), m_context.dispatcher, m_files); },
         [this] { return m_clipboard.has_content(); });
+    add(
+        "AssetBrowser.Rename", "Rename", {Key::F2},
+        [this]
+        {
+            const Path path = m_selection.paths()[0];
+            m_rename.begin(path, path.filename().string());
+        },
+        [this] { return m_selection.paths().size() == 1; });
+    add("AssetBrowser.Up", "Folder Up", {Key::Backspace},
+        [this]
+        {
+            if (const auto parent = parent_folder(m_model.current_dir(), m_model.assets_root()))
+            {
+                m_model.navigate_to(*parent);
+            }
+        });
+    add(
+        "AssetBrowser.Duplicate", "Duplicate", {Key::D, Modifier::Super},
+        [this] { m_context.dispatcher.commit(create_unique<DuplicateAssetsCmd>(m_files, m_selection.paths())); },
+        has_selection);
+    add("AssetBrowser.SelectAll", "Select All", {Key::A, Modifier::Super},
+        [this] { m_selection.select_all(m_model.entries()); });
     add("AssetBrowser.Delete", "Delete", {Key::Delete}, [this] { m_open_delete_confirm = true; }, has_selection);
 
     add("AssetBrowser.SelectLeft", "Select Left", {Key::Left}, [this] { m_nav = NavRequest::Left; });
@@ -132,10 +155,10 @@ void AssetBrowserPanel::draw()
 
     apply_rename(m_rename.leave_folder(m_model.current_dir()));
 
-    draw_breadcrumb();
-    draw_favorites_bar();
     draw_toolbar();
+    draw_filter_bar();
 
+    draw_new_folder_modal();
     draw_paste_confirm_modal();
 
     if (m_open_delete_confirm)
@@ -171,7 +194,13 @@ void AssetBrowserPanel::draw()
         ImGui::EndChild();
 
         ImGui::TableSetColumnIndex(1);
-        ImGui::BeginChild("##content_scroll", {0.0f, content_h}, ImGuiChildFlags_None);
+        // The arrow keys are actions; ImGui's own navigation would move twice.
+        ImGui::BeginChild("##content_scroll", {0.0f, content_h}, ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs);
+        if (m_model.entries().empty())
+        {
+            ImExt::EmptyState(m_model.search_buf()[0] != '\0' ? "Nothing matches" : "This folder is empty",
+                              "Right-click to create a folder or script");
+        }
         if (m_state.grid_view)
         {
             draw_grid_view();
@@ -200,179 +229,6 @@ void AssetBrowserPanel::draw()
         m_open_add_tag = false;
     }
     draw_add_tag_modal();
-
-    if (m_open_dep_popup)
-    {
-        ImGui::OpenPopup("##dep_view");
-        m_open_dep_popup = false;
-    }
-    draw_dependency_popup();
-#endif
-}
-
-void AssetBrowserPanel::draw_breadcrumb()
-{
-#ifdef ENGINE_IMGUI
-    bool back_disabled = !m_model.can_go_back();
-    if (back_disabled)
-    {
-        ImGui::BeginDisabled();
-    }
-    if (ImGui::SmallButton("<"))
-    {
-        m_model.navigate_back();
-    }
-    if (back_disabled)
-    {
-        ImGui::EndDisabled();
-    }
-
-    ImGui::SameLine();
-
-    bool fwd_disabled = !m_model.can_go_forward();
-    if (fwd_disabled)
-    {
-        ImGui::BeginDisabled();
-    }
-    if (ImGui::SmallButton(">"))
-    {
-        m_model.navigate_forward();
-    }
-    if (fwd_disabled)
-    {
-        ImGui::EndDisabled();
-    }
-
-    ImGui::SameLine();
-
-    Path rel;
-    {
-        std::error_code ec;
-        rel = Filesystem::relative(m_model.current_dir(), m_model.assets_root(), ec);
-        if (ec)
-        {
-            rel = m_model.current_dir().filename();
-        }
-    }
-
-    Path accumulated = m_model.assets_root();
-    if (ImGui::SmallButton("Assets"))
-    {
-        m_model.navigate_to(m_model.assets_root());
-    }
-
-    for (const auto& seg : rel)
-    {
-        String seg_str = seg.string();
-        if (seg_str == ".")
-        {
-            continue;
-        }
-        accumulated /= seg;
-        ImGui::SameLine(0, 2);
-        ImGui::TextDisabled("/");
-        ImGui::SameLine(0, 2);
-        Path nav_target = accumulated;
-        if (ImGui::SmallButton(seg_str.c_str()))
-        {
-            m_model.navigate_to(nav_target);
-        }
-    }
-#endif
-}
-
-void AssetBrowserPanel::draw_favorites_bar()
-{
-#ifdef ENGINE_IMGUI
-    if (m_state.favorites.empty() && m_recent.paths().empty())
-    {
-        return;
-    }
-
-    if (!m_state.favorites.empty())
-    {
-        ImGui::TextDisabled("Favs:");
-        for (int32_t i = 0; i < (int32_t)m_state.favorites.size(); i++)
-        {
-            ImGui::SameLine();
-            ImGui::PushID(i);
-            String name = m_state.favorites[i].filename().string();
-            if (ImGui::SmallButton(name.c_str()))
-            {
-                m_model.navigate_to(m_state.favorites[i]);
-            }
-            if (ImGui::IsItemHovered())
-            {
-                ImGui::SetTooltip("%s", m_state.favorites[i].string().c_str());
-            }
-            ImGui::PopID();
-        }
-        ImGui::NewLine();
-    }
-
-    if (!m_recent.paths().empty())
-    {
-        ImGui::TextDisabled("Recents:");
-        for (int32_t i = 0; i < (int32_t)m_recent.paths().size(); i++)
-        {
-            ImGui::SameLine();
-            ImGui::PushID(1000 + i);
-            String name = m_recent.paths()[i].filename().string();
-            if (ImGui::SmallButton(name.c_str()))
-            {
-                Path parent = m_recent.paths()[i].parent_path();
-                if (parent != m_model.current_dir())
-                {
-                    m_model.navigate_to(parent);
-                }
-                for (const auto& entry : m_model.entries())
-                {
-                    if (entry.path == m_recent.paths()[i])
-                    {
-                        m_selection.set(entry.path);
-                        break;
-                    }
-                }
-            }
-            if (ImGui::IsItemHovered())
-            {
-                ImGui::SetTooltip("%s", m_recent.paths()[i].string().c_str());
-            }
-            ImGui::PopID();
-        }
-        ImGui::NewLine();
-    }
-#endif
-}
-
-void AssetBrowserPanel::draw_toolbar()
-{
-#ifdef ENGINE_IMGUI
-    float avail    = ImGui::GetContentRegionAvail().x;
-    float toggle_w = 60.0f;
-    float reload_w = 60.0f;
-    float search_w = avail - toggle_w - reload_w - 24.0f;
-
-    ImGui::SetNextItemWidth(search_w > 80.0f ? search_w : 80.0f);
-    if (ImGui::InputText("##search", m_model.search_buf_mutable(), 256, ImGuiInputTextFlags_AutoSelectAll))
-    {
-        m_model.set_search(m_model.search_buf_mutable());
-    }
-
-    ImGui::SameLine();
-    ImGui::BeginDisabled(m_reload.running());
-    if (ImGui::SmallButton("Reload"))
-    {
-        m_context.actions.run(EditorActions::k_reload_assets);
-        m_reload.start();
-    }
-    ImGui::EndDisabled();
-
-    ImGui::SameLine();
-    if (ImGui::SmallButton(m_state.grid_view ? "List" : "Grid"))
-    {
-        m_state.grid_view = !m_state.grid_view;
-    }
 #endif
 }
 
@@ -398,7 +254,7 @@ void AssetBrowserPanel::handle_keyboard_nav()
     int32_t          columns = 1;
     if (m_state.grid_view)
     {
-        columns = std::max(static_cast<int32_t>(ImGui::GetContentRegionAvail().x / (k_thumbnail_size + 8.0f)), 1);
+        columns = std::max(static_cast<int32_t>(ImGui::GetContentRegionAvail().x / (k_thumbnail_size + 16.0f)), 1);
     }
     const auto& entries = m_model.entries();
     if (const auto next =
@@ -475,6 +331,167 @@ void AssetBrowserPanel::apply_rename(const RenameOutcome& outcome)
             break;
         case RenameOutcome::Kind::None:
             break;
+    }
+}
+
+void AssetBrowserPanel::draw_toolbar()
+{
+#ifdef ENGINE_IMGUI
+    const float button = ImGui::GetFrameHeight();
+
+    ImGui::BeginDisabled(!m_model.can_go_back());
+    if (ImExt::IconButton("##back", ImExt::Icon::Back, "Back"))
+    {
+        m_model.navigate_back();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine(0.0f, 2.0f);
+    ImGui::BeginDisabled(!m_model.can_go_forward());
+    if (ImExt::IconButton("##forward", ImExt::Icon::Forward, "Forward"))
+    {
+        m_model.navigate_forward();
+    }
+    ImGui::EndDisabled();
+
+    ImGui::SameLine();
+    Path accumulated = m_model.assets_root();
+    if (ImExt::Pill("Assets", m_model.current_dir() == accumulated))
+    {
+        m_model.navigate_to(accumulated);
+    }
+    for (const auto& segment : m_model.current_dir().lexically_relative(m_model.assets_root()))
+    {
+        if (segment == ".")
+        {
+            continue;
+        }
+        accumulated /= segment;
+        ImGui::SameLine(0.0f, 3.0f);
+        ImGui::TextDisabled("/");
+        ImGui::SameLine(0.0f, 3.0f);
+        const Path target = accumulated;
+        if (ImExt::Pill(segment.string().c_str(), m_model.current_dir() == target))
+        {
+            m_model.navigate_to(target);
+        }
+    }
+
+    ImGui::SameLine();
+    const float buttons = 4.0f * button + 3.0f * ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SetNextItemWidth(std::max(ImGui::GetContentRegionAvail().x - buttons, 80.0f));
+    if (ImGui::InputTextWithHint("##search", "Search", m_model.search_buf_mutable(), 256,
+                                 ImGuiInputTextFlags_AutoSelectAll))
+    {
+        m_model.set_search(m_model.search_buf_mutable());
+    }
+
+    ImGui::SameLine();
+    if (ImExt::IconButton("##new_folder", ImExt::Icon::NewFolder, "New Folder"))
+    {
+        m_open_new_folder = true;
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(m_reload.running());
+    if (ImExt::IconButton("##reload", ImExt::Icon::Reload, "Reload Assets"))
+    {
+        m_context.actions.run(EditorActions::k_reload_assets);
+        m_reload.start();
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImExt::IconButton("##grid", ImExt::Icon::Grid, "Grid View", m_state.grid_view))
+    {
+        m_state.grid_view = true;
+    }
+    ImGui::SameLine(0.0f, 0.0f);
+    if (ImExt::IconButton("##list", ImExt::Icon::List, "List View", !m_state.grid_view))
+    {
+        m_state.grid_view = false;
+    }
+#endif
+}
+
+void AssetBrowserPanel::draw_filter_bar()
+{
+#ifdef ENGINE_IMGUI
+    static constexpr Pair<AssetKind, const char*> k_filters[] = {
+        {AssetKind::Texture, "Textures"}, {AssetKind::Mesh, "Meshes"},  {AssetKind::Material, "Materials"},
+        {AssetKind::Shader, "Shaders"},   {AssetKind::Scene, "Scenes"}, {AssetKind::Script, "Scripts"}};
+    bool first = true;
+    for (const auto& [kind, label] : k_filters)
+    {
+        if (!std::exchange(first, false))
+        {
+            ImGui::SameLine(0.0f, 4.0f);
+        }
+        if (ImExt::Pill(label, m_model.filter().contains(kind), kind_colour(kind)))
+        {
+            m_model.toggle_kind(kind);
+        }
+    }
+
+    // Copies: navigating or opening changes the lists being walked.
+    const auto links = [this](const char* title, const auto paths, int id)
+    {
+        if (paths.empty())
+        {
+            return;
+        }
+        ImGui::TextDisabled("%s", title);
+        ImGui::PushID(id);
+        int index = 0;
+        for (const Path& path : paths)
+        {
+            ImGui::SameLine();
+            ImGui::PushID(index++);
+            if (ImExt::Pill(path.filename().string().c_str(), false))
+            {
+                if (Filesystem::is_directory(path))
+                {
+                    m_model.navigate_to(path);
+                }
+                else
+                {
+                    if (path.parent_path() != m_model.current_dir())
+                    {
+                        m_model.navigate_to(path.parent_path());
+                    }
+                    m_selection.set(path);
+                }
+            }
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("%s", path.string().c_str());
+            }
+            ImGui::PopID();
+        }
+        ImGui::PopID();
+    };
+    links("Favs", m_state.favorites, 0);
+    links("Recent", m_recent.paths(), 1);
+#endif
+}
+
+ImU32 AssetBrowserPanel::kind_colour(AssetKind kind)
+{
+    switch (kind)
+    {
+        case AssetKind::Folder:
+            return IM_COL32(210, 170, 90, 255);
+        case AssetKind::Texture:
+            return IM_COL32(200, 100, 100, 255);
+        case AssetKind::Mesh:
+            return IM_COL32(100, 200, 130, 255);
+        case AssetKind::Material:
+            return IM_COL32(235, 165, 75, 255);
+        case AssetKind::Shader:
+            return IM_COL32(175, 130, 245, 255);
+        case AssetKind::Scene:
+            return IM_COL32(100, 180, 250, 255);
+        case AssetKind::Script:
+            return IM_COL32(100, 200, 205, 255);
+        default:
+            return IM_COL32(140, 140, 145, 255);
     }
 }
 

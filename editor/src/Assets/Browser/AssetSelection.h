@@ -47,6 +47,9 @@ public:
     void toggle(const Path& path);
     void select_range(int32_t from, int32_t to, const Entries& entries);
     void prune(const Entries& entries);
+    void select_all(const Entries& entries);
+    // Adds or removes a run of entries; `to` is the end that was clicked.
+    void set_range(int32_t from, int32_t to, bool selected, const Entries& entries);
 
 private:
     Vector<Path> m_paths;

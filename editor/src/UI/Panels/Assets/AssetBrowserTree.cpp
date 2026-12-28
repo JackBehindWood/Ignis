@@ -78,7 +78,8 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
                 ImGui::SetNextItemOpen(true, ImGuiCond_Appearing);
             }
 
-            bool open = ImGui::TreeNodeEx(name.c_str(), flags);
+            bool open = ImGui::TreeNodeEx(("     " + name + "###" + name).c_str(), flags);
+            draw_tree_marker(AssetKind::Folder);
             {
                 ImVec2 rmin = ImGui::GetItemRectMin();
                 ImVec2 rmax = ImGui::GetItemRectMax();
@@ -116,7 +117,8 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
                 flags |= ImGuiTreeNodeFlags_Selected;
             }
 
-            ImGui::TreeNodeEx(name.c_str(), flags);
+            ImGui::TreeNodeEx(("     " + name + "###" + name).c_str(), flags);
+            draw_tree_marker(asset_kind_of(item.path, false));
 
             if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
             {
@@ -127,6 +129,24 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
                 m_recent.push(item.path);
             }
         }
+    }
+#endif
+}
+
+void AssetBrowserPanel::draw_tree_marker(AssetKind kind) const
+{
+#ifdef ENGINE_IMGUI
+    const float  size = ImGui::GetTextLineHeight() - 2.0f;
+    const ImVec2 min  = {ImGui::GetItemRectMin().x + ImGui::GetTreeNodeToLabelSpacing(), ImGui::GetItemRectMin().y};
+    ImDrawList*  draw = ImGui::GetWindowDrawList();
+    if (kind == AssetKind::Folder)
+    {
+        draw->AddRectFilled({min.x, min.y + 2.0f}, {min.x + size * 0.5f, min.y + 6.0f}, kind_colour(kind), 1.0f);
+        draw->AddRectFilled({min.x, min.y + 4.0f}, {min.x + size, min.y + size}, kind_colour(kind), 2.0f);
+    }
+    else
+    {
+        draw->AddRectFilled({min.x + 2.0f, min.y + 2.0f}, {min.x + size - 2.0f, min.y + size}, kind_colour(kind), 2.0f);
     }
 #endif
 }

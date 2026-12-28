@@ -8,13 +8,13 @@ void AssetRename::begin(const Path& path, const String& name)
 {
     m_path = path;
     std::snprintf(m_buffer, sizeof(m_buffer), "%s", name.c_str());
+    m_focus = true;
 }
 
 void AssetRename::begin_script(const Path& file)
 {
     begin(file, file.stem().string());
     m_new_script = file;
-    m_focus      = true;
 }
 
 RenameOutcome AssetRename::commit()

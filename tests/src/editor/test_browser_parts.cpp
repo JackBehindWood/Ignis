@@ -59,3 +59,11 @@ TEST_CASE("browser: the tree lists folders first and knows the open path")
     CHECK_FALSE(is_on_path(root / "a", root / "b" / "c", root));
     CHECK_FALSE(is_on_path(root, root / "b", root));
 }
+
+TEST_CASE("browser: going up stops at the asset root")
+{
+    CHECK(parent_folder("r/a/b", "r") == Path("r/a"));
+    CHECK(parent_folder("r/a", "r") == Path("r"));
+    CHECK_FALSE(parent_folder("r", "r"));
+    CHECK_FALSE(parent_folder("", "r"));
+}

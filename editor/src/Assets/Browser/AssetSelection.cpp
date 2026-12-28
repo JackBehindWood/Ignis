@@ -83,6 +83,31 @@ void AssetSelection::select_range(int32_t from, int32_t to, const Entries& entri
     }
 }
 
+void AssetSelection::select_all(const Entries& entries)
+{
+    m_paths.clear();
+    for (const auto& entry : entries)
+    {
+        m_paths.push_back(entry.path);
+    }
+}
+
+void AssetSelection::set_range(int32_t from, int32_t to, bool selected, const Entries& entries)
+{
+    const int32_t last = std::min(std::max(from, to), static_cast<int32_t>(entries.size()) - 1);
+    for (int32_t i = std::max(std::min(from, to), 0); i <= last; ++i)
+    {
+        if (contains(entries[i].path) != selected)
+        {
+            toggle(entries[i].path);
+        }
+    }
+    if (selected)
+    {
+        m_anchor = to;
+    }
+}
+
 void AssetSelection::prune(const Entries& entries)
 {
     if (m_paths.empty())

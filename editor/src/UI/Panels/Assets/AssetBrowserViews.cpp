@@ -13,38 +13,62 @@
 
 #ifdef ENGINE_IMGUI
 #include "UI/ImExt/ImExt.h"
+#include "UI/ImExt/Widgets.h"
+#include <stb/stb_image.h>
 #endif
 
 namespace Ignis
 {
 
+void AssetBrowserPanel::apply_selection(const ImGuiMultiSelectIO& io)
+{
+    for (const ImGuiSelectionRequest& request : io.Requests)
+    {
+        if (request.Type == ImGuiSelectionRequestType_SetAll)
+        {
+            request.Selected ? m_selection.select_all(m_model.entries()) : m_selection.clear();
+        }
+        else
+        {
+            const auto first = static_cast<int32_t>(request.RangeFirstItem);
+            const auto last  = static_cast<int32_t>(request.RangeLastItem);
+            const bool down  = request.RangeDirection >= 0;
+            m_selection.set_range(down ? first : last, down ? last : first, request.Selected, m_model.entries());
+        }
+    }
+}
+
 void AssetBrowserPanel::draw_grid_view()
 {
 #ifdef ENGINE_IMGUI
-    const float pad     = 8.0f;
-    const float cell_w  = k_thumbnail_size + pad;
-    const float cell_h  = k_thumbnail_size + ImGui::GetTextLineHeightWithSpacing() + pad;
-    const float avail_w = ImGui::GetContentRegionAvail().x;
+    constexpr float k_pad  = 8.0f;
+    const float     cell_w = k_thumbnail_size + k_pad;
+    const float     cell_h = k_thumbnail_size + 2.0f * ImGui::GetTextLineHeight() + k_pad;
+    const int32_t   cols   = std::max(static_cast<int32_t>(ImGui::GetContentRegionAvail().x / (cell_w + k_pad)), 1);
+    const int32_t   n      = static_cast<int32_t>(m_model.entries().size());
 
-    int32_t cols = (int32_t)(avail_w / cell_w);
-    if (cols < 1)
-    {
-        cols = 1;
-    }
+    ImGuiMultiSelectIO* io =
+        ImGui::BeginMultiSelect(ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid |
+                                    ImGuiMultiSelectFlags_BoxSelect2d,
+                                static_cast<int>(m_selection.paths().size()), n);
+    apply_selection(*io);
 
-    int32_t n    = static_cast<int32_t>(m_model.entries().size());
-    int32_t rows = (n + cols - 1) / cols;
-
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {k_pad, k_pad});
     ImGuiListClipper clipper;
-    clipper.Begin(rows, cell_h);
+    clipper.Begin((n + cols - 1) / cols, cell_h + k_pad);
+    if (io->RangeSrcItem != -1)
+    {
+        clipper.IncludeItemByIndex(static_cast<int>(io->RangeSrcItem) / cols);
+    }
     while (clipper.Step())
     {
         for (int32_t row = clipper.DisplayStart; row < clipper.DisplayEnd; row++)
         {
             for (int32_t col = 0; col < cols; col++)
             {
-                int32_t fi = row * cols + col;
-                if (fi >= n)
+                const int32_t fi = row * cols + col;
+                // Opening a folder or pasting rebuilds the entries under this loop.
+                if (fi >= static_cast<int32_t>(m_model.entries().size()))
                 {
                     break;
                 }
@@ -52,42 +76,178 @@ void AssetBrowserPanel::draw_grid_view()
                 {
                     ImGui::SameLine();
                 }
-                // Opening a folder or pasting rebuilds the entries under this loop.
-                if (fi >= static_cast<int32_t>(m_model.entries().size()))
-                {
-                    break;
-                }
                 const AssetDirectoryModel::Entry entry = m_model.entries()[fi];
                 ImGui::PushID(fi);
-                draw_entry(fi, entry);
+                draw_tile(fi, entry, {cell_w, cell_h});
                 ImGui::PopID();
             }
         }
     }
     clipper.End();
+    ImGui::PopStyleVar();
+
+    apply_selection(*ImGui::EndMultiSelect());
+#endif
+}
+
+void AssetBrowserPanel::draw_tile(int32_t fi, const AssetDirectoryModel::Entry& e, ImVec2 size)
+{
+#ifdef ENGINE_IMGUI
+    const bool   renaming = m_rename.is_renaming(e.path);
+    const ImVec2 min      = ImGui::GetCursorScreenPos();
+    const ImVec2 max      = {min.x + size.x, min.y + size.y};
+    ImDrawList*  draw     = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg), 6.0f);
+
+    ImGui::SetNextItemSelectionUserData(fi);
+    ImGui::SetNextItemAllowOverlap();
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
+    ImGui::Selectable("##tile", m_selection.contains(e.path), ImGuiSelectableFlags_AllowDoubleClick, size);
+    ImGui::PopStyleVar();
+    if (!renaming)
+    {
+        handle_entry_item(e);
+    }
+
+    const float  pad   = (size.x - k_thumbnail_size) * 0.5f;
+    const ImVec2 image = {min.x + pad, min.y + pad};
+    const ImVec2 end   = {image.x + k_thumbnail_size, image.y + k_thumbnail_size};
+    draw_preview(e, image, end);
+    if (!e.is_dir)
+    {
+        draw->AddRectFilled({image.x, end.y - 3.0f}, end, kind_colour(e.kind));
+    }
+    if (e.status_missing)
+    {
+        draw->AddCircleFilled({max.x - 8.0f, min.y + 8.0f}, 4.0f, IM_COL32(220, 70, 70, 230));
+    }
+
+    if (renaming)
+    {
+        ImGui::SetCursorScreenPos({min.x + 2.0f, end.y + 2.0f});
+        ImGui::SetNextItemWidth(size.x - 4.0f);
+        draw_rename_field();
+    }
+    else
+    {
+        // Two lines, broken anywhere: file names have no spaces to break at.
+        ImFont*     font  = ImGui::GetFont();
+        const float width = size.x - 8.0f;
+        const char* text  = e.display_name.c_str();
+        const char* last  = text + e.display_name.size();
+        float       y     = end.y + 3.0f;
+        for (int line = 0; line < 2 && text < last; ++line)
+        {
+            const char* stop = text;
+            font->CalcTextSizeA(ImGui::GetFontSize(), width, 0.0f, text, last, &stop);
+            stop                = std::max(stop, text + 1);
+            const float  text_w = ImGui::CalcTextSize(text, stop).x;
+            const ImVec2 at     = {min.x + (size.x - text_w) * 0.5f, y};
+            draw->AddText(at, ImGui::GetColorU32(ImGuiCol_Text), text, stop);
+            if (line == 1 && stop < last)
+            {
+                draw->AddText({at.x + text_w, y}, ImGui::GetColorU32(ImGuiCol_TextDisabled), "~");
+            }
+            text = stop;
+            y += ImGui::GetTextLineHeight();
+        }
+    }
+
+    ImGui::SetCursorScreenPos(min);
+    ImGui::Dummy(size);
+#endif
+}
+
+void AssetBrowserPanel::draw_preview(const AssetDirectoryModel::Entry& e, ImVec2 min, ImVec2 max) const
+{
+#ifdef ENGINE_IMGUI
+    EditorResourceCache& cache = EditorResourceCache::get();
+    ImDrawList*          draw  = ImGui::GetWindowDrawList();
+    const bool           thumbnailed =
+        (e.kind == AssetKind::Texture || e.kind == AssetKind::Mesh || e.kind == AssetKind::Material) &&
+        !e.status_missing;
+    if (thumbnailed)
+    {
+        const auto thumbnail = cache.request_thumbnail(e.path, e.kind);
+        if (thumbnail.ready)
+        {
+            draw->AddImage(reinterpret_cast<ImTextureID>(thumbnail.tex_id), min, max,
+                           {thumbnail.uv0[0], thumbnail.uv0[1]}, {thumbnail.uv1[0], thumbnail.uv1[1]});
+            return;
+        }
+    }
+    if (GRITexture2D* icon = e.is_dir ? cache.get_folder_icon() : cache.get_type_icon(e.kind))
+    {
+        draw->AddImage(reinterpret_cast<ImTextureID>(icon->get_native_handle()), min, max);
+        return;
+    }
+    const char*  label = asset_kind_info(e.kind).label;
+    const ImVec2 text  = ImGui::CalcTextSize(label);
+    draw->AddText({(min.x + max.x - text.x) * 0.5f, (min.y + max.y - text.y) * 0.5f}, kind_colour(e.kind), label);
+#endif
+}
+
+void AssetBrowserPanel::draw_rename_field()
+{
+#ifdef ENGINE_IMGUI
+    if (m_rename.take_focus())
+    {
+        ImGui::SetKeyboardFocusHere();
+    }
+    if (ImGui::InputText("##rename", m_rename.buffer(), AssetRename::k_buffer_size,
+                         ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll) ||
+        ImGui::IsItemDeactivated())
+    {
+        apply_rename(m_rename.commit());
+    }
+#endif
+}
+
+void AssetBrowserPanel::handle_entry_item(const AssetDirectoryModel::Entry& e)
+{
+#ifdef ENGINE_IMGUI
+    const bool   hovered = ImGui::IsItemHovered();
+    const ImVec2 min     = ImGui::GetItemRectMin();
+    const ImVec2 max     = ImGui::GetItemRectMax();
+
+    draw_drag_source(e);
+    if (e.is_dir)
+    {
+        if (auto target = ImExt::DragDrop::Target<AssetDragPayload>())
+        {
+            if (target.peek())
+            {
+                target.draw_operation_feedback(min, max);
+                ImGui::SetTooltip("%s into \"%s\"", target.is_copy() ? "Copy" : "Move", e.display_name.c_str());
+            }
+            if (const auto* p = target.accept())
+            {
+                drop_into_dir(p, e.path, target.is_copy());
+            }
+        }
+    }
+    ImGui::OpenPopupOnItemClick("##entry_ctx", ImGuiPopupFlags_MouseButtonRight);
+    if (ImGui::BeginPopup("##entry_ctx"))
+    {
+        draw_entry_context_menu(e);
+        ImGui::EndPopup();
+    }
+    if (hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+    {
+        open_entry(e);
+    }
+    else if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+    {
+        draw_hover_tooltip(e);
+    }
 #endif
 }
 
 void AssetBrowserPanel::draw_list_view()
 {
 #ifdef ENGINE_IMGUI
-    int32_t col_count = 1;
-    if (m_col_show_type)
-    {
-        col_count++;
-    }
-    if (m_col_show_size)
-    {
-        col_count++;
-    }
-    if (m_col_show_dirty)
-    {
-        col_count++;
-    }
-    if (m_col_show_tags)
-    {
-        col_count++;
-    }
+    const int32_t col_count =
+        1 + int32_t(m_col_show_type) + int32_t(m_col_show_size) + int32_t(m_col_show_dirty) + int32_t(m_col_show_tags);
 
     constexpr ImGuiTableFlags k_flags =
         ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_RowBg;
@@ -117,11 +277,11 @@ void AssetBrowserPanel::draw_list_view()
     }
     ImGui::TableHeadersRow();
 
-    float header_y0 = ImGui::GetItemRectMin().y;
-    float header_y1 = ImGui::GetItemRectMax().y;
+    const float header_y0 = ImGui::GetItemRectMin().y;
+    const float header_y1 = ImGui::GetItemRectMax().y;
     if (ImGui::IsMouseReleased(ImGuiMouseButton_Right) && ImGui::IsWindowHovered())
     {
-        float my = ImGui::GetMousePos().y;
+        const float my = ImGui::GetMousePos().y;
         if (my >= header_y0 && my <= header_y1)
         {
             ImGui::OpenPopup("##col_cfg");
@@ -136,24 +296,34 @@ void AssetBrowserPanel::draw_list_view()
         ImGui::EndPopup();
     }
 
-    const auto&      entries = m_model.entries();
+    const int32_t       n = static_cast<int32_t>(m_model.entries().size());
+    ImGuiMultiSelectIO* io =
+        ImGui::BeginMultiSelect(ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid |
+                                    ImGuiMultiSelectFlags_BoxSelect1d,
+                                static_cast<int>(m_selection.paths().size()), n);
+    apply_selection(*io);
+
     ImGuiListClipper clipper;
-    clipper.Begin(static_cast<int32_t>(entries.size()));
+    clipper.Begin(n);
+    if (io->RangeSrcItem != -1)
+    {
+        clipper.IncludeItemByIndex(static_cast<int>(io->RangeSrcItem));
+    }
     while (clipper.Step())
     {
         for (int32_t i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
         {
-            if (i >= static_cast<int32_t>(entries.size()))
+            if (i >= static_cast<int32_t>(m_model.entries().size()))
             {
                 break;
             }
-            const AssetDirectoryModel::Entry de = entries[i];
+            const AssetDirectoryModel::Entry de = m_model.entries()[i];
             ImGui::PushID(i);
             ImGui::TableNextRow();
 
             int32_t col = 0;
             ImGui::TableSetColumnIndex(col++);
-            draw_entry(i, de);
+            draw_row(i, de);
 
             if (m_col_show_type)
             {
@@ -177,284 +347,66 @@ void AssetBrowserPanel::draw_list_view()
                 ImGui::TableSetColumnIndex(col++);
                 if (de.status_missing)
                 {
-                    ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(220, 70, 70, 255));
-                    ImGui::TextUnformatted("!");
-                    ImGui::PopStyleColor();
+                    ImGui::TextColored({0.86f, 0.27f, 0.27f, 1.0f}, "!");
                 }
             }
             if (m_col_show_tags)
             {
                 ImGui::TableSetColumnIndex(col++);
-                auto tag_it = m_state.tags.find(de.path.string());
-                if (tag_it != m_state.tags.end() && !tag_it->second.empty())
-                {
-                    String tags_line;
-                    for (const auto& t : tag_it->second)
-                    {
-                        tags_line += (tags_line.empty() ? "#" : " #") + t;
-                    }
-                    ImGui::TextDisabled("%s", tags_line.c_str());
-                }
+                ImGui::TextDisabled("%s", tag_line(de.path).c_str());
             }
-
             ImGui::PopID();
         }
     }
     clipper.End();
+    apply_selection(*ImGui::EndMultiSelect());
     ImGui::EndTable();
 #endif
 }
 
-void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry& e)
+void AssetBrowserPanel::draw_row(int32_t fi, const AssetDirectoryModel::Entry& e)
 {
 #ifdef ENGINE_IMGUI
-    bool selected = m_selection.contains(e.path);
+    const bool   renaming = m_rename.is_renaming(e.path);
+    const float  icon     = ImGui::GetTextLineHeight();
+    const ImVec2 start    = ImGui::GetCursorScreenPos();
 
-    if (m_state.grid_view)
+    ImGui::SetNextItemSelectionUserData(fi);
+    ImGui::SetNextItemAllowOverlap();
+    ImGui::Selectable("##row", m_selection.contains(e.path),
+                      ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick);
+    if (!renaming)
     {
-        if (selected)
-        {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive));
-        }
+        handle_entry_item(e);
+    }
+    draw_preview(e, start, {start.x + icon, start.y + icon});
 
-        bool renaming = m_rename.is_renaming(e.path);
-
-        if (renaming)
-        {
-            ImGui::BeginGroup();
-            GRITexture2D* icon = e.is_dir ? EditorResourceCache::get().get_folder_icon()
-                                          : EditorResourceCache::get().get_type_icon(e.kind);
-            if (icon)
-            {
-                ImGui::Image(reinterpret_cast<ImTextureID>(icon->get_native_handle()),
-                             {k_thumbnail_size, k_thumbnail_size});
-            }
-            ImGui::SetNextItemWidth(k_thumbnail_size);
-            if (m_rename.take_focus())
-            {
-                ImGui::SetKeyboardFocusHere();
-            }
-            if (ImGui::InputText("##rename", m_rename.buffer(), AssetRename::k_buffer_size,
-                                 ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
-            {
-                apply_rename(m_rename.commit());
-            }
-            if (ImGui::IsItemDeactivated() && !ImGui::IsItemActive())
-            {
-                apply_rename(m_rename.commit());
-            }
-            ImGui::EndGroup();
-        }
-        else
-        {
-            ImGui::PushID(e.path.string().c_str());
-            ImGui::BeginGroup();
-
-            bool clicked = false;
-            if (e.is_dir)
-            {
-                GRITexture2D* icon   = EditorResourceCache::get().get_folder_icon();
-                ImTextureID   tex_id = icon ? reinterpret_cast<ImTextureID>(icon->get_native_handle()) : ImTextureID{};
-                ImVec2        btn_sz = {k_thumbnail_size, k_thumbnail_size};
-                clicked = tex_id ? ImGui::ImageButton("#i", tex_id, btn_sz) : ImGui::Button("[DIR]", btn_sz);
-            }
-            else
-            {
-                const ImVec2 btn_sz{k_thumbnail_size, k_thumbnail_size};
-                bool         is_thumbable =
-                    (e.kind == AssetKind::Texture || e.kind == AssetKind::Mesh || e.kind == AssetKind::Material) &&
-                    !e.status_missing;
-                if (is_thumbable)
-                {
-                    auto tr = EditorResourceCache::get().request_thumbnail(e.path, e.kind);
-                    if (tr.ready)
-                    {
-                        clicked = ImGui::ImageButton("#t", reinterpret_cast<ImTextureID>(tr.tex_id), btn_sz,
-                                                     {tr.uv0[0], tr.uv0[1]}, {tr.uv1[0], tr.uv1[1]});
-                    }
-                    else
-                    {
-                        GRITexture2D* ph  = EditorResourceCache::get().get_type_icon(e.kind);
-                        ImTextureID ph_id = ph ? reinterpret_cast<ImTextureID>(ph->get_native_handle()) : ImTextureID{};
-                        clicked =
-                            ph_id ? ImGui::ImageButton("#i", ph_id, btn_sz)
-                                  : ImGui::Button((String("[") + asset_kind_info(e.kind).label + "]").c_str(), btn_sz);
-                    }
-                }
-                else
-                {
-                    GRITexture2D* icon = EditorResourceCache::get().get_type_icon(e.kind);
-                    ImTextureID   icon_id =
-                        icon ? reinterpret_cast<ImTextureID>(icon->get_native_handle()) : ImTextureID{};
-                    clicked = icon_id
-                                  ? ImGui::ImageButton("#i", icon_id, btn_sz)
-                                  : ImGui::Button((String("[") + asset_kind_info(e.kind).label + "]").c_str(), btn_sz);
-                }
-            }
-
-            ImVec2 btn_rmin      = ImGui::GetItemRectMin();
-            ImVec2 btn_rmax      = ImGui::GetItemRectMax();
-            bool   right_clicked = ImGui::IsItemClicked(ImGuiMouseButton_Right);
-
-            if (clicked || right_clicked)
-            {
-                ImGuiIO& io = ImGui::GetIO();
-                if (io.KeySuper || io.KeyCtrl)
-                {
-                    m_selection.toggle(e.path);
-                }
-                else if (io.KeyShift && m_selection.anchor() >= 0)
-                {
-                    m_selection.select_range(m_selection.anchor(), fi, m_model.entries());
-                }
-                else if (!right_clicked || !m_selection.contains(e.path))
-                {
-                    m_selection.select_single(fi, m_model.entries());
-                }
-            }
-
-            if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0))
-            {
-                open_entry(e);
-            }
-
-            draw_drag_source(e);
-
-            if (e.is_dir)
-            {
-                if (auto target = ImExt::DragDrop::Target<AssetDragPayload>())
-                {
-                    if (target.peek())
-                    {
-                        target.draw_operation_feedback(btn_rmin, btn_rmax);
-                        ImGui::SetTooltip("%s into \"%s\"", target.is_copy() ? "Copy" : "Move", e.display_name.c_str());
-                    }
-                    if (const auto* p = target.accept())
-                    {
-                        drop_into_dir(p, e.path, target.is_copy());
-                    }
-                }
-            }
-
-            ImGui::OpenPopupOnItemClick("##entry_ctx", ImGuiPopupFlags_MouseButtonRight);
-
-            String truncated = e.display_name;
-            if (truncated.size() > 12)
-            {
-                truncated = truncated.substr(0, 11) + "~";
-            }
-            ImGui::TextUnformatted(truncated.c_str());
-
-            ImGui::EndGroup();
-
-            if (ImGui::BeginPopup("##entry_ctx"))
-            {
-                draw_entry_context_menu(e);
-                ImGui::EndPopup();
-            }
-
-            ImGui::PopID();
-            draw_asset_status_badge(e);
-            if (ImGui::IsItemHovered())
-            {
-                draw_hover_tooltip(e);
-            }
-        }
-
-        if (selected)
-        {
-            ImGui::PopStyleColor();
-        }
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::SetCursorScreenPos({start.x + icon + 6.0f, start.y});
+    if (renaming)
+    {
+        ImGui::SetNextItemWidth(-1.0f);
+        draw_rename_field();
     }
     else
     {
-        bool renaming    = m_rename.is_renaming(e.path);
-        bool clicked     = ImGui::Selectable(renaming ? "##sel" : e.display_name.c_str(), selected,
-                                             ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap);
-        bool sel_hovered = !renaming && ImGui::IsItemHovered();
-        draw_asset_status_badge(e);
-
-        if (renaming)
-        {
-            ImGui::SameLine();
-            ImGui::SetNextItemWidth(-1.0f);
-            if (m_rename.take_focus())
-            {
-                ImGui::SetKeyboardFocusHere();
-            }
-            if (ImGui::InputText("##rename", m_rename.buffer(), AssetRename::k_buffer_size,
-                                 ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
-            {
-                apply_rename(m_rename.commit());
-            }
-            if (ImGui::IsItemDeactivated() && !ImGui::IsItemActive())
-            {
-                apply_rename(m_rename.commit());
-            }
-        }
-
-        bool right_clicked = !renaming && ImGui::IsItemClicked(ImGuiMouseButton_Right);
-
-        if (clicked || right_clicked)
-        {
-            ImGuiIO& io = ImGui::GetIO();
-            if (io.KeySuper || io.KeyCtrl)
-            {
-                m_selection.toggle(e.path);
-            }
-            else if (io.KeyShift && m_selection.anchor() >= 0)
-            {
-                m_selection.select_range(m_selection.anchor(), fi, m_model.entries());
-            }
-            else if (!right_clicked || !m_selection.contains(e.path))
-            {
-                m_selection.select_single(fi, m_model.entries());
-            }
-        }
-
-        if (sel_hovered && ImGui::IsMouseDoubleClicked(0))
-        {
-            open_entry(e);
-        }
-
-        if (!renaming)
-        {
-            draw_drag_source(e);
-        }
-
-        if (!renaming && e.is_dir)
-        {
-            if (auto target = ImExt::DragDrop::Target<AssetDragPayload>())
-            {
-                if (target.peek())
-                {
-                    target.draw_operation_feedback(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), 2.f);
-                    ImGui::SetTooltip("%s into \"%s\"", target.is_copy() ? "Copy" : "Move", e.display_name.c_str());
-                }
-                if (const auto* p = target.accept())
-                {
-                    drop_into_dir(p, e.path, target.is_copy());
-                }
-            }
-        }
-
-        if (!m_rename.is_renaming(e.path))
-        {
-            ImGui::OpenPopupOnItemClick("##entry_ctx", ImGuiPopupFlags_MouseButtonRight);
-        }
-
-        if (sel_hovered)
-        {
-            draw_hover_tooltip(e);
-        }
-    }
-
-    if (ImGui::BeginPopup("##entry_ctx"))
-    {
-        draw_entry_context_menu(e);
-        ImGui::EndPopup();
+        ImGui::TextUnformatted(e.display_name.c_str());
     }
 #endif
+}
+
+String AssetBrowserPanel::tag_line(const Path& path) const
+{
+    String     line;
+    const auto it = m_state.tags.find(path.string());
+    if (it != m_state.tags.end())
+    {
+        for (const String& tag : it->second)
+        {
+            line += (line.empty() ? "#" : " #") + tag;
+        }
+    }
+    return line;
 }
 
 void AssetBrowserPanel::draw_drag_source(const AssetDirectoryModel::Entry& e)
@@ -486,21 +438,7 @@ void AssetBrowserPanel::draw_drag_source(const AssetDirectoryModel::Entry& e)
 #endif
 }
 
-void AssetBrowserPanel::draw_asset_status_badge(const AssetDirectoryModel::Entry& e) const
-{
-#ifdef ENGINE_IMGUI
-    if (!e.status_missing)
-    {
-        return;
-    }
-
-    ImVec2 rmin = ImGui::GetItemRectMin();
-    ImVec2 rmax = ImGui::GetItemRectMax();
-    ImGui::GetWindowDrawList()->AddCircleFilled({rmax.x - 6.0f, rmin.y + 6.0f}, 4.0f, IM_COL32(220, 70, 70, 230));
-#endif
-}
-
-void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) const
+void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e)
 {
 #ifdef ENGINE_IMGUI
     ImGui::BeginTooltip();
@@ -566,20 +504,26 @@ void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) 
     ImGui::TextUnformatted(e.display_name.c_str());
     if (e.kind == AssetKind::Texture)
     {
-        ImGui::TextDisabled("Dimensions:  ? x ?");
+        if (m_image_path != e.path)
+        {
+            m_image_path = e.path;
+            int channels = 0;
+            if (!stbi_info(e.path.string().c_str(), &m_image_width, &m_image_height, &channels))
+            {
+                m_image_width = m_image_height = 0;
+            }
+        }
+        if (m_image_width > 0)
+        {
+            ImGui::TextDisabled("Dimensions:  %d x %d", m_image_width, m_image_height);
+        }
     }
     ImGui::TextDisabled("Size:  %.1f KB", (double)e.file_size / 1024.0);
 
-    auto tag_it = m_state.tags.find(e.path.string());
-    if (tag_it != m_state.tags.end() && !tag_it->second.empty())
+    if (const String tags = tag_line(e.path); !tags.empty())
     {
         ImGui::Separator();
-        String tags_line;
-        for (const auto& t : tag_it->second)
-        {
-            tags_line += (tags_line.empty() ? "#" : "  #") + t;
-        }
-        ImGui::TextDisabled("%s", tags_line.c_str());
+        ImGui::TextDisabled("%s", tags.c_str());
     }
 
     if (e.status_missing)

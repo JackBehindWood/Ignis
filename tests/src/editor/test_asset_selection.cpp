@@ -76,3 +76,18 @@ TEST_CASE("asset selection: keyboard navigation")
     CHECK_FALSE(nav_target(Activate, 2, 7, 3, true));
     CHECK_FALSE(nav_target(None, 2, 7, 3, true));
 }
+
+TEST_CASE("asset selection: select all and range requests from the widget")
+{
+    const auto     list = entries({"a", "b", "c"});
+    AssetSelection selection;
+
+    selection.select_all(list);
+    CHECK(selection.paths() == Vector<Path>{"a", "b", "c"});
+
+    selection.set_range(1, 0, false, list);
+    CHECK(selection.paths() == Vector<Path>{"c"});
+    selection.set_range(2, 0, true, list);
+    CHECK(selection.paths() == Vector<Path>{"c", "a", "b"});
+    CHECK(selection.anchor() == 0);
+}

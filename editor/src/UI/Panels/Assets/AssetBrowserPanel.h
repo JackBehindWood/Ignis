@@ -37,25 +37,32 @@ private:
     void                open_entry(const AssetDirectoryModel::Entry e);
     void                draw_directory_tree();
     void                draw_directory_tree_node(const Path& dir);
-    void                draw_breadcrumb();
-    void                draw_favorites_bar();
+    void                draw_tree_marker(AssetKind kind) const;
     void                draw_toolbar();
+    void                draw_filter_bar();
     void                draw_grid_view();
     void                draw_list_view();
-    void                draw_entry(int32_t index, const AssetDirectoryModel::Entry& e);
+    void                draw_tile(int32_t index, const AssetDirectoryModel::Entry& e, ImVec2 size);
+    void                draw_row(int32_t index, const AssetDirectoryModel::Entry& e);
+    void                draw_preview(const AssetDirectoryModel::Entry& e, ImVec2 min, ImVec2 max) const;
+    void                draw_rename_field();
+    void                handle_entry_item(const AssetDirectoryModel::Entry& e);
+    void                apply_selection(const ImGuiMultiSelectIO& io);
+    String              tag_line(const Path& path) const;
     void                draw_drag_source(const AssetDirectoryModel::Entry& e);
     void                draw_entry_context_menu(const AssetDirectoryModel::Entry& e);
     void                draw_background_context_menu();
     void                begin_new_script(bool split);
+    void                draw_new_folder_modal();
     void                draw_add_tag_modal();
-    void                draw_dependency_popup();
     void                draw_delete_confirm_modal();
     void                draw_paste_confirm_modal();
     void                apply_rename(const RenameOutcome& outcome);
-    void                draw_hover_tooltip(const AssetDirectoryModel::Entry& e) const;
-    void                draw_asset_status_badge(const AssetDirectoryModel::Entry& e) const;
+    void                draw_hover_tooltip(const AssetDirectoryModel::Entry& e);
     void                drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy);
     void                draw_background_drop_target();
+
+    static ImU32 kind_colour(AssetKind kind);
 
     // ---- Extracted sub-systems ----
     AssetDirectoryModel m_model;
@@ -81,10 +88,15 @@ private:
     char m_tag_buf[64]  = {};
     bool m_open_add_tag = false;
 
-    bool m_open_dep_popup = false;
-    Path m_dep_popup_target;
-
     bool m_open_delete_confirm = false;
+
+    bool m_open_new_folder = false;
+    char m_folder_buf[256] = {};
+
+    // Size of the last image asked about.
+    Path m_image_path;
+    int  m_image_width  = 0;
+    int  m_image_height = 0;
 
     bool m_col_show_type  = true;
     bool m_col_show_size  = true;
