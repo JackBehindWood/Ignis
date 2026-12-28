@@ -152,16 +152,17 @@ void build_scene(Scene& scene, const Materials& materials)
     scene.create_entity("sky").add_component<SkyComponent>();
     scene.create_entity("post").add_component<PostProcessComponent>().exposure = -1.5f;
 
-    auto& sun     = scene.create_entity("sun").add_component<DirectionalLightComponent>();
-    sun.direction = {-0.3f, -0.8f, 0.5f};
+    Entity lamp = scene.create_entity("sun");
+    auto&  sun  = lamp.add_component<DirectionalLightComponent>();
+    IgnisTests::aim(lamp, {-0.3f, -0.8f, 0.5f});
     sun.intensity = 1.5f;
 
     Entity spot                                       = scene.create_entity("spot");
     spot.add_component<TransformComponent>().position = {2.0f, 3.0f, -1.0f};
     auto& spot_light                                  = spot.add_component<SpotLightComponent>();
-    spot_light.direction                              = {-0.5f, -0.8f, 0.3f};
-    spot_light.color                                  = {0.4f, 0.6f, 1.0f};
-    spot_light.intensity                              = 12.0f;
+    IgnisTests::aim(spot, {-0.5f, -0.8f, 0.3f});
+    spot_light.color     = {0.4f, 0.6f, 1.0f};
+    spot_light.intensity = 12.0f;
 
     Entity point                                       = scene.create_entity("point");
     point.add_component<TransformComponent>().position = {-1.0f, 2.2f, -1.2f};
@@ -173,8 +174,9 @@ void build_scene(Scene& scene, const Materials& materials)
 // Several lights of each type, shadowed and not, so a wrong stride or index changes the image.
 void add_more_lights(Scene& scene)
 {
-    auto& fill        = scene.create_entity("fill").add_component<DirectionalLightComponent>();
-    fill.direction    = {0.7f, -0.5f, 0.2f};
+    Entity lamp = scene.create_entity("fill");
+    auto&  fill = lamp.add_component<DirectionalLightComponent>();
+    IgnisTests::aim(lamp, {0.7f, -0.5f, 0.2f});
     fill.color        = {0.3f, 0.5f, 1.0f};
     fill.intensity    = 0.6f;
     fill.cast_shadows = false;
@@ -197,12 +199,12 @@ void add_more_lights(Scene& scene)
         Entity entity                                       = scene.create_entity("spot");
         entity.add_component<TransformComponent>().position = position;
         auto& light                                         = entity.add_component<SpotLightComponent>();
-        light.direction                                     = direction;
-        light.color                                         = color;
-        light.intensity                                     = 15.0f;
-        light.inner_cone_angle                              = 15.0f;
-        light.outer_cone_angle                              = 30.0f;
-        light.cast_shadows                                  = shadows;
+        IgnisTests::aim(entity, direction);
+        light.color            = color;
+        light.intensity        = 15.0f;
+        light.inner_cone_angle = 15.0f;
+        light.outer_cone_angle = 30.0f;
+        light.cast_shadows     = shadows;
     };
     add_spot({-2.5f, 3.0f, -1.0f}, {0.5f, -0.8f, 0.3f}, {1.0f, 0.9f, 0.2f}, true);
     add_spot({0.0f, 3.5f, -2.0f}, {0.0f, -0.85f, 0.5f}, {0.3f, 1.0f, 1.0f}, false);

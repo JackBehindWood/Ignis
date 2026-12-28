@@ -12,8 +12,9 @@ TEST_SUITE("SceneView")
         Scene scene;
         IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
         IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 1.0f, 0.0f}, {0.8f, 0.2f, 0.8f});
-        auto& sun     = scene.create_entity("sun").add_component<DirectionalLightComponent>();
-        sun.direction = {-0.3f, -0.8f, 0.5f};
+        Entity lamp = scene.create_entity("sun");
+        auto&  sun  = lamp.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(lamp, {-0.3f, -0.8f, 0.5f});
         sun.intensity = 2.0f;
 
         const CameraData        front       = IgnisTests::look_from({0.0f, 4.0f, -6.0f});

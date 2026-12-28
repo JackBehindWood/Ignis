@@ -3,6 +3,8 @@
 #include "Scene.h"
 #include "Entity.h"
 #include "UnknownData.h"
+#include "YamlCodec.h"
+#include "Ignis/Reflection/Engine.gen.h"
 #include "Ignis/Reflection/Serialize.h"
 #include "Ignis/Reflection/TypeRegistry.h"
 #include "Components/Components.h"
@@ -113,6 +115,48 @@ void load_component(Entity& e, const String& key, const YAML::Node& node, Unknow
     }
 }
 
+// Scenes used to store where a light aims in a `direction` field, which now arrives as unknown.
+void aim_from_old_direction(Entity e, UnknownData& unknown)
+{
+    bool aimed = false;
+    for (const char* light : {"DirectionalLightComponent", "SpotLightComponent"})
+    {
+        const auto fields = unknown.fields.find(light);
+        if (fields == unknown.fields.end())
+        {
+            continue;
+        }
+        for (auto field = fields->second.begin(); field != fields->second.end(); ++field)
+        {
+            if (field->key != "direction")
+            {
+                continue;
+            }
+            const auto direction = YAML::Load(field->yaml).as<Math::Vec3f>();
+            if (aimed)
+            {
+                IG_CORE_WARN("SceneSerializer: an entity has two light directions; the directional one is kept");
+            }
+            else if (direction.length_sq() > 0.0f)
+            {
+                Math::Quatf& rotation = e.get_component<TransformComponent>().rotation;
+                if (Math::abs(rotation.w) < 0.9999f)
+                {
+                    IG_CORE_WARN("SceneSerializer: a light's direction replaces its rotation");
+                }
+                rotation = Math::light_rotation(direction);
+                aimed    = true;
+            }
+            fields->second.erase(field);
+            break;
+        }
+        if (fields->second.empty())
+        {
+            unknown.fields.erase(fields);
+        }
+    }
+}
+
 void read_entity(Entity e, const YAML::Node& entity_node)
 {
     const YAML::Node components_node = entity_node["components"];
@@ -122,10 +166,20 @@ void read_entity(Entity e, const YAML::Node& entity_node)
     }
 
     UnknownData unknown;
-    for (auto it = components_node.begin(); it != components_node.end(); ++it)
+    // The transform first: a light adds a default one, which must not stand in for the saved one.
+    const Reflect::TypeInfo* transform = &Reflect::TypeOf<TransformComponent>::get();
+    for (const bool transforms : {true, false})
     {
-        load_component(e, it->first.as<std::string>(), it->second, unknown);
+        for (auto it = components_node.begin(); it != components_node.end(); ++it)
+        {
+            const String key = it->first.as<std::string>();
+            if ((Reflect::TypeRegistry::find(key, Reflect::TypeKind::Component) == transform) == transforms)
+            {
+                load_component(e, key, it->second, unknown);
+            }
+        }
     }
+    aim_from_old_direction(e, unknown);
     if (!unknown.components.empty() || !unknown.fields.empty())
     {
         e.add_component<UnknownData>(std::move(unknown));

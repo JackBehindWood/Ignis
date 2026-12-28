@@ -55,6 +55,12 @@ inline Ignis::Entity add_shape(Ignis::Scene& scene, Ignis::PrimitiveShape shape,
     return entity;
 }
 
+// Turns a light, which has a transform by having the light.
+inline void aim(Ignis::Entity light, Ignis::Math::Vec3f direction)
+{
+    light.get_component<Ignis::TransformComponent>().rotation = Ignis::Math::light_rotation(direction);
+}
+
 inline Ignis::CameraData look_from(Ignis::Math::Vec3f eye, Ignis::Math::Vec3f target = {})
 {
     using namespace Ignis;

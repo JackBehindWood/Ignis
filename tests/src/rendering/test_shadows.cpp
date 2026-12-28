@@ -53,8 +53,9 @@ TEST_SUITE("Shadows")
         check_shadow(
             [](Scene& scene, bool casts)
             {
-                auto& light        = scene.create_entity("sun").add_component<DirectionalLightComponent>();
-                light.direction    = {0.0f, -1.0f, 0.0f};
+                Entity entity = scene.create_entity("sun");
+                auto&  light  = entity.add_component<DirectionalLightComponent>();
+                IgnisTests::aim(entity, {0.0f, -1.0f, 0.0f});
                 light.intensity    = 2.0f;
                 light.cast_shadows = casts;
             });
@@ -68,12 +69,12 @@ TEST_SUITE("Shadows")
                 Entity entity                                       = scene.create_entity("spot");
                 entity.add_component<TransformComponent>().position = {0.0f, 3.0f, 0.0f};
                 auto& light                                         = entity.add_component<SpotLightComponent>();
-                light.direction                                     = {0.0f, -1.0f, 0.0f};
-                light.inner_cone_angle                              = 40.0f;
-                light.outer_cone_angle                              = 50.0f;
-                light.intensity                                     = 20.0f;
-                light.radius                                        = 20.0f;
-                light.cast_shadows                                  = casts;
+                IgnisTests::aim(entity, {0.0f, -1.0f, 0.0f});
+                light.inner_cone_angle = 40.0f;
+                light.outer_cone_angle = 50.0f;
+                light.intensity        = 20.0f;
+                light.radius           = 20.0f;
+                light.cast_shadows     = casts;
             });
     }
 

@@ -50,10 +50,10 @@ TEST_SUITE("Lights")
         Entity light                                       = scene.create_entity("spot");
         light.add_component<TransformComponent>().position = {0.0f, 0.0f, -3.0f};
         auto& spot                                         = light.add_component<SpotLightComponent>();
-        spot.direction                                     = {0.0f, 0.0f, 1.0f};
-        spot.inner_cone_angle                              = 10.0f;
-        spot.outer_cone_angle                              = 20.0f;
-        spot.intensity                                     = 20.0f;
+        IgnisTests::aim(light, {0.0f, 0.0f, 1.0f});
+        spot.inner_cone_angle = 10.0f;
+        spot.outer_cone_angle = 20.0f;
+        spot.intensity        = 20.0f;
 
         const auto  image    = view(scene);
         const float centre   = image.at(0.0f, 0.0f).x;
@@ -78,10 +78,10 @@ TEST_SUITE("Lights")
         {
             Scene scene;
             add_wall(scene);
-            Entity light  = scene.create_entity("sun");
-            auto&  sun    = light.add_component<DirectionalLightComponent>();
-            sun.direction = {0.0f, 0.0f, 1.0f};
-            sun.intensity = intensity;
+            Entity light = scene.create_entity("sun");
+            auto&  sun   = light.add_component<DirectionalLightComponent>();
+            IgnisTests::aim(light, {0.0f, 0.0f, 1.0f});
+            sun.intensity                                                              = intensity;
             scene.create_entity("post").add_component<PostProcessComponent>().exposure = exposure;
             return view(scene).at(0.0f, 0.0f).x;
         };
@@ -112,8 +112,9 @@ TEST_SUITE("LightingViews")
         Entity wall              = add_wall(scene);
         auto&  material          = wall.get_component<MaterialComponent>();
         material.metallic_factor = 1.0f;
-        auto& sun                = scene.create_entity("sun").add_component<DirectionalLightComponent>();
-        sun.direction            = {0.0f, 0.0f, 1.0f};
+        Entity light             = scene.create_entity("sun");
+        auto&  sun               = light.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(light, {0.0f, 0.0f, 1.0f});
 
         CHECK(view(scene, 7).at(0.0f, 0.0f).x == 0.0f); // direct diffuse
         CHECK(view(scene, 8).at(0.0f, 0.0f).x > 20.0f); // direct specular

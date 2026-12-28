@@ -79,8 +79,9 @@ TEST_SUITE("Tangents")
             Entity wall = add_shape(scene, PrimitiveShape::Plane, {}, {6.0f * scale_x, 6.0f, 1.0f});
             wall.get_component<MaterialComponent>().normal_tex       = id;
             wall.get_component<MaterialComponent>().roughness_factor = 1.0f;
-            auto& sun        = scene.create_entity("sun").add_component<DirectionalLightComponent>();
-            sun.direction    = light;
+            Entity lamp                                              = scene.create_entity("sun");
+            auto&  sun                                               = lamp.add_component<DirectionalLightComponent>();
+            IgnisTests::aim(lamp, light);
             sun.cast_shadows = false;
             return render(scene, look_from({0.0f, 0.0f, -5.0f})).at(0.0f, 0.0f).x;
         };

@@ -297,11 +297,10 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         ++fd.num_directional_lights;
         GPULightData& gl = m_scene.lights.emplace_back();
         gl.type          = LightType::Directional;
-        gl.direction     = lc.direction;
-        Math::normalize(gl.direction);
-        gl.intensity    = lc.intensity;
-        gl.color        = lc.color;
-        gl.shadow_index = lc.cast_shadows ? 0 : -1;
+        gl.direction     = scene.registry().get<TransformComponent>(e).light_direction();
+        gl.intensity     = lc.intensity;
+        gl.color         = lc.color;
+        gl.shadow_index  = lc.cast_shadows ? 0 : -1;
     }
 
     uint32_t num_points = 0;
@@ -313,13 +312,12 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             break;
         }
         ++num_points;
-        GPULightData&             gl = m_scene.lights.emplace_back();
-        const TransformComponent* tc = scene.registry().try_get<TransformComponent>(e);
-        gl.position                  = tc ? tc->position : Math::Vec3f::zero();
-        gl.radius                    = lc.radius;
-        gl.color                     = lc.color;
-        gl.intensity                 = lc.intensity;
-        gl.shadow_index              = lc.cast_shadows ? 0 : -1;
+        GPULightData& gl = m_scene.lights.emplace_back();
+        gl.position      = scene.registry().get<TransformComponent>(e).position;
+        gl.radius        = lc.radius;
+        gl.color         = lc.color;
+        gl.intensity     = lc.intensity;
+        gl.shadow_index  = lc.cast_shadows ? 0 : -1;
     }
 
     uint32_t num_spots = 0;
@@ -333,13 +331,12 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         ++num_spots;
         GPULightData& gl             = m_scene.lights.emplace_back();
         gl.type                      = LightType::Spot;
-        const TransformComponent* tc = scene.registry().try_get<TransformComponent>(e);
-        gl.position                  = tc ? tc->position : Math::Vec3f::zero();
+        const TransformComponent& tc = scene.registry().get<TransformComponent>(e);
+        gl.position                  = tc.position;
         gl.radius                    = lc.radius;
         gl.color                     = lc.color;
         gl.intensity                 = lc.intensity;
-        gl.direction                 = lc.direction;
-        Math::normalize(gl.direction);
+        gl.direction                 = tc.light_direction();
 
         // Half angles in degrees, 0 <= inner < outer <= 90 (KHR_lights_punctual).
         const float outer     = Math::clamp(lc.outer_cone_angle, 0.1f, 90.0f);

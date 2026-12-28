@@ -96,10 +96,9 @@ Vector<LightSegment> light_shapes(Entity entity)
     if (entity.has_component<SpotLightComponent>())
     {
         const SpotLightComponent& spot = entity.get_component<SpotLightComponent>();
-        Math::Vec3f               d    = spot.direction;
-        Math::normalize(d);
-        const auto [x, y] = basis(d);
-        const auto cone   = [&](float degrees, bool inner)
+        const Math::Vec3f         d    = entity.get_component<TransformComponent>().light_direction();
+        const auto [x, y]              = basis(d);
+        const auto cone                = [&](float degrees, bool inner)
         {
             const float angle = Math::radians(Math::clamp(degrees, 0.0f, 90.0f));
             const float depth = spot.radius * Math::cos(angle);
@@ -115,8 +114,7 @@ Vector<LightSegment> light_shapes(Entity entity)
     }
     if (entity.has_component<DirectionalLightComponent>())
     {
-        Math::Vec3f d = entity.get_component<DirectionalLightComponent>().direction;
-        Math::normalize(d);
+        const Math::Vec3f d    = entity.get_component<TransformComponent>().light_direction();
         const auto [x, y]      = basis(d);
         const Math::Vec3f tip  = origin + d * 2.0f;
         const Math::Vec3f neck = origin + d * 1.6f;

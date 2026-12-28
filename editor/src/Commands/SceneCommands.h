@@ -78,11 +78,9 @@ struct NewSceneCmd : IEditorCommand
         Entity sky = scene->create_entity("Sky");
         sky.add_component<TransformComponent>();
         sky.add_component<SkyComponent>();
-        Entity sun = scene->create_entity("Directional Light");
-        sun.add_component<TransformComponent>();
-        DirectionalLightComponent& light = sun.add_component<DirectionalLightComponent>();
-        light.direction                  = {-0.45f, -0.65f, 0.60f};
-        light.intensity                  = 2.0f;
+        Entity sun                                               = scene->create_entity("Directional Light");
+        sun.add_component<TransformComponent>().rotation         = Math::light_rotation({-0.45f, -0.65f, 0.60f});
+        sun.add_component<DirectionalLightComponent>().intensity = 2.0f;
         context.dispatcher.clear_history();
         context.current_scene_path = NullOpt;
     }

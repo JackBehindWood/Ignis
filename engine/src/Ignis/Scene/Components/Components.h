@@ -27,6 +27,11 @@ struct TransformComponent
     {
         return Math::translate(position) * rotation.to_mat4() * Math::scale(scale);
     }
+
+    Math::Vec3f light_direction() const
+    {
+        return Math::normalized(rotation.rotate({0.0f, -1.0f, 0.0f}));
+    }
 };
 
 IG_ENUM()
@@ -103,9 +108,6 @@ struct DirectionalLightComponent
     IG_PROPERTY(Edit, Save, Min = 0)
     float intensity = 1.0f;
 
-    IG_PROPERTY(Edit, Save)
-    Math::Vec3f direction = Math::Vec3f(0.0f, -1.0f, 0.0f);
-
     IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
 };
@@ -158,9 +160,6 @@ struct SpotLightComponent
 
     IG_PROPERTY(Edit, Save, Min = 0)
     float radius = 10.0f;
-
-    IG_PROPERTY(Edit, Save)
-    Math::Vec3f direction = Math::Vec3f(0.0f, -1.0f, 0.0f);
 
     IG_PROPERTY(Edit, Save, Min = 0, Max = 89)
     float inner_cone_angle = 20.0f;

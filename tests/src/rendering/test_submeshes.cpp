@@ -66,10 +66,12 @@ TEST_SUITE("Submeshes")
     TEST_CASE("every_submesh_of_every_entity_is_drawn")
     {
         Scene        scene;
-        const Entity first                                                              = add_two_quads(scene);
-        Entity       second                                                             = add_two_quads(scene);
-        second.get_component<TransformComponent>().position.y                           = 1.5f;
-        scene.create_entity("sun").add_component<DirectionalLightComponent>().direction = {0.0f, 0.0f, 1.0f};
+        const Entity first                                    = add_two_quads(scene);
+        Entity       second                                   = add_two_quads(scene);
+        second.get_component<TransformComponent>().position.y = 1.5f;
+        Entity sun                                            = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.0f, 0.0f, 1.0f});
 
         SceneExtractor extractor;
         extractor.prepare(scene);
@@ -149,8 +151,10 @@ TEST_SUITE("KnownLimits")
             add_shape(scene, PrimitiveShape::Cube, {}, {sign, 1.0f, 1.0f});
             // Inside the cube: seen only if the faces towards the camera are culled.
             Entity core = add_shape(scene, PrimitiveShape::Sphere, {}, {0.6f, 0.6f, 0.6f});
-            core.get_component<MaterialComponent>().albedo_colour                           = {1.0f, 0.0f, 0.0f, 1.0f};
-            scene.create_entity("sun").add_component<DirectionalLightComponent>().direction = {-0.3f, -0.5f, 1.0f};
+            core.get_component<MaterialComponent>().albedo_colour = {1.0f, 0.0f, 0.0f, 1.0f};
+            Entity sun                                            = scene.create_entity("sun");
+            sun.add_component<DirectionalLightComponent>();
+            IgnisTests::aim(sun, {-0.3f, -0.5f, 1.0f});
             return render(scene, camera);
         };
         const Image plain    = shot(1.0f);
@@ -204,7 +208,9 @@ TEST_SUITE("KnownLimits")
         auto&  material       = wall.get_component<MaterialComponent>();
         material.albedo_tex   = id;
         material.alpha_cutoff = 0.5f;
-        scene.create_entity("sun").add_component<DirectionalLightComponent>().direction = {0.0f, 0.0f, 1.0f};
+        Entity sun            = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.0f, 0.0f, 1.0f});
 
         CHECK(render(scene, look_from({0.0f, 0.0f, -10.0f})).at(0.0f, 0.0f).x > 20.0f);
         assets.shutdown();
