@@ -2,6 +2,7 @@
 
 #include "Actions/ShortcutRouter.h"
 #include "Commands/CommandDispatcher.h"
+#include "Menus/MenuRegistry.h"
 #include "Viewport/EditorView.h"
 #include "Workspace/PanelStates.h"
 #include <Ignis/Scene/Scene.h>
@@ -39,6 +40,7 @@ struct SceneEditorContext
     PanelStates&       panels;
     ActionRegistry&    actions;
     ShortcutRouter&    shortcuts;
+    MenuRegistry&      menus;
 
     Entity                selected_entity{};
     SimulationState       sim_state = SimulationState::Stopped;

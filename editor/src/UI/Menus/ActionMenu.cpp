@@ -20,5 +20,33 @@ void action_menu_item(const ActionRegistry& actions, ActionID id)
     }
 }
 
+void draw_menu(const MenuRegistry& menus, const ActionRegistry& actions, StringView name)
+{
+    const Menu* menu = menus.find(name);
+    if (!menu)
+    {
+        return;
+    }
+    for (const MenuSection& section : menu->sections)
+    {
+        if (&section != &menu->sections.front())
+        {
+            ImGui::Separator();
+        }
+        for (const MenuEntry& entry : section.entries)
+        {
+            if (entry.submenu.empty())
+            {
+                action_menu_item(actions, entry.action);
+            }
+            else if (ImGui::BeginMenu(entry.label))
+            {
+                draw_menu(menus, actions, entry.submenu);
+                ImGui::EndMenu();
+            }
+        }
+    }
+}
+
 } // namespace Ignis
 #endif

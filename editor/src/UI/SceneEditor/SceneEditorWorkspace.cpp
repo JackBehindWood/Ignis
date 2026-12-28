@@ -1,7 +1,6 @@
 #include "edpch.h"
 #include "SceneEditorWorkspace.h"
 
-#include "Actions/EditorActions.h"
 #include "UI/Menus/ActionMenu.h"
 #include "UI/Panels/Scene/SceneTreePanel.h"
 #include "UI/Panels/Diagnostics/ConsolePanel.h"
@@ -113,34 +112,23 @@ void SceneEditorWorkspace::draw_compile_screen()
 void SceneEditorWorkspace::draw_menu_bar()
 {
 #ifdef ENGINE_IMGUI
-    using namespace EditorActions;
-    const auto item = [this](ActionID id) { action_menu_item(m_data.actions, id); };
+    const auto draw = [this](StringView name) { draw_menu(m_data.menus, m_data.actions, name); };
 
     if (ImGui::BeginMenu("File"))
     {
-        item(k_new_scene);
-        ImGui::Separator();
-        item(k_load_project);
-        item(k_save_project);
-        ImGui::Separator();
-        item(k_save_scene);
-        item(k_save_scene_as);
-        item(k_load_scene);
-        ImGui::Separator();
-        item(k_exit);
+        draw("MenuBar/File");
         ImGui::EndMenu();
     }
 
     if (ImGui::BeginMenu("Edit"))
     {
-        item(k_undo);
-        item(k_redo);
+        draw("MenuBar/Edit");
         ImGui::EndMenu();
     }
 
     if (ImGui::BeginMenu("Scripts"))
     {
-        item(k_recompile);
+        draw("MenuBar/Scripts");
         const String& status = ScriptManager::get().status();
         if (!status.empty())
         {
@@ -154,13 +142,7 @@ void SceneEditorWorkspace::draw_menu_bar()
 
     if (ImGui::BeginMenu("Create"))
     {
-        item(k_create_empty);
-        item(k_create_sky);
-        ImGui::Separator();
-        item(k_create_cube);
-        item(k_create_sphere);
-        item(k_create_plane);
-        item(k_create_pyramid);
+        draw("MenuBar/Create");
         ImGui::EndMenu();
     }
 
@@ -193,10 +175,7 @@ void SceneEditorWorkspace::draw_menu_bar()
 
     if (ImGui::BeginMenu("View"))
     {
-        for (const char* name : k_debug_view_names)
-        {
-            item(action_id(name));
-        }
+        draw("MenuBar/View");
         ImGui::EndMenu();
     }
 #endif

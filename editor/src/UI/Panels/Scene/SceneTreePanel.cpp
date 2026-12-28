@@ -2,7 +2,6 @@
 #include "SceneTreePanel.h"
 
 #include "Workspace/SceneEditorContext.h"
-#include "Actions/EditorActions.h"
 #include "Commands/SceneCommands.h"
 #include "UI/Menus/ActionMenu.h"
 #include <Ignis/Scene/Scene.h>
@@ -40,8 +39,6 @@ SceneTreePanel::~SceneTreePanel()
 
 void SceneTreePanel::draw()
 {
-    const auto item = [this](ActionID id) { action_menu_item(m_context.actions, id); };
-
     SceneEditorContext* data  = &m_context;
     Scene&              scene = *data->scene;
 
@@ -57,16 +54,7 @@ void SceneTreePanel::draw()
 
     if (ImGui::BeginPopup("AddEntityPopup"))
     {
-        item(EditorActions::k_create_empty);
-        item(EditorActions::k_create_sky);
-        if (ImGui::BeginMenu("Create Primitive"))
-        {
-            item(EditorActions::k_create_cube);
-            item(EditorActions::k_create_sphere);
-            item(EditorActions::k_create_plane);
-            item(EditorActions::k_create_pyramid);
-            ImGui::EndMenu();
-        }
+        draw_menu(m_context.menus, m_context.actions, "SceneTree/Create");
         ImGui::EndPopup();
     }
 
@@ -120,16 +108,7 @@ void SceneTreePanel::draw()
     if (ImGui::BeginPopupContextWindow("##SceneTreeCtx",
                                        ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
     {
-        item(EditorActions::k_create_empty);
-        item(EditorActions::k_create_sky);
-        if (ImGui::BeginMenu("Create Primitive"))
-        {
-            item(EditorActions::k_create_cube);
-            item(EditorActions::k_create_sphere);
-            item(EditorActions::k_create_plane);
-            item(EditorActions::k_create_pyramid);
-            ImGui::EndMenu();
-        }
+        draw_menu(m_context.menus, m_context.actions, "SceneTree/Create");
         ImGui::EndPopup();
     }
 }
@@ -166,7 +145,7 @@ void SceneTreePanel::draw_entity_node(SceneEditorContext* data, Entity& e)
     if (ImGui::BeginPopupContextItem())
     {
         data->selected_entity = e;
-        action_menu_item(data->actions, k_destroy);
+        draw_menu(data->menus, data->actions, "SceneTree/Entity");
         ImGui::EndPopup();
     }
 

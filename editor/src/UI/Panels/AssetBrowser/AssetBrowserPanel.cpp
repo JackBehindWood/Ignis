@@ -22,10 +22,7 @@ namespace
 
 constexpr float k_thumbnail_size = 80.0f;
 
-constexpr ActionID k_copy   = action_id("AssetBrowser.Copy");
-constexpr ActionID k_cut    = action_id("AssetBrowser.Cut");
-constexpr ActionID k_paste  = action_id("AssetBrowser.Paste");
-constexpr ActionID k_delete = action_id("AssetBrowser.Delete");
+constexpr ActionID k_paste = action_id("AssetBrowser.Paste");
 
 Vector<Path> get_asset_dependencies(const Path&)
 {
@@ -1191,11 +1188,7 @@ void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry
         m_rename_buf[sizeof(m_rename_buf) - 1] = '\0';
         ImGui::SetKeyboardFocusHere(-1);
     }
-    action_menu_item(m_context.actions, k_delete);
-
-    ImGui::Separator();
-    action_menu_item(m_context.actions, k_copy);
-    action_menu_item(m_context.actions, k_cut);
+    draw_menu(m_context.menus, m_context.actions, "Asset/Context");
     const FixedInputString<32> paste_keys = chord_label(m_context.actions.find(k_paste)->default_chord);
     if (ImGui::MenuItem("Paste", paste_keys.empty() ? nullptr : paste_keys.c_str(), false,
                         e.is_dir && m_clipboard.has_content()))

@@ -7,3 +7,4 @@ Actions/KeyChord.h
 Actions/ActionRegistry.*
 Actions/ShortcutRouter.*
 Commands/CreateEntityCmd.h
+Menus/*

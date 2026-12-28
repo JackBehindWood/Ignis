@@ -7,6 +7,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Actions/EditorActions.h"
+#include "Menus/EditorMenus.h"
 #include <Ignis/Core/Input.h>
 #include <Ignis/Events/KeyEvent.h>
 #include <Ignis/Scene/SceneRegistry.h>
@@ -48,6 +49,7 @@ void EditorLayer::attach()
     m_viewport.view.resize(init_w, init_h);
 
     register_editor_actions(m_context);
+    register_editor_menus(m_menus);
     m_scene_ready = true;
 
 #ifdef ENGINE_IMGUI
