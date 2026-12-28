@@ -1,3 +1,6 @@
+#ifndef IG_BINDINGS_HLSL
+#define IG_BINDINGS_HLSL
+
 // space0 — Bindless material resources (unbounded; Metal argument buffer Tier2)
 Texture2D<float4>  g_material_textures[] : register(t0, space0);
 
@@ -100,3 +103,5 @@ StructuredBuffer<GPUInstanceData> g_instances       : register(t0, space27);
 
 // space28 — GPU cull output: visible entity indices (MSL buffer index = descriptor set = 28)
 StructuredBuffer<uint>            g_visible_indices  : register(t0, space28);
+
+#endif

@@ -1,10 +1,7 @@
 #include "Ignis.hlsl"
-#include "BRDF.hlsl"
-#include "Tonemap.hlsl"
 #include "AlphaClip.hlsl"
 #include "SurfaceNormal.hlsl"
-#include "Lights.hlsl"
-#include "Shadows.hlsl"
+#include "Shading.hlsl"
 
 struct VertexIn
 {
@@ -52,31 +49,6 @@ struct PixelIn
 
 static const float k_min_roughness = 0.045;
 
-struct Lighting
-{
-    float3 diffuse;
-    float3 specular;
-};
-
-void shade_light(inout Lighting sum, float3 radiance, float3 N, float3 V, float3 L, float3 albedo, float3 F0,
-                 float metallic, float roughness)
-{
-    float3 H     = normalize(V + L);
-    float  NdotV = max(dot(N, V), 1e-4);
-    float  NdotL = saturate(dot(N, L));
-    float  NdotH = saturate(dot(N, H));
-    float  VdotH = saturate(dot(V, H));
-    float  a2    = roughness * roughness * roughness * roughness;
-
-    float3 F   = F_Schlick(VdotH, F0);
-    float  D   = D_GGX(NdotH, a2);
-    float  Vis = V_SmithGGXCorrelated(NdotV, NdotL, a2);
-    float3 kD  = (1.0 - F) * (1.0 - metallic);
-
-    sum.diffuse += kD * albedo / PI * NdotL * radiance;
-    sum.specular += D * Vis * F * NdotL * radiance;
-}
-
 #if IG_DEPTH_ONLY
 void PSMain(PixelIn input, out uint coverage : SV_Coverage)
 {
@@ -117,93 +89,26 @@ float4 PSMain(PixelIn input) : SV_TARGET
     float3 N = mapped_normal(input.world_pos, input.world_normal, input.tangent, input.uv, normal_ts,
                              g_frame.camera_world_pos);
 
-    // Debug channel isolation — early-out before lighting
-    if (g_frame.debug_mode != DEBUG_MODE_NONE && g_frame.debug_mode < DEBUG_MODE_DIRECT_DIFFUSE)
+    SurfaceData surface;
+    surface.world_pos = input.world_pos;
+    surface.normal    = N;
+    surface.albedo    = albedo;
+    surface.emissive  = emissive;
+    surface.roughness = roughness;
+    surface.metallic  = metallic;
+    surface.occlusion = ao;
+
+    float3 debug_colour;
+    if (material_debug_view(surface, debug_colour))
     {
-        if (g_frame.debug_mode == DEBUG_MODE_ALBEDO)    return float4(linear_to_srgb(albedo), 1.0);
-        if (g_frame.debug_mode == DEBUG_MODE_NORMALS)   return float4(N * 0.5 + 0.5, 1.0);
-        if (g_frame.debug_mode == DEBUG_MODE_ROUGHNESS) return float4(roughness, roughness, roughness, 1.0);
-        if (g_frame.debug_mode == DEBUG_MODE_METALLIC)  return float4(metallic, metallic, metallic, 1.0);
-        if (g_frame.debug_mode == DEBUG_MODE_OCCLUSION) return float4(ao, ao, ao, 1.0);
-        if (g_frame.debug_mode == DEBUG_MODE_EMISSIVE)  return float4(linear_to_srgb(saturate(emissive)), 1.0);
+        return float4(debug_colour, 1.0);
     }
 
-    roughness = clamp(roughness, k_min_roughness, 1.0);
-    metallic  = saturate(metallic);
-    roughness = filter_roughness(normalize(input.world_normal), roughness);
+    surface.roughness = filter_roughness(normalize(input.world_normal), clamp(roughness, k_min_roughness, 1.0));
+    surface.metallic  = saturate(metallic);
 
-    float3 V     = normalize(g_frame.camera_world_pos - input.world_pos);
-    float3 F0    = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
-    float  NdotV = saturate(dot(N, V));
-
-    float2   brdf_s = g_brdf_lut.Sample(g_ibl_sampler, float2(NdotV, roughness)).rg;
-    float3   energy = energy_compensation(F0, brdf_s);
-    Lighting direct = (Lighting)0;
-
-    for (uint i = 0; i < g_frame.num_directional_lights; ++i)
-    {
-        LightData light    = g_lights[i];
-        float3    L        = normalize(-light.direction);
-        float3    radiance = light.color * light.intensity
-                          * directional_shadow(light.shadow_index, input.world_pos, N, L);
-
-        shade_light(direct, radiance, N, V, L, albedo, F0, metallic, roughness);
-    }
-
-    for (uint j = 0; j < g_frame.num_punctual_lights; ++j)
-    {
-        LightData light    = g_lights[g_frame.num_directional_lights + j];
-        float3    to_light = light.position - input.world_pos;
-        float     dist     = length(to_light);
-        float3    L        = to_light / max(dist, 1e-4);
-        float     shadow;
-        if (light.type == LIGHT_SPOT)
-        {
-            shadow = local_shadow(light.shadow_index, light.position, input.world_pos, N, L);
-        }
-        else
-        {
-            shadow = point_shadow(light.shadow_index, light.position, input.world_pos, N, L);
-        }
-        float3    radiance = light.color * light.intensity * distance_attenuation(dist, light.radius)
-                          * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) * shadow;
-
-        shade_light(direct, radiance, N, V, L, albedo, F0, metallic, roughness);
-    }
-
-    // IBL split-sum
-    static const float k_max_prefilter_mip = 4.0;
-    float3 F_ibl       = F_SchlickRoughness(NdotV, F0, roughness);
-    float3 kD_ibl      = (1.0 - F_ibl) * (1.0 - metallic);
-    float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, N).rgb;
-    float3 diffuse_ibl = kD_ibl * albedo * irradiance;
-    float3 R           = reflect(-V, N);
-    float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, R, roughness * k_max_prefilter_mip).rgb;
-    float3 specular    = prefiltered * (F_ibl * brdf_s.x + brdf_s.y) * energy;
-    direct.specular *= energy;
-    float3 ambient     = (diffuse_ibl + specular) * ao;
-
-    if (g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE)
-    {
-        if (g_frame.debug_mode == DEBUG_MODE_CASCADES)
-        {
-            static const float3 k_tints[5] = { float3(1, 0.3, 0.3), float3(0.3, 1, 0.3), float3(0.3, 0.3, 1),
-                                               float3(1, 1, 0.3), float3(1, 1, 1) };
-            float3 tint = k_tints[min(shadow_cascade(input.world_pos), 4u)];
-            return float4(tint * linear_to_srgb(saturate(direct.diffuse + albedo * 0.1)), 1.0);
-        }
-        float3 term = direct.diffuse;
-        if (g_frame.debug_mode == DEBUG_MODE_DIRECT_SPECULAR)   term = direct.specular;
-        if (g_frame.debug_mode == DEBUG_MODE_INDIRECT_DIFFUSE)  term = diffuse_ibl * ao;
-        if (g_frame.debug_mode == DEBUG_MODE_INDIRECT_SPECULAR) term = specular * ao;
-        return float4(linear_to_srgb(aces_filmic(term * exp2(g_frame.exposure))), 1.0);
-    }
-
-    float3 color = ambient + direct.diffuse + direct.specular + emissive;
-    if (g_frame.encode_output != 0)
-    {
-        color = linear_to_srgb(aces_filmic(color * exp2(g_frame.exposure)));
-    }
-    return float4(color, albedo_sample.a * g_material.albedo_colour.a);
+    bool  lighting_view = g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE;
+    float alpha         = lighting_view ? 1.0 : albedo_sample.a * g_material.albedo_colour.a;
+    return float4(shade_surface(surface), alpha);
 }
 #endif

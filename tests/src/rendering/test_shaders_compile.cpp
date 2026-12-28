@@ -52,6 +52,31 @@ TEST_SUITE("ShaderSources")
         CHECK(compiled > 0);
     }
 
+    // What a forward material and a deferred lighting pass both call.
+    TEST_CASE("surface_shading_stands_apart_from_materials")
+    {
+        IgnisTests::init_log();
+
+        constexpr const char* k_source = R"(
+#include "Shading.hlsl"
+float4 PSMain(float3 position : POSITION, float3 normal : NORMAL) : SV_TARGET
+{
+    SurfaceData surface = (SurfaceData)0;
+    surface.world_pos   = position;
+    surface.normal      = normal;
+    float3 colour;
+    if (material_debug_view(surface, colour))
+    {
+        return float4(colour, 1.0);
+    }
+    return float4(shade_surface(surface), 1.0);
+}
+)";
+        HlslSpirvCompiler     hlsl;
+        hlsl.set_include_dirs({Path(IG_ENGINE_SHADERS_DIR) / "include"});
+        CHECK_FALSE(hlsl.compile_to_binary(k_source, "PSMain", GRIShaderStage::Pixel, {}).empty());
+    }
+
     TEST_CASE("shaders_named_in_code_exist")
     {
         const Path engine(IG_ENGINE_SHADERS_DIR);

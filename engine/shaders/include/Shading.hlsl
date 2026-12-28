@@ -1,0 +1,144 @@
+// The one surface shading function, so the forward and deferred paths cannot drift apart.
+#include "Bindings.hlsl"
+#include "BRDF.hlsl"
+#include "Tonemap.hlsl"
+#include "Lights.hlsl"
+#include "Shadows.hlsl"
+
+struct SurfaceData
+{
+    float3 world_pos;
+    float3 normal;
+    float3 albedo;
+    float3 emissive;
+    float  roughness;
+    float  metallic;
+    float  occlusion;
+};
+
+// The views of one material channel. Takes the values as the material gave them, before any clamping.
+bool material_debug_view(SurfaceData s, out float3 colour)
+{
+    colour = float3(0.0, 0.0, 0.0);
+    switch (g_frame.debug_mode)
+    {
+        case DEBUG_MODE_ALBEDO:    colour = linear_to_srgb(s.albedo); return true;
+        case DEBUG_MODE_NORMALS:   colour = s.normal * 0.5 + 0.5; return true;
+        case DEBUG_MODE_ROUGHNESS: colour = s.roughness.xxx; return true;
+        case DEBUG_MODE_METALLIC:  colour = s.metallic.xxx; return true;
+        case DEBUG_MODE_OCCLUSION: colour = s.occlusion.xxx; return true;
+        case DEBUG_MODE_EMISSIVE:  colour = linear_to_srgb(saturate(s.emissive)); return true;
+        default:                   return false;
+    }
+}
+
+struct Lighting
+{
+    float3 diffuse;
+    float3 specular;
+};
+
+void shade_light(inout Lighting sum, SurfaceData s, float3 radiance, float3 V, float3 L, float3 F0)
+{
+    float3 H     = normalize(V + L);
+    float  NdotV = max(dot(s.normal, V), 1e-4);
+    float  NdotL = saturate(dot(s.normal, L));
+    float  NdotH = saturate(dot(s.normal, H));
+    float  VdotH = saturate(dot(V, H));
+    float  a2    = s.roughness * s.roughness * s.roughness * s.roughness;
+
+    float3 F   = F_Schlick(VdotH, F0);
+    float  D   = D_GGX(NdotH, a2);
+    float  Vis = V_SmithGGXCorrelated(NdotV, NdotL, a2);
+    float3 kD  = (1.0 - F) * (1.0 - s.metallic);
+
+    sum.diffuse += kD * s.albedo / PI * NdotL * radiance;
+    sum.specular += D * Vis * F * NdotL * radiance;
+}
+
+void shade_directional(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
+{
+    for (uint i = 0; i < g_frame.num_directional_lights; ++i)
+    {
+        LightData light    = g_lights[i];
+        float3    L        = normalize(-light.direction);
+        float3    radiance = light.color * light.intensity
+                          * directional_shadow(light.shadow_index, s.world_pos, s.normal, L);
+
+        shade_light(sum, s, radiance, V, L, F0);
+    }
+}
+
+// Point and spot lights: the loop clustering narrows.
+void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
+{
+    for (uint i = 0; i < g_frame.num_punctual_lights; ++i)
+    {
+        LightData light    = g_lights[g_frame.num_directional_lights + i];
+        float3    to_light = light.position - s.world_pos;
+        float     dist     = length(to_light);
+        float3    L        = to_light / max(dist, 1e-4);
+        float     shadow;
+        if (light.type == LIGHT_SPOT)
+        {
+            shadow = local_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L);
+        }
+        else
+        {
+            shadow = point_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L);
+        }
+        float3 radiance = light.color * light.intensity * distance_attenuation(dist, light.radius)
+                          * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) * shadow;
+
+        shade_light(sum, s, radiance, V, L, F0);
+    }
+}
+
+// The lit colour of a surface: linear HDR, or a display colour for the lighting debug views and encoded targets.
+float3 shade_surface(SurfaceData s)
+{
+    float3 V     = normalize(g_frame.camera_world_pos - s.world_pos);
+    float3 F0    = lerp(float3(0.04, 0.04, 0.04), s.albedo, s.metallic);
+    float  NdotV = saturate(dot(s.normal, V));
+
+    float2   brdf_s = g_brdf_lut.Sample(g_ibl_sampler, float2(NdotV, s.roughness)).rg;
+    float3   energy = energy_compensation(F0, brdf_s);
+    Lighting direct = (Lighting)0;
+    shade_directional(direct, s, V, F0);
+    shade_punctual(direct, s, V, F0);
+
+    // IBL split-sum
+    static const float k_max_prefilter_mip = 4.0;
+    float3 F_ibl       = F_SchlickRoughness(NdotV, F0, s.roughness);
+    float3 kD_ibl      = (1.0 - F_ibl) * (1.0 - s.metallic);
+    float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, s.normal).rgb;
+    float3 diffuse_ibl = kD_ibl * s.albedo * irradiance;
+    float3 R           = reflect(-V, s.normal);
+    float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, R, s.roughness * k_max_prefilter_mip).rgb;
+    float3 specular    = prefiltered * (F_ibl * brdf_s.x + brdf_s.y) * energy;
+    direct.specular *= energy;
+    float3 ambient     = (diffuse_ibl + specular) * s.occlusion;
+
+    if (g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE)
+    {
+        if (g_frame.debug_mode == DEBUG_MODE_CASCADES)
+        {
+            static const float3 k_tints[5] = { float3(1, 0.3, 0.3), float3(0.3, 1, 0.3), float3(0.3, 0.3, 1),
+                                               float3(1, 1, 0.3), float3(1, 1, 1) };
+            float3 tint = k_tints[min(shadow_cascade(s.world_pos), 4u)];
+            return tint * linear_to_srgb(saturate(direct.diffuse + s.albedo * 0.1));
+        }
+        float3 term = direct.diffuse;
+        if (g_frame.debug_mode == DEBUG_MODE_DIRECT_SPECULAR)   term = direct.specular;
+        if (g_frame.debug_mode == DEBUG_MODE_INDIRECT_DIFFUSE)  term = diffuse_ibl * s.occlusion;
+        if (g_frame.debug_mode == DEBUG_MODE_INDIRECT_SPECULAR) term = specular * s.occlusion;
+        return linear_to_srgb(aces_filmic(term * exp2(g_frame.exposure)));
+    }
+
+    float3 colour = ambient + direct.diffuse + direct.specular + s.emissive;
+    if (g_frame.encode_output != 0)
+    {
+        colour = linear_to_srgb(aces_filmic(colour * exp2(g_frame.exposure)));
+    }
+    return colour;
+}

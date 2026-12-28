@@ -28,5 +28,6 @@ struct GPUFrameData
     GPUShadowView shadow_views[k_shadow_cascades + k_max_local_shadows];
 };
 static_assert(offsetof(GPUFrameData, cascade_ends) == 112); // a float4 in FrameUniforms
+static_assert(offsetof(GPUFrameData, shadow_views) == 144);
 
 } // namespace Ignis
