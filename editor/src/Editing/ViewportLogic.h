@@ -1,0 +1,57 @@
+#pragma once
+
+#include "Assets/AssetKindRegistry.h"
+#include "Assets/Browser/AssetDragPayload.h"
+#include <Ignis/Math/Mat4.h>
+#include <Ignis/Scene/Entity.h>
+#include <Ignis/Scene/Scene.h>
+
+namespace Ignis
+{
+
+struct Ray
+{
+    Math::Vec3f origin;
+    Math::Vec3f dir;
+};
+
+// The nearest mesh whose bounding sphere the ray meets. `bounds_radius` knows loaded meshes only.
+Entity pick_entity(Scene& scene, const Ray& ray, const Function<Optional<float>(AssetID)>& bounds_radius);
+
+// Screen position of a world point; none when it is not further than `near_w` in front of the camera.
+Optional<Math::Vec2f> project_to_screen(const Math::Mat4f& view_projection, const Math::Vec3f& point,
+                                        const Math::Vec2f& min, const Math::Vec2f& size, float near_w);
+
+struct LightSegment
+{
+    Math::Vec3f a;
+    Math::Vec3f b;
+    bool        inner = false;
+};
+
+// World lines showing the range and shape of an entity's lights.
+Vector<LightSegment> light_shapes(Entity entity);
+
+// The turn of the camera after a click on the orientation widget.
+class CameraSnap
+{
+public:
+    // Faces are 0..5: +X -X +Y -Y +Z -Z.
+    void start(int32_t face, float yaw, float pitch);
+    void cancel()
+    {
+        m_t = 1.0f;
+    }
+    // Yaw and pitch for this frame; none when no snap is running.
+    Optional<Math::Vec2f> tick(float ts);
+
+private:
+    float       m_t = 1.0f;
+    Math::Vec2f m_from{};
+    Math::Vec2f m_to{};
+};
+
+// What dropping the payload on the viewport would do; a mesh wins, spawning being the bigger change.
+const char* viewport_drop_hint(const AssetDragPayload& payload, AssetKindRegistry& kinds);
+
+} // namespace Ignis

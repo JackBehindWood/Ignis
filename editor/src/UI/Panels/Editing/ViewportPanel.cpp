@@ -2,6 +2,7 @@
 #include "ViewportPanel.h"
 #include <Ignis/Reflection/Engine.gen.h>
 #include "Commands/SceneCommands.h"
+#include "Editing/ViewportLogic.h"
 
 #include "Editing/SceneEditorContext.h"
 #include "UI/ImExt/ImExt.h"
@@ -22,55 +23,6 @@ namespace
 
 namespace Utils
 {
-
-static Entity pick_entity(Scene& scene, const ImExt::WorldRay& ray)
-{
-    using namespace Ignis;
-    auto   view   = scene.registry().view<TransformComponent, MeshRendererComponent>();
-    float  best_t = FLT_MAX;
-    Entity hit    = {};
-
-    Math::Vec3f ray_dir = ray.dir;
-    ray_dir.normalize();
-
-    for (auto [handle, tc, mrc] : view.each())
-    {
-        const uint64_t        key  = static_cast<uint64_t>(mrc.mesh_id);
-        SharedPtr<RenderMesh> mesh = Renderer::get_resource_cache().find_mesh(key);
-        if (!mesh)
-        {
-            continue;
-        }
-
-        const Math::Vec3f world_center = tc.position;
-        const float       max_scale =
-            Math::max(Math::abs(tc.scale.x), Math::max(Math::abs(tc.scale.y), Math::abs(tc.scale.z)));
-        const float world_radius = mesh->get_bounds_radius() * max_scale;
-
-        const Math::Vec3f oc   = ray.origin - world_center;
-        const float       b    = oc.dot(ray_dir);
-        const float       c    = oc.dot(oc) - world_radius * world_radius;
-        const float       disc = b * b - c;
-
-        if (disc < 0.0f)
-        {
-            continue;
-        }
-        float disc_sqrt = Math::sqrt(disc);
-        float t         = -b - disc_sqrt;
-        if (t < 0.0f)
-        {
-            t = -b + disc_sqrt; // Try the back-side of the sphere
-        }
-
-        if (t > 0.0f && t < best_t)
-        {
-            best_t = t;
-            hit    = Entity{handle, &scene};
-        }
-    }
-    return hit;
-}
 
 static void draw_toolbar_overlay(SceneEditorContext* data)
 {
@@ -213,17 +165,16 @@ static void draw_light_icons(Scene& scene, const CameraData& camera, ImVec2 vp_m
     draw_list->PushClipRect(vp_min, {vp_min.x + vp_size.x, vp_min.y + vp_size.y}, true);
     for (auto [entity, transform, light] : scene.registry().view<TransformComponent, Light>().each())
     {
-        const Math::Vec4f clip = camera.view_projection * Math::Vec4f(transform.position, 1.0f);
-        if (clip.w <= 0.0f)
+        const auto centre = project_to_screen(camera.view_projection, transform.position, {vp_min.x, vp_min.y},
+                                              {vp_size.x, vp_size.y}, 0.0f);
+        if (!centre)
         {
             continue;
         }
-        const ImVec2 centre{vp_min.x + (clip.x / clip.w * 0.5f + 0.5f) * vp_size.x,
-                            vp_min.y + (0.5f - clip.y / clip.w * 0.5f) * vp_size.y};
-        const auto   channel = [](float value)
+        const auto channel = [](float value)
         { return static_cast<int>(Math::min(Math::max(value, 0.0f), 1.0f) * 255); };
         draw_list->AddImage(reinterpret_cast<ImTextureID>(icon->get_native_handle()),
-                            {centre.x - k_half, centre.y - k_half}, {centre.x + k_half, centre.y + k_half}, {0, 0},
+                            {centre->x - k_half, centre->y - k_half}, {centre->x + k_half, centre->y + k_half}, {0, 0},
                             {1, 1},
                             IM_COL32(channel(light.color.x), channel(light.color.y), channel(light.color.z), 255));
     }
@@ -233,93 +184,19 @@ static void draw_light_icons(Scene& scene, const CameraData& camera, ImVec2 vp_m
 // Range and shape of the selected light, drawn over the scene.
 static void draw_light_shapes(Entity entity, const CameraData& camera, ImVec2 vp_min, ImVec2 vp_size)
 {
-    if (!entity.has_component<TransformComponent>())
-    {
-        return;
-    }
     ImDrawList* draw_list = ImGui::GetWindowDrawList();
     draw_list->PushClipRect(vp_min, {vp_min.x + vp_size.x, vp_min.y + vp_size.y}, true);
 
-    constexpr ImU32 k_outer = IM_COL32(255, 210, 90, 220);
-    constexpr ImU32 k_inner = IM_COL32(255, 210, 90, 110);
-
-    const auto line = [&](const Math::Vec3f& a, const Math::Vec3f& b, ImU32 colour)
+    const auto screen = [&](const Math::Vec3f& point)
+    { return project_to_screen(camera.view_projection, point, {vp_min.x, vp_min.y}, {vp_size.x, vp_size.y}, 0.01f); };
+    for (const LightSegment& segment : light_shapes(entity))
     {
-        const Math::Vec4f ca = camera.view_projection * Math::Vec4f(a, 1.0f);
-        const Math::Vec4f cb = camera.view_projection * Math::Vec4f(b, 1.0f);
-        if (ca.w <= 0.01f || cb.w <= 0.01f)
+        const auto a = screen(segment.a);
+        const auto b = screen(segment.b);
+        if (a && b)
         {
-            return;
-        }
-        const auto screen = [&](const Math::Vec4f& c)
-        {
-            return ImVec2{vp_min.x + (c.x / c.w * 0.5f + 0.5f) * vp_size.x,
-                          vp_min.y + (0.5f - c.y / c.w * 0.5f) * vp_size.y};
-        };
-        draw_list->AddLine(screen(ca), screen(cb), colour, 1.5f);
-    };
-    const auto circle =
-        [&](const Math::Vec3f& centre, const Math::Vec3f& x, const Math::Vec3f& y, float radius, ImU32 colour)
-    {
-        constexpr int k_segments = 48;
-        const auto    point      = [&](int i)
-        {
-            const float a = static_cast<float>(i) / k_segments * Math::tau;
-            return centre + (x * Math::cos(a) + y * Math::sin(a)) * radius;
-        };
-        for (int i = 0; i < k_segments; ++i)
-        {
-            line(point(i), point(i + 1), colour);
-        }
-    };
-    // Two axes perpendicular to a direction.
-    const auto basis = [](const Math::Vec3f& d)
-    {
-        const Math::Vec3f up = Math::abs(d.y) < 0.99f ? Math::Vec3f{0, 1, 0} : Math::Vec3f{1, 0, 0};
-        Math::Vec3f       x  = up.cross(d);
-        Math::normalize(x);
-        return Pair<Math::Vec3f, Math::Vec3f>{x, d.cross(x)};
-    };
-
-    const Math::Vec3f origin = entity.get_component<TransformComponent>().position;
-    if (entity.has_component<PointLightComponent>())
-    {
-        const float r = entity.get_component<PointLightComponent>().radius;
-        circle(origin, {1, 0, 0}, {0, 1, 0}, r, k_outer);
-        circle(origin, {1, 0, 0}, {0, 0, 1}, r, k_outer);
-        circle(origin, {0, 1, 0}, {0, 0, 1}, r, k_outer);
-    }
-    if (entity.has_component<SpotLightComponent>())
-    {
-        const SpotLightComponent& spot = entity.get_component<SpotLightComponent>();
-        Math::Vec3f               d    = spot.direction;
-        Math::normalize(d);
-        const auto [x, y] = basis(d);
-        const auto cone   = [&](float degrees, ImU32 colour)
-        {
-            const float angle = Math::radians(Math::clamp(degrees, 0.0f, 90.0f));
-            const float depth = spot.radius * Math::cos(angle);
-            const float width = spot.radius * Math::sin(angle);
-            circle(origin + d * depth, x, y, width, colour);
-            for (const Math::Vec3f& side : {x, x * -1.0f, y, y * -1.0f})
-            {
-                line(origin, origin + d * depth + side * width, colour);
-            }
-        };
-        cone(spot.outer_cone_angle, k_outer);
-        cone(spot.inner_cone_angle, k_inner);
-    }
-    if (entity.has_component<DirectionalLightComponent>())
-    {
-        Math::Vec3f d = entity.get_component<DirectionalLightComponent>().direction;
-        Math::normalize(d);
-        const auto [x, y]      = basis(d);
-        const Math::Vec3f tip  = origin + d * 2.0f;
-        const Math::Vec3f neck = origin + d * 1.6f;
-        line(origin, tip, k_outer);
-        for (const Math::Vec3f& side : {x, x * -1.0f, y, y * -1.0f})
-        {
-            line(tip, neck + side * 0.2f, k_outer);
+            draw_list->AddLine({a->x, a->y}, {b->x, b->y},
+                               segment.inner ? IM_COL32(255, 210, 90, 110) : IM_COL32(255, 210, 90, 220), 1.5f);
         }
     }
     draw_list->PopClipRect();
@@ -343,20 +220,14 @@ void ViewportPanel::update(float ts)
     // Snap: start new animation from an orient widget click
     if (m_orient_clicked >= 0)
     {
-        static constexpr float k_snap_yaw[6]   = {180.0f, 0.0f, -90.0f, -90.0f, -90.0f, 90.0f};
-        static constexpr float k_snap_pitch[6] = {0.0f, 0.0f, -89.0f, 89.0f, 0.0f, 0.0f};
-        m_snap_yaw_start                       = m_fly_camera.get_yaw();
-        m_snap_pitch_start                     = m_fly_camera.get_pitch();
-        m_snap_yaw_target                      = k_snap_yaw[m_orient_clicked];
-        m_snap_pitch_target                    = k_snap_pitch[m_orient_clicked];
-        m_snap_t                               = 0.0f;
-        m_orient_clicked                       = -1;
+        m_snap.start(m_orient_clicked, m_fly_camera.get_yaw(), m_fly_camera.get_pitch());
+        m_orient_clicked = -1;
     }
 
     // RMB cancels active snap
     if (m_hovered && io.MouseClicked[1])
     {
-        m_snap_t = 1.0f;
+        m_snap.cancel();
         m_fly_camera.on_mouse_button(Mouse::ButtonRight, true);
     }
     if (io.MouseReleased[1])
@@ -378,25 +249,10 @@ void ViewportPanel::update(float ts)
         m_fly_camera.update(ts);
     }
 
-    // Apply smooth snap (smoothstep over ~0.2s)
     // TODO: we should probably create an Editor Animation System, for things like this!
-    if (m_snap_t < 1.0f)
+    if (const auto angles = m_snap.tick(ts))
     {
-        m_snap_t      = Math::min(m_snap_t + ts * 5.0f, 1.0f);
-        const float s = m_snap_t * m_snap_t * (3.0f - 2.0f * m_snap_t);
-
-        float dyaw = m_snap_yaw_target - m_snap_yaw_start;
-        while (dyaw > 180.0f)
-        {
-            dyaw -= 360.0f;
-        }
-        while (dyaw < -180.0f)
-        {
-            dyaw += 360.0f;
-        }
-
-        m_fly_camera.set_orientation(m_snap_yaw_start + dyaw * s,
-                                     m_snap_pitch_start + (m_snap_pitch_target - m_snap_pitch_start) * s);
+        m_fly_camera.set_orientation(angles->x, angles->y);
     }
 
     if (data)
@@ -443,20 +299,11 @@ void ViewportPanel::draw()
     {
         if (const auto* hover = target.peek())
         {
-            // A mesh's hint wins: spawning is the bigger change.
-            const char* hint = nullptr;
-            for (uint32_t i = 0; i < hover->count; ++i)
-            {
-                const AssetKindHandlers& handlers = data->kinds.of(hover->items[i].kind);
-                if (handlers.drop_on_viewport && (!hint || hover->items[i].kind == AssetKind::Mesh))
-                {
-                    hint = handlers.drop_hint;
-                }
-            }
-            const bool compat = hint != nullptr;
-            ImVec2     rmin   = ImGui::GetItemRectMin();
-            ImVec2     rmax   = ImGui::GetItemRectMax();
-            ImU32      tint   = compat ? IM_COL32(100, 200, 100, 30) : IM_COL32(200, 80, 80, 30);
+            const char* hint   = viewport_drop_hint(*hover, data->kinds);
+            const bool  compat = hint != nullptr;
+            ImVec2      rmin   = ImGui::GetItemRectMin();
+            ImVec2      rmax   = ImGui::GetItemRectMax();
+            ImU32       tint   = compat ? IM_COL32(100, 200, 100, 30) : IM_COL32(200, 80, 80, 30);
             ImGui::GetWindowDrawList()->AddRectFilled(rmin, rmax, tint);
             target.draw_compat_feedback(compat, rmin, rmax, 0.f);
             if (hint)
@@ -557,8 +404,13 @@ void ViewportPanel::draw()
 
         if (!over_toolbar)
         {
-            const ImExt::WorldRay ray        = ImExt::screen_to_world_ray(mouse_pos, vp_min, vp_sz, cd);
-            Entity                hit_entity = Utils::pick_entity(*data->scene, ray);
+            const ImExt::WorldRay ray    = ImExt::screen_to_world_ray(mouse_pos, vp_min, vp_sz, cd);
+            const auto            radius = [](AssetID id) -> Optional<float>
+            {
+                const auto mesh = Renderer::get_resource_cache().find_mesh(static_cast<uint64_t>(id));
+                return mesh ? Optional<float>{mesh->get_bounds_radius()} : NullOpt;
+            };
+            Entity hit_entity = pick_entity(*data->scene, {ray.origin, ray.dir}, radius);
 
             data->selected_entity = hit_entity;
         }

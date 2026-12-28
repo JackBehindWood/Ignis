@@ -2,6 +2,7 @@
 
 #include "UI/Workspace/IPanel.h"
 #include "Editing/SceneEditorContext.h"
+#include "Editing/ViewportLogic.h"
 #include <Ignis/Scene/FlyCamera.h>
 #include <Ignis/Math/Transform.h>
 #include <Ignis/UI/RenderExtent.h>
@@ -42,12 +43,8 @@ private:
     float        m_pending_pixel_scale = 1.0f;
 
     // Orient widget snap state (set in draw(), consumed in update())
-    int   m_orient_clicked    = -1;
-    float m_snap_t            = 1.0f; // 1.0 = no active snap
-    float m_snap_yaw_start    = 0.0f;
-    float m_snap_yaw_target   = 0.0f;
-    float m_snap_pitch_start  = 0.0f;
-    float m_snap_pitch_target = 0.0f;
+    int        m_orient_clicked = -1;
+    CameraSnap m_snap;
 
     Optional<String> m_gizmo_before;
     bool             m_gizmo_was_active = false;

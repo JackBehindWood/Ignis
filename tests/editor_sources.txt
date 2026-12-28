@@ -45,3 +45,4 @@ Editing/ComponentList.*
 Editing/ComponentEdits.*
 Editing/AssetAssignment.*
 Editing/ScriptAssignment.*
+Editing/ViewportLogic.*
