@@ -215,6 +215,17 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     black_desc.initial_data_size = sizeof(k_black_faces);
     s_black_cube                 = RenderSystem::get_gri()->create_cubemap(black_desc);
 
+    const auto compute = [&](const char* file) -> SharedPtr<ComputePipelineEntry>
+    {
+        ShaderCompilerOptions opts;
+        opts.stages[0] = {GRIShaderStage::Compute};
+        opts.count     = 1;
+        SharedPtr<RenderShader> shader =
+            ShaderCache::get().get_or_compile(engine_shaders_root / file, GRIShaderStage::Compute, opts);
+        return shader ? s_material_factory.get_or_create_compute(shader) : nullptr;
+    };
+    s_global_cache.set_atmosphere_pipelines({compute("sky/transmittance.hlsl"), compute("sky/multiscatter.hlsl")});
+
     ShaderCompilerOptions cull_opts;
     cull_opts.stages[0] = {GRIShaderStage::Compute};
     cull_opts.count     = 1;

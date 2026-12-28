@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Shadows/Shadows.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
@@ -51,6 +52,7 @@ struct ViewState
     }
 
     FrameBuffers                      buffers[k_frames_in_flight];
+    AtmosphereState                   atmosphere;
     uint32_t                          frame_index = 0;
     FrameUniformAllocator::Allocation frame{};
     FrameUniformAllocator::Allocation lights{};

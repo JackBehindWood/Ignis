@@ -1,8 +1,39 @@
 #include "igpch.h"
 #include "Atmosphere.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/GRI/GRI.h"
+#include "Ignis/Rendering/Shaders/ShaderCache.h"
 
 namespace Ignis
 {
+
+namespace
+{
+
+GRITexture2DPtr make_table(uint32_t width, uint32_t height)
+{
+    GRITexture2DDesc desc;
+    desc.width                  = width;
+    desc.height                 = height;
+    desc.format                 = GRIPixelFormat::RGBA16Float;
+    desc.allow_unordered_access = true;
+    return RenderSystem::get_gri()->create_texture2d(desc);
+}
+
+uint64_t hash_of(const void* data, size_t size, uint64_t seed)
+{
+    return RuntimePathId::fnv1a({static_cast<const char*>(data), size}) ^ (seed * 1099511628211ull);
+}
+
+void bind_params(ShaderBinder& binder, const AtmosphereParams& air)
+{
+    const auto uniforms = Renderer::get_frame_allocator().allocate(&air, sizeof(air));
+    binder.uniform_buffer("g_air", uniforms.buffer, uniforms.offset);
+}
+
+} // namespace
 
 AtmosphereParams make_atmosphere_params(const AtmosphereSettings& settings)
 {
@@ -54,6 +85,58 @@ Math::Vec3f sun_tint(const AtmosphereParams& air, const Math::Vec3f& toward_sun)
         return Math::Vec3f::zero();
     }
     return transmittance_to_space(air, 0.0f, std::max(toward_sun.y, 0.0f)) * visible;
+}
+
+AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& state,
+                                        const AtmospherePipelines& pipelines, const AtmosphereParams& air)
+{
+    if (!pipelines.transmittance || !pipelines.multiscatter)
+    {
+        return {};
+    }
+    if (!state.transmittance)
+    {
+        state.transmittance = make_table(256, 64);
+        state.multiscatter  = make_table(32, 32);
+    }
+
+    AtmosphereHandles handles;
+    handles.transmittance = builder.import_texture("atmosphere_transmittance", state.transmittance.get());
+    handles.multiscatter  = builder.import_texture("atmosphere_multiscatter", state.multiscatter.get());
+
+    // The tables depend on the air alone, and on the shaders that fill them.
+    const uint64_t table_key =
+        hash_of(&air, offsetof(AtmosphereParams, sun_direction), ShaderCache::get().generation() + 1);
+    if (table_key == state.table_key)
+    {
+        return handles;
+    }
+    state.table_key = table_key;
+
+    builder.write_storage_texture(handles.transmittance);
+    builder.add_compute_pass("AtmosphereTransmittance",
+                             [air, pipeline = pipelines.transmittance,
+                              output = handles.transmittance](const RGResources& resources, GRICommandList& cmd)
+                             {
+                                 ShaderBinder binder(cmd, *pipeline);
+                                 bind_params(binder, air);
+                                 binder.storage_texture("g_output", resources.get(output));
+                                 cmd.dispatch(256 / 8, 64 / 8, 1);
+                             });
+
+    builder.read_storage_texture(handles.transmittance);
+    builder.write_storage_texture(handles.multiscatter);
+    builder.add_compute_pass("AtmosphereMultiscatter",
+                             [air, pipeline = pipelines.multiscatter, input = handles.transmittance,
+                              output = handles.multiscatter](const RGResources& resources, GRICommandList& cmd)
+                             {
+                                 ShaderBinder binder(cmd, *pipeline);
+                                 bind_params(binder, air);
+                                 binder.storage_texture("g_transmittance", resources.get(input));
+                                 binder.storage_texture("g_output", resources.get(output));
+                                 cmd.dispatch(32 / 8, 32 / 8, 1);
+                             });
+    return handles;
 }
 
 } // namespace Ignis

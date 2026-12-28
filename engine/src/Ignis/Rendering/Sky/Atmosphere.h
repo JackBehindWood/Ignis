@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Ignis/Math/Math.h"
+#include "Ignis/Rendering/Core/PipelineEntry.h"
+#include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
 #include <cstddef>
 
@@ -45,5 +47,29 @@ Math::Vec3f transmittance_to_space(const AtmosphereParams& air, float altitude, 
 
 // What the sun's light keeps on its way to the ground, fading as the disc crosses the horizon.
 Math::Vec3f sun_tint(const AtmosphereParams& air, const Math::Vec3f& toward_sun);
+
+struct AtmospherePipelines
+{
+    SharedPtr<ComputePipelineEntry> transmittance;
+    SharedPtr<ComputePipelineEntry> multiscatter;
+};
+
+// One view's tables, kept between its frames.
+struct AtmosphereState
+{
+    GRITexture2DPtr transmittance;
+    GRITexture2DPtr multiscatter;
+    uint64_t        table_key = 0;
+};
+
+struct AtmosphereHandles
+{
+    RGTextureHandle transmittance;
+    RGTextureHandle multiscatter;
+};
+
+// Records the passes for whatever the state has not computed for these parameters yet.
+AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& state,
+                                        const AtmospherePipelines& pipelines, const AtmosphereParams& air);
 
 } // namespace Ignis

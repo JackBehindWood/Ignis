@@ -20,6 +20,40 @@ GPULightData extracted_sun(Math::Vec3f toward, SkyType sky_type)
     return extractor.extract(scene, IgnisTests::look_from({0.0f, 1.0f, -3.0f})).lights.front();
 }
 
+// A view that has rendered an atmosphere scene once, so its tables are filled.
+struct Tables
+{
+    SceneView view;
+
+    explicit Tables(Math::Vec3f ground_albedo = {0.3f, 0.3f, 0.3f})
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        scene.create_entity("sky").add_component<SkyComponent>().ground_albedo = ground_albedo;
+
+        SceneExtractor extractor;
+        SceneRenderer  renderer;
+        extractor.prepare(scene);
+        view.resize(16, 16);
+        Renderer::begin_frame(nullptr);
+        RGBuilder builder;
+        renderer.render_tonemap(
+            view,
+            renderer.render_scene(view, extractor.extract(scene, IgnisTests::look_from({0.0f, 1.0f, -3.0f})), builder),
+            builder);
+        builder.execute(RenderSystem::get_command_list());
+        Renderer::end_frame();
+    }
+};
+
+Math::Vec3f texel(GRITexture2D* table, uint32_t width, uint32_t x, uint32_t y)
+{
+    Vector<uint8_t> bytes;
+    RenderSystem::get_gri()->read_texture_sync(table, 0, 0, bytes);
+    const auto* values = reinterpret_cast<const __fp16*>(bytes.data()) + (y * width + x) * 4;
+    return {values[0], values[1], values[2]};
+}
+
 } // namespace
 
 TEST_SUITE("Atmosphere")
@@ -53,5 +87,36 @@ TEST_SUITE("Atmosphere")
         const GPULightData set = extracted_sun(Math::normalized(Math::Vec3f{1.0f, -0.2f, 0.0f}), SkyType::Atmosphere);
         CHECK(set.color == Math::Vec3f::zero());
         CHECK(set.shadow_index == -1);
+    }
+
+    TEST_CASE("the_transmittance_table_matches_the_cpu")
+    {
+        Tables                 tables;
+        const AtmosphereParams air = make_atmosphere_params();
+        REQUIRE(tables.view.state().atmosphere.transmittance);
+
+        // The first texel is straight up from the ground, the last of its row is along the horizon.
+        GRITexture2D* table = tables.view.state().atmosphere.transmittance.get();
+        for (const auto& [x, mu] : {std::pair<uint32_t, float>{0u, 1.0f}, {255u, 0.0f}})
+        {
+            const Math::Vec3f gpu = texel(table, 256, x, 0);
+            const Math::Vec3f cpu = transmittance_to_space(air, 0.0f, mu);
+            CHECK(gpu.x == doctest::Approx(cpu.x).epsilon(0.02));
+            CHECK(gpu.y == doctest::Approx(cpu.y).epsilon(0.02));
+            CHECK(gpu.z == doctest::Approx(cpu.z).epsilon(0.02));
+        }
+    }
+
+    TEST_CASE("multiscattering_is_bounded_and_takes_the_ground_bounce")
+    {
+        Tables dark({0.0f, 0.0f, 0.0f});
+        Tables bright({1.0f, 1.0f, 1.0f});
+        // Sun overhead, at the ground.
+        const Math::Vec3f low  = texel(dark.view.state().atmosphere.multiscatter.get(), 32, 31, 0);
+        const Math::Vec3f high = texel(bright.view.state().atmosphere.multiscatter.get(), 32, 31, 0);
+        CHECK(low.z > 0.0f);
+        CHECK(high.z > low.z);
+        CHECK(high.z < 1.0f);
+        CHECK(low.z > low.x); // the sky's second bounce is blue
     }
 }

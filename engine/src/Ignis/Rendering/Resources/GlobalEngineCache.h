@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Rendering/Sky/Environment.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
@@ -152,6 +153,18 @@ public:
         return m_cull;
     }
 
+    void set_atmosphere_pipelines(AtmospherePipelines pipelines)
+    {
+        UniqueLock lock(m_mutex);
+        m_atmosphere = std::move(pipelines);
+    }
+
+    AtmospherePipelines get_atmosphere_pipelines() const
+    {
+        SharedLock lock(m_mutex);
+        return m_atmosphere;
+    }
+
     void set_default_texture_indices(uint32_t white, uint32_t normal, uint32_t black, uint32_t gray)
     {
         UniqueLock lock(m_mutex);
@@ -200,6 +213,7 @@ public:
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
+        m_atmosphere         = {};
         m_default_white_idx  = 0;
         m_default_normal_idx = 0;
         m_default_black_idx  = 0;
@@ -223,6 +237,7 @@ private:
     SharedPtr<RenderShader>         m_error_vs;
     SharedPtr<RenderShader>         m_error_ps;
     SharedPtr<ComputePipelineEntry> m_cull;
+    AtmospherePipelines             m_atmosphere;
     uint32_t                        m_default_white_idx  = 0;
     uint32_t                        m_default_normal_idx = 0;
     uint32_t                        m_default_black_idx  = 0;

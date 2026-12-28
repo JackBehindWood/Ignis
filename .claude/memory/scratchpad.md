@@ -2,7 +2,7 @@
 - [x] 0. HDR yaw reflection test
 - [x] 0b. SceneView::resize MSAA change
 - [x] 1. SkyComponent fields, scene files, model, CPU transmittance, sun tint
-- [ ] 2. transmittance and multiscatter LUTs
+- [x] 2. transmittance and multiscatter LUTs
 - [ ] 3. sky-view and sky on screen
 - [ ] 4. image-based light, time sliced
 - [ ] 5. editor: black sky, inspector, IBL Studio, New Scene, gradient sun removed
