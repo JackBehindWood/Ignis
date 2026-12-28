@@ -427,6 +427,44 @@ TEST_SUITE("Deferred")
         CHECK(render_path(golden, Case{}.camera, ShadingPath::ForwardPlus, 0, true).image.bgra == before.image.bgra);
     }
 
+    TEST_CASE("a_view_follows_a_change_of_path_without_being_resized")
+    {
+        IgnisTests::init_renderer();
+        const Lighting lighting;
+        Scene          scene;
+        add_stage(scene);
+        add_roughness_sweep(scene);
+        const Frame fresh = render_path(scene, Case{}.camera, ShadingPath::Deferred, 0, true);
+
+        SceneExtractor extractor;
+        SceneRenderer  renderer;
+        SceneView      view;
+        view.resize(k_size, k_size);
+        const auto render = [&](ShadingPath path)
+        {
+            Renderer::set_shading_path(path);
+            extractor.prepare(scene);
+            for (int i = 0; i < 2; ++i)
+            {
+                Renderer::begin_frame(nullptr);
+                RGBuilder builder;
+                renderer.render_tonemap(
+                    view, renderer.render_scene(view, extractor.extract(scene, Case{}.camera), builder), builder);
+                builder.execute(RenderSystem::get_command_list());
+                Renderer::end_frame();
+            }
+            Vector<uint8_t> bgra;
+            RenderSystem::get_gri()->read_texture_sync(view.get_output(), 0, 0, bgra);
+            return bgra;
+        };
+
+        const Vector<uint8_t> before = render(ShadingPath::ForwardPlus);
+        CHECK(render(ShadingPath::Deferred) == fresh.image.bgra);
+        CHECK(view.state().samples == 1);
+        CHECK(render(ShadingPath::ForwardPlus) == before);
+        CHECK(view.state().samples == Renderer::get_scene_samples());
+    }
+
     TEST_CASE("both_paths_light_every_kind_of_surface_the_same")
     {
         IgnisTests::init_renderer();

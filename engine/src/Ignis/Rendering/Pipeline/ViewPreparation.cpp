@@ -285,6 +285,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
 {
     ViewState& state = view.state();
     IG_ASSERT(state.color_rt && state.depth_rt && state.ldr_rt, "prepare_view: call resize() first");
+    // The sample count follows the shading path, which changes without the view changing size.
+    view.resize(state.width, state.height);
 
     GPUFrameData fd   = rs.frame_data;
     fd.debug_mode     = view.debug_mode;
