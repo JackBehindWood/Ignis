@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Ignis/Rendering/Material.h"
-#include "Ignis/Rendering/RenderMesh.h"
-#include "Ignis/Rendering/RenderTexture2D.h"
+#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Resources/RenderMesh.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
 
 namespace Ignis
 {

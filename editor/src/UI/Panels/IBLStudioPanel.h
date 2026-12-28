@@ -1,9 +1,9 @@
 #pragma once
 
 #include "IPanel.h"
-#include <Ignis/Rendering/FrameUniformAllocator.h>
+#include <Ignis/Rendering/Core/FrameUniformAllocator.h>
 #include <Ignis/Rendering/GRI/GRIResource.h>
-#include <Ignis/Rendering/RenderTexture2D.h>
+#include <Ignis/Rendering/Resources/RenderTexture2D.h>
 
 namespace Ignis
 {

@@ -1,9 +1,9 @@
 #pragma once
 
 #include <Ignis.h>
-#include <Ignis/Rendering/RenderMesh.h>
-#include <Ignis/Rendering/FrameUniformAllocator.h>
-#include <Ignis/Rendering/Material.h>
+#include <Ignis/Rendering/Resources/RenderMesh.h>
+#include <Ignis/Rendering/Core/FrameUniformAllocator.h>
+#include <Ignis/Rendering/Resources/Material.h>
 #include <Ignis/Math/Math.h>
 
 namespace Ignis

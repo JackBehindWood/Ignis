@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "Window.h"
 
-#include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 
 namespace Ignis
 {

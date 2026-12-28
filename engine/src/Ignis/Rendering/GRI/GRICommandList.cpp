@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "GRICommandList.h"
 
-#include <Ignis/Rendering/RenderSystem.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
 #include "GRIContext.h"
 
 #include "GRICommandListCommandExecute.inl"

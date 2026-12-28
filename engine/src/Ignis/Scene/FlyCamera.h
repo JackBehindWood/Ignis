@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Ignis/Scene/CameraData.h"
+#include "Ignis/Rendering/Pipeline/CameraData.h"
 #include "Ignis/Core/MouseCodes.h"
 
 namespace Ignis

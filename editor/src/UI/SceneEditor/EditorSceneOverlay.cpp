@@ -3,14 +3,14 @@
 #include "EditorResourceCache.h"
 
 #include <Ignis/Scene/Components/Components.h>
-#include <Ignis/Rendering/Renderer.h>
-#include <Ignis/Rendering/RenderSystem.h>
-#include <Ignis/Rendering/RenderMesh.h>
+#include <Ignis/Rendering/Core/Renderer.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
+#include <Ignis/Rendering/Resources/RenderMesh.h>
 #include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 #include <Ignis/Rendering/Shaders/ShaderCache.h>
-#include <Ignis/Rendering/StaticGeometryBatcher.h>
+#include <Ignis/Rendering/Resources/StaticGeometryBatcher.h>
 #include <Ignis/Rendering/GRI/GRICommandList.h>
-#include <Ignis/Scene/RenderScene.h>
+#include <Ignis/Rendering/Pipeline/RenderScene.h>
 #include <Ignis/Scene/MaterialResolver.h>
 
 namespace Ignis

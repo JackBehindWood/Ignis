@@ -5,9 +5,9 @@
 #include <Ignis/Scene/Scene.h>
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/SceneExtractor.h>
-#include <Ignis/Scene/SceneRenderer.h>
+#include <Ignis/Rendering/Pipeline/SceneRenderer.h>
 #include "EditorSceneOverlay.h"
-#include <Ignis/Scene/CameraData.h>
+#include <Ignis/Rendering/Pipeline/CameraData.h>
 #include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 
 namespace Ignis

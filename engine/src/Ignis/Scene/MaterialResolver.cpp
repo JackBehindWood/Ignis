@@ -3,10 +3,10 @@
 
 #include "Ignis/Asset/AssetManager.h"
 #include "Ignis/Asset/AssetTexture2D.h"
-#include "Ignis/Rendering/Renderer.h"
-#include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
-#include "Ignis/Rendering/VertexDeclarationRegistry.h"
+#include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
 #include "Ignis/Scene/Components/Components.h"
 #include "Ignis/Scene/MaterialTextures.h"
 

@@ -4,7 +4,7 @@
 #include "Project/IProjectObserver.h"
 #include "IAssetEventObserver.h"
 #include "IBLBaker.h"
-#include <Ignis/Rendering/Environment.h>
+#include <Ignis/Rendering/Sky/Environment.h>
 
 namespace Ignis
 {

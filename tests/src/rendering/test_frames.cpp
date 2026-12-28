@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
-#include "Ignis/Rendering/FrameUniformAllocator.h"
+#include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 
 using namespace Ignis;
 

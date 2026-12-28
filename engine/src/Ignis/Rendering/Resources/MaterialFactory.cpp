@@ -1,10 +1,10 @@
 #include "igpch.h"
 #include "MaterialFactory.h"
 
-#include "Ignis/Rendering/PBRMaterialParams.h"
-#include "Ignis/Rendering/VertexDeclarationRegistry.h"
-#include "Ignis/Rendering/RenderSystem.h"
-#include "Ignis/Rendering/Renderer.h"
+#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/GRI/GRI.h"
 #include "Ignis/Rendering/Shaders/MergedPipelineReflection.h"
 

@@ -5,13 +5,13 @@
 #include <Ignis/Asset/AssetTexture2D.h>
 #include <Ignis/Asset/AssetMesh.h>
 #include <Ignis/Asset/AssetMaterial.h>
-#include <Ignis/Rendering/Renderer.h>
-#include <Ignis/Rendering/RenderSystem.h>
-#include <Ignis/Rendering/MaterialFactory.h>
-#include <Ignis/Rendering/RenderResourceCache.h>
+#include <Ignis/Rendering/Core/Renderer.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
+#include <Ignis/Rendering/Resources/MaterialFactory.h>
+#include <Ignis/Rendering/Resources/RenderResourceCache.h>
 #include <Ignis/Scene/MaterialResolver.h>
 #include <Ignis/Scene/MaterialTextures.h>
-#include <Ignis/Rendering/PBRMaterialParams.h>
+#include <Ignis/Rendering/Resources/PBRMaterialParams.h>
 #include <stb/stb_image.h>
 
 namespace Ignis

@@ -1,10 +1,10 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
-#include "Ignis/Rendering/ProceduralSky.h"
-#include "Ignis/Rendering/TextureCacheFile.h"
-#include "Ignis/Rendering/FrameUniformAllocator.h"
-#include "Ignis/Rendering/RenderTexture2D.h"
+#include "Ignis/Rendering/Sky/ProceduralSky.h"
+#include "Ignis/Rendering/Resources/TextureCacheFile.h"
+#include "Ignis/Rendering/Core/FrameUniformAllocator.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
 
 using namespace Ignis;
 

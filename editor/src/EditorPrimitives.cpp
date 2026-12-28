@@ -1,9 +1,9 @@
 #include "edpch.h"
 #include "EditorPrimitives.h"
-#include "Ignis/Rendering/Renderer.h"
-#include "Ignis/Rendering/PrimitiveMeshes.h"
-#include "Ignis/Rendering/RenderMesh.h"
-#include "Ignis/Rendering/StaticGeometryBatcher.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Resources/PrimitiveMeshes.h"
+#include "Ignis/Rendering/Resources/RenderMesh.h"
+#include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
 
 namespace Ignis
 {

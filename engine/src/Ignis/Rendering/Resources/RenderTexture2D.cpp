@@ -1,6 +1,6 @@
 #include "igpch.h"
 #include "RenderTexture2D.h"
-#include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/GRI/GRI.h"
 
 namespace Ignis

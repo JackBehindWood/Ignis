@@ -1,9 +1,9 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
-#include "Ignis/Rendering/RangeAllocator.h"
-#include "Ignis/Rendering/RenderTexture2D.h"
-#include "Ignis/Rendering/StaticGeometryBatcher.h"
+#include "Ignis/Rendering/Resources/RangeAllocator.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
+#include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
 
 using namespace Ignis;
 

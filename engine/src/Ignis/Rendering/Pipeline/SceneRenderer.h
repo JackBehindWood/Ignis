@@ -1,11 +1,11 @@
 #pragma once
 
 #include "RenderScene.h"
-#include "Shadows.h"
-#include "Ignis/Rendering/FrameUniformAllocator.h"
+#include "Ignis/Rendering/Shadows/Shadows.h"
+#include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/GRI/GRICommandList.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
-#include "Ignis/Rendering/Material.h"
+#include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Rendering/RenderGraph/RGResource.h"
 
 namespace Ignis

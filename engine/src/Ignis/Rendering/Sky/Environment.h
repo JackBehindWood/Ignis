@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Ignis/Math/Math.h"
-#include "Ignis/Rendering/RenderTexture2D.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
 
 namespace Ignis
 {

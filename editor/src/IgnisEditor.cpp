@@ -7,7 +7,7 @@
 #include "Ignis/Settings/EngineSettingsManager.h"
 #include "EditorSettingsManager.h"
 #include "Project/ProjectManager.h"
-#include "Ignis/Rendering/Renderer.h"
+#include "Ignis/Rendering/Core/Renderer.h"
 
 #ifdef ENGINE_IMGUI
 #include <Ignis/UI/ImGuiLayer.h>

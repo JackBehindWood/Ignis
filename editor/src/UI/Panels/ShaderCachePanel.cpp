@@ -2,7 +2,7 @@
 #include "ShaderCachePanel.h"
 
 #include <Ignis/Core/Shell.h>
-#include <Ignis/Rendering/Renderer.h>
+#include <Ignis/Rendering/Core/Renderer.h>
 
 namespace Ignis
 {

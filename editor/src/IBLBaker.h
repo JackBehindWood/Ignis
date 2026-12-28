@@ -3,7 +3,7 @@
 #include <Ignis.h>
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
 #include <Ignis/Rendering/GRI/GRICommandList.h>
-#include <Ignis/Rendering/FrameUniformAllocator.h>
+#include <Ignis/Rendering/Core/FrameUniformAllocator.h>
 
 namespace Ignis
 {

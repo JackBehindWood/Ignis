@@ -4,7 +4,7 @@
 #include "EditorSettingsManager.h"
 #include "Project/ProjectManager.h"
 #include "Scripting/ScriptManager.h"
-#include "Ignis/Rendering/Renderer.h"
+#include "Ignis/Rendering/Core/Renderer.h"
 #include <Ignis/Core/FileDialog.h>
 #include <Ignis/Scene/SceneRegistry.h>
 #include <Ignis/Scene/SceneSerializer.h>

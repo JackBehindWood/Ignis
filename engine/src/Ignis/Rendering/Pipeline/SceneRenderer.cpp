@@ -1,10 +1,10 @@
 #include "igpch.h"
 #include "SceneRenderer.h"
-#include "Ignis/Rendering/Renderer.h"
-#include "Ignis/Rendering/RenderSystem.h"
-#include "Ignis/Rendering/RenderTexture2D.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
-#include "Ignis/Rendering/StaticGeometryBatcher.h"
+#include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
 
 #include <numeric>
 

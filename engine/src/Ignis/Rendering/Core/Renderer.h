@@ -4,10 +4,10 @@
 #include "Ignis/Settings/EngineSettings.h"
 #include "Ignis/Math/Math.h"
 #include "Ignis/Rendering/GRI/GRICommandList.h"
-#include "Ignis/Rendering/RenderResourceCache.h"
-#include "Ignis/Rendering/MaterialFactory.h"
-#include "Ignis/Rendering/FrameUniformAllocator.h"
-#include "Ignis/Rendering/GlobalEngineCache.h"
+#include "Ignis/Rendering/Resources/RenderResourceCache.h"
+#include "Ignis/Rendering/Resources/MaterialFactory.h"
+#include "Ignis/Rendering/Core/FrameUniformAllocator.h"
+#include "Ignis/Rendering/Resources/GlobalEngineCache.h"
 
 namespace Ignis
 {

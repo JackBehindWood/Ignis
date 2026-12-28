@@ -3,7 +3,7 @@
 #include "../support/gpu.h"
 #include "Ignis/Asset/AssetMesh.h"
 #include "Ignis/Asset/Handlers/MeshHandler.h"
-#include "Ignis/Rendering/PrimitiveMeshes.h"
+#include "Ignis/Rendering/Resources/PrimitiveMeshes.h"
 
 using namespace Ignis;
 

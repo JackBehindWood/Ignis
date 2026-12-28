@@ -4,7 +4,7 @@
 #include "Ignis/Asset/AssetManager.h"
 #include "Ignis/Asset/AssetMesh.h"
 #include "Ignis/Asset/AssetTexture2D.h"
-#include "Ignis/Rendering/Material.h"
+#include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Scene/MaterialResolver.h"
 
 using namespace Ignis;

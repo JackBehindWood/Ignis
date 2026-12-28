@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "RenderMesh.h"
 
-#include "RenderSystem.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 
 namespace Ignis
 {

@@ -3,7 +3,7 @@
 #include "igpch.h"
 #include "Ignis/UI/ImGuiLayer.h"
 #include "Ignis/Core/Application.h"
-#include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 
 #include "IgnisBackend/Metal/MetalAutoReleasePool.h"
 #include "IgnisBackend/Metal/MetalGRI.h"

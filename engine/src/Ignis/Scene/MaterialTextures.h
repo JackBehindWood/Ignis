@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Ignis/Rendering/RenderTexture2D.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Asset/AssetTexture2D.h"
 
 namespace Ignis

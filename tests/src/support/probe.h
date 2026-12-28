@@ -1,7 +1,7 @@
 #pragma once
 
 #include "gpu.h"
-#include "Ignis/Rendering/MaterialFactory.h"
+#include "Ignis/Rendering/Resources/MaterialFactory.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
 namespace IgnisTests

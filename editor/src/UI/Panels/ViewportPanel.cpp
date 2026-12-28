@@ -8,12 +8,12 @@
 #include "EditorResourceCache.h"
 #include "../SceneEditor/EditorSceneOverlay.h"
 #include <Ignis/Scene/SceneExtractor.h>
-#include <Ignis/Scene/SceneRenderer.h>
+#include <Ignis/Rendering/Pipeline/SceneRenderer.h>
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
-#include <Ignis/Rendering/Renderer.h>
-#include <Ignis/Rendering/RenderSystem.h>
-#include <Ignis/Rendering/RenderMesh.h>
+#include <Ignis/Rendering/Core/Renderer.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
+#include <Ignis/Rendering/Resources/RenderMesh.h>
 #include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 #include <Ignis/Core/Application.h>
 

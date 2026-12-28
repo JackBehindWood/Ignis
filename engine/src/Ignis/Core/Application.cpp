@@ -3,7 +3,7 @@
 #include "Log.h"
 #include "Platform.h"
 
-#include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
 namespace Ignis

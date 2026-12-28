@@ -1,7 +1,7 @@
 #include "edpch.h"
 #include "GpuTimingsPanel.h"
 
-#include <Ignis/Rendering/RenderSystem.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
 #include <imgui.h>
 
 namespace Ignis

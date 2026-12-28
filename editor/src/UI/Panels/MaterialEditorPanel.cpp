@@ -9,7 +9,7 @@
 #include "Project/ProjectManager.h"
 
 #include <Ignis/Scene/Components/Components.h>
-#include <Ignis/Rendering/Renderer.h>
+#include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Asset/MaterialSource.h>
 #include <Ignis/Scene/MaterialResolver.h>
 

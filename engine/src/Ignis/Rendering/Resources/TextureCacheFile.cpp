@@ -2,7 +2,7 @@
 #include "TextureCacheFile.h"
 
 #include "Ignis/Foundation/BinaryStream.h"
-#include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 
 namespace Ignis
 {

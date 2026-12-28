@@ -2,8 +2,8 @@
 #include "ThumbnailRenderer.h"
 #include "EditorShaderCache.h"
 #include <Ignis/Math/MeshVertex.h>
-#include <Ignis/Rendering/RenderSystem.h>
-#include <Ignis/Rendering/Renderer.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
+#include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
 
 namespace Ignis

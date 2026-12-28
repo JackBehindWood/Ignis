@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "RGPool.h"
 #include <Ignis/Rendering/GRI/GRI.h>
-#include <Ignis/Rendering/RenderSystem.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
 
 namespace Ignis
 {

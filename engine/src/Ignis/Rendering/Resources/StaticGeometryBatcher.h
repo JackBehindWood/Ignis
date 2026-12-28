@@ -2,8 +2,8 @@
 
 #include "RenderMesh.h"
 #include "RangeAllocator.h"
-#include "GRI/GRIResource.h"
-#include "GRI/GRIDefinitions.h"
+#include "Ignis/Rendering/GRI/GRIResource.h"
+#include "Ignis/Rendering/GRI/GRIDefinitions.h"
 
 namespace Ignis
 {

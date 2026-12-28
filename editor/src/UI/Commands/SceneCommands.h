@@ -6,7 +6,7 @@
 #include "../SceneEditor/SceneEditorContext.h"
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
-#include <Ignis/Rendering/PBRMaterialParams.h>
+#include <Ignis/Rendering/Resources/PBRMaterialParams.h>
 #include <Ignis/Scene/SceneSerializer.h>
 #include <Ignis/Reflection/TypeRegistry.h>
 #include <Ignis/Math/Transform.h>

@@ -1,9 +1,9 @@
 #include "edpch.h"
 #include "IBLBaker.h"
 
-#include <Ignis/Rendering/RenderSystem.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
 #include <Ignis/Rendering/Shaders/ShaderCache.h>
-#include <Ignis/Rendering/GlobalEngineCache.h>
+#include <Ignis/Rendering/Resources/GlobalEngineCache.h>
 #include <Ignis/Scene/MaterialTextures.h>
 #include <Ignis/Asset/AssetTypes.h>
 #include <Ignis/Asset/AssetTexture2D.h>

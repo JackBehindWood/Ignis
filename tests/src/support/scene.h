@@ -1,14 +1,14 @@
 #pragma once
 
 #include "gpu.h"
-#include "Ignis/Rendering/PrimitiveMeshes.h"
+#include "Ignis/Rendering/Resources/PrimitiveMeshes.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
-#include "Ignis/Rendering/StaticGeometryBatcher.h"
+#include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
 #include "Ignis/Scene/Components/Components.h"
 #include "Ignis/Scene/Entity.h"
 #include "Ignis/Scene/Scene.h"
 #include "Ignis/Scene/SceneExtractor.h"
-#include "Ignis/Scene/SceneRenderer.h"
+#include "Ignis/Rendering/Pipeline/SceneRenderer.h"
 
 namespace IgnisTests
 {

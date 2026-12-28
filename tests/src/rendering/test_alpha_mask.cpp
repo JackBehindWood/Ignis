@@ -2,12 +2,12 @@
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
 #include "Ignis/Asset/AssetMaterial.h"
-#include "Ignis/Rendering/MaterialFactory.h"
-#include "Ignis/Rendering/PBRMaterialParams.h"
-#include "Ignis/Rendering/RenderTexture2D.h"
+#include "Ignis/Rendering/Resources/MaterialFactory.h"
+#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 #include "Ignis/Scene/MaterialResolver.h"
-#include "Ignis/Scene/RenderScene.h"
+#include "Ignis/Rendering/Pipeline/RenderScene.h"
 
 using namespace Ignis;
 

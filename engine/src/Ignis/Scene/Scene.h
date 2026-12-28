@@ -1,7 +1,7 @@
 #pragma once
 
 #include "entt/entt.hpp"
-#include "Ignis/Scene/CameraData.h"
+#include "Ignis/Rendering/Pipeline/CameraData.h"
 #include "Ignis/Core/UUID.h"
 
 namespace Ignis

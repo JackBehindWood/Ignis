@@ -1,6 +1,6 @@
 #include "igpch.h"
 #include "Material.h"
-#include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 
 namespace Ignis
 {

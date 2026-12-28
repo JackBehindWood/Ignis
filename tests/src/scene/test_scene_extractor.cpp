@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
-#include "Ignis/Rendering/RenderMesh.h"
+#include "Ignis/Rendering/Resources/RenderMesh.h"
 #include "Ignis/Scene/Components/Components.h"
 #include "Ignis/Scene/Entity.h"
 #include "Ignis/Scene/SceneExtractor.h"

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Ignis/Rendering/Environment.h"
-#include "Ignis/Rendering/RenderTexture2D.h"
+#include "Ignis/Rendering/Sky/Environment.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
-#include "Ignis/Rendering/Material.h"
-#include "Ignis/Rendering/PipelineEntry.h"
+#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 
 namespace Ignis

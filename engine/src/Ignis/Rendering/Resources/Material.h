@@ -4,8 +4,8 @@
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/Shaders/MergedPipelineReflection.h"
-#include "Ignis/Rendering/PBRMaterialParams.h"
-#include "Ignis/Rendering/PipelineEntry.h"
+#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Core/PipelineEntry.h"
 
 namespace Ignis
 {

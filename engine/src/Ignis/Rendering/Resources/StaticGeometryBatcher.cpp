@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "Ignis/Math/MeshVertex.h"
 #include "StaticGeometryBatcher.h"
-#include "RenderSystem.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 
 namespace Ignis
 {

@@ -2,8 +2,8 @@
 #include "Ignis/Math/MeshVertex.h"
 #include "Renderer.h"
 
-#include "Ignis/Rendering/RenderSystem.h"
-#include "Ignis/Rendering/VertexDeclarationRegistry.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
 namespace Ignis

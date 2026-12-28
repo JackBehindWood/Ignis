@@ -3,8 +3,8 @@
 #include "Ignis/Math/Math.h"
 #include "Ignis/Math/Frustum.h"
 #include "CameraData.h"
-#include "Ignis/Rendering/RenderMesh.h"
-#include "Ignis/Rendering/Renderer.h"
+#include "Ignis/Rendering/Resources/RenderMesh.h"
+#include "Ignis/Rendering/Core/Renderer.h"
 
 namespace Ignis
 {

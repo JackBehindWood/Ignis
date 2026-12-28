@@ -4,7 +4,7 @@
 #include <Ignis/Rendering/GRI/GRI.h>
 #include <Ignis/Rendering/GRI/GRICommandList.h>
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
-#include <Ignis/Rendering/Renderer.h>
+#include <Ignis/Rendering/Core/Renderer.h>
 
 namespace Ignis
 {

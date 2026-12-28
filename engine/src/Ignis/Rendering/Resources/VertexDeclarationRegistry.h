@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GRI/GRIResource.h"
+#include "Ignis/Rendering/GRI/GRIResource.h"
 
 namespace Ignis
 {

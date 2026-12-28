@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Scene.h"
-#include "RenderScene.h"
-#include "Ignis/Scene/CameraData.h"
+#include "Ignis/Rendering/Pipeline/RenderScene.h"
+#include "Ignis/Rendering/Pipeline/CameraData.h"
 
 namespace Ignis
 {

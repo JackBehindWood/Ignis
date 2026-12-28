@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RenderScene.h"
+#include "Ignis/Rendering/Pipeline/RenderScene.h"
 
 namespace Ignis
 {

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Ignis/Rendering/Renderer.h"
-#include "Ignis/Rendering/RenderSystem.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
 #include <unistd.h>

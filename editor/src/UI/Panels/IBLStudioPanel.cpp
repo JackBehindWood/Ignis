@@ -2,8 +2,8 @@
 #include "IBLStudioPanel.h"
 
 #include "Asset/EditorAssetManager.h"
-#include <Ignis/Rendering/Renderer.h>
-#include <Ignis/Rendering/RenderSystem.h>
+#include <Ignis/Rendering/Core/Renderer.h>
+#include <Ignis/Rendering/Core/RenderSystem.h>
 #include "Project/ProjectManager.h"
 #include "UI/SceneEditor/SceneEditorContext.h"
 #include <Ignis/Scene/Components/Components.h>

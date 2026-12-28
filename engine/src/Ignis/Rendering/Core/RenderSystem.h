@@ -1,7 +1,7 @@
 #pragma once
 
-#include "GRI/GRI.h"
-#include "GRI/GRICommandList.h"
+#include "Ignis/Rendering/GRI/GRI.h"
+#include "Ignis/Rendering/GRI/GRICommandList.h"
 #include "Renderer.h"
 
 namespace Ignis
