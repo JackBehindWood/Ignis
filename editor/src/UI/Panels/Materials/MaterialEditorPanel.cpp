@@ -57,14 +57,14 @@ MaterialEditorPanel::SlotEdit MaterialEditorPanel::draw_pbr_texture_slot(const c
     {
         if (const auto* hover = target.peek())
         {
-            bool compat = hover->count > 0 && std::strcmp(hover->items[0].type_label, "TEX") == 0;
+            bool compat = hover->count > 0 && hover->items[0].kind == AssetKind::Texture;
             target.draw_compat_feedback(compat, thumb_min, thumb_max);
             ImGui::SetTooltip(compat ? "Drop to assign texture" : "Wrong type — needs TEX");
         }
         if (const auto* p = target.accept())
         {
             auto& pm = ProjectManager::get();
-            if (p->count > 0 && std::strcmp(p->items[0].type_label, "TEX") == 0 && pm.is_open())
+            if (p->count > 0 && p->items[0].kind == AssetKind::Texture && pm.is_open())
             {
                 Path abs = pm.descriptor().root / pm.descriptor().asset_source_dir / p->items[0].rel_path;
                 asset    = EditorAssetManager::get().import_asset_at(abs, AssetType::Texture2D);

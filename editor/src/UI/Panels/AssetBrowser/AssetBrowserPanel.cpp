@@ -33,37 +33,6 @@ Vector<Path> get_asset_references(const Path&)
     return {};
 }
 
-String derive_type_label_for(const Path& path)
-{
-    String ext = path.extension().string();
-    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return std::tolower(c); });
-    if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".tga" || ext == ".bmp")
-    {
-        return "TEX";
-    }
-    if (ext == ".hlsl" || ext == ".glsl" || ext == ".metal")
-    {
-        return "SHD";
-    }
-    if (ext == ".obj" || ext == ".fbx" || ext == ".gltf" || ext == ".glb")
-    {
-        return "MSH";
-    }
-    if (ext == ".mat" || ext == ".igmat")
-    {
-        return "MAT";
-    }
-    if (ext == ".igscene")
-    {
-        return "SCN";
-    }
-    if (ext == ".h" || ext == ".cpp")
-    {
-        return "SCR";
-    }
-    return "...";
-}
-
 } // namespace
 
 AssetBrowserPanel::AssetBrowserPanel(SceneEditorContext& context)
@@ -692,7 +661,7 @@ void AssetBrowserPanel::draw_list_view(const Vector<int32_t>& filtered)
             if (m_col_show_type)
             {
                 ImGui::TableSetColumnIndex(col++);
-                ImGui::TextUnformatted(de.type_label.c_str());
+                ImGui::TextUnformatted(asset_kind_info(de.kind).label);
             }
             if (m_col_show_size)
             {
@@ -757,7 +726,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
         {
             ImGui::BeginGroup();
             GRITexture2D* icon = e.is_dir ? EditorResourceCache::get().get_folder_icon()
-                                          : EditorResourceCache::get().get_type_icon(e.type_label);
+                                          : EditorResourceCache::get().get_type_icon(e.kind);
             if (icon)
             {
                 ImGui::Image(reinterpret_cast<ImTextureID>(icon->get_native_handle()),
@@ -797,10 +766,11 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
             {
                 const ImVec2 btn_sz{k_thumbnail_size, k_thumbnail_size};
                 bool         is_thumbable =
-                    (e.type_label == "TEX" || e.type_label == "MSH" || e.type_label == "MAT") && !e.status_missing;
+                    (e.kind == AssetKind::Texture || e.kind == AssetKind::Mesh || e.kind == AssetKind::Material) &&
+                    !e.status_missing;
                 if (is_thumbable)
                 {
-                    auto tr = EditorResourceCache::get().request_thumbnail(e.path, e.type_label);
+                    auto tr = EditorResourceCache::get().request_thumbnail(e.path, e.kind);
                     if (tr.ready)
                     {
                         clicked = ImGui::ImageButton("#t", reinterpret_cast<ImTextureID>(tr.tex_id), btn_sz,
@@ -808,19 +778,21 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                     }
                     else
                     {
-                        GRITexture2D* ph  = EditorResourceCache::get().get_type_icon(e.type_label);
+                        GRITexture2D* ph  = EditorResourceCache::get().get_type_icon(e.kind);
                         ImTextureID ph_id = ph ? reinterpret_cast<ImTextureID>(ph->get_native_handle()) : ImTextureID{};
-                        clicked           = ph_id ? ImGui::ImageButton("#i", ph_id, btn_sz)
-                                                  : ImGui::Button(("[" + e.type_label + "]").c_str(), btn_sz);
+                        clicked =
+                            ph_id ? ImGui::ImageButton("#i", ph_id, btn_sz)
+                                  : ImGui::Button((String("[") + asset_kind_info(e.kind).label + "]").c_str(), btn_sz);
                     }
                 }
                 else
                 {
-                    GRITexture2D* icon = EditorResourceCache::get().get_type_icon(e.type_label);
+                    GRITexture2D* icon = EditorResourceCache::get().get_type_icon(e.kind);
                     ImTextureID   icon_id =
                         icon ? reinterpret_cast<ImTextureID>(icon->get_native_handle()) : ImTextureID{};
-                    clicked = icon_id ? ImGui::ImageButton("#i", icon_id, btn_sz)
-                                      : ImGui::Button(("[" + e.type_label + "]").c_str(), btn_sz);
+                    clicked = icon_id
+                                  ? ImGui::ImageButton("#i", icon_id, btn_sz)
+                                  : ImGui::Button((String("[") + asset_kind_info(e.kind).label + "]").c_str(), btn_sz);
                 }
             }
 
@@ -854,11 +826,11 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                 else
                 {
                     push_recent(e.path);
-                    if (e.type_label == "SCR")
+                    if (e.kind == AssetKind::Script)
                     {
                         Shell::open_in_text_editor(e.path);
                     }
-                    if (e.type_label == "MAT" && m_dispatcher)
+                    if (e.kind == AssetKind::Material && m_dispatcher)
                     {
                         AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
                         m_dispatcher->enqueue(
@@ -884,15 +856,15 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                     {
                         rel = src_path;
                     }
-                    String rel_str = rel.string();
-                    String ext     = src_path.extension().string();
-                    String tlabel  = derive_type_label_for(src_path);
+                    String          rel_str = rel.string();
+                    String          ext     = src_path.extension().string();
+                    const AssetKind kind    = asset_kind_of(src_path, Filesystem::is_directory(src_path));
 
                     auto& item = payload.items[payload.count++];
                     IG_ASSERT(rel_str.size() < sizeof(item.rel_path), "Asset path exceeds payload buffer");
                     std::strncpy(item.rel_path, rel_str.c_str(), sizeof(item.rel_path) - 1);
                     std::strncpy(item.extension, ext.c_str(), sizeof(item.extension) - 1);
-                    std::strncpy(item.type_label, tlabel.c_str(), sizeof(item.type_label) - 1);
+                    item.kind = kind;
                 }
 
                 src.set_payload(payload);
@@ -901,16 +873,16 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                     int32_t mesh_c = 0, tex_c = 0, mat_c = 0, other_c = 0;
                     for (uint32_t i = 0; i < payload.count; ++i)
                     {
-                        const char* tl = payload.items[i].type_label;
-                        if (std::strcmp(tl, "MSH") == 0)
+                        const AssetKind tl = payload.items[i].kind;
+                        if (tl == AssetKind::Mesh)
                         {
                             ++mesh_c;
                         }
-                        else if (std::strcmp(tl, "TEX") == 0)
+                        else if (tl == AssetKind::Texture)
                         {
                             ++tex_c;
                         }
-                        else if (std::strcmp(tl, "MAT") == 0)
+                        else if (tl == AssetKind::Material)
                         {
                             ++mat_c;
                         }
@@ -938,7 +910,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                 }
                 else
                 {
-                    ImGui::Text("%s  [%s]", e.display_name.c_str(), e.type_label.c_str());
+                    ImGui::Text("%s  [%s]", e.display_name.c_str(), asset_kind_info(e.kind).label);
                 }
             }
 
@@ -1044,11 +1016,11 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
             else
             {
                 push_recent(e.path);
-                if (e.type_label == "SCR")
+                if (e.kind == AssetKind::Script)
                 {
                     Shell::open_in_text_editor(e.path);
                 }
-                if (e.type_label == "MAT" && m_dispatcher)
+                if (e.kind == AssetKind::Material && m_dispatcher)
                 {
                     AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
                     m_dispatcher->enqueue(
@@ -1076,15 +1048,15 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                     {
                         rel = src_path;
                     }
-                    String rel_str = rel.string();
-                    String ext     = src_path.extension().string();
-                    String tlabel  = derive_type_label_for(src_path);
+                    String          rel_str = rel.string();
+                    String          ext     = src_path.extension().string();
+                    const AssetKind kind    = asset_kind_of(src_path, Filesystem::is_directory(src_path));
 
                     auto& item = payload.items[payload.count++];
                     IG_ASSERT(rel_str.size() < sizeof(item.rel_path), "Asset path exceeds payload buffer");
                     std::strncpy(item.rel_path, rel_str.c_str(), sizeof(item.rel_path) - 1);
                     std::strncpy(item.extension, ext.c_str(), sizeof(item.extension) - 1);
-                    std::strncpy(item.type_label, tlabel.c_str(), sizeof(item.type_label) - 1);
+                    item.kind = kind;
                 }
 
                 src.set_payload(payload);
@@ -1093,16 +1065,16 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                     int32_t mesh_c = 0, tex_c = 0, mat_c = 0, other_c = 0;
                     for (uint32_t i = 0; i < payload.count; ++i)
                     {
-                        const char* tl = payload.items[i].type_label;
-                        if (std::strcmp(tl, "MSH") == 0)
+                        const AssetKind tl = payload.items[i].kind;
+                        if (tl == AssetKind::Mesh)
                         {
                             ++mesh_c;
                         }
-                        else if (std::strcmp(tl, "TEX") == 0)
+                        else if (tl == AssetKind::Texture)
                         {
                             ++tex_c;
                         }
-                        else if (std::strcmp(tl, "MAT") == 0)
+                        else if (tl == AssetKind::Material)
                         {
                             ++mat_c;
                         }
@@ -1130,7 +1102,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                 }
                 else
                 {
-                    ImGui::Text("%s  [%s]", e.display_name.c_str(), e.type_label.c_str());
+                    ImGui::Text("%s  [%s]", e.display_name.c_str(), asset_kind_info(e.kind).label);
                 }
             }
         }
@@ -1173,7 +1145,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
 void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry& e)
 {
 #ifdef ENGINE_IMGUI
-    if (e.type_label == "SCR")
+    if (e.kind == AssetKind::Script)
     {
         if (ImGui::MenuItem("Recompile", nullptr, false, !ScriptManager::get().is_building()))
         {
@@ -1470,14 +1442,14 @@ void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) 
 
     auto draw_preview = [&](const ImVec2& sz)
     {
-        auto tr = EditorResourceCache::get().request_thumbnail(e.path, e.type_label);
+        auto tr = EditorResourceCache::get().request_thumbnail(e.path, e.kind);
         if (tr.ready)
         {
             ImGui::Image(reinterpret_cast<ImTextureID>(tr.tex_id), sz, {tr.uv0[0], tr.uv0[1]}, {tr.uv1[0], tr.uv1[1]});
         }
         else
         {
-            GRITexture2D* ph = EditorResourceCache::get().get_type_icon(e.type_label);
+            GRITexture2D* ph = EditorResourceCache::get().get_type_icon(e.kind);
             if (ph)
             {
                 ImGui::Image(reinterpret_cast<ImTextureID>(ph->get_native_handle()), sz);
@@ -1487,31 +1459,31 @@ void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) 
 
     constexpr ImVec2 k_prev_sz = {80.0f, 80.0f};
 
-    if (e.type_label == "TEX" || e.type_label == "MSH" || e.type_label == "MAT")
+    if (e.kind == AssetKind::Texture || e.kind == AssetKind::Mesh || e.kind == AssetKind::Material)
     {
         draw_preview(k_prev_sz);
         ImGui::Separator();
     }
 
-    if (e.type_label == "SCN")
+    if (e.kind == AssetKind::Scene)
     {
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(100, 180, 255, 255));
         ImGui::TextUnformatted("Scene");
         ImGui::PopStyleColor();
     }
-    else if (e.type_label == "SHD")
+    else if (e.kind == AssetKind::Shader)
     {
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(180, 130, 255, 255));
         ImGui::TextUnformatted("Shader");
         ImGui::PopStyleColor();
     }
-    else if (e.type_label == "MSH")
+    else if (e.kind == AssetKind::Mesh)
     {
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(100, 220, 130, 255));
         ImGui::TextUnformatted("Mesh");
         ImGui::PopStyleColor();
     }
-    else if (e.type_label == "MAT")
+    else if (e.kind == AssetKind::Material)
     {
         ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 180, 80, 255));
         ImGui::TextUnformatted("Material");
@@ -1527,7 +1499,7 @@ void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) 
     }
 
     ImGui::TextUnformatted(e.display_name.c_str());
-    if (e.type_label == "TEX")
+    if (e.kind == AssetKind::Texture)
     {
         ImGui::TextDisabled("Dimensions:  ? x ?");
     }
@@ -1630,7 +1602,7 @@ void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
                 else
                 {
                     push_recent(e.path);
-                    if (e.type_label == "SCR")
+                    if (e.kind == AssetKind::Script)
                     {
                         Shell::open_in_text_editor(e.path);
                     }

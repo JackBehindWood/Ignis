@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Ignis.h>
+#include "Asset/Types/AssetKind.h"
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
 #include <Ignis/Rendering/GRI/GRIResource.h>
 #include <Ignis/Rendering/Resources/Material.h>
@@ -43,14 +44,14 @@ public:
 
     SharedPtr<Material> get_material(EditorMaterial mat) const;
     GRITexture2D*       get_folder_icon() const;
-    GRITexture2D*       get_type_icon(const String& type_label) const;
+    GRITexture2D*       get_type_icon(AssetKind kind) const;
     GRITexture2D*       get_play_icon() const;
     GRITexture2D*       get_pause_icon() const;
     GRITexture2D*       get_stop_icon() const;
     GRITexture2D*       get_gizmo_icon() const;
     GRITexture2D*       get_light_icon() const;
 
-    ThumbnailResult request_thumbnail(const Path& path, const String& type_label);
+    ThumbnailResult request_thumbnail(const Path& path, AssetKind kind);
     void            tick_thumbnails();
     bool            has_pending_render() const;
     void            flush_render_thumbnails();
@@ -75,7 +76,7 @@ private:
     class ThumbnailCache
     {
     public:
-        ThumbnailResult request(const Path& path, const String& type_label);
+        ThumbnailResult request(const Path& path, AssetKind kind);
         void            tick(ThumbnailRenderer& renderer, EditorShaderCache& shaders);
         void            promote_pending_render();
         void            clear();
@@ -100,7 +101,7 @@ private:
             State                      state  = State::Unloaded;
             float                      uv0[2] = {0.0f, 0.0f};
             float                      uv1[2] = {1.0f, 1.0f};
-            String                     type_label;
+            AssetKind                  kind   = AssetKind::Other;
         };
         UnorderedMap<Path, Entry> m_entries;
     };

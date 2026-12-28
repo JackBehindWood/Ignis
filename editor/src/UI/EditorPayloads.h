@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Asset/Types/AssetKind.h"
+
 namespace Ignis
 {
 
@@ -10,9 +12,9 @@ struct AssetDragPayload
 
     struct Item
     {
-        char rel_path[512]; // relative to project assets root
-        char type_label[8];
-        char extension[16];
+        char      rel_path[512]; // relative to project assets root
+        AssetKind kind;
+        char      extension[16];
     };
 
     uint32_t count = 0;

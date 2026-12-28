@@ -29,25 +29,24 @@ GRITexture2D* EditorResourceCache::get_prim_thumbnail(uint64_t key) const
     return m_prim_thumbnails[static_cast<size_t>(key - base)].get();
 }
 
-EditorResourceCache::ThumbnailResult EditorResourceCache::ThumbnailCache::request(const Path&   path,
-                                                                                  const String& type_label)
+EditorResourceCache::ThumbnailResult EditorResourceCache::ThumbnailCache::request(const Path& path, AssetKind kind)
 {
     auto it = m_entries.find(path);
     if (it == m_entries.end())
     {
         Entry e;
-        e.type_label = type_label;
+        e.kind = kind;
 
         AssetType at = AssetType::None;
-        if (type_label == "TEX")
+        if (kind == AssetKind::Texture)
         {
             at = AssetType::Texture2D;
         }
-        else if (type_label == "MSH")
+        else if (kind == AssetKind::Mesh)
         {
             at = AssetType::Mesh;
         }
-        else if (type_label == "MAT")
+        else if (kind == AssetKind::Material)
         {
             at = AssetType::Material;
         }
@@ -92,7 +91,7 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
             continue;
         }
 
-        if (e.type_label == "TEX")
+        if (e.kind == AssetKind::Texture)
         {
             SharedPtr<AssetTexture2D> tex = EditorAssetManager::get().try_get_texture(e.asset_id);
             if (!tex)
@@ -131,7 +130,7 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
             }
             e.state = State::Ready;
         }
-        else if (e.type_label == "MSH")
+        else if (e.kind == AssetKind::Mesh)
         {
             const uint64_t        key         = EditorPrimitives::thumbnail_mesh_key(static_cast<uint64_t>(e.asset_id));
             SharedPtr<RenderMesh> render_mesh = Renderer::get_resource_cache().find_mesh(key);
@@ -174,7 +173,7 @@ void EditorResourceCache::ThumbnailCache::tick(ThumbnailRenderer& renderer, Edit
             renderer.enqueue(req);
             e.state = State::PendingRender;
         }
-        else if (e.type_label == "MAT")
+        else if (e.kind == AssetKind::Material)
         {
             SharedPtr<AssetMaterial> asset_mat = EditorAssetManager::get().try_get_material(e.asset_id);
             if (!asset_mat)
@@ -358,38 +357,38 @@ GRITexture2D* EditorResourceCache::get_folder_icon() const
     return m_folder_icon.get();
 }
 
-GRITexture2D* EditorResourceCache::get_type_icon(const String& type_label) const
+GRITexture2D* EditorResourceCache::get_type_icon(AssetKind kind) const
 {
-    if (type_label == "TEX")
+    if (kind == AssetKind::Texture)
     {
         return m_tex_placeholder_icon.get();
     }
-    if (type_label == "MSH")
+    if (kind == AssetKind::Mesh)
     {
         return m_mesh_icon.get();
     }
-    if (type_label == "SHD")
+    if (kind == AssetKind::Shader)
     {
         return m_shader_icon.get();
     }
-    if (type_label == "SCN")
+    if (kind == AssetKind::Scene)
     {
         return m_scene_icon.get();
     }
-    if (type_label == "MAT")
+    if (kind == AssetKind::Material)
     {
         return m_mesh_icon.get();
     }
-    if (type_label == "SCR")
+    if (kind == AssetKind::Script)
     {
         return m_script_icon.get();
     }
     return nullptr;
 }
 
-EditorResourceCache::ThumbnailResult EditorResourceCache::request_thumbnail(const Path& path, const String& type_label)
+EditorResourceCache::ThumbnailResult EditorResourceCache::request_thumbnail(const Path& path, AssetKind kind)
 {
-    return m_thumbnail_cache.request(path, type_label);
+    return m_thumbnail_cache.request(path, kind);
 }
 
 void EditorResourceCache::tick_thumbnails()

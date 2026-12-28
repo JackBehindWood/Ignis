@@ -448,16 +448,16 @@ void ViewportPanel::draw()
             bool has_mat  = false;
             for (uint32_t i = 0; i < hover->count; ++i)
             {
-                const char* tl = hover->items[i].type_label;
-                if (std::strcmp(tl, "MSH") == 0)
+                const AssetKind tl = hover->items[i].kind;
+                if (tl == AssetKind::Mesh)
                 {
                     has_mesh = true;
                 }
-                else if (std::strcmp(tl, "TEX") == 0)
+                else if (tl == AssetKind::Texture)
                 {
                     has_tex = true;
                 }
-                else if (std::strcmp(tl, "MAT") == 0)
+                else if (tl == AssetKind::Material)
                 {
                     has_mat = true;
                 }
@@ -487,13 +487,13 @@ void ViewportPanel::draw()
                     const auto& item = p->items[i];
                     Path        abs  = pm.descriptor().root / pm.descriptor().asset_source_dir / item.rel_path;
 
-                    if (std::strcmp(item.type_label, "MSH") == 0)
+                    if (item.kind == AssetKind::Mesh)
                     {
                         String name = Path(item.rel_path).stem().string();
                         data->dispatcher.commit(create_unique<SpawnMeshFromAssetCmd>(data->scene, abs, std::move(name),
                                                                                      &data->selected_entity));
                     }
-                    else if (std::strcmp(item.type_label, "TEX") == 0 && data->selected_entity.is_valid())
+                    else if (item.kind == AssetKind::Texture && data->selected_entity.is_valid())
                     {
                         AssetID tex_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Texture2D);
                         Entity& ent    = data->selected_entity;
@@ -514,7 +514,7 @@ void ViewportPanel::draw()
                             commit_component(data->dispatcher, *data->scene, ent, type, std::move(before));
                         }
                     }
-                    else if (std::strcmp(item.type_label, "MAT") == 0 && data->selected_entity.is_valid())
+                    else if (item.kind == AssetKind::Material && data->selected_entity.is_valid())
                     {
                         AssetID mat_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Material);
                         Entity& ent    = data->selected_entity;

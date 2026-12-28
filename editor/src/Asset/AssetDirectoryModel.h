@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Ignis/Foundation/Foundation.h>
+#include "Asset/Types/AssetKind.h"
 #include "IAssetEventObserver.h"
 
 namespace Ignis
@@ -14,7 +15,7 @@ public:
         Path      path;
         bool      is_dir;
         String    display_name;
-        String    type_label;
+        AssetKind kind           = AssetKind::Other;
         uintmax_t file_size      = 0;
         bool      status_missing = false;
     };

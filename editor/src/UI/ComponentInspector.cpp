@@ -52,23 +52,11 @@ String prettify(StringView name)
     return label;
 }
 
-struct AssetKind
+// The inspector's asset slots take meshes, materials and textures.
+const AssetKindInfo& slot_kind(AssetType type)
 {
-    const char* label;
-    AssetType   type;
-};
-
-AssetKind asset_kind(AssetType type)
-{
-    switch (type)
-    {
-        case AssetType::Mesh:
-            return {"MSH", type};
-        case AssetType::Material:
-            return {"MAT", type};
-        default:
-            return {"TEX", AssetType::Texture2D};
-    }
+    const bool known = type == AssetType::Mesh || type == AssetType::Material;
+    return asset_kind_info(known ? asset_kind_for(type) : AssetKind::Texture);
 }
 
 GRITexture2D* asset_icon(AssetType type, AssetID id)
@@ -85,15 +73,15 @@ GRITexture2D* asset_icon(AssetType type, AssetID id)
             return thumbnail;
         }
     }
-    return cache.get_type_icon(asset_kind(type).label);
+    return cache.get_type_icon(slot_kind(type).kind);
 }
 
 // Returns true when an asset was dropped onto the thumbnail or the slot was cleared.
 bool draw_asset(const char* label, AssetID& id, AssetType asset_type)
 {
-    const AssetKind kind       = asset_kind(asset_type);
-    const ImVec2    thumb_size = {64.0f, 64.0f};
-    bool            changed    = false;
+    const AssetKindInfo& kind       = slot_kind(asset_type);
+    const ImVec2         thumb_size = {64.0f, 64.0f};
+    bool                 changed    = false;
 
     ImGui::PushID(label);
 
@@ -102,7 +90,7 @@ bool draw_asset(const char* label, AssetID& id, AssetType asset_type)
     EditorResourceCache::ThumbnailResult thumbnail{};
     if (id && !source.empty())
     {
-        thumbnail = EditorResourceCache::get().request_thumbnail(source, kind.label);
+        thumbnail = EditorResourceCache::get().request_thumbnail(source, kind.kind);
     }
 
     if (thumbnail.ready)
@@ -125,18 +113,18 @@ bool draw_asset(const char* label, AssetID& id, AssetType asset_type)
     {
         if (const auto* hover = target.peek())
         {
-            const bool compatible = hover->count > 0 && std::strcmp(hover->items[0].type_label, kind.label) == 0;
+            const bool compatible = hover->count > 0 && hover->items[0].kind == kind.kind;
             target.draw_compat_feedback(compatible, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
             ImGui::SetTooltip(compatible ? "Drop to assign" : "Wrong type — needs %s", kind.label);
         }
         if (const auto* payload = target.accept())
         {
             auto& projects = ProjectManager::get();
-            if (payload->count > 0 && std::strcmp(payload->items[0].type_label, kind.label) == 0 && projects.is_open())
+            if (payload->count > 0 && payload->items[0].kind == kind.kind && projects.is_open())
             {
                 const Path path =
                     projects.descriptor().root / projects.descriptor().asset_source_dir / payload->items[0].rel_path;
-                id      = EditorAssetManager::get().import_asset_at(path, kind.type);
+                id      = EditorAssetManager::get().import_asset_at(path, kind.asset_type);
                 changed = true;
             }
         }
@@ -582,7 +570,7 @@ bool draw_script_tile(const char* title, const char* note, float width, bool sel
 
     const float  size = height - 2.0f * k_tile_padding;
     const ImVec2 icon = {min.x + k_tile_padding, min.y + k_tile_padding};
-    if (GRITexture2D* texture = EditorResourceCache::get().get_type_icon("SCR"))
+    if (GRITexture2D* texture = EditorResourceCache::get().get_type_icon(AssetKind::Script))
     {
         draw->AddImage(reinterpret_cast<ImTextureID>(texture->get_native_handle()), icon,
                        {icon.x + size, icon.y + size});

@@ -13,43 +13,6 @@ bool is_asset_missing(const Path& p)
     return !Filesystem::exists(p);
 }
 
-String derive_type_label(const Path& path, bool is_dir)
-{
-    if (is_dir)
-    {
-        return "DIR";
-    }
-
-    String ext = path.extension().string();
-    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return std::tolower(c); });
-
-    if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".tga" || ext == ".bmp")
-    {
-        return "TEX";
-    }
-    if (ext == ".hlsl" || ext == ".glsl" || ext == ".metal")
-    {
-        return "SHD";
-    }
-    if (ext == ".obj" || ext == ".fbx" || ext == ".gltf" || ext == ".glb")
-    {
-        return "MSH";
-    }
-    if (ext == ".mat" || ext == ".igmat")
-    {
-        return "MAT";
-    }
-    if (ext == ".igscene")
-    {
-        return "SCN";
-    }
-    if (ext == ".h" || ext == ".cpp")
-    {
-        return "SCR";
-    }
-    return "...";
-}
-
 } // namespace
 
 void AssetDirectoryModel::init(const Path& assets_root)
@@ -204,7 +167,7 @@ void AssetDirectoryModel::rebuild_entries()
         e.path           = fs_entry.path();
         e.is_dir         = is_dir;
         e.display_name   = fs_entry.path().filename().string();
-        e.type_label     = derive_type_label(fs_entry.path(), is_dir);
+        e.kind           = asset_kind_of(fs_entry.path(), is_dir);
         e.file_size      = size;
         e.status_missing = is_asset_missing(e.path);
         m_entries.push_back(std::move(e));
@@ -248,19 +211,19 @@ void AssetDirectoryModel::rebuild_entries()
                                      {
                                          return true;
                                      }
-                                     if (m_filter_type == 2 && e.type_label != "TEX")
+                                     if (m_filter_type == 2 && e.kind != AssetKind::Texture)
                                      {
                                          return true;
                                      }
-                                     if (m_filter_type == 3 && e.type_label != "SHD")
+                                     if (m_filter_type == 3 && e.kind != AssetKind::Shader)
                                      {
                                          return true;
                                      }
-                                     if (m_filter_type == 4 && e.type_label != "MSH")
+                                     if (m_filter_type == 4 && e.kind != AssetKind::Mesh)
                                      {
                                          return true;
                                      }
-                                     if (m_filter_type == 5 && e.type_label != "SCN")
+                                     if (m_filter_type == 5 && e.kind != AssetKind::Scene)
                                      {
                                          return true;
                                      }
