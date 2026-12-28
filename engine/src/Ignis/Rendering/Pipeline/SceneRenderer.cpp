@@ -46,6 +46,10 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         inputs.atmosphere = add_atmosphere_passes(
             builder, state.atmosphere, Renderer::get_global_cache().get_atmosphere_pipelines(), *rs.atmosphere);
     }
+    else
+    {
+        state.atmosphere.invalidate_light();
+    }
     m_forward.add_passes(view, rs, builder, inputs);
 
     return {color, depth};

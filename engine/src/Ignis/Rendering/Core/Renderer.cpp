@@ -215,10 +215,10 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     black_desc.initial_data_size = sizeof(k_black_faces);
     s_black_cube                 = RenderSystem::get_gri()->create_cubemap(black_desc);
 
-    const auto compute = [&](const char* file) -> SharedPtr<ComputePipelineEntry>
+    const auto compute = [&](const char* file, const char* entry = "CSMain") -> SharedPtr<ComputePipelineEntry>
     {
         ShaderCompilerOptions opts;
-        opts.stages[0] = {GRIShaderStage::Compute};
+        opts.stages[0] = {GRIShaderStage::Compute, entry};
         opts.count     = 1;
         SharedPtr<RenderShader> shader =
             ShaderCache::get().get_or_compile(engine_shaders_root / file, GRIShaderStage::Compute, opts);
@@ -228,6 +228,10 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     atmosphere.transmittance = compute("sky/transmittance.hlsl");
     atmosphere.multiscatter  = compute("sky/multiscatter.hlsl");
     atmosphere.sky_view      = compute("sky/sky_view.hlsl");
+    atmosphere.capture       = compute("sky/capture.hlsl");
+    atmosphere.downsample    = compute("sky/downsample.hlsl");
+    atmosphere.irradiance    = compute("ibl/irradiance.hlsl");
+    atmosphere.prefilter     = compute("ibl/prefilter.hlsl", "CSPrefilter");
 
     const Path              air_sky = engine_shaders_root / "sky" / "atmosphere_sky.hlsl";
     ShaderCompilerOptions   air_opts;

@@ -56,7 +56,14 @@ struct AtmospherePipelines
     SharedPtr<ComputePipelineEntry> multiscatter;
     SharedPtr<ComputePipelineEntry> sky_view;
     SharedPtr<Material>             sky;
+    SharedPtr<ComputePipelineEntry> capture;
+    SharedPtr<ComputePipelineEntry> downsample;
+    SharedPtr<ComputePipelineEntry> irradiance;
+    SharedPtr<ComputePipelineEntry> prefilter;
 };
+
+// Capture and mips, irradiance, then one prefilter mip each.
+inline constexpr uint32_t k_sky_light_stages = 7;
 
 // One view's tables, kept between its frames.
 struct AtmosphereState
@@ -65,6 +72,24 @@ struct AtmosphereState
     GRITexture2DPtr multiscatter;
     GRITexture2DPtr sky_view;
     uint64_t        table_key = 0;
+
+    // The sky light, built a stage a frame into the set that is not in use.
+    EnvironmentMaps light[2];
+    uint32_t        front       = 0;
+    uint32_t        stage       = 0;
+    uint64_t        light_key   = 0; // of the front set; zero when there is nothing to show yet
+    uint64_t        pending_key = 0;
+
+    const EnvironmentMaps& environment() const
+    {
+        return light[front];
+    }
+    // For a scene without an atmosphere: the next one starts from a whole new sky light.
+    void invalidate_light()
+    {
+        light_key = 0;
+        stage     = 0;
+    }
 };
 
 struct AtmosphereHandles
@@ -72,6 +97,10 @@ struct AtmosphereHandles
     RGTextureHandle transmittance;
     RGTextureHandle multiscatter;
     RGTextureHandle sky_view;
+    // The front set of the sky light.
+    RGTextureHandle radiance;
+    RGTextureHandle irradiance;
+    RGTextureHandle prefilter;
 };
 
 // Records the passes for whatever the state has not computed for these parameters yet.

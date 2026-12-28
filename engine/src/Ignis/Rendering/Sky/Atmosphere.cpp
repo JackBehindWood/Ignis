@@ -12,6 +12,43 @@ namespace Ignis
 namespace
 {
 
+constexpr uint32_t k_radiance_size     = 128;
+constexpr uint32_t k_radiance_mips     = 8;
+constexpr uint32_t k_irradiance_size   = 32;
+constexpr uint32_t k_prefilter_size    = 128;
+constexpr uint32_t k_prefilter_mips    = 5; // Shading.hlsl reads up to mip 4
+constexpr uint32_t k_prefilter_samples = 256;
+
+SharedPtr<RenderTexture2D> make_cube(uint32_t size, uint32_t mips)
+{
+    GRITexture2DDesc desc;
+    desc.width = desc.height    = size;
+    desc.num_mip_levels         = mips;
+    desc.format                 = GRIPixelFormat::RGBA16Float;
+    desc.allow_unordered_access = true;
+    return create_shared<RenderTexture2D>(RenderSystem::get_gri()->create_cubemap(desc), size, size, desc.format);
+}
+
+struct LightHandles
+{
+    RGTextureHandle radiance;
+    RGTextureHandle irradiance;
+    RGTextureHandle prefilter;
+};
+
+LightHandles import_light(RGBuilder& builder, const EnvironmentMaps& maps)
+{
+    return {builder.import_texture("sky_radiance", maps.radiance->get_texture()),
+            builder.import_texture("sky_irradiance", maps.irradiance->get_texture()),
+            builder.import_texture("sky_prefilter", maps.prefilter->get_texture())};
+}
+
+void bind_uniform(ShaderBinder& binder, const char* name, const void* data, uint32_t size)
+{
+    const auto uniforms = Renderer::get_frame_allocator().allocate(data, size);
+    binder.uniform_buffer(name, uniforms.buffer, uniforms.offset);
+}
+
 GRITexture2DPtr make_table(uint32_t width, uint32_t height)
 {
     GRITexture2DDesc desc;
@@ -31,6 +68,91 @@ void bind_params(ShaderBinder& binder, const AtmosphereParams& air)
 {
     const auto uniforms = Renderer::get_frame_allocator().allocate(&air, sizeof(air));
     binder.uniform_buffer("g_air", uniforms.buffer, uniforms.offset);
+}
+
+void add_light_stage(RGBuilder& builder, uint32_t stage, const AtmospherePipelines& pipelines,
+                     const AtmosphereParams& air, RGTextureHandle sky_view, const LightHandles& light)
+{
+    if (stage == 0)
+    {
+        builder.read_storage_texture(sky_view);
+        builder.write_storage_texture(light.radiance);
+        builder.add_compute_pass("SkyLightCapture",
+                                 [air, capture = pipelines.capture, downsample = pipelines.downsample, sky_view,
+                                  radiance = light.radiance](const RGResources& resources, GRICommandList& cmd)
+                                 {
+                                     ShaderBinder binder(cmd, *capture);
+                                     bind_params(binder, air);
+                                     binder.storage_texture("g_sky_view", resources.get(sky_view));
+                                     for (uint32_t face = 0; face < 6; ++face)
+                                     {
+                                         const uint32_t params[4] = {face, k_radiance_size, 0, 0};
+                                         bind_uniform(binder, "g_params", params, sizeof(params));
+                                         binder.storage_texture("g_output", resources.get(radiance), 0, face);
+                                         cmd.dispatch(k_radiance_size / 8, k_radiance_size / 8, 1);
+                                     }
+
+                                     ShaderBinder mips(cmd, *downsample);
+                                     for (uint32_t mip = 1; mip < k_radiance_mips; ++mip)
+                                     {
+                                         const uint32_t groups = ((k_radiance_size >> mip) + 7) / 8;
+                                         for (uint32_t face = 0; face < 6; ++face)
+                                         {
+                                             mips.storage_texture("g_source", resources.get(radiance), mip - 1, face);
+                                             mips.storage_texture("g_output", resources.get(radiance), mip, face);
+                                             cmd.dispatch(groups, groups, 1);
+                                         }
+                                     }
+                                 });
+        return;
+    }
+
+    builder.read_storage_texture(light.radiance);
+    if (stage == 1)
+    {
+        builder.write_storage_texture(light.irradiance);
+        builder.add_compute_pass("SkyLightIrradiance",
+                                 [pipeline = pipelines.irradiance, radiance = light.radiance,
+                                  irradiance = light.irradiance](const RGResources& resources, GRICommandList& cmd)
+                                 {
+                                     ShaderBinder binder(cmd, *pipeline);
+                                     binder.storage_texture("g_env_cube", resources.get(radiance), 0,
+                                                            k_all_array_slices);
+                                     for (uint32_t face = 0; face < 6; ++face)
+                                     {
+                                         const uint32_t params[4] = {face, k_irradiance_size, 0, 0};
+                                         bind_uniform(binder, "g_params", params, sizeof(params));
+                                         binder.storage_texture("g_output", resources.get(irradiance), 0, face);
+                                         cmd.dispatch(k_irradiance_size / 8, k_irradiance_size / 8, 1);
+                                     }
+                                 });
+        return;
+    }
+
+    const uint32_t mip = stage - 2;
+    builder.write_storage_texture(light.prefilter);
+    builder.add_compute_pass("SkyLightPrefilter",
+                             [mip, pipeline = pipelines.prefilter, radiance = light.radiance,
+                              prefilter = light.prefilter](const RGResources& resources, GRICommandList& cmd)
+                             {
+                                 ShaderBinder binder(cmd, *pipeline);
+                                 binder.storage_texture("g_env_cube", resources.get(radiance), 0, k_all_array_slices);
+                                 const uint32_t size = k_prefilter_size >> mip;
+                                 const float    roughness =
+                                     static_cast<float>(mip) / static_cast<float>(k_prefilter_mips - 1);
+                                 for (uint32_t face = 0; face < 6; ++face)
+                                 {
+                                     const struct
+                                     {
+                                         uint32_t face_index, mip_size;
+                                         float    roughness;
+                                         uint32_t num_samples, env_res, pad[3];
+                                     } params = {face, size, roughness, k_prefilter_samples, k_radiance_size, {}};
+                                     bind_uniform(binder, "g_params", &params, sizeof(params));
+                                     binder.storage_texture("g_output", resources.get(prefilter), mip, face);
+                                     cmd.dispatch((size + 7) / 8, (size + 7) / 8, 1);
+                                 }
+                             });
 }
 
 } // namespace
@@ -90,7 +212,8 @@ Math::Vec3f sun_tint(const AtmosphereParams& air, const Math::Vec3f& toward_sun)
 AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& state,
                                         const AtmospherePipelines& pipelines, const AtmosphereParams& air)
 {
-    if (!pipelines.transmittance || !pipelines.multiscatter || !pipelines.sky_view)
+    if (!pipelines.transmittance || !pipelines.multiscatter || !pipelines.sky_view || !pipelines.capture ||
+        !pipelines.downsample || !pipelines.irradiance || !pipelines.prefilter)
     {
         return {};
     }
@@ -99,6 +222,11 @@ AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& sta
         state.transmittance = make_table(256, 64);
         state.multiscatter  = make_table(32, 32);
         state.sky_view      = make_table(192, 108);
+        for (EnvironmentMaps& maps : state.light)
+        {
+            maps = {make_cube(k_radiance_size, k_radiance_mips), make_cube(k_irradiance_size, 1),
+                    make_cube(k_prefilter_size, k_prefilter_mips)};
+        }
     }
 
     AtmosphereHandles handles;
@@ -152,6 +280,48 @@ AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& sta
             binder.storage_texture("g_output", resources.get(handles.sky_view));
             cmd.dispatch(192 / 8, (108 + 7) / 8, 1);
         });
+
+    // The camera's altitude is left out, so flying does not rebuild the light.
+    const uint64_t light_key = hash_of(&air.sun_direction, sizeof(air.sun_direction),
+                                       hash_of(&air.sun_illuminance, sizeof(air.sun_illuminance), table_key));
+    // Each set is imported once: the graph orders passes by handle, not by the texture behind it.
+    LightHandles front;
+    if (state.light_key == 0)
+    {
+        front = import_light(builder, state.environment());
+        for (uint32_t stage = 0; stage < k_sky_light_stages; ++stage)
+        {
+            add_light_stage(builder, stage, pipelines, air, handles.sky_view, front);
+        }
+        state.light_key = light_key;
+        state.stage     = 0;
+    }
+    else
+    {
+        LightHandles back;
+        bool         swapped = false;
+        if (state.stage > 0 || light_key != state.light_key)
+        {
+            if (state.stage == 0)
+            {
+                state.pending_key = light_key;
+            }
+            back = import_light(builder, state.light[1 - state.front]);
+            add_light_stage(builder, state.stage, pipelines, air, handles.sky_view, back);
+            if (++state.stage == k_sky_light_stages)
+            {
+                state.stage     = 0;
+                state.front     = 1 - state.front;
+                state.light_key = state.pending_key;
+                swapped         = true;
+            }
+        }
+        front = swapped ? back : import_light(builder, state.environment());
+    }
+
+    handles.radiance   = front.radiance;
+    handles.irradiance = front.irradiance;
+    handles.prefilter  = front.prefilter;
     return handles;
 }
 

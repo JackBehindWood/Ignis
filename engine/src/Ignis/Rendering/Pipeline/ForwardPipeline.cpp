@@ -26,7 +26,8 @@ void ForwardPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuild
         }
     }
 
-    for (const RGTextureHandle table : {atmosphere.sky_view, atmosphere.transmittance})
+    for (const RGTextureHandle table : {atmosphere.sky_view, atmosphere.transmittance, atmosphere.radiance,
+                                        atmosphere.irradiance, atmosphere.prefilter})
     {
         if (table.is_valid())
         {
@@ -38,9 +39,10 @@ void ForwardPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuild
     read_draws(builder, draws);
     builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::Store, k_far_depth});
-    const bool            draw_sky = rs.has_sky && view.debug_mode == 0;
-    const EnvironmentMaps environment =
-        rs.has_sky ? Renderer::get_global_cache().get_scene_environment() : EnvironmentMaps{};
+    const bool            draw_sky    = rs.has_sky && view.debug_mode == 0;
+    const EnvironmentMaps environment = atmosphere.radiance.is_valid() ? state.atmosphere.environment()
+                                        : rs.has_sky ? Renderer::get_global_cache().get_scene_environment()
+                                                     : EnvironmentMaps{};
     builder.add_pass(
         "ForwardScene", RGPassType::Graphics,
         [&view, &state, draw_sky, environment, sky_camera = rs.sky_camera, cascades = atlases.cascades,
