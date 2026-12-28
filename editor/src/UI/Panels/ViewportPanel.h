@@ -11,13 +11,9 @@ namespace Ignis
 class ViewportPanel : public IPanel
 {
 public:
-    ViewportPanel();
+    static constexpr PanelInfo k_info{2, "Viewport", PanelKind::Docked};
 
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "Viewport";
-    }
+    ViewportPanel();
 
     void update(float ts, IWorkspaceData* ctx) override;
     void draw(IWorkspaceData* ctx) override;

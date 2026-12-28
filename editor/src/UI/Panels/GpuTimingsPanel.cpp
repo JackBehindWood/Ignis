@@ -7,11 +7,6 @@
 namespace Ignis
 {
 
-PanelId GpuTimingsPanel::get_id() const
-{
-    return 9;
-}
-
 void GpuTimingsPanel::update(float ts, IWorkspaceData* /*ctx*/)
 {
     m_since_refresh += ts;

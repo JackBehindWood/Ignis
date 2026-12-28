@@ -12,11 +12,6 @@
 namespace Ignis
 {
 
-PanelId IBLStudioPanel::get_id() const
-{
-    return 6;
-}
-
 void IBLStudioPanel::draw_preview()
 {
     constexpr uint32_t k_width  = 512;

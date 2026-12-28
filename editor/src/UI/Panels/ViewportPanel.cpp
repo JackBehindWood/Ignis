@@ -20,8 +20,6 @@
 namespace Ignis
 {
 
-static constexpr PanelId k_id = 2;
-
 namespace
 {
 
@@ -198,11 +196,6 @@ ViewportPanel::ViewportPanel()
 {
     m_fly_camera.focus_on({0.0f, 0.0f, 0.0f}, {0.0f, 4.0f, -12.0f});
     m_fly_camera.set_perspective(60.0f, 0.1f, 1000.0f);
-}
-
-PanelId ViewportPanel::get_id() const
-{
-    return k_id;
 }
 
 ImGuiWindowFlags ViewportPanel::get_window_flags() const

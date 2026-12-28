@@ -32,13 +32,14 @@ public:
 private:
     static WorkspaceDefinition make_definition(PanelRegistry& registry);
 
-    WorkspaceDefinition m_def;
-    RGBuilder           m_builder;
-    SceneEditorData     m_data;
-    Entity              m_selected_entity;
-    SimulationState     m_sim_state = SimulationState::Stopped;
-    GizmoMode           m_gizmo     = GizmoMode::Translate;
-    InputContext        m_viewport_ctx;
+    const PanelRegistry* m_registry = nullptr;
+    WorkspaceDefinition  m_def;
+    RGBuilder            m_builder;
+    SceneEditorData      m_data;
+    Entity               m_selected_entity;
+    SimulationState      m_sim_state = SimulationState::Stopped;
+    GizmoMode            m_gizmo     = GizmoMode::Translate;
+    InputContext         m_viewport_ctx;
 };
 
 } // namespace Ignis

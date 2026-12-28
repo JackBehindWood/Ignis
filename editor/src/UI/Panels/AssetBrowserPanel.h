@@ -16,13 +16,9 @@ public:
     AssetBrowserPanel();
     ~AssetBrowserPanel();
 
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "Asset Browser";
-    }
-    void update(float ts, IWorkspaceData* ctx) override;
-    void draw(IWorkspaceData* ctx) override;
+    static constexpr PanelInfo k_info{5, "Asset Browser", PanelKind::Docked};
+    void                       update(float ts, IWorkspaceData* ctx) override;
+    void                       draw(IWorkspaceData* ctx) override;
 
     virtual ImGuiWindowFlags get_window_flags() const override
     {

@@ -18,12 +18,8 @@ private:
 public:
     PropertyPanel() = default;
 
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "Properties";
-    }
-    void draw(IWorkspaceData* ctx) override;
+    static constexpr PanelInfo k_info{4, "Properties", PanelKind::Docked};
+    void                       draw(IWorkspaceData* ctx) override;
 };
 
 } // namespace Ignis

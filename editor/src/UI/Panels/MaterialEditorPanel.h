@@ -10,17 +10,9 @@ class GRITexture2D;
 class MaterialEditorPanel : public IPanel
 {
 public:
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "Material Editor";
-    }
-    void update(float ts, IWorkspaceData* ctx) override;
-    void draw(IWorkspaceData* ctx) override;
-    bool is_closeable() const override
-    {
-        return true;
-    }
+    static constexpr PanelInfo k_info{8, "Material Editor", PanelKind::Closeable};
+    void                       update(float ts, IWorkspaceData* ctx) override;
+    void                       draw(IWorkspaceData* ctx) override;
 
 private:
     enum class SlotEdit : uint8_t

@@ -63,24 +63,15 @@ void EditorLayer::attach()
 
 #ifdef ENGINE_IMGUI
     // TODO: this should probably be done per workspace!
-    m_panel_registry.register_panel(
-        {1, "Scene Tree", []() -> UniquePtr<IPanel> { return create_unique<SceneTreePanel>(); }});
-    m_panel_registry.register_panel(
-        {2, "Viewport", []() -> UniquePtr<IPanel> { return create_unique<ViewportPanel>(); }});
-    m_panel_registry.register_panel(
-        {3, "Console", []() -> UniquePtr<IPanel> { return create_unique<ConsolePanel>(); }});
-    m_panel_registry.register_panel(
-        {4, "Properties", []() -> UniquePtr<IPanel> { return create_unique<PropertyPanel>(); }});
-    m_panel_registry.register_panel(
-        {5, "Asset Browser", []() -> UniquePtr<IPanel> { return create_unique<AssetBrowserPanel>(); }});
-    m_panel_registry.register_panel(
-        {6, "IBL Studio", []() -> UniquePtr<IPanel> { return create_unique<IBLStudioPanel>(); }});
-    m_panel_registry.register_panel(
-        {7, "Shader Cache", []() -> UniquePtr<IPanel> { return create_unique<ShaderCachePanel>(); }});
-    m_panel_registry.register_panel(
-        {9, "GPU Timings", []() -> UniquePtr<IPanel> { return create_unique<GpuTimingsPanel>(); }});
-    m_panel_registry.register_panel(
-        {8, "Material Editor", []() -> UniquePtr<IPanel> { return create_unique<MaterialEditorPanel>(); }});
+    m_panel_registry.add<SceneTreePanel>();
+    m_panel_registry.add<ViewportPanel>();
+    m_panel_registry.add<ConsolePanel>();
+    m_panel_registry.add<PropertyPanel>();
+    m_panel_registry.add<AssetBrowserPanel>();
+    m_panel_registry.add<MaterialEditorPanel>();
+    m_panel_registry.add<IBLStudioPanel>();
+    m_panel_registry.add<ShaderCachePanel>();
+    m_panel_registry.add<GpuTimingsPanel>();
 
     m_workspace_manager.register_workspace(create_unique<SceneEditorWorkspace>(
         m_active_scene, m_extractor, m_scene_renderer, m_overlay, m_panel_registry, m_dispatcher));

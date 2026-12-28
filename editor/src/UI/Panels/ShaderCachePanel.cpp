@@ -98,11 +98,6 @@ void draw_size(uint64_t bytes)
 
 } // namespace
 
-PanelId ShaderCachePanel::get_id() const
-{
-    return 7;
-}
-
 void ShaderCachePanel::update(float ts, IWorkspaceData* ctx)
 {
     bool changed = false;

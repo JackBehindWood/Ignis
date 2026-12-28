@@ -8,13 +8,10 @@ namespace Ignis
 class SceneTreePanel : public IPanel
 {
 public:
+    static constexpr PanelInfo k_info{1, "Scene Tree", PanelKind::Docked};
+
     SceneTreePanel() = default;
 
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "Scene Tree";
-    }
     void draw(IWorkspaceData* ctx) override;
 
 private:

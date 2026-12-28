@@ -19,8 +19,7 @@ namespace Ignis
 namespace
 {
 
-constexpr PanelId k_id             = 5;
-constexpr float   k_thumbnail_size = 80.0f;
+constexpr float k_thumbnail_size = 80.0f;
 
 static constexpr InputMapping k_nav_mappings[] = {
     {AssetBrowserActions::k_nav_left, {Key::Left}},
@@ -91,11 +90,6 @@ AssetBrowserPanel::~AssetBrowserPanel()
 {
     InputSystem::unregister_context(&m_input_ctx);
     m_model.shutdown();
-}
-
-PanelId AssetBrowserPanel::get_id() const
-{
-    return k_id;
 }
 
 void AssetBrowserPanel::update(float ts, IWorkspaceData* ctx)

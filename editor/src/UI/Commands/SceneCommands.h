@@ -13,6 +13,7 @@
 #include "Asset/EditorAssetManager.h"
 #include <Ignis/Asset/Asset.h>
 #include "Project/ProjectManager.h"
+#include "../Panels/MaterialEditorPanel.h"
 
 namespace Ignis
 {
@@ -407,7 +408,7 @@ struct OpenMaterialEditorCmd : IEditorCommand
         {
             d->material_editor_target = target;
         }
-        wm.cmd_open_panel(8);
+        wm.cmd_open_panel(MaterialEditorPanel::k_info.id);
     }
 };
 

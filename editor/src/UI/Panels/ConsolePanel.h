@@ -9,11 +9,8 @@ namespace Ignis
 class ConsolePanel : public IPanel
 {
 public:
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "Console";
-    }
+    static constexpr PanelInfo k_info{3, "Console", PanelKind::Docked};
+
     void draw(IWorkspaceData* ctx) override;
 
 private:

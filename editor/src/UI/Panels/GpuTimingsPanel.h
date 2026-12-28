@@ -9,21 +9,9 @@ namespace Ignis
 class GpuTimingsPanel : public IPanel
 {
 public:
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "GPU Timings";
-    }
-    void update(float ts, IWorkspaceData* ctx) override;
-    void draw(IWorkspaceData* ctx) override;
-    bool is_closeable() const override
-    {
-        return true;
-    }
-    bool is_popup() const override
-    {
-        return true;
-    }
+    static constexpr PanelInfo k_info{9, "GPU Timings", PanelKind::Popup};
+    void                       update(float ts, IWorkspaceData* ctx) override;
+    void                       draw(IWorkspaceData* ctx) override;
 
 private:
     // Refreshed a few times a second, so the numbers can be read.

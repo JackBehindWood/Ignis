@@ -7,17 +7,42 @@ namespace Ignis
 
 using PanelId = uint32_t;
 
+enum class PanelKind : uint8_t
+{
+    Docked,    // part of the dock layout, always open
+    Closeable, // docked, opened and closed on demand
+    Popup      // floating, closed until opened from the Window menu
+};
+
+struct PanelInfo
+{
+    PanelId     id;
+    const char* title; // the string passed to ImGui::Begin()
+    PanelKind   kind;
+};
+
+// A panel declares `static constexpr PanelInfo k_info` and is added with PanelRegistry::add<T>().
 class IPanel
 {
 public:
     virtual ~IPanel() = default;
 
-    virtual PanelId get_id() const = 0;
-
-    // Must match the exact string passed to ImGui::Begin().
-    // Use the ### ID splitter for panels with dynamic display text:
-    // e.g. "Asset Browser (3)###AssetBrowser"
-    virtual const char* get_title() const = 0;
+    PanelId get_id() const
+    {
+        return m_info.id;
+    }
+    const char* get_title() const
+    {
+        return m_info.title;
+    }
+    bool is_closeable() const
+    {
+        return m_info.kind != PanelKind::Docked;
+    }
+    bool is_popup() const
+    {
+        return m_info.kind == PanelKind::Popup;
+    }
 
     // Called once per frame before draw(), driven by WorkspaceBase::update().
     // ctx may be null for context-free panels.
@@ -51,16 +76,9 @@ public:
         return ImGuiWindowFlags_NoCollapse;
     }
 
-    virtual bool is_closeable() const
-    {
-        return false;
-    }
-
-    // A floating window outside the dock layout, closed until opened from the Window menu.
-    virtual bool is_popup() const
-    {
-        return false;
-    }
+private:
+    friend class PanelRegistry;
+    PanelInfo m_info{};
 };
 
 } // namespace Ignis

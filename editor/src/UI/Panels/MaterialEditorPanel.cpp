@@ -16,11 +16,6 @@
 namespace Ignis
 {
 
-PanelId MaterialEditorPanel::get_id() const
-{
-    return 8;
-}
-
 void MaterialEditorPanel::update(float, IWorkspaceData* ctx)
 {
     if (!ctx)

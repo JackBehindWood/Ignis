@@ -6,13 +6,6 @@
 namespace Ignis
 {
 
-static constexpr PanelId k_id = 3;
-
-PanelId ConsolePanel::get_id() const
-{
-    return k_id;
-}
-
 static const char* level_label(spdlog::level::level_enum lvl)
 {
     if (static_cast<int>(lvl) == 10)

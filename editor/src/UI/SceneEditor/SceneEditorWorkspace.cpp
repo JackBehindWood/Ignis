@@ -31,16 +31,7 @@ static constexpr InputMapping k_viewport_mappings[] = {
     {EditorActions::k_gizmo_scale, {Key::S, Modifier::Shift}},
 };
 
-static constexpr PanelId     k_panel_scene_tree      = 1;
-static constexpr PanelId     k_panel_viewport        = 2;
-static constexpr PanelId     k_panel_console         = 3;
-static constexpr PanelId     k_panel_properties      = 4;
-static constexpr PanelId     k_panel_asset_browser   = 5;
-static constexpr PanelId     k_panel_ibl_studio      = 6;
-static constexpr PanelId     k_panel_shader_diag     = 7;
-static constexpr PanelId     k_panel_material_editor = 8;
-static constexpr PanelId     k_panel_gpu_timings     = 9;
-static constexpr WorkspaceId k_workspace_id          = 1;
+static constexpr WorkspaceId k_workspace_id = 1;
 } // namespace
 
 namespace Utils
@@ -68,15 +59,11 @@ SceneEditorWorkspace::SceneEditorWorkspace(Scene& scene, SceneExtractor& extract
 
     m_def = make_definition(registry);
 
-    m_panels.push_back(registry.create(k_panel_scene_tree));
-    m_panels.push_back(registry.create(k_panel_viewport));
-    m_panels.push_back(registry.create(k_panel_console));
-    m_panels.push_back(registry.create(k_panel_properties));
-    m_panels.push_back(registry.create(k_panel_asset_browser));
-    m_panels.push_back(registry.create(k_panel_material_editor));
-    m_panels.push_back(registry.create(k_panel_ibl_studio));
-    m_panels.push_back(registry.create(k_panel_shader_diag));
-    m_panels.push_back(registry.create(k_panel_gpu_timings));
+    m_registry = &registry;
+    for (const PanelDescriptor& desc : registry.all())
+    {
+        m_panels.push_back(registry.create(desc.info.id));
+    }
 
     InputSystem::register_context(&m_viewport_ctx);
     EditorInputManager::register_panel_context(&m_viewport_ctx, "Viewport");
@@ -93,8 +80,8 @@ WorkspaceDefinition SceneEditorWorkspace::make_definition(PanelRegistry&)
     def.id                      = k_workspace_id;
     def.version                 = 1;
     def.name                    = "Scene Editor";
-    def.allowed_panels          = {k_panel_scene_tree, k_panel_viewport, k_panel_console, k_panel_properties,
-                                   k_panel_asset_browser};
+    def.allowed_panels          = {SceneTreePanel::k_info.id, ViewportPanel::k_info.id, ConsolePanel::k_info.id,
+                                   PropertyPanel::k_info.id, AssetBrowserPanel::k_info.id};
     def.policies.allow_closing  = false;
     def.policies.allow_floating = false;
     def.theme_id                = 0;
@@ -111,21 +98,21 @@ WorkspaceDefinition SceneEditorWorkspace::make_definition(PanelRegistry&)
     center_bottom->split_dir = SplitDir::Down;
     center_bottom->ratio     = 0.25f;
     center_bottom->child_a   = create_unique<LayoutNode>();
-    center_bottom->child_a->panel_ids.push_back(k_panel_console);
-    center_bottom->child_a->panel_ids.push_back(k_panel_asset_browser);
+    center_bottom->child_a->panel_ids.push_back(ConsolePanel::k_info.id);
+    center_bottom->child_a->panel_ids.push_back(AssetBrowserPanel::k_info.id);
     center_bottom->child_b = create_unique<LayoutNode>();
-    center_bottom->child_b->panel_ids.push_back(k_panel_viewport);
+    center_bottom->child_b->panel_ids.push_back(ViewportPanel::k_info.id);
     center_bottom->child_b->hide_tab_bar = true;
 
     auto right_split       = create_unique<LayoutNode>();
     right_split->split_dir = SplitDir::Right;
     right_split->ratio     = 0.25f;
     right_split->child_a   = create_unique<LayoutNode>();
-    right_split->child_a->panel_ids.push_back(k_panel_properties);
+    right_split->child_a->panel_ids.push_back(PropertyPanel::k_info.id);
     right_split->child_b = std::move(center_bottom);
 
     auto scene_tree_leaf = create_unique<LayoutNode>();
-    scene_tree_leaf->panel_ids.push_back(k_panel_scene_tree);
+    scene_tree_leaf->panel_ids.push_back(SceneTreePanel::k_info.id);
 
     def.default_layout.split_dir = SplitDir::Left;
     def.default_layout.ratio     = 0.20f;
@@ -319,24 +306,22 @@ void SceneEditorWorkspace::draw_menu_bar()
 
     if (ImGui::BeginMenu("Window"))
     {
-        ImGui::MenuItem("Scene Tree", nullptr, nullptr);
-        ImGui::MenuItem("Viewport", nullptr, nullptr);
-        ImGui::MenuItem("Console", nullptr, nullptr);
-        ImGui::MenuItem("Properties", nullptr, nullptr);
-        ImGui::Separator();
-        if (ImGui::MenuItem("IBL Studio..."))
+        for (const bool popups : {false, true})
         {
-            m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(k_panel_ibl_studio));
+            for (const PanelDescriptor& desc : m_registry->all())
+            {
+                if ((desc.info.kind == PanelKind::Popup) != popups)
+                {
+                    continue;
+                }
+                const String label = popups ? String(desc.info.title) + "..." : String(desc.info.title);
+                if (ImGui::MenuItem(label.c_str()))
+                {
+                    m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(desc.info.id));
+                }
+            }
+            ImGui::Separator();
         }
-        if (ImGui::MenuItem("Shader Cache..."))
-        {
-            m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(k_panel_shader_diag));
-        }
-        if (ImGui::MenuItem("GPU Timings..."))
-        {
-            m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(k_panel_gpu_timings));
-        }
-        ImGui::Separator();
         if (ImGui::MenuItem("Reset Layout"))
         {
         }

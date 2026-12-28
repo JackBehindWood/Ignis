@@ -198,6 +198,18 @@ void WorkspaceManager::flush_resize()
 void WorkspaceManager::cmd_open_panel(PanelId id)
 {
     m_panel_open[id] = true;
+
+    // Brings an already open panel to the front, such as a tab behind another.
+    if (auto it = m_workspaces.find(m_active_id); it != m_workspaces.end())
+    {
+        for (const auto& panel : it->second->get_active_panels())
+        {
+            if (panel->get_id() == id)
+            {
+                ImGui::SetWindowFocus(panel->get_title());
+            }
+        }
+    }
 }
 
 void WorkspaceManager::cmd_close_panel(PanelId id)

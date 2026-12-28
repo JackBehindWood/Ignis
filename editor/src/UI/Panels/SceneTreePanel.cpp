@@ -11,13 +11,6 @@
 namespace Ignis
 {
 
-static constexpr PanelId k_id = 1;
-
-PanelId SceneTreePanel::get_id() const
-{
-    return k_id;
-}
-
 void SceneTreePanel::draw(IWorkspaceData* ctx)
 {
     SceneEditorData* data  = static_cast<SceneEditorData*>(ctx);

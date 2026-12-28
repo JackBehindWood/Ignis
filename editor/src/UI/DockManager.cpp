@@ -33,7 +33,7 @@ void DockManager::compile_node(ImGuiID node_id, const LayoutNode& node)
             const PanelDescriptor* desc = m_registry.find(pid);
             if (desc)
             {
-                ImGui::DockBuilderDockWindow(desc->title, node_id);
+                ImGui::DockBuilderDockWindow(desc->info.title, node_id);
             }
         }
 

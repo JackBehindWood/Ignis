@@ -9,21 +9,9 @@ namespace Ignis
 class ShaderCachePanel : public IPanel
 {
 public:
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "Shader Cache";
-    }
-    void update(float ts, IWorkspaceData* ctx) override;
-    void draw(IWorkspaceData* ctx) override;
-    bool is_closeable() const override
-    {
-        return true;
-    }
-    bool is_popup() const override
-    {
-        return true;
-    }
+    static constexpr PanelInfo k_info{7, "Shader Cache", PanelKind::Popup};
+    void                       update(float ts, IWorkspaceData* ctx) override;
+    void                       draw(IWorkspaceData* ctx) override;
 
 private:
     void refresh();

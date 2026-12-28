@@ -11,21 +11,9 @@ namespace Ignis
 class IBLStudioPanel : public IPanel
 {
 public:
-    PanelId     get_id() const override;
-    const char* get_title() const override
-    {
-        return "IBL Studio";
-    }
-    void update(float ts, IWorkspaceData* ctx) override;
-    void draw(IWorkspaceData* ctx) override;
-    bool is_closeable() const override
-    {
-        return true;
-    }
-    bool is_popup() const override
-    {
-        return true;
-    }
+    static constexpr PanelInfo k_info{6, "IBL Studio", PanelKind::Popup};
+    void                       update(float ts, IWorkspaceData* ctx) override;
+    void                       draw(IWorkspaceData* ctx) override;
 
 private:
     enum class BakeState
