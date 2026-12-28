@@ -1,8 +1,8 @@
 
 ## Step 11: post stack (design.md "step 11")
 - [x] 0a grid toggle, clean view, screenshot, camera bookmarks
-- [ ] 0b lab additions, "before" screenshot, repeated full test run
-- [ ] 1 PostSettings, pass split, resolve first, dither, sharpen moved
+- [x] 0b lab additions, "before" screenshot, repeated full test run
+- [x] 1 PostSettings, pass split, resolve first, dither, sharpen moved
 - [ ] 2 AgX, PBR Neutral, shared tonemap include
 - [ ] 3 pre-exposure, manual EV100, atmosphere unit sun
 - [ ] 4 physical units, versioned conversion

@@ -21,6 +21,6 @@ TEST_SUITE("Timings")
         };
         CHECK(has("DepthPrePass"));
         CHECK(has("ForwardScene"));
-        CHECK(has("Tonemap"));
+        CHECK(has("Develop"));
     }
 }

@@ -1145,3 +1145,670 @@ scene:
           properties:
             speed: 45
             axis: [0, 1, 0]
+    - components:
+        TransformComponent:
+          position: [-4.5, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [1, 0.5, 0.25, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000100
+        NameComponent:
+          name: Emitter 1
+    - components:
+        TransformComponent:
+          position: [-3.5, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [1, 0.5, 0.25, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 4
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000101
+        NameComponent:
+          name: Emitter 4
+    - components:
+        TransformComponent:
+          position: [-2.5, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [1, 0.5, 0.25, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 16
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000102
+        NameComponent:
+          name: Emitter 16
+    - components:
+        TransformComponent:
+          position: [-1.5, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [1, 0.5, 0.25, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 64
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000103
+        NameComponent:
+          name: Emitter 64
+    - components:
+        TransformComponent:
+          position: [-0.5, 0.75, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.02, 0.02, 0.02]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [1, 1, 1, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 64
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000104
+        NameComponent:
+          name: Emitter Pinpoint
+    - components:
+        TransformComponent:
+          position: [0.75, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000105
+        NameComponent:
+          name: Grey 0
+    - components:
+        TransformComponent:
+          position: [1.3, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.03125, 0.03125, 0.03125, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000106
+        NameComponent:
+          name: Grey 1
+    - components:
+        TransformComponent:
+          position: [1.85, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.125, 0.125, 0.125, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000107
+        NameComponent:
+          name: Grey 2
+    - components:
+        TransformComponent:
+          position: [2.4, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.25, 0.25, 0.25, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000108
+        NameComponent:
+          name: Grey 3
+    - components:
+        TransformComponent:
+          position: [2.95, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.5, 0.5, 0.5, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000109
+        NameComponent:
+          name: Grey 4
+    - components:
+        TransformComponent:
+          position: [3.5, 0.25, -4.5]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [1, 1, 1, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000110
+        NameComponent:
+          name: Grey 5
+    - components:
+        TransformComponent:
+          position: [0.75, 0.25, -6.25]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [1, 0, 0, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000111
+        NameComponent:
+          name: Patch Red
+    - components:
+        TransformComponent:
+          position: [2.4, 0.25, -6.25]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [1, 0, 0, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 16
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000112
+        NameComponent:
+          name: Bright Red
+    - components:
+        TransformComponent:
+          position: [1.3, 0.25, -6.25]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 1, 0, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000113
+        NameComponent:
+          name: Patch Green
+    - components:
+        TransformComponent:
+          position: [2.95, 0.25, -6.25]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [0, 1, 0, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 16
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000114
+        NameComponent:
+          name: Bright Green
+    - components:
+        TransformComponent:
+          position: [1.85, 0.25, -6.25]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 1, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000115
+        NameComponent:
+          name: Patch Blue
+    - components:
+        TransformComponent:
+          position: [3.5, 0.25, -6.25]
+          rotation: [0, 0, -0, 1]
+          scale: [0.5, 0.5, 0.5]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0, 0, 0, 1]
+          emissive_colour: [0, 0, 1, 1]
+          alpha_cutoff: 0
+          emissive_intensity: 16
+          roughness_factor: 0.5
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000116
+        NameComponent:
+          name: Bright Blue
+    - components:
+        TransformComponent:
+          position: [-11, 0.05, -2]
+          rotation: [0, 0, -0, 1]
+          scale: [3, 0.1, 3]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.5, 0.5, 0.5, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000117
+        NameComponent:
+          name: Dark Room Floor
+    - components:
+        TransformComponent:
+          position: [-11, 2.55, -2]
+          rotation: [0, 0, -0, 1]
+          scale: [3, 0.1, 3]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.5, 0.5, 0.5, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000118
+        NameComponent:
+          name: Dark Room Roof
+    - components:
+        TransformComponent:
+          position: [-12.45, 1.3, -2]
+          rotation: [0, 0, -0, 1]
+          scale: [0.1, 2.4, 3]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.5, 0.5, 0.5, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000119
+        NameComponent:
+          name: Dark Room Left
+    - components:
+        TransformComponent:
+          position: [-9.55, 1.3, -2]
+          rotation: [0, 0, -0, 1]
+          scale: [0.1, 2.4, 3]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.5, 0.5, 0.5, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000120
+        NameComponent:
+          name: Dark Room Right
+    - components:
+        TransformComponent:
+          position: [-11, 1.3, -0.55]
+          rotation: [0, 0, -0, 1]
+          scale: [2.8, 2.4, 0.1]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.5, 0.5, 0.5, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000121
+        NameComponent:
+          name: Dark Room Back
+    - components:
+        TransformComponent:
+          position: [-11.7, 1.3, -3.45]
+          rotation: [0, 0, -0, 1]
+          scale: [1.4, 2.4, 0.1]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.5, 0.5, 0.5, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 1
+          roughness_factor: 1
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7001000000000000122
+        NameComponent:
+          name: Dark Room Front

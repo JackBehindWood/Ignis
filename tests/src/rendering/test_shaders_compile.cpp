@@ -82,8 +82,8 @@ float4 PSMain(float3 position : POSITION, float3 normal : NORMAL) : SV_TARGET
         const Path engine(IG_ENGINE_SHADERS_DIR);
         for (const char* file :
              {"geometry/pbr.hlsl", "geometry/error.hlsl", "geometry/selection_mask.hlsl", "sky/sky.hlsl",
-              "post/tonemap.hlsl", "compute/cull.hlsl", "ibl/preview.hlsl", "ibl/equirect_to_cube.hlsl",
-              "ibl/irradiance.hlsl", "ibl/prefilter.hlsl", "ibl/brdf_lut.hlsl"})
+              "post/develop.hlsl", "post/output.hlsl", "compute/cull.hlsl", "ibl/preview.hlsl",
+              "ibl/equirect_to_cube.hlsl", "ibl/irradiance.hlsl", "ibl/prefilter.hlsl", "ibl/brdf_lut.hlsl"})
         {
             INFO(file);
             CHECK(Filesystem::exists(engine / file));

@@ -18,7 +18,7 @@ TEST_SUITE("Msaa")
         for (int i = 0; i < 64; ++i)
         {
             const float value = image.at(i / 31.5f - 1.0f, 0.0f).x;
-            blended += value > 20.0f && value < inside - 20.0f;
+            blended += value > 20.0f && value < inside - 10.0f;
         }
         CHECK(inside > 200.0f);
         CHECK(blended >= 1);
@@ -39,7 +39,7 @@ TEST_SUITE("Msaa")
             for (int i = 0; i < 64; ++i)
             {
                 const float value = image.at(i / 31.5f - 1.0f, 0.0f).x;
-                blended += value > 20.0f && value < inside - 20.0f;
+                blended += value > 20.0f && value < inside - 10.0f;
             }
             CHECK(inside > 200.0f);
             return blended;

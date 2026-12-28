@@ -37,7 +37,7 @@ struct Tables
         view.resize(16, 16);
         Renderer::begin_frame(nullptr);
         RGBuilder builder;
-        renderer.render_tonemap(
+        renderer.render_post(
             view,
             renderer.render_scene(view, extractor.extract(scene, IgnisTests::look_from({0.0f, 1.0f, -3.0f})), builder),
             builder);
@@ -113,7 +113,7 @@ struct Ball
         extractor.prepare(scene);
         Renderer::begin_frame(nullptr);
         RGBuilder builder;
-        renderer.render_tonemap(
+        renderer.render_post(
             view,
             renderer.render_scene(view, extractor.extract(scene, IgnisTests::look_from({0.0f, 1.5f, -3.0f})), builder),
             builder);

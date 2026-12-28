@@ -21,10 +21,10 @@ class SceneRenderer
 {
 public:
     SceneRenderHandles render_scene(SceneView&, const RenderScene&, RGBuilder&);
-    // Resolves and develops the scene; returns the display image and the single-sample depth for overlays.
-    SceneRenderHandles render_tonemap(SceneView&, const SceneRenderHandles& scene, RGBuilder&);
+    // Resolves, develops and encodes the scene; returns the display image and the single-sample depth for overlays.
+    SceneRenderHandles render_post(SceneView&, const SceneRenderHandles& scene, RGBuilder&);
     // A still depth for overlays when the frame accumulates, whose own depth moves with the jitter. Invalid
-    // otherwise: the depth render_tonemap returns then serves.
+    // otherwise: the depth render_post returns then serves.
     RGTextureHandle render_overlay_depth(SceneView&, const SceneRenderHandles& scene, RGBuilder&);
 
 private:

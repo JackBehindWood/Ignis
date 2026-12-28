@@ -359,7 +359,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
 
     GPUFrameData fd   = rs.frame_data;
     fd.debug_mode     = view.scene_debug_mode();
-    state.exposure    = fd.exposure;
+    state.post        = rs.post;
     fd.sample_count   = state.samples;
     state.frame_index = Renderer::get_frame_allocator().get_frame_index();
 

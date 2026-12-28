@@ -83,26 +83,27 @@ public:
         m_sky_encoded_material = std::move(encoded);
     }
 
-    SharedPtr<Material> get_tonemap_material() const
+    // Develops the scene's linear image, into a display target or a linear one for the output pass.
+    SharedPtr<Material> get_develop_material(bool passthrough, bool linear_out) const
     {
         SharedLock lock(m_mutex);
-        return m_tonemap_material;
+        return m_develop[passthrough][linear_out];
     }
-    void set_tonemap_material(SharedPtr<Material> mat)
+    void set_develop_material(bool passthrough, bool linear_out, SharedPtr<Material> material)
     {
         UniqueLock lock(m_mutex);
-        m_tonemap_material = std::move(mat);
+        m_develop[passthrough][linear_out] = std::move(material);
     }
 
-    SharedPtr<Material> get_passthrough_material() const
+    SharedPtr<Material> get_output_material(bool passthrough) const
     {
         SharedLock lock(m_mutex);
-        return m_passthrough_material;
+        return m_output[passthrough];
     }
-    void set_passthrough_material(SharedPtr<Material> mat)
+    void set_output_material(bool passthrough, SharedPtr<Material> material)
     {
         UniqueLock lock(m_mutex);
-        m_passthrough_material = std::move(mat);
+        m_output[passthrough] = std::move(material);
     }
 
     SharedPtr<RenderShader> get_pbr_vs() const
@@ -189,18 +190,6 @@ public:
         UniqueLock lock(m_mutex);
         m_temporal[debug_view] = std::move(material);
     }
-    // The tonemap of an accumulated frame: one sample, no depth, sharpened.
-    SharedPtr<Material> get_temporal_tonemap_material(bool passthrough) const
-    {
-        SharedLock lock(m_mutex);
-        return m_temporal_tonemap[passthrough];
-    }
-    void set_temporal_tonemap_material(bool passthrough, SharedPtr<Material> material)
-    {
-        UniqueLock lock(m_mutex);
-        m_temporal_tonemap[passthrough] = std::move(material);
-    }
-
     SharedPtr<Material> get_deferred_lighting_material() const
     {
         SharedLock lock(m_mutex);
@@ -305,8 +294,12 @@ public:
         m_sky_material.reset();
         m_preview_material.reset();
         m_sky_encoded_material.reset();
-        m_tonemap_material.reset();
-        m_passthrough_material.reset();
+        m_develop[0][0].reset();
+        m_develop[0][1].reset();
+        m_develop[1][0].reset();
+        m_develop[1][1].reset();
+        m_output[0].reset();
+        m_output[1].reset();
         m_pbr_vs.reset();
         m_pbr_ps.reset();
         m_pbr_ps_masked.reset();
@@ -334,8 +327,8 @@ private:
     SharedPtr<Material>                                    m_sky_material;
     SharedPtr<Material>                                    m_preview_material;
     SharedPtr<Material>                                    m_sky_encoded_material;
-    SharedPtr<Material>                                    m_tonemap_material;
-    SharedPtr<Material>                                    m_passthrough_material;
+    SharedPtr<Material>                                    m_develop[2][2];
+    SharedPtr<Material>                                    m_output[2];
     SharedPtr<RenderShader>                                m_pbr_vs;
     SharedPtr<RenderShader>                                m_pbr_ps;
     SharedPtr<RenderShader>                                m_pbr_ps_masked;
@@ -347,7 +340,6 @@ private:
     SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_colour_resolve;
     SharedPtr<Material>                                    m_temporal[3];
-    SharedPtr<Material>                                    m_temporal_tonemap[2];
     SharedPtr<RenderShader>                                m_error_vs;
     SharedPtr<RenderShader>                                m_error_ps;
     SharedPtr<ComputePipelineEntry>                        m_cull;

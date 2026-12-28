@@ -35,14 +35,13 @@ float exposure_factor(const RenderScene& rs)
 
 } // namespace
 
-RGTextureHandle add_colour_resolve(SceneView& view, const RenderScene& rs, RGBuilder& builder, RGTextureHandle color)
+RGTextureHandle add_colour_resolve(SceneView& view, float exposure, RGBuilder& builder, RGTextureHandle color)
 {
     ViewState&            state = view.state();
     const RGTextureDesc   desc{state.width, state.height, GRIPixelFormat::RGBA16Float};
     const RGTextureHandle flat = builder.create_texture("color_resolved", desc);
     builder.read_texture(color);
     builder.write_render_target(0, flat, {GRILoadAction::DontCare, GRIStoreAction::Store, {}});
-    const float exposure = exposure_factor(rs);
     builder.add_pass("ColourResolve", RGPassType::Graphics,
                      [color, exposure](const RGResources& resources, GRICommandList& cmd)
                      {

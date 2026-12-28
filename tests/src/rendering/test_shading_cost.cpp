@@ -77,7 +77,7 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
             extractor.prepare(scene);
         }
         Renderer::begin_frame(nullptr);
-        renderer.render_tonemap(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+        renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
         const auto start = std::chrono::steady_clock::now();
         builder.execute(RenderSystem::get_command_list());
         Renderer::end_frame();

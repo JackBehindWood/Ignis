@@ -119,6 +119,7 @@ void EditorLayer::update(Timestep ts)
     Renderer::set_shading_path(rendering.shading_path);
     m_viewport.view.temporal_aa = rendering.temporal_aa;
     m_viewport.view.sharpness   = rendering.sharpness;
+    m_viewport.view.dither      = true;
 
     EditorAssetManager::get().update(2.0f);
 

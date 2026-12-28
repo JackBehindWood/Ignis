@@ -48,7 +48,7 @@ Frame render_path(Scene& scene, const CameraData& camera, ShadingPath path, uint
     {
         Renderer::begin_frame(nullptr);
         RGBuilder builder;
-        renderer.render_tonemap(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+        renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
         builder.execute(RenderSystem::get_command_list());
         Renderer::end_frame();
     }
@@ -448,7 +448,7 @@ TEST_SUITE("Deferred")
             {
                 Renderer::begin_frame(nullptr);
                 RGBuilder builder;
-                renderer.render_tonemap(
+                renderer.render_post(
                     view, renderer.render_scene(view, extractor.extract(scene, Case{}.camera), builder), builder);
                 builder.execute(RenderSystem::get_command_list());
                 Renderer::end_frame();

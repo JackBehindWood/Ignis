@@ -7,6 +7,7 @@
 #include "Ignis/Rendering/Resources/RenderMesh.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Pipeline/FrameData.h"
+#include "Ignis/Rendering/PostProcess/PostSettings.h"
 
 namespace Ignis
 {
@@ -109,6 +110,7 @@ struct RenderScene
     Optional<AtmosphereParams> atmosphere;
     Vector<MovedProxy>         moved; // visible ones
     uint64_t                   scene_revision = 0;
+    PostSettings               post;
 };
 
 } // namespace Ignis

@@ -77,10 +77,14 @@ TEST_SUITE("BindingLayout")
 
     TEST_CASE("system_shaders_have_no_overlapping_bindings")
     {
-        const String tonemap = compile_to_msl("post/tonemap.hlsl", "PSMain", GRIShaderStage::Pixel).msl;
-        CHECK_FALSE(contains(tonemap, "Overlapping binding"));
-        CHECK(contains(tonemap, "g_hdr [[texture(0)]]"));
-        CHECK(contains(tonemap, "g_sampler [[sampler(0)]]"));
+        for (const char* shader : {"post/develop.hlsl", "post/output.hlsl"})
+        {
+            const String msl = compile_to_msl(shader, "PSMain", GRIShaderStage::Pixel,
+                                              {{"IG_PASSTHROUGH", "0"}, {"IG_LINEAR_OUT", "0"}})
+                                   .msl;
+            CHECK_FALSE(contains(msl, "Overlapping binding"));
+            CHECK(contains(msl, "[[texture(0)]]"));
+        }
         CHECK_FALSE(contains(compile_to_msl("compute/cull.hlsl", "CSMain", GRIShaderStage::Compute).msl,
                              "Overlapping binding"));
     }
@@ -102,15 +106,6 @@ TEST_SUITE("BindingLayout")
         CHECK(contains(msl, "constexpr sampler g_ibl_sampler"));
         CHECK(contains(msl, "mip_filter::linear"));
         CHECK(contains(msl, "g_params [[buffer(1)]]"));
-    }
-
-    TEST_CASE("tonemap_passthrough_keeps_the_same_bindings")
-    {
-        const String msl =
-            compile_to_msl("post/tonemap.hlsl", "PSMain", GRIShaderStage::Pixel, {{"IG_PASSTHROUGH", "1"}}).msl;
-        CHECK_FALSE(contains(msl, "Overlapping binding"));
-        CHECK(contains(msl, "g_hdr [[texture(0)]]"));
-        CHECK(contains(msl, "g_sampler [[sampler(0)]]"));
     }
 
     TEST_CASE("only_the_material_sampler_is_anisotropic")

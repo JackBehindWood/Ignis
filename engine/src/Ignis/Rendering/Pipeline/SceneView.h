@@ -41,6 +41,8 @@ public:
     bool temporal_aa = false;
     // Of the accumulated image, 0 to 1.
     float sharpness = 0.5f;
+    // Noise of one code value against banding. Off by default, so renders compare exactly.
+    bool dither = false;
 
     // The debug view the scene's own passes draw.
     uint32_t scene_debug_mode() const

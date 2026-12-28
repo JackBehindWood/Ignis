@@ -33,10 +33,10 @@ TEST_SUITE("SceneView")
 
         Renderer::begin_frame(nullptr);
         RGBuilder builder;
-        renderer.render_tonemap(
+        renderer.render_post(
             front_view, renderer.render_scene(front_view, front_extractor.extract(scene, front), builder), builder);
-        renderer.render_tonemap(
-            side_view, renderer.render_scene(side_view, side_extractor.extract(scene, side), builder), builder);
+        renderer.render_post(side_view, renderer.render_scene(side_view, side_extractor.extract(scene, side), builder),
+                             builder);
         builder.execute(RenderSystem::get_command_list());
         Renderer::end_frame();
 

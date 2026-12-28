@@ -41,6 +41,7 @@ const Vector<Vector<Pair<String, String>>> k_variants = {
     {{"IG_SAMPLES", "4"}},
     {{"IG_PASSTHROUGH", "1"}},
     {{"IG_PASSTHROUGH", "1"}, {"IG_SAMPLES", "4"}},
+    {{"IG_LINEAR_OUT", "1"}},
 };
 
 const Program k_compute[] = {
@@ -58,7 +59,7 @@ Vector<MergedPipelineReflection> all_layouts()
 
     Vector<Path> graphics;
     for (const char* file : {"geometry/pbr.hlsl", "geometry/error.hlsl", "geometry/selection_mask.hlsl", "sky/sky.hlsl",
-                             "post/tonemap.hlsl", "ibl/preview.hlsl"})
+                             "post/develop.hlsl", "post/output.hlsl", "post/depth_resolve.hlsl", "ibl/preview.hlsl"})
     {
         graphics.push_back(engine / file);
     }
@@ -194,7 +195,7 @@ TEST_SUITE("ShaderBinder")
                                  "g_output",
                                  "g_ibl_sampler"})
         {
-            INFO(name);
+            INFO(std::string(name));
             CHECK(std::any_of(layouts.begin(), layouts.end(),
                               [&](const MergedPipelineReflection& layout) { return layout.find(name) != nullptr; }));
         }

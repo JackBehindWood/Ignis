@@ -85,7 +85,7 @@ inline Image render(Ignis::Scene& scene, const Ignis::CameraData& camera, uint32
 
     Renderer::begin_frame(nullptr);
     RGBuilder builder;
-    renderer.render_tonemap(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+    renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
     builder.execute(RenderSystem::get_command_list());
     Renderer::end_frame();
 

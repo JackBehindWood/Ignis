@@ -80,38 +80,7 @@ void Renderer::rebuild_scene_pipelines()
 
 void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
 {
-    const uint32_t samples = get_scene_samples();
-    for (const bool passthrough : {false, true})
-    {
-        ShaderCompilerOptions opts;
-        opts.defines = {{"IG_PASSTHROUGH", passthrough ? "1" : "0"}, {"IG_SAMPLES", std::to_string(samples)}};
-        const Path              source = engine_shaders_root / "post" / "tonemap.hlsl";
-        SharedPtr<RenderShader> vs     = ShaderCache::get().get_or_compile(source, GRIShaderStage::Vertex, opts);
-        SharedPtr<RenderShader> ps     = ShaderCache::get().get_or_compile(source, GRIShaderStage::Pixel, opts);
-        if (!vs || !ps)
-        {
-            continue;
-        }
-        // Multisampled scenes resolve depth here too, so the pass writes it unconditionally.
-        GRIDepthStencilDesc ds;
-        ds.depth_test                = samples > 1;
-        ds.depth_write               = samples > 1;
-        ds.depth_func                = GRICompareFunc::Always;
-        SharedPtr<Material> material = s_material_factory.get_or_create(
-            vs, ps, "",
-            RenderTargetLayout::single(GRIPixelFormat::BGRA8Unorm,
-                                       samples > 1 ? GRIPixelFormat::Depth32Float : GRIPixelFormat::Unknown),
-            ds, {}, {});
-        if (passthrough)
-        {
-            s_global_cache.set_passthrough_material(std::move(material));
-        }
-        else
-        {
-            s_global_cache.set_tonemap_material(std::move(material));
-        }
-    }
-
+    const uint32_t      samples = get_scene_samples();
     SharedPtr<Material> sky_materials[2];
     for (const bool encoded : {false, true})
     {
@@ -248,9 +217,19 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     for (const bool passthrough : {false, true})
     {
         ShaderCompilerOptions opts;
-        opts.defines = {{"IG_PASSTHROUGH", passthrough ? "1" : "0"}, {"IG_SAMPLES", "1"}, {"IG_SHARPEN", "1"}};
-        s_global_cache.set_temporal_tonemap_material(
-            passthrough, fullscreen(engine_shaders_root / "post" / "tonemap.hlsl", opts,
+        opts.defines       = {{"IG_PASSTHROUGH", passthrough ? "1" : "0"}, {"IG_LINEAR_OUT", "0"}};
+        const Path develop = engine_shaders_root / "post" / "develop.hlsl";
+        s_global_cache.set_develop_material(
+            passthrough, false,
+            fullscreen(develop, opts, RenderTargetLayout::single(GRIPixelFormat::BGRA8Unorm, GRIPixelFormat::Unknown)));
+        opts.defines = {{"IG_PASSTHROUGH", passthrough ? "1" : "0"}, {"IG_LINEAR_OUT", "1"}};
+        s_global_cache.set_develop_material(
+            passthrough, true,
+            fullscreen(develop, opts,
+                       RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown)));
+        opts.defines = {{"IG_PASSTHROUGH", passthrough ? "1" : "0"}};
+        s_global_cache.set_output_material(
+            passthrough, fullscreen(engine_shaders_root / "post" / "output.hlsl", opts,
                                     RenderTargetLayout::single(GRIPixelFormat::BGRA8Unorm, GRIPixelFormat::Unknown)));
     }
 

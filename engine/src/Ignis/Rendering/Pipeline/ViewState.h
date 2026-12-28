@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Shadows/Shadows.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
+#include "Ignis/Rendering/PostProcess/PostSettings.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
 #include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Rendering/RenderGraph/RGHistory.h"
@@ -96,10 +97,10 @@ struct ViewState
     GRITexture2DPtr ldr_rt;
     GRITexture2DPtr depth_rt;
     GRITexture2DPtr resolved_depth_rt; // only when multisampled
-    uint32_t        samples  = 1;
-    uint32_t        width    = 0;
-    uint32_t        height   = 0;
-    float           exposure = 0.0f;
+    uint32_t        samples = 1;
+    uint32_t        width   = 0;
+    uint32_t        height  = 0;
+    PostSettings    post;
 };
 
 } // namespace Ignis

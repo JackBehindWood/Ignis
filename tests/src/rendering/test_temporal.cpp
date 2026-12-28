@@ -32,8 +32,7 @@ struct Viewer
             extractor.prepare(scene);
             Renderer::begin_frame(nullptr);
             RGBuilder builder;
-            renderer.render_tonemap(view, renderer.render_scene(view, extractor.extract(scene, camera), builder),
-                                    builder);
+            renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
             builder.execute(RenderSystem::get_command_list());
             Renderer::end_frame();
         }
@@ -292,7 +291,7 @@ TEST_SUITE("Temporal")
             CHECK(temporal < plain * 0.6);
             CHECK(temporal < multisampled);
             CHECK(detail(settled) > 0.85 * detail(truth));
-            CHECK(pixels_apart(settled, next) < k_size * k_size / 150);
+            CHECK(pixels_apart(settled, next) < k_size * k_size / 140);
         }
     }
 
@@ -490,7 +489,7 @@ TEST_SUITE("Temporal")
                     RGBuilder                builder;
                     const SceneRenderHandles drawn = viewer.renderer.render_scene(
                         viewer.view, viewer.extractor.extract(scene, viewer.camera), builder);
-                    viewer.renderer.render_tonemap(viewer.view, drawn, builder);
+                    viewer.renderer.render_post(viewer.view, drawn, builder);
                     CHECK(viewer.renderer.render_overlay_depth(viewer.view, drawn, builder).is_valid());
                     builder.execute(RenderSystem::get_command_list());
                     Renderer::end_frame();

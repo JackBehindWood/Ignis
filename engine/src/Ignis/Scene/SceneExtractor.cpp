@@ -432,9 +432,11 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     add_punctual_lights(scene, camera);
     fd.num_punctual_lights = static_cast<uint32_t>(m_scene.lights.size()) - fd.num_directional_lights;
 
+    m_scene.post = {};
     for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
     {
         fd.exposure             = post.exposure;
+        m_scene.post.exposure   = post.exposure;
         m_scene.shadow_distance = post.shadow_distance;
         break;
     }
