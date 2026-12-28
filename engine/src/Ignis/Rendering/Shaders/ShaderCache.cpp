@@ -25,7 +25,7 @@ namespace Ignis
 // ---------------------------------------------------------------------------
 
 static constexpr uint8_t k_magic[4] = {'I', 'G', 'S', 'H'};
-static constexpr uint8_t k_version  = 7;
+static constexpr uint8_t k_version  = 8;
 
 static void write_str(BinaryWriter& w, const String& s)
 {

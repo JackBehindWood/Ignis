@@ -22,8 +22,14 @@ static void read_bindings(const spirv_cross::Compiler&                          
     {
         const auto& type         = compiler.get_type(r.type_id);
         const bool  is_unbounded = !type.array.empty() && type.array[0] == 0;
+        // r.name is the type name for constant buffers; the instance name is what the source declares.
+        String name = compiler.get_name(r.id);
+        if (name.empty())
+        {
+            name = r.name.rfind("type.", 0) == 0 ? r.name.substr(5) : r.name;
+        }
         dst.push_back({
-            r.name,
+            name,
             compiler.get_decoration(r.id, spv::DecorationDescriptorSet),
             compiler.get_decoration(r.id, spv::DecorationBinding),
             is_unbounded,
