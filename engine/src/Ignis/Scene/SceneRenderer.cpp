@@ -507,7 +507,7 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
     {
         builder.read_buffer(draw_args_h);
     }
-    builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, 1.0f});
+    builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});
     builder.add_pass(
         "DepthPrePass", RGPassType::Graphics,
         [this](GRICommandList& cmd)
@@ -567,7 +567,7 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
         builder.read_buffer(draw_args_h);
     }
     builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
-    builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::Store, 1.0f});
+    builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::Store, k_far_depth});
     const bool            draw_sky = rs.has_sky && m_debug_mode == 0;
     const EnvironmentMaps environment =
         rs.has_sky ? Renderer::get_global_cache().get_scene_environment() : EnvironmentMaps{};
@@ -647,7 +647,7 @@ SceneRenderHandles SceneRenderer::render_tonemap(const SceneRenderHandles& scene
     {
         builder.read_texture(scene.depth);
         depth = builder.import_texture("scene_depth_resolved", m_resolved_depth_rt.get());
-        builder.write_depth_stencil(depth, {GRILoadAction::DontCare, GRIStoreAction::Store, 1.0f});
+        builder.write_depth_stencil(depth, {GRILoadAction::DontCare, GRIStoreAction::Store, k_far_depth});
     }
     builder.write_render_target(0, ldr, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.add_pass("Tonemap", RGPassType::Graphics,

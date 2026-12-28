@@ -59,12 +59,12 @@ SharedPtr<PipelineEntry> MaterialFactory::get_entry(const CacheKey& key, const S
 
 SharedPtr<PipelineEntry> MaterialFactory::get_depth_entry(const CacheKey&                forward_key,
                                                           const SharedPtr<RenderShader>& vs,
-                                                          const SharedPtr<RenderShader>& ps)
+                                                          const SharedPtr<RenderShader>& ps, GRICompareFunc compare)
 {
     GRIDepthStencilDesc ds;
     ds.depth_test  = true;
     ds.depth_write = true;
-    ds.depth_func  = GRICompareFunc::LessEqual;
+    ds.depth_func  = compare;
 
     CacheKey depth_key{forward_key.vs,
                        ps.get(),
@@ -204,7 +204,7 @@ SharedPtr<Material> MaterialFactory::create_with_params(
     {
         CacheKey shadow_key = key;
         shadow_key.samples  = 1;
-        material->set_shadow_pipeline(get_depth_entry(shadow_key, vs, depth_ps));
+        material->set_shadow_pipeline(get_depth_entry(shadow_key, vs, depth_ps, GRICompareFunc::LessEqual));
     }
     return material;
 }

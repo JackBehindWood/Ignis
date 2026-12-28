@@ -108,7 +108,7 @@ public:
         GRITexture2D*  depth_stencil_target = nullptr;
         GRILoadAction  load_action          = GRILoadAction::Clear;
         GRIStoreAction store_action         = GRIStoreAction::DontCare;
-        float          clear_depth          = 1.0f;
+        float          clear_depth          = k_far_depth;
     };
 
     ColourEntry colour_targets[max_simultaneous_render_targets];

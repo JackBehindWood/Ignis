@@ -59,7 +59,7 @@ inline Ignis::CameraData look_from(Ignis::Math::Vec3f eye, Ignis::Math::Vec3f ta
 {
     using namespace Ignis;
     return CameraData::from_matrices(Math::look_at(eye, target, Math::Vec3f{0.0f, 1.0f, 0.0f}),
-                                     Math::perspective(0.7854f, 1.0f, 0.1f, 100.0f), eye);
+                                     Math::perspective_reversed(0.7854f, 1.0f, 0.1f, 100.0f), eye);
 }
 
 // Extract, draw and tonemap, as a viewport frame does.

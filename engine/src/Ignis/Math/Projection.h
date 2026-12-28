@@ -25,6 +25,13 @@ Mat4<T> ortho(T left, T right, T bottom, T top, T near_z, T far_z)
     return r;
 }
 
+// Camera depth is reversed: 1 at the near plane, 0 at the far one.
+template <typename T>
+Mat4<T> perspective_reversed(T fov_y_radians, T aspect, T near_z, T far_z)
+{
+    return perspective(fov_y_radians, aspect, far_z, near_z);
+}
+
 template <typename T>
 Mat4<T> inverse_perspective(T fov_y_radians, T aspect, T near_z, T far_z)
 {
@@ -86,8 +93,11 @@ inline PerspectiveParams extract_perspective_params(const Mat4f& p)
     PerspectiveParams out;
     out.fov_y  = 2.0f * Math::atan(1.0f / p.m[5]);
     out.aspect = p.m[5] / p.m[0];
-    out.near_z = -p.m[14] / p.m[10];
-    out.far_z  = -p.m[14] / (p.m[10] - 1.0f);
+    // Either depth direction: the two planes come out swapped on a reversed matrix.
+    const float at_zero = -p.m[14] / p.m[10];
+    const float at_one  = -p.m[14] / (p.m[10] - 1.0f);
+    out.near_z          = Math::min(at_zero, at_one);
+    out.far_z           = Math::max(at_zero, at_one);
     return out;
 }
 

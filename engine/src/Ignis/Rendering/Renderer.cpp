@@ -104,7 +104,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
             GRIDepthStencilDesc ds;
             ds.depth_test          = true;
             ds.depth_write         = false;
-            ds.depth_func          = GRICompareFunc::LessEqual;
+            ds.depth_func          = GRICompareFunc::GreaterEqual;
             sky_materials[encoded] = s_material_factory.get_or_create(
                 sky_vs, sky_ps, "", encoded ? GRIPixelFormat::RGBA8Unorm : GRIPixelFormat::RGBA16Float,
                 GRIPixelFormat::Depth32Float, ds, {}, {});

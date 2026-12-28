@@ -103,7 +103,8 @@ private:
     SharedPtr<PipelineEntry>          get_entry(const CacheKey& key, const SharedPtr<RenderShader>& vs,
                                                 const SharedPtr<RenderShader>& ps);
     SharedPtr<PipelineEntry>          get_depth_entry(const CacheKey& forward_key, const SharedPtr<RenderShader>& vs,
-                                                      const SharedPtr<RenderShader>& ps = nullptr);
+                                                      const SharedPtr<RenderShader>& ps = nullptr,
+                                                      GRICompareFunc                 compare = GRICompareFunc::GreaterEqual);
 
     GRIPixelFormat m_rt_format    = GRIPixelFormat::BGRA8Unorm;
     GRIPixelFormat m_depth_format = GRIPixelFormat::Depth32Float;

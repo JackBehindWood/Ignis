@@ -38,7 +38,7 @@ Math::Mat4f SceneCamera::get_projection() const
 
     if (m_type == ProjectionType::Perspective)
     {
-        m_cached_proj = Math::perspective(Math::radians(m_fov), m_aspect, m_near, m_far);
+        m_cached_proj = Math::perspective_reversed(Math::radians(m_fov), m_aspect, m_near, m_far);
     }
     else
     {
@@ -53,7 +53,7 @@ Math::Mat4f SceneCamera::get_inverse_projection() const
 {
     if (m_type == ProjectionType::Perspective)
     {
-        return Math::inverse_perspective(Math::radians(m_fov), m_aspect, m_near, m_far);
+        return Math::inverse_perspective(Math::radians(m_fov), m_aspect, m_far, m_near);
     }
     const float half = m_ortho_size * 0.5f;
     return Math::inverse_ortho(-half * m_aspect, half * m_aspect, -half, half, m_near, m_far);

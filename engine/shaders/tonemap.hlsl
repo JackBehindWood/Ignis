@@ -60,12 +60,12 @@ PSOut PSMain(VSOut input)
     // Each sample is developed before averaging, so bright edges still blend.
     int2   pixel  = int2(input.pos.xy);
     float3 colour = float3(0.0, 0.0, 0.0);
-    float  depth  = 0.0;
+    float  depth  = 1.0;
     for (int i = 0; i < IG_SAMPLES; ++i)
     {
         colour += develop(g_hdr.Load(pixel, i).rgb);
         // The farthest sample: overlays drawn at the pixel centre must still pass against it.
-        depth = max(depth, g_depth.Load(pixel, i).r);
+        depth = min(depth, g_depth.Load(pixel, i).r);
     }
     PSOut o;
     o.colour = float4(display(colour / IG_SAMPLES), 1.0);

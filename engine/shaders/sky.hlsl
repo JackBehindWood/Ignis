@@ -22,8 +22,8 @@ VSOut VSMain(uint vid : SV_VertexID)
     float2 uv = float2((vid << 1) & 2, vid & 2);
     VSOut  o;
     o.ndc = uv * float2(2.0, -2.0) + float2(-1.0, 1.0);
-    // Depth 1: behind everything the depth pre-pass wrote.
-    o.pos = float4(o.ndc, 1.0, 1.0);
+    // The far plane: behind everything the depth pre-pass wrote.
+    o.pos = float4(o.ndc, 0.0, 1.0);
     return o;
 }
 

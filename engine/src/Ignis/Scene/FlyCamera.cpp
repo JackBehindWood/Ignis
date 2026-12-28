@@ -152,7 +152,7 @@ void FlyCamera::rotate(float delta_yaw_deg, float delta_pitch_deg)
 
 Math::Mat4f FlyCamera::get_inverse_projection() const
 {
-    return Math::inverse_perspective(Math::radians(m_fov), m_aspect, m_near, m_far);
+    return Math::inverse_perspective(Math::radians(m_fov), m_aspect, m_far, m_near);
 }
 
 CameraData FlyCamera::get_camera_data() const
@@ -160,7 +160,7 @@ CameraData FlyCamera::get_camera_data() const
     const Math::Vec3f forward = Utils::compute_forward(m_yaw, m_pitch);
     const Math::Vec3f world_up{0.0f, 1.0f, 0.0f};
     const Math::Mat4f view = Math::look_at(m_position, m_position + forward, world_up);
-    const Math::Mat4f proj = Math::perspective(Math::radians(m_fov), m_aspect, m_near, m_far);
+    const Math::Mat4f proj = Math::perspective_reversed(Math::radians(m_fov), m_aspect, m_near, m_far);
     return CameraData::from_matrices(view, proj, m_position);
 }
 

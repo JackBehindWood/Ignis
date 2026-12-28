@@ -56,7 +56,7 @@ struct RGDepthAttachmentDesc
 {
     GRILoadAction  load_action  = GRILoadAction::Clear;
     GRIStoreAction store_action = GRIStoreAction::DontCare;
-    float          clear_depth  = 1.0f;
+    float          clear_depth  = k_far_depth;
 
     static RGDepthAttachmentDesc clear(float d = 1.f)
     {
@@ -99,7 +99,7 @@ struct AttachmentSlot
     GRILoadAction  load_action  = GRILoadAction::Clear;
     GRIStoreAction store_action = GRIStoreAction::Store;
     GRIClearValue  clear_value  = {};
-    float          clear_depth  = 1.f;
+    float          clear_depth  = k_far_depth;
 };
 
 struct VirtualTexture

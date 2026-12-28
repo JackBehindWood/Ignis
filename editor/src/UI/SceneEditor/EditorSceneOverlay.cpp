@@ -67,7 +67,7 @@ void EditorSceneOverlay::draw_grid(RGTextureHandle color, RGTextureHandle depth,
         return;
     }
     builder.write_render_target(0, color, RGColorAttachmentDesc::load());
-    builder.read_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, 1.0f});
+    builder.read_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, k_far_depth});
     builder.add_pass("EditorGrid", RGPassType::Graphics,
                      [grid_mat](GRICommandList& cmd)
                      {
@@ -121,7 +121,7 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(Entity selected, RGTextu
 
     RGTextureHandle mask_rt = builder.import_texture("sel_mask", m_sel_mask_rt.get());
     builder.write_render_target(0, mask_rt, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
-    builder.read_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, 1.0f});
+    builder.read_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, k_far_depth});
 
     const MeshSlot slot = mesh->get_mesh_slot();
     builder.add_pass(

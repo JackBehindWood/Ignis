@@ -119,7 +119,7 @@ TEST_SUITE("Environment")
             pass.num_explicit_colour_targets               = 1;
             pass.depth_stencil_target.depth_stencil_target = depth.get();
             pass.depth_stencil_target.load_action          = GRILoadAction::Clear;
-            pass.depth_stencil_target.clear_depth          = 1.0f;
+            pass.depth_stencil_target.clear_depth          = k_far_depth;
             REQUIRE(Renderer::get_global_cache().get_sky_material(true));
             cmd.begin_render_pass(pass);
             Renderer::draw_sky(cmd, uniforms, maps, camera, true);

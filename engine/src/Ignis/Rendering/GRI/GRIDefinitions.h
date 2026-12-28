@@ -234,11 +234,14 @@ enum class GRIBlendOp : uint8_t
     Max
 };
 
+// Camera depth is reversed, so an untouched pixel holds 0. Shadow maps are not, and clear to 1.
+inline constexpr float k_far_depth = 0.0f;
+
 struct GRIDepthStencilDesc
 {
     bool           depth_test  = true;
     bool           depth_write = true;
-    GRICompareFunc depth_func  = GRICompareFunc::LessEqual;
+    GRICompareFunc depth_func  = GRICompareFunc::GreaterEqual;
 };
 
 struct GRIRasterDesc

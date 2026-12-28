@@ -17,7 +17,7 @@ static void make_thumbnail_frame_data(Math::Vec3f center, float radius, GPUFrame
     const Vec3f eye  = center + Vec3f{0.55f, 0.40f, 1.10f} * (radius * 2.5f);
     const Vec3f up   = Vec3f{0.0f, 1.0f, 0.0f};
     const Mat4f view = look_at(eye, center, up);
-    const Mat4f proj = perspective(0.7854f, 1.0f, radius * 0.01f, radius * 20.0f);
+    const Mat4f proj = perspective_reversed(0.7854f, 1.0f, radius * 0.01f, radius * 20.0f);
 
     out                  = {};
     out.view_projection  = proj * view;
@@ -37,7 +37,7 @@ static SkyCamera make_thumbnail_sky_camera(Math::Vec3f center, float radius)
     using namespace Math;
     const Vec3f eye = center + Vec3f{0.55f, 0.40f, 1.10f} * (radius * 2.5f);
     return SkyCamera::from_matrices(look_at(eye, center, Vec3f{0.0f, 1.0f, 0.0f}),
-                                    perspective(0.7854f, 1.0f, radius * 0.01f, radius * 20.0f));
+                                    perspective_reversed(0.7854f, 1.0f, radius * 0.01f, radius * 20.0f));
 }
 
 SharedPtr<RenderMesh> ThumbnailRenderer::make_sphere_mesh()
