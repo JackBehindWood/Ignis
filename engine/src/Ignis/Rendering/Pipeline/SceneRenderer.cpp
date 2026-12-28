@@ -279,7 +279,7 @@ void SceneRenderer::add_shadow_pass(RGBuilder& builder, RGTextureHandle atlas, b
     }
     builder.write_depth_stencil(atlas, {GRILoadAction::Clear, GRIStoreAction::Store, 1.0f});
     builder.add_pass(cascade ? "ShadowCascades" : "ShadowLocal", RGPassType::Graphics,
-                     [this, cascade](GRICommandList& cmd)
+                     [this, cascade](const RGResources&, GRICommandList& cmd)
                      {
                          GRIBuffer* global_vb = StaticGeometryBatcher::get().get_global_vb();
                          GRIBuffer* global_ib = StaticGeometryBatcher::get().get_global_ib();
@@ -456,23 +456,24 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
     {
         RGBufferHandle cull_input_h =
             builder.import_buffer("cull_input", frame_buffers().cull_input.get(), GRIBufferUsage::StorageBuffer);
-        RGBufferHandle counter_h =
+        const RGBufferHandle counter_h =
             builder.import_buffer("cull_counter", frame_buffers().atomic_counter.get(), k_storage_dynamic);
         gpu_vis_h = builder.import_buffer("gpu_cull_vis", frame_buffers().gpu_cull_visible.get(), k_storage_dynamic);
 
         builder.read_storage_buffer(cull_input_h);
         builder.write_storage_buffer(gpu_vis_h);
         builder.write_storage_buffer(counter_h);
-        builder.add_compute_pass("GPUCull",
-                                 [this, cull, entity_count](GRICommandList& cmd)
-                                 {
-                                     ShaderBinder binder(cmd, *cull);
-                                     binder.uniform_buffer("g_cull", frame_buffers().cull_constants.get());
-                                     binder.storage_buffer("g_input", frame_buffers().cull_input.get());
-                                     binder.storage_buffer("g_visible", frame_buffers().gpu_cull_visible.get());
-                                     binder.storage_buffer("g_counter", frame_buffers().atomic_counter.get());
-                                     cmd.dispatch((entity_count + 63u) / 64u, 1, 1);
-                                 });
+        builder.add_compute_pass(
+            "GPUCull",
+            [this, cull, entity_count, gpu_vis_h, counter_h](const RGResources& resources, GRICommandList& cmd)
+            {
+                ShaderBinder binder(cmd, *cull);
+                binder.uniform_buffer("g_cull", frame_buffers().cull_constants.get());
+                binder.storage_buffer("g_input", frame_buffers().cull_input.get());
+                binder.storage_buffer("g_visible", resources.get(gpu_vis_h));
+                binder.storage_buffer("g_counter", resources.get(counter_h));
+                cmd.dispatch((entity_count + 63u) / 64u, 1, 1);
+            });
     }
 
     // --- Shadow atlases ---
@@ -485,16 +486,11 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
         {
             continue;
         }
-        GRITexture2DPtr& atlas = cascade ? m_cascade_atlas : m_local_atlas;
-        if (!atlas)
-        {
-            GRITexture2DDesc desc;
-            desc.width  = k_shadow_atlas;
-            desc.height = k_shadow_atlas;
-            desc.format = GRIPixelFormat::Depth32Float;
-            atlas       = RenderSystem::get_gri()->create_texture2d(desc);
-        }
-        atlases[cascade] = builder.import_texture(cascade ? "shadow_cascades" : "shadow_local", atlas.get());
+        RGTextureDesc desc;
+        desc.width       = k_shadow_atlas;
+        desc.height      = k_shadow_atlas;
+        desc.format      = GRIPixelFormat::Depth32Float;
+        atlases[cascade] = builder.create_texture(cascade ? "shadow_cascades" : "shadow_local", desc);
         add_shadow_pass(builder, atlases[cascade], cascade, vis_h, draw_args_h);
     }
 
@@ -514,7 +510,7 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
     builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});
     builder.add_pass(
         "DepthPrePass", RGPassType::Graphics,
-        [this](GRICommandList& cmd)
+        [this](const RGResources&, GRICommandList& cmd)
         {
             if (m_depth_batches.empty() || !frame_buffers().entity_data || !frame_buffers().visible_indices)
             {
@@ -574,8 +570,8 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
     const EnvironmentMaps environment =
         rs.has_sky ? Renderer::get_global_cache().get_scene_environment() : EnvironmentMaps{};
     builder.add_pass("ForwardScene", RGPassType::Graphics,
-                     [this, draw_sky, environment, sky_camera = rs.sky_camera, cascades = atlases[1].is_valid(),
-                      local = atlases[0].is_valid()](GRICommandList& cmd)
+                     [this, draw_sky, environment, sky_camera = rs.sky_camera, cascades = atlases[1],
+                      local = atlases[0]](const RGResources& resources, GRICommandList& cmd)
                      {
                          if (draw_sky)
                          {
@@ -607,13 +603,13 @@ SceneRenderHandles SceneRenderer::render_scene(const RenderScene& rs, RGBuilder&
                                  binder.emplace(cmd, *current);
                                  Renderer::bind_frame_data(*binder);
                                  Renderer::bind_ibl(*binder, environment);
-                                 if (cascades)
+                                 if (GRITexture2D* atlas = resources.try_get(cascades))
                                  {
-                                     binder->texture("g_shadow_cascades", m_cascade_atlas.get());
+                                     binder->texture("g_shadow_cascades", atlas);
                                  }
-                                 if (local)
+                                 if (GRITexture2D* atlas = resources.try_get(local))
                                  {
-                                     binder->texture("g_shadow_local", m_local_atlas.get());
+                                     binder->texture("g_shadow_local", atlas);
                                  }
                                  bind_instances(*binder);
                              }
@@ -650,7 +646,7 @@ SceneRenderHandles SceneRenderer::render_tonemap(const SceneRenderHandles& scene
     }
     builder.write_render_target(0, ldr, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.add_pass("Tonemap", RGPassType::Graphics,
-                     [this, tonemap_mat](GRICommandList& cmd)
+                     [this, tonemap_mat, scene](const RGResources& resources, GRICommandList& cmd)
                      {
                          if (!tonemap_mat)
                          {
@@ -660,10 +656,10 @@ SceneRenderHandles SceneRenderer::render_tonemap(const SceneRenderHandles& scene
                          const float  params[4] = {m_exposure, 0.0f, 0.0f, 0.0f};
                          const auto   uniforms  = Renderer::get_frame_allocator().allocate(params, sizeof(params));
                          binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
-                         binder.texture("g_hdr", m_color_rt.get());
+                         binder.texture("g_hdr", resources.get(scene.color));
                          if (m_resolved_depth_rt)
                          {
-                             binder.texture("g_depth", m_depth_rt.get());
+                             binder.texture("g_depth", resources.get(scene.depth));
                          }
                          cmd.draw_primitives(3);
                      });

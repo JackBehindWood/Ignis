@@ -162,22 +162,6 @@ void RGBuilder::read_storage_texture(RGTextureHandle h)
     m_current_deps.storage_texture_reads.push_back(h.id);
 }
 
-// --- Physical Resource Access ---
-
-GRITexture2D* RGBuilder::get_physical(RGTextureHandle h) const
-{
-    IG_CORE_ASSERT(h.is_valid(), "get_physical: invalid RGTextureHandle");
-    IG_CORE_ASSERT(h.id < (uint16_t)m_graph.m_resolved_tex.size(), "RGTextureHandle out of range");
-    return m_graph.m_resolved_tex[h.id];
-}
-
-GRIBuffer* RGBuilder::get_physical(RGBufferHandle h) const
-{
-    IG_CORE_ASSERT(h.is_valid(), "get_physical: invalid RGBufferHandle");
-    IG_CORE_ASSERT(h.id < (uint16_t)m_graph.m_resolved_buf.size(), "RGBufferHandle out of range");
-    return m_graph.m_resolved_buf[h.id];
-}
-
 // --- Frame Pipeline ---
 
 // Returns true if every barrier in the slot is WAW (ComputeWrite → ComputeWrite).
@@ -284,7 +268,7 @@ void RGBuilder::execute(GRICommandList& cmd)
             }
 
             cmd.push_debug_group(pass.name);
-            pass.run_execute(cmd);
+            pass.run_execute(RGResources(pass, m_graph.m_resolved_tex, m_graph.m_resolved_buf), cmd);
             cmd.pop_debug_group();
 
             // Keep the encoder open only if the next pass continues this WAW chain.
@@ -359,7 +343,7 @@ void RGBuilder::execute(GRICommandList& cmd)
             GRIRenderPassInfo info = m_graph.build_pass_info(pass);
             cmd.push_debug_group(pass.name);
             cmd.begin_render_pass(info, std::move(res_bufs), std::move(res_texs));
-            pass.run_execute(cmd);
+            pass.run_execute(RGResources(pass, m_graph.m_resolved_tex, m_graph.m_resolved_buf), cmd);
             cmd.end_render_pass();
             cmd.pop_debug_group();
         }

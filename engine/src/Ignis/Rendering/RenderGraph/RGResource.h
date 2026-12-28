@@ -30,10 +30,12 @@ struct RGTextureHandle
 
 struct RGTextureDesc
 {
-    uint32_t       width          = 0;
-    uint32_t       height         = 0;
-    GRIPixelFormat format         = GRIPixelFormat::RGBA8Unorm;
-    uint32_t       num_mip_levels = 1;
+    uint32_t       width                  = 0;
+    uint32_t       height                 = 0;
+    GRIPixelFormat format                 = GRIPixelFormat::RGBA8Unorm;
+    uint32_t       num_mip_levels         = 1;
+    uint32_t       sample_count           = 1;
+    bool           allow_unordered_access = false;
 };
 
 struct RGColorAttachmentDesc

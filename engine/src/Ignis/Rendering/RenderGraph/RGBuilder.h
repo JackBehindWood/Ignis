@@ -2,6 +2,7 @@
 
 #include "RGResource.h"
 #include "RGPass.h"
+#include "RGResources.h"
 #include "RenderGraph.h"
 #include <Ignis/Foundation/Vector.h>
 #include <Ignis/Foundation/TypeTraits.h>
@@ -93,16 +94,14 @@ public:
     }
 
     // Params-style pass (graphics).
-    // execute signature: void(T*, GRICommandList&)
+    // execute signature: void(T*, const RGResources&, GRICommandList&)
     template <typename T, typename ExecuteFn>
     void add_pass(const char* name, RGPassType type, T* params, ExecuteFn&& execute)
     {
-        add_pass(name, type, [params, fn = std::forward<ExecuteFn>(execute)](GRICommandList& cmd) { fn(params, cmd); });
+        add_pass(name, type,
+                 [params, fn = std::forward<ExecuteFn>(execute)](const RGResources& resources, GRICommandList& cmd)
+                 { fn(params, resources, cmd); });
     }
-
-    // --- Physical Resource Access (valid during execute) ---
-    GRITexture2D* get_physical(RGTextureHandle h) const;
-    GRIBuffer*    get_physical(RGBufferHandle h) const;
 
     // --- Frame Pipeline Entry Point ---
     void execute(GRICommandList& cmd);

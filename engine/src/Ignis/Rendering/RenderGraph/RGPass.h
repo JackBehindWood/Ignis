@@ -8,6 +8,7 @@ namespace Ignis
 {
 
 class GRICommandList;
+class RGResources;
 
 enum class RGPassType
 {
@@ -37,8 +38,8 @@ struct RGPassBase
     RGInternal::AttachmentSlot color_slots[max_simultaneous_render_targets];
     RGInternal::AttachmentSlot depth_slot = {};
 
-    virtual void run_execute(GRICommandList& cmd) = 0;
-    virtual void run_destructor()                 = 0;
+    virtual void run_execute(const RGResources& resources, GRICommandList& cmd) = 0;
+    virtual void run_destructor()                                               = 0;
 
 protected:
     ~RGPassBase() = default;
@@ -54,9 +55,9 @@ struct TypedRGPass final : public RGPassBase
     {
     }
 
-    void run_execute(GRICommandList& cmd) override
+    void run_execute(const RGResources& resources, GRICommandList& cmd) override
     {
-        execute_fn(cmd);
+        execute_fn(resources, cmd);
     }
 
     void run_destructor() override

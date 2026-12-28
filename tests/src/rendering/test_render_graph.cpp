@@ -51,19 +51,21 @@ GRITexture2DPtr make_output()
 void add_chain(RGBuilder& builder, const Material& copy, GRIClearValue colour, GRITexture2D* output)
 {
     RGTextureDesc desc;
-    desc.width = desc.height        = 4;
-    const RGTextureHandle transient = builder.create_texture("transient", desc);
+    desc.width = desc.height         = 4;
+    const RGTextureHandle transient  = builder.create_texture("transient", desc);
+    const RGTextureHandle undeclared = builder.create_texture("undeclared", desc);
     builder.write_render_target(0, transient, RGColorAttachmentDesc::clear(colour));
-    builder.add_graphics_pass("Fill", [](GRICommandList&) {});
+    builder.add_graphics_pass("Fill", [](const RGResources&, GRICommandList&) {});
 
     const RGTextureHandle target = builder.import_texture("output", output);
     builder.read_texture(transient);
     builder.write_render_target(0, target, RGColorAttachmentDesc::clear());
     builder.add_graphics_pass("Copy",
-                              [&builder, &copy, transient](GRICommandList& cmd)
+                              [&copy, transient, undeclared](const RGResources& resources, GRICommandList& cmd)
                               {
+                                  CHECK(resources.try_get(undeclared) == nullptr);
                                   ShaderBinder binder(cmd, *copy.get_pipeline_entry());
-                                  binder.texture("g_source", builder.get_physical(transient));
+                                  binder.texture("g_source", resources.get(transient));
                                   cmd.draw_primitives(3);
                               });
 }

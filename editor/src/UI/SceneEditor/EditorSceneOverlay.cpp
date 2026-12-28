@@ -70,7 +70,7 @@ void EditorSceneOverlay::draw_grid(RGTextureHandle color, RGTextureHandle depth,
     builder.write_render_target(0, color, RGColorAttachmentDesc::load());
     builder.read_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, k_far_depth});
     builder.add_pass("EditorGrid", RGPassType::Graphics,
-                     [grid_mat](GRICommandList& cmd)
+                     [grid_mat](const RGResources&, GRICommandList& cmd)
                      {
                          ShaderBinder binder(cmd, *grid_mat->get_pipeline_entry());
                          Renderer::bind_frame_data(binder);
@@ -126,7 +126,7 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(Entity selected, RGTextu
 
     const MeshSlot slot = mesh->get_mesh_slot();
     builder.add_pass("SelectionMask", RGPassType::Graphics,
-                     [slot, sel_mat, surface, masked, instance](GRICommandList& cmd)
+                     [slot, sel_mat, surface, masked, instance](const RGResources&, GRICommandList& cmd)
                      {
                          GRIBuffer* global_vb = StaticGeometryBatcher::get().get_global_vb();
                          GRIBuffer* global_ib = StaticGeometryBatcher::get().get_global_ib();
@@ -152,9 +152,8 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(Entity selected, RGTextu
 
 void EditorSceneOverlay::draw_outline_composite(RGTextureHandle color, RGTextureHandle mask_rt, RGBuilder& builder)
 {
-    GRITexture2D* mask_tex    = m_sel_mask_rt.get();
-    Material*     outline_mat = EditorResourceCache::get().get_material(EditorMaterial::SelectionOutline).get();
-    if (!mask_tex || !outline_mat)
+    Material* outline_mat = EditorResourceCache::get().get_material(EditorMaterial::SelectionOutline).get();
+    if (!mask_rt.is_valid() || !outline_mat)
     {
         return;
     }
@@ -165,10 +164,10 @@ void EditorSceneOverlay::draw_outline_composite(RGTextureHandle color, RGTexture
     builder.write_render_target(0, color, RGColorAttachmentDesc::load());
     builder.read_texture(mask_rt);
     builder.add_pass("OutlineComposite", RGPassType::Graphics,
-                     [outline_mat, uniforms, mask_tex](GRICommandList& cmd)
+                     [outline_mat, uniforms, mask_rt](const RGResources& resources, GRICommandList& cmd)
                      {
                          ShaderBinder binder(cmd, *outline_mat->get_pipeline_entry());
-                         binder.texture("g_mask", mask_tex);
+                         binder.texture("g_mask", resources.get(mask_rt));
                          binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
                          cmd.draw_primitives(3);
                      });

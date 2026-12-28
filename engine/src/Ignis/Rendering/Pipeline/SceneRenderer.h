@@ -83,9 +83,6 @@ private:
     Vector<DrawBatch>  m_shadow_batches;
     Vector<ShadowDraw> m_shadow_draws;
 
-    GRITexture2DPtr m_cascade_atlas;
-    GRITexture2DPtr m_local_atlas;
-
     // Rewritten every frame, so each frame in flight has its own set; sized by the constants in RenderScene.h.
     struct FrameBuffers
     {
