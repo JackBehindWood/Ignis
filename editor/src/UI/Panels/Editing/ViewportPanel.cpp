@@ -3,6 +3,8 @@
 #include <Ignis/Reflection/Engine.gen.h>
 #include "Commands/SceneCommands.h"
 #include "Editing/ViewportLogic.h"
+#include "UI/Panels/Editing/ViewportLightOverlay.h"
+#include "UI/Panels/Editing/ViewportToolbar.h"
 
 #include "Editing/SceneEditorContext.h"
 #include "UI/ImExt/ImExt.h"
@@ -16,129 +18,6 @@
 namespace Ignis
 {
 
-namespace
-{
-
-} // namespace
-
-namespace Utils
-{
-
-static void draw_toolbar_overlay(SceneEditorContext* data)
-{
-    auto& cache = EditorResourceCache::get();
-
-    constexpr float k_padding   = 10.0f;
-    constexpr float k_img_size  = 24.0f;
-    constexpr float k_frame_pad = 2.0f;
-    constexpr float k_btn_size  = k_img_size + 2.0f * k_frame_pad; // total button footprint: 28px
-    constexpr float k_spacing   = 4.0f;
-
-    const ImVec4 k_accent = {0.38f, 0.52f, 0.67f, 1.00f};
-
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {k_spacing, 0.0f});
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {k_frame_pad, k_frame_pad});
-
-    ImGui::PushStyleColor(ImGuiCol_Button, {0.08f, 0.08f, 0.08f, 0.72f});
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {0.22f, 0.22f, 0.22f, 0.88f});
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, {0.30f, 0.30f, 0.30f, 1.00f});
-
-    const float window_width    = ImGui::GetWindowWidth();
-    const float total_toolbar_w = 2.0f * k_btn_size + k_spacing;
-    const float start_x         = (window_width - total_toolbar_w) * 0.5f;
-    ImGui::SetCursorPos({start_x, k_padding});
-
-    auto image_btn = [&](const char* id, GRITexture2D* icon, bool accent) -> bool
-    {
-        if (accent)
-        {
-            ImGui::PushStyleColor(ImGuiCol_Button, k_accent);
-        }
-        bool clicked = false;
-        if (icon)
-        {
-            ImTextureID tex_id = reinterpret_cast<ImTextureID>(icon->get_native_handle());
-            clicked            = ImGui::ImageButton(id, tex_id, {k_img_size, k_img_size});
-        }
-        else
-        {
-            clicked = ImGui::Button(id, {k_btn_size, k_btn_size});
-        }
-        if (accent)
-        {
-            ImGui::PopStyleColor();
-        }
-        return clicked;
-    };
-
-    SimulationState sim   = data->sim_state;
-    GizmoMode&      gizmo = data->gizmo;
-
-    auto draw_gizmo_btn = [&]()
-    {
-        if (image_btn("##gizmo", cache.get_gizmo_icon(), false))
-        {
-            gizmo = static_cast<GizmoMode>((static_cast<uint8_t>(gizmo) + 1) % 3);
-        }
-
-        // Badge: single char at bottom-right corner of the button
-        {
-            const char* badge   = (gizmo == GizmoMode::Translate) ? "T" : (gizmo == GizmoMode::Rotate) ? "R" : "S";
-            ImVec2      bmax    = ImGui::GetItemRectMax();
-            ImVec2      txt_pos = {bmax.x - 9.0f, bmax.y - 12.0f};
-            ImGui::GetWindowDrawList()->AddText(txt_pos, IM_COL32(255, 255, 255, 220), badge);
-        }
-
-        if (ImGui::IsItemHovered())
-        {
-            const char* tip = (gizmo == GizmoMode::Translate) ? "Gizmo Mode: Translate (T)"
-                              : (gizmo == GizmoMode::Rotate)  ? "Gizmo Mode: Rotate (R)"
-                                                              : "Gizmo Mode: Scale (S)";
-            ImGui::SetTooltip("%s", tip);
-        }
-    };
-
-    if (sim == SimulationState::Stopped)
-    {
-        if (image_btn("##play", cache.get_play_icon(), false))
-        {
-            data->sim_state = SimulationState::Playing;
-        }
-        ImGui::SameLine();
-        draw_gizmo_btn();
-    }
-    else if (sim == SimulationState::Playing)
-    {
-        if (image_btn("##pause", cache.get_pause_icon(), false))
-        {
-            data->sim_state = SimulationState::Paused;
-        }
-        ImGui::SameLine();
-        if (image_btn("##stop", cache.get_stop_icon(), false))
-        {
-            data->sim_state = SimulationState::Stopped;
-        }
-    }
-    else // Paused
-    {
-        if (image_btn("##play", cache.get_play_icon(), false))
-        {
-            data->sim_state = SimulationState::Playing;
-        }
-        ImGui::SameLine();
-        if (image_btn("##stop", cache.get_stop_icon(), false))
-        {
-            data->sim_state = SimulationState::Stopped;
-        }
-    }
-
-    ImGui::PopStyleColor(3);
-    ImGui::PopStyleVar(3);
-}
-
-} // namespace Utils
-
 ViewportPanel::ViewportPanel(SceneEditorContext& context)
     : m_context(context)
 {
@@ -149,57 +28,6 @@ ViewportPanel::ViewportPanel(SceneEditorContext& context)
 ImGuiWindowFlags ViewportPanel::get_window_flags() const
 {
     return ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-}
-
-template <typename Light>
-static void draw_light_icons(Scene& scene, const CameraData& camera, ImVec2 vp_min, ImVec2 vp_size)
-{
-    GRITexture2D* icon = EditorResourceCache::get().get_light_icon();
-    if (!icon)
-    {
-        return;
-    }
-    constexpr float k_half = 16.0f;
-
-    ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    draw_list->PushClipRect(vp_min, {vp_min.x + vp_size.x, vp_min.y + vp_size.y}, true);
-    for (auto [entity, transform, light] : scene.registry().view<TransformComponent, Light>().each())
-    {
-        const auto centre = project_to_screen(camera.view_projection, transform.position, {vp_min.x, vp_min.y},
-                                              {vp_size.x, vp_size.y}, 0.0f);
-        if (!centre)
-        {
-            continue;
-        }
-        const auto channel = [](float value)
-        { return static_cast<int>(Math::min(Math::max(value, 0.0f), 1.0f) * 255); };
-        draw_list->AddImage(reinterpret_cast<ImTextureID>(icon->get_native_handle()),
-                            {centre->x - k_half, centre->y - k_half}, {centre->x + k_half, centre->y + k_half}, {0, 0},
-                            {1, 1},
-                            IM_COL32(channel(light.color.x), channel(light.color.y), channel(light.color.z), 255));
-    }
-    draw_list->PopClipRect();
-}
-
-// Range and shape of the selected light, drawn over the scene.
-static void draw_light_shapes(Entity entity, const CameraData& camera, ImVec2 vp_min, ImVec2 vp_size)
-{
-    ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    draw_list->PushClipRect(vp_min, {vp_min.x + vp_size.x, vp_min.y + vp_size.y}, true);
-
-    const auto screen = [&](const Math::Vec3f& point)
-    { return project_to_screen(camera.view_projection, point, {vp_min.x, vp_min.y}, {vp_size.x, vp_size.y}, 0.01f); };
-    for (const LightSegment& segment : light_shapes(entity))
-    {
-        const auto a = screen(segment.a);
-        const auto b = screen(segment.b);
-        if (a && b)
-        {
-            draw_list->AddLine({a->x, a->y}, {b->x, b->y},
-                               segment.inner ? IM_COL32(255, 210, 90, 110) : IM_COL32(255, 210, 90, 220), 1.5f);
-        }
-    }
-    draw_list->PopClipRect();
 }
 
 void ViewportPanel::push_window_style()
@@ -340,9 +168,7 @@ void ViewportPanel::draw()
 
     if (data->scene)
     {
-        draw_light_icons<DirectionalLightComponent>(*data->scene, cd, vp_min, vp_sz);
-        draw_light_icons<PointLightComponent>(*data->scene, cd, vp_min, vp_sz);
-        draw_light_icons<SpotLightComponent>(*data->scene, cd, vp_min, vp_sz);
+        draw_light_icons(*data->scene, cd, vp_min, vp_sz);
     }
 
     if (data->selected_entity.is_valid() && data->selected_entity.has_component<TransformComponent>())
@@ -384,7 +210,7 @@ void ViewportPanel::draw()
         gizmo_intercepted  = gizmo_active;
     }
 
-    Utils::draw_toolbar_overlay(data);
+    draw_toolbar_overlay(data);
 
     const ImVec2 orient_center{vp_min.x + vp_sz.x - 70.0f, vp_min.y + 70.0f};
     m_orient_clicked = ImExt::DrawCameraOrientation(cd.view, orient_center, 50.0f);
