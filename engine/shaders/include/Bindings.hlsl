@@ -8,6 +8,7 @@ Texture2D<float4>  g_material_textures[] : register(t0, space0);
 #define LIGHT_DIRECTIONAL 0u
 #define LIGHT_POINT       1u
 #define LIGHT_SPOT        2u
+#define LIGHT_RECT        3u
 
 struct LightData
 {
@@ -19,8 +20,8 @@ struct LightData
     int    shadow_index;
     float  angle_scale;
     float  angle_offset;
+    float  edge_z;
     uint   type;
-    float  _pad;
 };
 
 struct ShadowView
@@ -74,6 +75,8 @@ TextureCube<float4> g_prefilter_cube  : register(t1, space2);
 Texture2D<float2>   g_brdf_lut        : register(t2, space2);
 SamplerState        g_ibl_sampler     : register(s0, space2);
 SamplerState        g_material_sampler : register(s1, space2);
+Texture2D<float4>   g_ltc_matrix      : register(t5, space2);
+Texture2D<float4>   g_ltc_amplitude   : register(t6, space2);
 
 // space3 — Per-draw material params (bindless slot references + colour tints)
 struct MaterialIndices

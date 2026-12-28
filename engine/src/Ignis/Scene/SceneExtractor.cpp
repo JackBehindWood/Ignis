@@ -163,6 +163,27 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         add(e, gl);
     }
 
+    for (auto [e, lc] : scene.registry().view<RectLightComponent>().each())
+    {
+        const TransformComponent& tc = scene.registry().get<TransformComponent>(e);
+        // A sliver would have a radiance past what the colour target holds.
+        const float       half_x = 0.5f * Math::max(Math::abs(tc.scale.x), 0.05f);
+        const float       half_z = 0.5f * Math::max(Math::abs(tc.scale.z), 0.05f);
+        const Math::Vec3f v      = tc.rotation.rotate({0.0f, 0.0f, 1.0f}) * half_z;
+
+        GPULightData gl;
+        gl.type         = LightType::Rect;
+        gl.position     = tc.position;
+        gl.radius       = lc.radius;
+        gl.color        = lc.color;
+        gl.intensity    = lc.intensity;
+        gl.direction    = tc.rotation.rotate({1.0f, 0.0f, 0.0f}) * half_x;
+        gl.angle_scale  = v.x;
+        gl.angle_offset = v.y;
+        gl.edge_z       = v.z;
+        add(e, gl);
+    }
+
     std::stable_sort(m_light_scratch.begin(), m_light_scratch.end(), [](const RankedLight& a, const RankedLight& b)
                      { return a.score != b.score ? a.score > b.score : a.id < b.id; });
 

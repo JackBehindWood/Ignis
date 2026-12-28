@@ -104,6 +104,8 @@ private:
     inline static GRITexture2DPtr       s_black_cube;
     inline static GRITexture2DPtr       s_black_texture;
     inline static GRITexture2DPtr       s_no_shadow;
+    inline static GRITexture2DPtr       s_ltc_matrix;
+    inline static GRITexture2DPtr       s_ltc_amplitude;
     inline static GRIBufferPtr          s_default_material_params;
 };
 } // namespace Ignis

@@ -203,4 +203,18 @@ struct SpotLightComponent
     bool cast_shadows = true;
 };
 
+// Faces local -Y; its size is the transform's X and Z scale.
+IG_CLASS(Component, Category = "Lighting")
+struct RectLightComponent
+{
+    IG_PROPERTY(Edit, Save, Colour)
+    Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
+
+    IG_PROPERTY(Edit, Save, Min = 0)
+    float intensity = 1.0f;
+
+    IG_PROPERTY(Edit, Save, Min = 0)
+    float radius = 10.0f;
+};
+
 } // namespace Ignis

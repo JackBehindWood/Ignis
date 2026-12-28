@@ -8,7 +8,7 @@ namespace Ignis
 {
 
 inline constexpr uint32_t k_max_directional_lights = 4;
-// Point and spot lights together, per view, after frustum culling.
+// Point, spot and rectangle lights together, per view, after frustum culling.
 inline constexpr uint32_t k_max_punctual_lights = 4096;
 // The view frustum cut into screen tiles and depth slices; the sizes are repeated in Lights.hlsl.
 inline constexpr uint32_t k_cluster_columns        = 16;
@@ -24,10 +24,12 @@ enum class LightType : uint32_t
 {
     Directional,
     Point,
-    Spot
+    Spot,
+    Rect
 };
 
-// Every light type. A point light keeps the default cone terms, which make its cone factor exactly 1.
+// Every light type. A point light keeps the default cone terms, which make its cone factor exactly 1. A rectangle
+// keeps one world half edge in `direction` and the other in `angle_scale`, `angle_offset` and `edge_z`.
 struct GPULightData
 {
     Math::Vec3f position;
@@ -38,8 +40,8 @@ struct GPULightData
     int32_t     shadow_index = -1; // -1: none
     float       angle_scale  = 0.0f;
     float       angle_offset = 1.0f;
+    float       edge_z       = 0.0f;
     LightType   type         = LightType::Point;
-    float       _pad         = 0.0f;
 };
 static_assert(sizeof(GPULightData) == 64);
 

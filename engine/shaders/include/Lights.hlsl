@@ -1,10 +1,29 @@
-// Inverse square, windowed so that it reaches zero at the radius (glTF KHR_lights_punctual).
-float distance_attenuation(float distance, float radius)
+// Fades every local light out at its radius (glTF KHR_lights_punctual).
+float range_window(float distance, float radius)
 {
     float x      = distance / max(radius, 1e-4);
     float window = saturate(1.0 - x * x * x * x);
-    return window * window / max(distance * distance, 1e-4);
+    return window * window;
 }
+
+// Inverse square, windowed so that it reaches zero at the radius.
+float distance_attenuation(float distance, float radius)
+{
+    return range_window(distance, radius) / max(distance * distance, 1e-4);
+}
+
+#ifdef IG_BINDINGS_HLSL // LightData
+float3 rect_half_v(LightData light)
+{
+    return float3(light.angle_scale, light.angle_offset, light.edge_z);
+}
+
+// The side a rectangle light emits from.
+float3 rect_normal(LightData light)
+{
+    return normalize(cross(light.direction, rect_half_v(light)));
+}
+#endif
 
 // angle_scale and angle_offset are derived from the cone angles on the CPU.
 float cone_attenuation(float3 spot_direction, float3 to_light, float angle_scale, float angle_offset)

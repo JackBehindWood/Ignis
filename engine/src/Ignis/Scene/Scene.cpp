@@ -24,6 +24,7 @@ Scene::Scene()
     m_registry.on_construct<DirectionalLightComponent>().connect<&ensure_transform>();
     m_registry.on_construct<PointLightComponent>().connect<&ensure_transform>();
     m_registry.on_construct<SpotLightComponent>().connect<&ensure_transform>();
+    m_registry.on_construct<RectLightComponent>().connect<&ensure_transform>();
     m_registry.on_construct<CameraComponent>().connect<&ensure_transform>();
     m_registry.on_construct<ScriptComponent>().connect<&Scene::on_script_component_added>(this);
     m_registry.on_destroy<ScriptComponent>().connect<&Scene::on_script_component_removed>(this);

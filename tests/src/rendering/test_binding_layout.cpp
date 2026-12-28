@@ -59,6 +59,8 @@ TEST_SUITE("BindingLayout")
             CHECK(contains(msl, "g_irradiance_cube [[texture(0)]]"));
             CHECK(contains(msl, "g_prefilter_cube [[texture(1)]]"));
             CHECK(contains(msl, "g_brdf_lut [[texture(2)]]"));
+            CHECK(contains(msl, "g_ltc_matrix [[texture(5)]]"));
+            CHECK(contains(msl, "g_ltc_amplitude [[texture(6)]]"));
             CHECK(contains(msl, "constexpr sampler g_material_sampler"));
             CHECK(contains(msl, "constexpr sampler g_ibl_sampler"));
             CHECK_FALSE(contains(msl, "[[sampler("));

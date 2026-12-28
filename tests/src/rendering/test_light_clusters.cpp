@@ -40,6 +40,15 @@ void build_crowd(Scene& scene)
             spot.outer_cone_angle = random(10.0f, 90.0f);
             spot.cast_shadows     = i % 30 == 0;
         }
+        else if (i % 5 == 2)
+        {
+            auto& rect      = entity.add_component<RectLightComponent>();
+            transform.scale = {random(0.1f, 2.0f), 1.0f, random(0.1f, 2.0f)};
+            IgnisTests::aim(entity, {random(-1.0f, 1.0f), random(-1.0f, 0.5f), random(-1.0f, 1.0f)});
+            rect.color     = color;
+            rect.radius    = random(0.5f, 4.0f);
+            rect.intensity = 0.6f;
+        }
         else
         {
             auto& point        = entity.add_component<PointLightComponent>();

@@ -1,4 +1,4 @@
-// Writes each cluster's list of the point and spot lights that reach it, in the order of g_lights.
+// Writes each cluster's list of the local lights that reach it, in the order of g_lights.
 #include "Bindings.hlsl"
 #include "Lights.hlsl"
 
@@ -69,6 +69,15 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         if (dot(outside, outside) > radius * radius)
         {
             continue;
+        }
+        if (light.type == LIGHT_RECT)
+        {
+            // One sided: nothing for a box wholly behind the rectangle's plane.
+            const float3 normal = mul(g_clusters.view, float4(rect_normal(light), 0.0)).xyz;
+            if (dot(centre - position, normal) + dot((box_max - box_min) * 0.5, abs(normal)) < -1e-3)
+            {
+                continue;
+            }
         }
         if (light.type == LIGHT_SPOT)
         {

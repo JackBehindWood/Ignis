@@ -4,6 +4,7 @@
 #include "Tonemap.hlsl"
 #include "Lights.hlsl"
 #include "Shadows.hlsl"
+#include "Ltc.hlsl"
 
 struct SurfaceData
 {
@@ -69,6 +70,39 @@ void shade_directional(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
     }
 }
 
+void shade_rect(inout Lighting sum, SurfaceData s, LightData light, float3 V, float3 F0)
+{
+    float3 to_light = light.position - s.world_pos;
+    float  window   = range_window(length(to_light), light.radius);
+    if (window <= 0.0 || dot(to_light, rect_normal(light)) >= 0.0)
+    {
+        return;
+    }
+    float3 U        = light.direction;
+    float3 W        = rect_half_v(light);
+    float3 radiance = light.color * light.intensity * window / (4.0 * length(U) * length(W));
+
+    // Wound so that the vector form factor points up for a surface the light faces.
+    float3 p0 = to_light - U - W;
+    float3 p1 = to_light - U + W;
+    float3 p2 = to_light + U + W;
+    float3 p3 = to_light + U - W;
+
+    float    NdotV = saturate(dot(s.normal, V));
+    float3x3 basis = ltc_basis(s.normal, V);
+    float2   uv    = ltc_uv(float2(s.roughness, sqrt(1.0 - NdotV)));
+    float4   m     = g_ltc_matrix.SampleLevel(g_ibl_sampler, uv, 0.0);
+    float4   a     = g_ltc_amplitude.SampleLevel(g_ibl_sampler, uv, 0.0);
+    float3x3 minv  = float3x3(m.x, 0.0, m.z, 0.0, 1.0, 0.0, m.y, 0.0, m.w);
+    float3   F     = F0 * a.x + (1.0 - F0) * a.y;
+    // Diffuse loses what a point light at the centre would, so the two agree.
+    float3   H     = normalize(V + normalize(to_light));
+    float3   kD    = (1.0 - F_Schlick(saturate(dot(V, H)), F0)) * (1.0 - s.metallic);
+
+    sum.diffuse += kD * s.albedo * radiance * ltc_form_factor(p0, p1, p2, p3, basis);
+    sum.specular += F * radiance * ltc_form_factor(p0, p1, p2, p3, mul(minv, basis));
+}
+
 // The point and spot lights to shade a position with: its cluster's list, or all of them without clusters.
 struct LightList
 {
@@ -112,7 +146,12 @@ void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
     LightList list = punctual_lights(s.world_pos);
     for (uint i = 0; i < list.count; ++i)
     {
-        LightData light    = punctual_light(list, i);
+        LightData light = punctual_light(list, i);
+        if (light.type == LIGHT_RECT)
+        {
+            shade_rect(sum, s, light, V, F0);
+            continue;
+        }
         float3    to_light = light.position - s.world_pos;
         float     dist     = length(to_light);
         float3    L        = to_light / max(dist, 1e-4);
@@ -132,7 +171,7 @@ void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
     }
 }
 
-// How many point and spot lights reach the surface, by range and cone: dark, blue, green, yellow, then red.
+// How many local lights reach the surface, by range and cone: dark, blue, green, yellow, then red.
 float3 light_count_colour(SurfaceData s)
 {
     uint count = 0;
@@ -143,8 +182,13 @@ float3 light_count_colour(SurfaceData s)
         float3    to_light = light.position - s.world_pos;
         float     dist     = length(to_light);
         float3    L        = to_light / max(dist, 1e-4);
-        if (distance_attenuation(dist, light.radius)
-            * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) > 0.0)
+        bool      reaches  = distance_attenuation(dist, light.radius)
+                           * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) > 0.0;
+        if (light.type == LIGHT_RECT)
+        {
+            reaches = range_window(dist, light.radius) > 0.0 && dot(to_light, rect_normal(light)) < 0.0;
+        }
+        if (reaches)
         {
             ++count;
         }

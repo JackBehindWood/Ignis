@@ -1,4 +1,5 @@
 #include "igpch.h"
+#include "Ignis/Rendering/Lighting/LtcTables.h"
 #include "Ignis/Math/MeshVertex.h"
 #include "Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
@@ -211,6 +212,19 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     shadow_desc.format = GRIPixelFormat::Depth32Float;
     s_no_shadow        = RenderSystem::get_gri()->create_texture2d(shadow_desc);
 
+    const auto ltc_table = [](const uint16_t* texels)
+    {
+        GRITexture2DDesc desc;
+        desc.width             = k_ltc_size;
+        desc.height            = k_ltc_size;
+        desc.format            = GRIPixelFormat::RGBA16Float;
+        desc.initial_data      = reinterpret_cast<const uint8_t*>(texels);
+        desc.initial_data_size = k_ltc_size * k_ltc_size * 4 * sizeof(uint16_t);
+        return RenderSystem::get_gri()->create_texture2d(desc);
+    };
+    s_ltc_matrix    = ltc_table(k_ltc_matrix);
+    s_ltc_amplitude = ltc_table(k_ltc_amplitude);
+
     black_desc.is_cubemap        = true;
     black_desc.initial_data_size = sizeof(k_black_faces);
     s_black_cube                 = RenderSystem::get_gri()->create_cubemap(black_desc);
@@ -279,6 +293,8 @@ void Renderer::shutdown()
     s_black_cube.reset();
     s_black_texture.reset();
     s_no_shadow.reset();
+    s_ltc_matrix.reset();
+    s_ltc_amplitude.reset();
     s_default_material_params.reset();
 }
 
@@ -310,6 +326,8 @@ void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment
     binder.texture("g_brdf_lut", lut ? lut->get_texture() : s_black_texture.get());
     binder.texture("g_shadow_cascades", s_no_shadow.get());
     binder.texture("g_shadow_local", s_no_shadow.get());
+    binder.texture("g_ltc_matrix", s_ltc_matrix.get());
+    binder.texture("g_ltc_amplitude", s_ltc_amplitude.get());
 }
 
 void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
