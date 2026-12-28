@@ -56,7 +56,7 @@ def editor_boundaries(project_root: Path) -> BoundarySpec:
     owner = spec.files("editor-asset-manager", "Asset/EditorAssetManager.cpp")
 
     windowing = spec.pattern("imgui-glfw", WINDOWING)
-    logic = spec.files("logic", "{Actions,Asset/Types,Commands,Menus,Workspace,Viewport}/**")
+    logic = spec.files("logic", "{Actions,Asset/Types,Commands,Menus,Thumbnails,Workspace,Viewport}/**")
     spec.forbid(logic, windowing, because="only UI/ draws")
 
     listed = (project_root / "tests/editor_sources.txt").read_text().split()

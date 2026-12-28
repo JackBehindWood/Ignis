@@ -301,7 +301,7 @@ void EditorResourceCache::init(const Path& engine_root)
     m_shader_cache.init(engine_root / "shaders");
     compile_all();
     load_icons();
-    m_thumb_renderer.init(m_shader_cache);
+    m_thumb_renderer.init();
 }
 
 void EditorResourceCache::shutdown()

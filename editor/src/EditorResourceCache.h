@@ -8,7 +8,7 @@
 #include "EditorShaderCache.h"
 #include "EditorPrimitives.h"
 #include "Project/IProjectObserver.h"
-#include "ThumbnailRenderer.h"
+#include "Thumbnails/ThumbnailRenderer.h"
 
 namespace Ignis
 {

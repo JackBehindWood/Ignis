@@ -1,6 +1,5 @@
-#include "edpch.h"
-#include "ThumbnailRenderer.h"
-#include "EditorShaderCache.h"
+#include <Ignis.h>
+#include "Thumbnails/ThumbnailRenderer.h"
 #include <Ignis/Rendering/Core/ShaderBinder.h>
 #include <Ignis/Math/MeshVertex.h>
 #include <Ignis/Rendering/Core/RenderSystem.h>
@@ -26,8 +25,7 @@ static void make_thumbnail_frame_data(Math::Vec3f center, float radius, GPUFrame
     out.encode_output    = 1;
 
     out.num_directional_lights          = 1;
-    out.directional_lights[0].direction = normalized(
-        Vec3f{0.577f, -0.577f, -0.577f}); // Note: our thumbnails seems to nog get lighten up for any direction
+    out.directional_lights[0].direction = normalized(Vec3f{0.577f, -0.577f, -0.577f});
     out.directional_lights[0].intensity = 2.0f;
     out.directional_lights[0].color     = {1.0f, 1.0f, 1.0f};
 }
@@ -96,7 +94,7 @@ SharedPtr<RenderMesh> ThumbnailRenderer::make_sphere_mesh()
                               static_cast<uint32_t>(indices.size()), GRIIndexFormat::Uint32, {0, 0, 0}, 1.0f);
 }
 
-void ThumbnailRenderer::init(EditorShaderCache& /*shaders*/)
+void ThumbnailRenderer::init()
 {
     m_uniform_alloc.init(k_uniform_buf_size);
     m_sphere_mesh = make_sphere_mesh();

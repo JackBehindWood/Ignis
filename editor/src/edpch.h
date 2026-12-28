@@ -9,7 +9,7 @@
 #include "Logging/ConsoleSink.h"
 #include "UI/ComponentInspector.h"
 #include "Commands/SceneCommands.h"
-#include "ThumbnailRenderer.h"
+#include "Thumbnails/ThumbnailRenderer.h"
 #include "EditorResourceCache.h"
 #include "Asset/EditorAssetManager.h"
 #include "Asset/AssetDirectoryModel.h"

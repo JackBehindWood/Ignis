@@ -9,7 +9,6 @@
 
 namespace Ignis
 {
-class EditorShaderCache;
 
 struct ThumbnailRenderRequest
 {
@@ -25,7 +24,7 @@ struct ThumbnailRenderRequest
 class ThumbnailRenderer
 {
 public:
-    void init(EditorShaderCache& shaders);
+    void init();
     void shutdown();
 
     bool has_pending() const;

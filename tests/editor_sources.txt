@@ -11,3 +11,4 @@ Menus/*
 Actions/Keymap.*
 Actions/ActionSearch.*
 Asset/Types/AssetKind*
+Thumbnails/ThumbnailRenderer.*
