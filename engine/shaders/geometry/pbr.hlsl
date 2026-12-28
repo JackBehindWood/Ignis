@@ -142,35 +142,31 @@ float4 PSMain(PixelIn input) : SV_TARGET
 
     for (uint i = 0; i < g_frame.num_directional_lights; ++i)
     {
-        float3 L        = normalize(-g_frame.directional_lights[i].direction);
-        float3 radiance = g_frame.directional_lights[i].color * g_frame.directional_lights[i].intensity
-                          * directional_shadow(g_frame.directional_lights[i].shadow_index, input.world_pos, N, L);
+        LightData light    = g_lights[i];
+        float3    L        = normalize(-light.direction);
+        float3    radiance = light.color * light.intensity
+                          * directional_shadow(light.shadow_index, input.world_pos, N, L);
 
         shade_light(direct, radiance, N, V, L, albedo, F0, metallic, roughness);
     }
 
-    for (uint j = 0; j < g_frame.num_point_lights; ++j)
+    for (uint j = 0; j < g_frame.num_punctual_lights; ++j)
     {
-        float3 to_light = g_frame.point_lights[j].position - input.world_pos;
-        float  dist     = length(to_light);
-        float3 L        = to_light / max(dist, 1e-4);
-        float3 radiance = g_frame.point_lights[j].color * g_frame.point_lights[j].intensity
-                          * distance_attenuation(dist, g_frame.point_lights[j].radius)
-                          * point_shadow(g_frame.point_lights[j].shadow_index, g_frame.point_lights[j].position,
-                                         input.world_pos, N, L);
-
-        shade_light(direct, radiance, N, V, L, albedo, F0, metallic, roughness);
-    }
-
-    for (uint k = 0; k < g_frame.num_spot_lights; ++k)
-    {
-        SpotLight light    = g_frame.spot_lights[k];
+        LightData light    = g_lights[g_frame.num_directional_lights + j];
         float3    to_light = light.position - input.world_pos;
         float     dist     = length(to_light);
         float3    L        = to_light / max(dist, 1e-4);
+        float     shadow;
+        if (light.type == LIGHT_SPOT)
+        {
+            shadow = local_shadow(light.shadow_index, light.position, input.world_pos, N, L);
+        }
+        else
+        {
+            shadow = point_shadow(light.shadow_index, light.position, input.world_pos, N, L);
+        }
         float3    radiance = light.color * light.intensity * distance_attenuation(dist, light.radius)
-                          * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset)
-                          * local_shadow(light.shadow_index, light.position, input.world_pos, N, L);
+                          * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) * shadow;
 
         shade_light(direct, radiance, N, V, L, albedo, F0, metallic, roughness);
     }

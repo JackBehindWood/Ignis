@@ -70,6 +70,8 @@ private:
     FrameBuffers                      m_frame_buffers[k_frames_in_flight];
     uint32_t                          m_frame_index = 0;
     FrameUniformAllocator::Allocation m_frame{};
+    FrameUniformAllocator::Allocation m_lights{};
+    Vector<GPULightData>              m_light_data; // this view's copy, with its shadow indices
 
     Vector<DrawBatch>  m_depth_batches;
     Vector<DrawBatch>  m_fwd_batches;

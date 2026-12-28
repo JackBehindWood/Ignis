@@ -85,6 +85,7 @@ struct RenderScene
     Vector<DrawProxy>       depth_proxies; // sorted front-to-back, opaques only
     Vector<DrawProxy>       fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
     GPUFrameData            frame_data;
+    Vector<GPULightData>    lights;  // directional, then point, then spot
     Math::Frustum           frustum; // camera frustum for GPU cull pass
     CameraData              camera;
     Vector<DrawProxy>       caster_proxies; // everything that casts shadows, seen or not

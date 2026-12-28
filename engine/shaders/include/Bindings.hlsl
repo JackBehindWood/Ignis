@@ -2,35 +2,22 @@
 Texture2D<float4>  g_material_textures[] : register(t0, space0);
 
 // space1 — Per-frame uniforms
-struct DirectionalLight
-{
-    float3 direction;
-    float  intensity;
-    float3 color;
-    int    shadow_index;
-};
+#define LIGHT_DIRECTIONAL 0u
+#define LIGHT_POINT       1u
+#define LIGHT_SPOT        2u
 
-struct PointLight
-{
-    float3 position;
-    float  radius;
-    float3 color;
-    float  intensity;
-    int    shadow_index;
-    float3 _pad;
-};
-
-struct SpotLight
+struct LightData
 {
     float3 position;
     float  radius;
     float3 color;
     float  intensity;
     float3 direction;
+    int    shadow_index;
     float  angle_scale;
     float  angle_offset;
-    int    shadow_index;
-    float2 _pad;
+    uint   type;
+    float  _pad;
 };
 
 struct ShadowView
@@ -59,17 +46,13 @@ struct FrameUniforms
     float4x4         view_projection;
     float3           camera_world_pos;
     float            _pad0;
-    DirectionalLight directional_lights[4];
-    PointLight       point_lights[64];
     uint             num_directional_lights;
-    uint             num_point_lights;
+    uint             num_punctual_lights;
     uint             debug_mode;
     uint             encode_output;
-    SpotLight        spot_lights[32];
-    uint             num_spot_lights;
     float            exposure;
     uint             sample_count;
-    float            _pad1;
+    float2           _pad1;
     float4           cascade_ends;
     float3           camera_forward;
     uint             num_cascades;
@@ -102,6 +85,9 @@ struct MaterialIndices
     float2 _pad;
 };
 ConstantBuffer<MaterialIndices> g_material : register(b0, space3);
+
+// space8 — Lights: directional first, then punctual
+StructuredBuffer<LightData> g_lights : register(t0, space8);
 
 // space27 — All-entity instance data (MSL buffer index = descriptor set = 27)
 struct GPUInstanceData

@@ -57,7 +57,8 @@ ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, 
 
 } // namespace
 
-Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame)
+Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame,
+                                      Vector<GPULightData>& lights)
 {
     Vector<ShadowView> views;
 
@@ -68,7 +69,7 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
     bool has_cascades = false;
     for (uint32_t i = 0; i < frame.num_directional_lights; ++i)
     {
-        GPUDirectionalLight& light = frame.directional_lights[i];
+        GPULightData& light = lights[i];
         if (light.shadow_index < 0 || has_cascades)
         {
             light.shadow_index = -1; // one directional light has cascades
@@ -126,10 +127,10 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
         return static_cast<int32_t>(first);
     };
 
-    for (uint32_t i = 0; i < frame.num_spot_lights; ++i)
+    // Spots take their tiles before points do, so they are the last to lose them when the atlas is full.
+    for (GPULightData& light : lights)
     {
-        GPUSpotLight& light = frame.spot_lights[i];
-        if (light.shadow_index >= 0)
+        if (light.type == LightType::Spot && light.shadow_index >= 0)
         {
             const float cos_outer  = -light.angle_offset / light.angle_scale;
             const float half_angle = Math::min(std::acos(Math::clamp(cos_outer, -1.0f, 1.0f)), Math::radians(85.0f));
@@ -141,10 +142,9 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
     static const Math::Vec3f k_faces[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     // A little over 45 degrees, so the filter has texels past a face's edge.
     const float face_half_angle = std::atan(1.0f + 6.0f / k_local_tile);
-    for (uint32_t i = 0; i < frame.num_point_lights; ++i)
+    for (GPULightData& light : lights)
     {
-        GPUPointLight& light = frame.point_lights[i];
-        if (light.shadow_index >= 0)
+        if (light.type == LightType::Point && light.shadow_index >= 0)
         {
             light.shadow_index = add_local(light.position, k_faces, 6, face_half_angle, light.radius);
         }

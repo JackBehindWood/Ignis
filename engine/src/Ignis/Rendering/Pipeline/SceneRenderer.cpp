@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/Lighting/LightBuffers.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
@@ -341,11 +342,13 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
 
     view.m_shadow_batches.clear();
     view.m_shadow_draws.clear();
-    for (const ShadowView& shadow : build_shadow_views(rs.camera, rs.shadow_distance, fd))
+    view.m_light_data = rs.lights;
+    for (const ShadowView& shadow : build_shadow_views(rs.camera, rs.shadow_distance, fd, view.m_light_data))
     {
         view.m_shadow_draws.push_back({shadow, {}, 0, 0});
     }
-    view.m_frame = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
+    view.m_frame  = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
+    view.m_lights = upload_lights(Renderer::get_frame_allocator(), view.m_light_data);
     for (ShadowDraw& draw : view.m_shadow_draws)
     {
         GPUFrameData light_frame    = fd;
@@ -575,6 +578,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
                                  binder.emplace(cmd, *current);
                                  view.bind_frame(*binder);
                                  Renderer::bind_ibl(*binder, environment);
+                                 bind_lights(*binder, view.m_lights);
                                  if (GRITexture2D* atlas = resources.try_get(cascades))
                                  {
                                      binder->texture("g_shadow_cascades", atlas);

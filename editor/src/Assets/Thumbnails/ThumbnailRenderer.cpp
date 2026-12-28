@@ -2,6 +2,7 @@
 #include "Assets/Thumbnails/ThumbnailRenderer.h"
 #include "Assets/Thumbnails/PreviewSphere.h"
 #include <Ignis/Rendering/Core/ShaderBinder.h>
+#include <Ignis/Rendering/Lighting/LightBuffers.h>
 #include <Ignis/Math/MeshVertex.h>
 #include <Ignis/Rendering/Core/RenderSystem.h>
 #include <Ignis/Rendering/Core/Renderer.h>
@@ -27,10 +28,16 @@ static void make_thumbnail_frame_data(Math::Vec3f center, float radius, GPUFrame
     out.camera_world_pos = eye;
     out.encode_output    = 1;
 
-    out.num_directional_lights          = 1;
-    out.directional_lights[0].direction = normalized(Vec3f{0.577f, -0.577f, -0.577f});
-    out.directional_lights[0].intensity = 2.0f;
-    out.directional_lights[0].color     = {1.0f, 1.0f, 1.0f};
+    out.num_directional_lights = 1;
+}
+
+static Vector<GPULightData> make_thumbnail_lights()
+{
+    GPULightData sun;
+    sun.type      = LightType::Directional;
+    sun.direction = Math::normalized(Math::Vec3f{0.577f, -0.577f, -0.577f});
+    sun.intensity = 2.0f;
+    return {sun};
 }
 
 // The same view as the frame data, for the sky behind the preview.
@@ -158,6 +165,7 @@ void ThumbnailRenderer::flush()
         ShaderBinder binder(cmd, *req.material->get_pipeline_entry());
         binder.uniform_buffer("g_frame", fu_alloc.buffer, fu_alloc.offset);
         Renderer::bind_ibl(binder, environment);
+        bind_lights(binder, upload_lights(m_uniform_alloc, make_thumbnail_lights()));
 
         GRIBuffer* params = req.params                          ? req.params.get()
                             : req.material->get_params_buffer() ? req.material->get_params_buffer()

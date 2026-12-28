@@ -13,39 +13,28 @@ inline constexpr uint32_t k_max_spot_lights        = 32;
 inline constexpr uint32_t k_shadow_cascades        = 4;
 inline constexpr uint32_t k_max_local_shadows      = 32;
 
-struct GPUDirectionalLight
+enum class LightType : uint32_t
 {
-    Math::Vec3f direction;
-    float       intensity    = 1.0f;
-    Math::Vec3f color        = {1.0f, 1.0f, 1.0f};
-    int32_t     shadow_index = -1; // -1: none
+    Directional,
+    Point,
+    Spot
 };
-static_assert(sizeof(GPUDirectionalLight) == 32);
 
-struct GPUPointLight
-{
-    Math::Vec3f position;
-    float       radius       = 10.0f;
-    Math::Vec3f color        = {1.0f, 1.0f, 1.0f};
-    float       intensity    = 1.0f;
-    int32_t     shadow_index = -1;
-    float       _pad[3]      = {};
-};
-static_assert(sizeof(GPUPointLight) == 48);
-
-struct GPUSpotLight
+// Every light type. A point light keeps the default cone terms, which make its cone factor exactly 1.
+struct GPULightData
 {
     Math::Vec3f position;
     float       radius       = 10.0f;
     Math::Vec3f color        = {1.0f, 1.0f, 1.0f};
     float       intensity    = 1.0f;
     Math::Vec3f direction    = {0.0f, -1.0f, 0.0f};
-    float       angle_scale  = 1.0f;
-    float       angle_offset = 0.0f;
-    int32_t     shadow_index = -1;
-    float       _pad[2]      = {};
+    int32_t     shadow_index = -1; // -1: none
+    float       angle_scale  = 0.0f;
+    float       angle_offset = 1.0f;
+    LightType   type         = LightType::Point;
+    float       _pad         = 0.0f;
 };
-static_assert(sizeof(GPUSpotLight) == 64);
+static_assert(sizeof(GPULightData) == 64);
 
 struct GPUShadowView
 {

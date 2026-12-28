@@ -20,7 +20,8 @@ struct ShadowView
 
 // Turns the lights that want shadows (shadow_index 0) into views, and writes their indices and matrices into the
 // frame data. Lights beyond the atlas lose their shadow.
-Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame);
+Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame,
+                                      Vector<GPULightData>& lights);
 
 // Whether a bounding sphere can cast into the view.
 bool casts_into(const ShadowView& view, const Math::Vec3f& centre, float radius);

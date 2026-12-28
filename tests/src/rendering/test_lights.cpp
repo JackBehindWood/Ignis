@@ -65,6 +65,13 @@ TEST_SUITE("Lights")
         CHECK(outside == 0.0f);
     }
 
+    TEST_CASE("a_scene_without_lights_draws_black")
+    {
+        Scene scene;
+        add_wall(scene);
+        CHECK(view(scene).at(0.0f, 0.0f).x == 0.0f);
+    }
+
     TEST_CASE("one_stop_of_exposure_doubles_the_light")
     {
         const auto shade = [](float intensity, float exposure)

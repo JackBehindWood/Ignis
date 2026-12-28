@@ -285,6 +285,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     fd.view_projection  = camera.view_projection;
     fd.camera_world_pos = camera.position;
 
+    m_scene.lights.clear();
+
     auto dir_view = scene.registry().view<DirectionalLightComponent>();
     for (auto [e, lc] : dir_view.each())
     {
@@ -292,22 +294,26 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         {
             break;
         }
-        GPUDirectionalLight& gl = fd.directional_lights[fd.num_directional_lights++];
-        gl.direction            = lc.direction;
+        ++fd.num_directional_lights;
+        GPULightData& gl = m_scene.lights.emplace_back();
+        gl.type          = LightType::Directional;
+        gl.direction     = lc.direction;
         Math::normalize(gl.direction);
         gl.intensity    = lc.intensity;
         gl.color        = lc.color;
         gl.shadow_index = lc.cast_shadows ? 0 : -1;
     }
 
-    auto pt_view = scene.registry().view<PointLightComponent>();
+    uint32_t num_points = 0;
+    auto     pt_view    = scene.registry().view<PointLightComponent>();
     for (auto [e, lc] : pt_view.each())
     {
-        if (fd.num_point_lights >= k_max_point_lights)
+        if (num_points >= k_max_point_lights)
         {
             break;
         }
-        GPUPointLight&            gl = fd.point_lights[fd.num_point_lights++];
+        ++num_points;
+        GPULightData&             gl = m_scene.lights.emplace_back();
         const TransformComponent* tc = scene.registry().try_get<TransformComponent>(e);
         gl.position                  = tc ? tc->position : Math::Vec3f::zero();
         gl.radius                    = lc.radius;
@@ -316,14 +322,17 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         gl.shadow_index              = lc.cast_shadows ? 0 : -1;
     }
 
-    auto spot_view = scene.registry().view<SpotLightComponent>();
+    uint32_t num_spots = 0;
+    auto     spot_view = scene.registry().view<SpotLightComponent>();
     for (auto [e, lc] : spot_view.each())
     {
-        if (fd.num_spot_lights >= k_max_spot_lights)
+        if (num_spots >= k_max_spot_lights)
         {
             break;
         }
-        GPUSpotLight&             gl = fd.spot_lights[fd.num_spot_lights++];
+        ++num_spots;
+        GPULightData& gl             = m_scene.lights.emplace_back();
+        gl.type                      = LightType::Spot;
         const TransformComponent* tc = scene.registry().try_get<TransformComponent>(e);
         gl.position                  = tc ? tc->position : Math::Vec3f::zero();
         gl.radius                    = lc.radius;
@@ -340,6 +349,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         gl.angle_offset       = -cos_outer * gl.angle_scale;
         gl.shadow_index       = lc.cast_shadows ? 0 : -1;
     }
+
+    fd.num_punctual_lights = num_points + num_spots;
 
     for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
     {
