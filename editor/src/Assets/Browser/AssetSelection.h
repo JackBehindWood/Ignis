@@ -19,7 +19,8 @@ enum class NavRequest : uint8_t
 Optional<int32_t> nav_target(NavRequest nav, int32_t previous, int32_t count, int32_t columns, bool grid);
 
 // How many tiles fit side by side; never less than one.
-int32_t grid_columns(float width, float cell_width, float gap);
+int32_t           grid_columns(float width, float cell_width, float gap);
+Optional<int32_t> entry_index(const Vector<AssetDirectoryModel::Entry>& entries, const Path& path);
 
 // What the asset browser has selected. The anchor is the entry a range starts from.
 class AssetSelection

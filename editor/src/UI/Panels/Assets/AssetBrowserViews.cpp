@@ -61,6 +61,10 @@ void AssetBrowserPanel::draw_grid_view()
     {
         clipper.IncludeItemByIndex(static_cast<int>(io->RangeSrcItem) / cols);
     }
+    if (const auto target = entry_index(m_model.entries(), m_scroll_to))
+    {
+        clipper.IncludeItemByIndex(*target / cols);
+    }
     while (clipper.Step())
     {
         for (int32_t row = clipper.DisplayStart; row < clipper.DisplayEnd; row++)
@@ -104,6 +108,10 @@ void AssetBrowserPanel::draw_tile(int32_t fi, const AssetDirectoryModel::Entry& 
     ImGui::SetNextItemAllowOverlap();
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
     ImGui::Selectable("##tile", m_selection.contains(e.path), ImGuiSelectableFlags_AllowDoubleClick, size);
+    if (e.path == m_scroll_to)
+    {
+        ImGui::SetScrollHereY();
+    }
     ImGui::PopStyleVar();
     if (!renaming)
     {
@@ -310,6 +318,10 @@ void AssetBrowserPanel::draw_list_view()
     {
         clipper.IncludeItemByIndex(static_cast<int>(io->RangeSrcItem));
     }
+    if (const auto target = entry_index(m_model.entries(), m_scroll_to))
+    {
+        clipper.IncludeItemByIndex(*target);
+    }
     while (clipper.Step())
     {
         for (int32_t i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
@@ -376,6 +388,10 @@ void AssetBrowserPanel::draw_row(int32_t fi, const AssetDirectoryModel::Entry& e
     ImGui::SetNextItemAllowOverlap();
     ImGui::Selectable("##row", m_selection.contains(e.path),
                       ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowDoubleClick);
+    if (e.path == m_scroll_to)
+    {
+        ImGui::SetScrollHereY();
+    }
     if (!renaming)
     {
         handle_entry_item(e);

@@ -210,6 +210,7 @@ void AssetBrowserPanel::draw()
         {
             draw_list_view();
         }
+        m_scroll_to.clear();
         draw_background_context_menu();
         draw_background_drop_target();
         ImGui::EndChild();
@@ -473,6 +474,7 @@ void AssetBrowserPanel::reveal(const Path& path)
         m_model.navigate_to(path.parent_path());
     }
     m_selection.pick(path);
+    m_scroll_to = path;
 }
 
 void AssetBrowserPanel::draw_link_menu(const Path& path, bool favorite)

@@ -98,3 +98,11 @@ TEST_CASE("asset selection: the grid has as many columns as its own width fits")
     CHECK(grid_columns(95.0f, 88.0f, 8.0f) == 1);
     CHECK(grid_columns(0.0f, 88.0f, 8.0f) == 1);
 }
+
+TEST_CASE("asset selection: finding the entry to scroll to")
+{
+    const AssetSelection::Entries entries = {{.path = "/a"}, {.path = "/b"}};
+    CHECK(entry_index(entries, "/b") == 1);
+    CHECK_FALSE(entry_index(entries, "/c"));
+    CHECK_FALSE(entry_index(entries, ""));
+}

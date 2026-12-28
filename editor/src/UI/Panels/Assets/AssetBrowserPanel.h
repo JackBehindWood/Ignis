@@ -77,6 +77,8 @@ private:
     NavRequest m_nav = NavRequest::None;
     // Of the grid as last drawn; the arrow keys move by it.
     int32_t m_grid_columns = 1;
+    // An entry to bring into view the next time the entries are drawn.
+    Path m_scroll_to;
 
     AssetRename m_rename;
 

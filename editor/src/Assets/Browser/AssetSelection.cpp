@@ -40,6 +40,16 @@ int32_t grid_columns(float width, float cell_width, float gap)
     return std::max(static_cast<int32_t>(width / (cell_width + gap)), 1);
 }
 
+Optional<int32_t> entry_index(const Vector<AssetDirectoryModel::Entry>& entries, const Path& path)
+{
+    const auto it = std::ranges::find(entries, path, &AssetDirectoryModel::Entry::path);
+    if (it == entries.end())
+    {
+        return NullOpt;
+    }
+    return static_cast<int32_t>(it - entries.begin());
+}
+
 bool AssetSelection::contains(const Path& path) const
 {
     return std::ranges::find(m_paths, path) != m_paths.end();
