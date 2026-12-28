@@ -137,6 +137,94 @@ TEST_SUITE("RenderGraph")
         CHECK(int(red[1]) == 0);
         CHECK(int(green[1]) == 255);
     }
+    TEST_CASE("a_read_between_two_writes_sees_the_first")
+    {
+        IgnisTests::init_renderer();
+        const SharedPtr<Material> copy   = copy_material();
+        const GRITexture2DPtr     shared = make_output();
+        const GRITexture2DPtr     first  = make_output();
+        const GRITexture2DPtr     second = make_output();
+
+        GRICommandList& cmd = RenderSystem::get_command_list();
+        cmd.begin_frame();
+        RGBuilder             builder;
+        const RGTextureHandle source = builder.import_texture("shared", shared.get());
+
+        const auto fill = [&](GRIClearValue colour)
+        {
+            builder.write_render_target(0, source, RGColorAttachmentDesc::clear(colour));
+            builder.add_graphics_pass("Fill", [](const RGResources&, GRICommandList&) {});
+        };
+        const auto copy_to = [&](const char* name, GRITexture2D* output)
+        {
+            const RGTextureHandle target = builder.import_texture(name, output);
+            builder.read_texture(source);
+            builder.write_render_target(0, target, RGColorAttachmentDesc::clear());
+            builder.add_graphics_pass("Copy",
+                                      [&copy, source](const RGResources& resources, GRICommandList& list)
+                                      {
+                                          ShaderBinder binder(list, *copy->get_pipeline_entry());
+                                          binder.texture("g_source", resources.get(source));
+                                          list.draw_primitives(3);
+                                      });
+        };
+        fill({1.0f, 0.0f, 0.0f, 1.0f});
+        copy_to("first", first.get());
+        fill({0.0f, 1.0f, 0.0f, 1.0f});
+        copy_to("second", second.get());
+        builder.execute(cmd);
+        cmd.end_frame();
+        RenderSystem::submit();
+
+        Vector<uint8_t> before;
+        Vector<uint8_t> after;
+        RenderSystem::get_gri()->read_texture_sync(first.get(), 0, 0, before);
+        RenderSystem::get_gri()->read_texture_sync(second.get(), 0, 0, after);
+        CHECK(int(before[0]) == 255);
+        CHECK(int(before[1]) == 0);
+        CHECK(int(after[1]) == 255);
+    }
+
+    // What the deferred path records: depth is read, then written again by a pass that also shares the reader's target.
+    TEST_CASE("a_later_writer_of_what_a_pass_read_does_not_make_a_cycle")
+    {
+        IgnisTests::init_renderer();
+        const SharedPtr<Material> copy   = copy_material();
+        const GRITexture2DPtr     output = make_output();
+
+        GRICommandList& cmd = RenderSystem::get_command_list();
+        cmd.begin_frame();
+        RGBuilder     builder;
+        RGTextureDesc desc;
+        desc.width = desc.height     = 4;
+        const RGTextureHandle source = builder.create_texture("source", desc);
+        const RGTextureHandle target = builder.import_texture("output", output.get());
+
+        builder.write_render_target(0, source, RGColorAttachmentDesc::clear({1.0f, 0.0f, 0.0f, 1.0f}));
+        builder.add_graphics_pass("Fill", [](const RGResources&, GRICommandList&) {});
+
+        builder.read_texture(source);
+        builder.write_render_target(0, target, RGColorAttachmentDesc::clear());
+        builder.add_graphics_pass("Copy",
+                                  [&copy, source](const RGResources& resources, GRICommandList& list)
+                                  {
+                                      ShaderBinder binder(list, *copy->get_pipeline_entry());
+                                      binder.texture("g_source", resources.get(source));
+                                      list.draw_primitives(3);
+                                  });
+
+        builder.write_render_target(0, source);
+        builder.write_render_target(1, target, {GRILoadAction::Load, GRIStoreAction::Store, {}});
+        builder.add_graphics_pass("Overwrite", [](const RGResources&, GRICommandList&) {});
+        builder.execute(cmd);
+        cmd.end_frame();
+        RenderSystem::submit();
+
+        Vector<uint8_t> pixels;
+        RenderSystem::get_gri()->read_texture_sync(output.get(), 0, 0, pixels);
+        CHECK(int(pixels[0]) == 255);
+    }
+
     TEST_CASE("a_history_holds_what_the_last_frame_wrote")
     {
         IgnisTests::init_renderer();

@@ -232,11 +232,31 @@ void RenderGraph::compile()
 {
     const uint16_t           n = static_cast<uint16_t>(m_passes.size());
     Vector<Vector<uint16_t>> waw_preds(n);
+    // Order only, without keeping a pass alive: a read's writer, and the reads a later write waits for.
+    Vector<Vector<uint16_t>>         order_preds(n);
+    Vector<Vector<uint16_t>>         readers(m_textures.size());
+    Vector<Pair<uint16_t, uint16_t>> early_reads; // pass, texture: read before any writer was declared
 
-    // Phase 1: Stamp writer_pass_idx; record write-after-write predecessor chains.
+    // Phase 1: Stamp writer_pass_idx; record each texture access against the writers declared before it.
     for (uint16_t pass_idx = 0; pass_idx < n; ++pass_idx)
     {
         const RGPassBase& p = *m_passes[pass_idx];
+
+        auto read_tex = [&](uint16_t tid)
+        {
+            if (tid == k_rg_invalid_id)
+            {
+                return;
+            }
+            const uint16_t writer = m_textures[tid].writer_pass_idx;
+            if (writer == k_rg_invalid_id)
+            {
+                early_reads.push_back({pass_idx, tid});
+                return;
+            }
+            order_preds[pass_idx].push_back(writer);
+            readers[tid].push_back(pass_idx);
+        };
 
         auto stamp_tex = [&](uint16_t tid)
         {
@@ -249,8 +269,26 @@ void RenderGraph::compile()
             {
                 waw_preds[pass_idx].push_back(prev);
             }
+            for (uint16_t reader : readers[tid])
+            {
+                order_preds[pass_idx].push_back(reader);
+            }
+            readers[tid].clear();
             m_textures[tid].writer_pass_idx = pass_idx;
         };
+
+        for (uint16_t trid : p.texture_reads)
+        {
+            read_tex(trid);
+        }
+        for (uint16_t trid : p.storage_texture_reads)
+        {
+            read_tex(trid);
+        }
+        if (p.has_depth && p.depth_read_only)
+        {
+            read_tex(p.depth_slot.texture_id);
+        }
 
         for (uint32_t s = 0; s < p.num_color_slots; ++s)
         {
@@ -282,6 +320,15 @@ void RenderGraph::compile()
             IG_CORE_ASSERT(m_buffers[bid].writer_pass_idx == k_rg_invalid_id,
                            "RenderGraph: multiple writers to the same storage buffer are not permitted");
             m_buffers[bid].writer_pass_idx = pass_idx;
+        }
+    }
+
+    // A read declared before every writer sees the finished texture.
+    for (const auto& [pass_idx, tid] : early_reads)
+    {
+        if (m_textures[tid].writer_pass_idx != k_rg_invalid_id)
+        {
+            order_preds[pass_idx].push_back(m_textures[tid].writer_pass_idx);
         }
     }
 
@@ -369,17 +416,18 @@ void RenderGraph::compile()
     }
 
 #if defined(IG_DEBUG)
+    for (const auto& [pass_idx, tid] : early_reads)
+    {
+        const uint16_t w = m_textures[tid].writer_pass_idx;
+        IG_CORE_ASSERT(m_passes[pass_idx]->is_culled || m_textures[tid].is_imported || w == k_rg_invalid_id ||
+                           w == pass_idx,
+                       "RenderGraph: pass reads a texture whose producer is declared after it");
+    }
     for (uint16_t i = 0; i < (uint16_t)m_passes.size(); ++i)
     {
         if (m_passes[i]->is_culled)
         {
             continue;
-        }
-        for (uint16_t rtid : m_passes[i]->texture_reads)
-        {
-            uint16_t w = m_textures[rtid].writer_pass_idx;
-            IG_CORE_ASSERT(m_textures[rtid].is_imported || w == k_rg_invalid_id || w < i,
-                           "RenderGraph: pass reads a texture whose producer is declared after it");
         }
         for (uint16_t rbid : m_passes[i]->buffer_reads)
         {
@@ -392,12 +440,6 @@ void RenderGraph::compile()
             uint16_t w = m_buffers[srbid].writer_pass_idx;
             IG_CORE_ASSERT(m_buffers[srbid].is_imported || w == k_rg_invalid_id || w < i,
                            "RenderGraph: compute pass reads a storage buffer whose producer is declared after it");
-        }
-        for (uint16_t srtid : m_passes[i]->storage_texture_reads)
-        {
-            uint16_t w = m_textures[srtid].writer_pass_idx;
-            IG_CORE_ASSERT(m_textures[srtid].is_imported || w == k_rg_invalid_id || w < i,
-                           "RenderGraph: compute pass reads a storage texture whose producer is declared after it");
         }
     }
 #endif
@@ -433,10 +475,6 @@ void RenderGraph::compile()
                 ++in_degree[i];
             };
 
-            for (uint16_t rtid : m_passes[i]->texture_reads)
-            {
-                add_edge(m_textures[rtid].writer_pass_idx);
-            }
             for (uint16_t rbid : m_passes[i]->buffer_reads)
             {
                 add_edge(m_buffers[rbid].writer_pass_idx);
@@ -445,17 +483,13 @@ void RenderGraph::compile()
             {
                 add_edge(m_buffers[srbid].writer_pass_idx);
             }
-            for (uint16_t srtid : m_passes[i]->storage_texture_reads)
-            {
-                add_edge(m_textures[srtid].writer_pass_idx);
-            }
             for (uint16_t pred : waw_preds[i])
             {
                 add_edge(pred);
             }
-            if (m_passes[i]->has_depth && m_passes[i]->depth_read_only)
+            for (uint16_t pred : order_preds[i])
             {
-                add_edge(m_textures[m_passes[i]->depth_slot.texture_id].writer_pass_idx);
+                add_edge(pred);
             }
         }
 
