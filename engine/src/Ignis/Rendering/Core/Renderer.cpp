@@ -386,6 +386,14 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         IG_CORE_ASSERT(clusters->pso, "Renderer: failed to create light cluster PSO");
         s_global_cache.set_light_cluster_pipeline(std::move(clusters));
     }
+
+    const auto engine_compute = [&](const char* file) -> SharedPtr<ComputePipelineEntry>
+    {
+        SharedPtr<RenderShader> shader = ShaderCache::get().get_or_compile(engine_shaders_root / "compute" / file,
+                                                                           GRIShaderStage::Compute, cull_opts);
+        return shader ? s_material_factory.get_or_create_compute(shader) : nullptr;
+    };
+    s_global_cache.set_exposure_pipelines(engine_compute("histogram.hlsl"), engine_compute("adapt_exposure.hlsl"));
 }
 
 void Renderer::shutdown()

@@ -44,6 +44,15 @@ scene:
           scale: [1, 1, 1]
         PostProcessComponent:
           ev100: 13.024678
+          exposure_mode: 0
+          compensation: 0
+          metering: 1
+          min_ev100: 4
+          max_ev100: 18
+          speed_up: 3
+          speed_down: 1
+          low_percentile: 75
+          high_percentile: 90
           tonemapper: 0
           agx_look: 0
           shadow_distance: 60

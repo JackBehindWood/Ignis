@@ -50,6 +50,8 @@ const Program k_compute[] = {
     {"ibl/irradiance.hlsl", GRIShaderStage::Compute, "CSMain"},
     {"ibl/prefilter.hlsl", GRIShaderStage::Compute, "CSPrefilter"},
     {"ibl/brdf_lut.hlsl", GRIShaderStage::Compute, "CSMain"},
+    {"compute/histogram.hlsl", GRIShaderStage::Compute, "CSMain"},
+    {"compute/adapt_exposure.hlsl", GRIShaderStage::Compute, "CSMain"},
 };
 
 Vector<MergedPipelineReflection> all_layouts()
@@ -184,6 +186,11 @@ TEST_SUITE("ShaderBinder")
                                  "g_params",
                                  "g_cube",
                                  "g_hdr",
+                                 "g_meter",
+                                 "g_adapt",
+                                 "g_histogram",
+                                 "g_exposure",
+                                 "g_readback",
                                  "g_depth",
                                  "g_mask",
                                  "g_cull",

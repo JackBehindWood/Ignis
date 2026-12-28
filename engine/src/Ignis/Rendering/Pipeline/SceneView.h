@@ -24,6 +24,7 @@ public:
     void reset_history()
     {
         m_state.jitter_frame = 0;
+        ++m_state.cuts;
     }
     // Binds the frame data of the last render without its jitter, for passes drawn over it.
     void bind_frame(ShaderBinder& binder) const;
@@ -45,6 +46,10 @@ public:
     bool dither = false;
     // Moves exposure between the light and the develop step; the image must not change.
     int32_t pre_exposure_shift = 0;
+    // Exposure follows the image where the scene's settings ask for it. Off by default, so single renders, thumbnails
+    // and previews expose the same every time.
+    bool  auto_exposure = false;
+    float delta_time    = 0.0f; // seconds since the last render, for how fast it follows
 
     // The debug view the scene's own passes draw.
     uint32_t scene_debug_mode() const

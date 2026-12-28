@@ -51,6 +51,8 @@ public:
 
     virtual GRIBufferPtr create_buffer(const GRIBufferDesc& desc, const void* initial_data = nullptr)           = 0;
     virtual void         update_buffer(GRIBuffer* buffer, const void* data, uint32_t size, uint32_t offset = 0) = 0;
+    // From a CPU visible buffer, as it is now: the caller reads only what the GPU has finished writing.
+    virtual void read_buffer(GRIBuffer* buffer, void* out, uint32_t size, uint32_t offset = 0) = 0;
 
     virtual GRISamplerStatePtr create_sampler_state(const GRISamplerDesc& desc) = 0;
 

@@ -175,6 +175,21 @@ enum class AgXLook : uint8_t
     Golden,
 };
 
+IG_ENUM()
+enum class ExposureMode : uint8_t
+{
+    Manual,
+    Auto,
+};
+
+IG_ENUM()
+enum class MeteringMode : uint8_t
+{
+    Average,
+    CentreWeighted,
+    Spot,
+};
+
 // How the scene's image is developed; without one the exposure is 0.
 IG_CLASS(Component, Category = "Scene")
 struct PostProcessComponent
@@ -182,6 +197,38 @@ struct PostProcessComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Exposure (EV100)", Min = -6, Max = 22,
                 Tooltip = "The camera's exposure value: each step up halves the brightness. About 15 is a sunny day")
     float ev100 = Photometry::k_default_ev100;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Exposure Mode",
+                Tooltip = "Manual: the EV100 above. Auto: the camera follows the image")
+    ExposureMode exposure_mode = ExposureMode::Manual;
+
+    IG_PROPERTY(Edit, Save, Min = -8, Max = 8, Tooltip = "Auto: stops brighter or darker than metered")
+    float compensation = 0.0f;
+
+    IG_PROPERTY(Edit, Save, Tooltip = "Auto: which part of the image is measured")
+    MeteringMode metering = MeteringMode::CentreWeighted;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Min EV100", Min = -6, Max = 22, Tooltip = "Auto: never brighter than this")
+    float min_ev100 = 4.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Max EV100", Min = -6, Max = 22, Tooltip = "Auto: never darker than this")
+    float max_ev100 = 18.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Speed Up", Min = 0.1, Max = 20,
+                Tooltip = "Auto: how fast it follows a scene that gets brighter")
+    float speed_up = 3.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Speed Down", Min = 0.1, Max = 20,
+                Tooltip = "Auto: how fast it follows a scene that gets darker")
+    float speed_down = 1.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Low Percentile", Min = 0, Max = 99,
+                Tooltip = "Auto: the darkest share of the image the meter ignores")
+    float low_percentile = 75.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "High Percentile", Min = 1, Max = 100,
+                Tooltip = "Auto: above this share the brightest pixels are ignored")
+    float high_percentile = 90.0f;
 
     IG_PROPERTY(Edit, Save,
                 Tooltip = "ACES: filmic contrast. PBR Neutral: true material colours. AgX: soft, natural highlights")

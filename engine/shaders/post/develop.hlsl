@@ -9,9 +9,13 @@ struct DevelopParams
     float dither;   // on or off
     float tonemapper;
     float agx_look;
+    float adapting; // the exposure is the view's buffer's, not the one above
+    float pre_ev;   // what the light already carries
+    float2 _pad;
 };
 ConstantBuffer<DevelopParams> g_params : register(b0, space3);
 Texture2D<float4> g_hdr : register(t0);
+StructuredBuffer<float4> g_exposure : register(t1, space11);
 
 float4 VSMain(uint vid : SV_VertexID) : SV_POSITION
 {
@@ -25,7 +29,8 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
 #if IG_PASSTHROUGH
     float3 colour = saturate(hdr);
 #else
-    float3 colour = tonemap(hdr * exp2(g_params.exposure), uint(g_params.tonemapper), uint(g_params.agx_look));
+    float  ev     = g_params.adapting != 0.0 ? g_exposure[0].y - g_params.pre_ev : g_params.exposure;
+    float3 colour = tonemap(hdr * exp2(ev), uint(g_params.tonemapper), uint(g_params.agx_look));
 #endif
 #if IG_LINEAR_OUT
     return float4(colour, 1.0);

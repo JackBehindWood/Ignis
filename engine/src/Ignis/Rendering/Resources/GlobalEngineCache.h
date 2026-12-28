@@ -230,6 +230,20 @@ public:
         return m_cull;
     }
 
+    void set_exposure_pipelines(SharedPtr<ComputePipelineEntry> histogram, SharedPtr<ComputePipelineEntry> adapt)
+    {
+        m_histogram = std::move(histogram);
+        m_adapt     = std::move(adapt);
+    }
+    SharedPtr<ComputePipelineEntry> get_histogram_pipeline() const
+    {
+        return m_histogram;
+    }
+    SharedPtr<ComputePipelineEntry> get_adapt_pipeline() const
+    {
+        return m_adapt;
+    }
+
     void set_light_cluster_pipeline(SharedPtr<ComputePipelineEntry> entry)
     {
         UniqueLock lock(m_mutex);
@@ -311,6 +325,8 @@ public:
         m_error_ps.reset();
         m_cull.reset();
         m_light_clusters.reset();
+        m_histogram.reset();
+        m_adapt.reset();
         m_atmosphere         = {};
         m_default_white_idx  = 0;
         m_default_normal_idx = 0;
@@ -344,6 +360,8 @@ private:
     SharedPtr<RenderShader>                                m_error_ps;
     SharedPtr<ComputePipelineEntry>                        m_cull;
     SharedPtr<ComputePipelineEntry>                        m_light_clusters;
+    SharedPtr<ComputePipelineEntry>                        m_histogram;
+    SharedPtr<ComputePipelineEntry>                        m_adapt;
     AtmospherePipelines                                    m_atmosphere;
     uint32_t                                               m_default_white_idx  = 0;
     uint32_t                                               m_default_normal_idx = 0;

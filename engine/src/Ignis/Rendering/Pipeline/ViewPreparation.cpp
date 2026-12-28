@@ -6,6 +6,7 @@
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Pipeline/Jitter.h"
+#include "Ignis/Rendering/PostProcess/ExposurePass.h"
 
 namespace Ignis
 {
@@ -357,19 +358,26 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     // The sample count follows the shading path, which changes without the view changing size.
     view.resize(state.width, state.height);
 
-    GPUFrameData fd = rs.frame_data;
-    fd.debug_mode   = view.scene_debug_mode();
-    state.post      = rs.post;
-    // Light is scaled by a power of two near the exposure before it is stored, so night and noon both fit 16 bits.
-    const int stops    = static_cast<int>(std::floor(rs.post.exposure)) + view.pre_exposure_shift;
-    state.pre_exposure = std::exp2(static_cast<float>(stops));
-    state.post.exposure -= static_cast<float>(stops);
-    state.sky_scale   = rs.sky_radiance * state.pre_exposure;
-    fd.exposure       = state.post.exposure;
-    fd.pre_exposure   = state.pre_exposure;
-    fd.sky_scale      = state.sky_scale;
-    fd.sample_count   = state.samples;
+    GPUFrameData fd   = rs.frame_data;
+    fd.debug_mode     = view.scene_debug_mode();
+    state.post        = rs.post;
     state.frame_index = Renderer::get_frame_allocator().get_frame_index();
+    if (state.scene_revision != rs.scene_revision)
+    {
+        state.scene_revision = rs.scene_revision;
+        state.jitter_frame   = 0;
+    }
+    prepare_exposure(view);
+    // Light is scaled by a power of two near the exposure before it is stored, so night and noon both fit 16 bits.
+    const int   stops  = static_cast<int>(std::floor(state.post.exposure)) + view.pre_exposure_shift;
+    const float pre_ev = static_cast<float>(stops);
+    state.pre_exposure = std::exp2(pre_ev);
+    state.post.exposure -= pre_ev;
+    state.sky_scale = rs.sky_radiance * state.pre_exposure;
+    fd.exposure     = state.post.exposure;
+    fd.pre_exposure = state.pre_exposure;
+    fd.sky_scale    = state.sky_scale;
+    fd.sample_count = state.samples;
 
     state.shadow_batches.clear();
     state.shadow_draws.clear();

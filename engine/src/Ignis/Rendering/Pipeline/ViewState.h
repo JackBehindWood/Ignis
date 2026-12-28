@@ -48,15 +48,16 @@ struct ViewState
     // Rewritten every frame, so each frame in flight has its own set; sized by the constants in RenderScene.h.
     struct FrameBuffers
     {
-        GRIBufferPtr cull_input;       // GPUCullInstance[k_max_instances]
-        GRIBufferPtr visible_indices;  // uint32_t[k_max_view_instances]
-        GRIBufferPtr gpu_cull_visible; // uint32_t[k_max_instances*2], GPU cull scratch
-        GRIBufferPtr atomic_counter;   // uint32_t[1]
-        GRIBufferPtr draw_args;        // DrawIndexedArguments[k_max_view_batches]
-        GRIBufferPtr cull_constants;   // GPUCullConstants
-        GRIBufferPtr entity_data;      // GPUInstanceData[k_max_instances]
-        GRIBufferPtr lights;           // GPULightData, directional then punctual
-        GRIBufferPtr motion;           // GPUMotionInstance, one per motion draw
+        GRIBufferPtr cull_input;        // GPUCullInstance[k_max_instances]
+        GRIBufferPtr visible_indices;   // uint32_t[k_max_view_instances]
+        GRIBufferPtr gpu_cull_visible;  // uint32_t[k_max_instances*2], GPU cull scratch
+        GRIBufferPtr atomic_counter;    // uint32_t[1]
+        GRIBufferPtr draw_args;         // DrawIndexedArguments[k_max_view_batches]
+        GRIBufferPtr cull_constants;    // GPUCullConstants
+        GRIBufferPtr entity_data;       // GPUInstanceData[k_max_instances]
+        GRIBufferPtr lights;            // GPULightData, directional then punctual
+        GRIBufferPtr motion;            // GPUMotionInstance, one per motion draw
+        GRIBufferPtr exposure_readback; // the exposure the GPU reached, for a later frame's pre-exposure
     };
 
     FrameBuffers& frame_buffers()
@@ -104,6 +105,13 @@ struct ViewState
     float           history_pre_exposure = 1.0f; // the one the temporal history holds
     Math::Vec3f     sky_scale            = {1.0f, 1.0f, 1.0f};
     PostSettings    post;
+    GRIBufferPtr    exposure;  // of an adapting view, carried from frame to frame
+    GRIBufferPtr    histogram; // cleared by the pass that reads it
+    bool            adapting          = false;
+    bool            exposure_snaps    = false;
+    uint32_t        cuts              = 0; // camera cuts so far
+    uint32_t        exposure_cuts     = 0;
+    uint64_t        exposure_revision = 0;
 };
 
 } // namespace Ignis

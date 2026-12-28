@@ -63,6 +63,14 @@ void MetalGRI::update_buffer(GRIBuffer* buffer, const void* data, uint32_t size,
     // Intel / StorageModeManaged would require:
     // mb->get_buffer()->didModifyRange(NS::Range::Make(offset, size));
 }
+void MetalGRI::read_buffer(GRIBuffer* buffer, void* out, uint32_t size, uint32_t offset)
+{
+    MetalBuffer* mb = resource_cast<GRIBuffer>(buffer);
+    IG_CORE_ASSERT(mb->get_buffer()->contents(), "read_buffer: buffer not CPU-accessible (not StorageModeShared)");
+    IG_CORE_ASSERT(offset + size <= mb->get_size(), "read_buffer: read range exceeds buffer size");
+    memcpy(out, static_cast<const uint8_t*>(mb->get_buffer()->contents()) + offset, size);
+}
+
 void MetalGRI::invalidate_compiled_shader(uint64_t bytecode_hash)
 {
     MetalShaderLibrary::get().invalidate(bytecode_hash);

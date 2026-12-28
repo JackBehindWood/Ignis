@@ -437,10 +437,19 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     m_scene.post.exposure = Photometry::exposure_from_ev100(Photometry::k_default_ev100);
     for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
     {
-        m_scene.post.exposure   = Photometry::exposure_from_ev100(post.ev100);
-        m_scene.post.tonemapper = static_cast<uint32_t>(post.tonemapper);
-        m_scene.post.agx_look   = static_cast<uint32_t>(post.agx_look);
-        m_scene.shadow_distance = post.shadow_distance;
+        m_scene.post.exposure      = Photometry::exposure_from_ev100(post.ev100);
+        m_scene.post.auto_exposure = post.exposure_mode == ExposureMode::Auto;
+        m_scene.post.metering      = static_cast<uint32_t>(post.metering);
+        m_scene.post.compensation  = post.compensation;
+        m_scene.post.min_ev        = post.min_ev100;
+        m_scene.post.max_ev        = post.max_ev100;
+        m_scene.post.speed_up      = post.speed_up;
+        m_scene.post.speed_down    = post.speed_down;
+        m_scene.post.low_percent   = post.low_percentile;
+        m_scene.post.high_percent  = post.high_percentile;
+        m_scene.post.tonemapper    = static_cast<uint32_t>(post.tonemapper);
+        m_scene.post.agx_look      = static_cast<uint32_t>(post.agx_look);
+        m_scene.shadow_distance    = post.shadow_distance;
         break;
     }
 

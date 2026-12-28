@@ -1,0 +1,148 @@
+#include "igpch.h"
+#include "ExposurePass.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+
+namespace Ignis
+{
+
+namespace
+{
+
+constexpr uint32_t k_histogram_bins = 256; // Exposure.hlsl's
+
+struct GPUMeterParams
+{
+    float pre_exposure;
+    float metering;
+    float _pad[2];
+};
+
+struct GPUAdaptParams
+{
+    float snap;
+    float delta_time;
+    float speed_up;
+    float speed_down;
+    float min_ev;
+    float max_ev;
+    float compensation;
+    float low;
+    float high;
+    float _pad[3];
+};
+
+constexpr GRIBufferUsage k_usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
+                                                               static_cast<uint32_t>(GRIBufferUsage::Dynamic));
+
+GRIBufferPtr zeroed_buffer(uint32_t size)
+{
+    const Vector<uint8_t> zeros(size, 0);
+    GRIBufferDesc         desc;
+    desc.size  = size;
+    desc.usage = k_usage;
+    return RenderSystem::get_gri()->create_buffer(desc, zeros.data());
+}
+
+} // namespace
+
+void prepare_exposure(SceneView& view)
+{
+    ViewState& state = view.state();
+    if (!state.exposure)
+    {
+        state.exposure  = zeroed_buffer(4 * sizeof(float));
+        state.histogram = zeroed_buffer(k_histogram_bins * sizeof(uint32_t));
+    }
+    GRIBufferPtr& readback = state.frame_buffers().exposure_readback;
+    if (!readback)
+    {
+        readback = zeroed_buffer(4 * sizeof(float));
+    }
+
+    // The debug views show their own colours, which nothing exposes.
+    const bool adapting     = state.post.auto_exposure && view.auto_exposure && view.debug_mode == 0;
+    state.exposure_snaps    = adapting && (!state.adapting || state.exposure_cuts != state.cuts ||
+                                           state.exposure_revision != state.scene_revision);
+    state.adapting          = adapting;
+    state.exposure_cuts     = state.cuts;
+    state.exposure_revision = state.scene_revision;
+    if (!adapting)
+    {
+        return;
+    }
+    float reached[4] = {};
+    RenderSystem::get_gri()->read_buffer(readback.get(), reached, sizeof(reached));
+    if (reached[2] != 0.0f && !state.exposure_snaps)
+    {
+        state.post.exposure = reached[1];
+    }
+}
+
+RGBufferHandle add_exposure_passes(SceneView& view, RGBuilder& builder, RGTextureHandle color)
+{
+    ViewState&           state    = view.state();
+    const RGBufferHandle exposure = builder.import_buffer("exposure", state.exposure.get(), k_usage);
+    if (!state.adapting)
+    {
+        return exposure;
+    }
+    const GlobalEngineCache& cache     = Renderer::get_global_cache();
+    const auto               meter     = cache.get_histogram_pipeline();
+    const auto               adapt     = cache.get_adapt_pipeline();
+    const RGBufferHandle     histogram = builder.import_buffer("histogram", state.histogram.get(), k_usage);
+    const RGBufferHandle     readback =
+        builder.import_buffer("exposure_readback", state.frame_buffers().exposure_readback.get(), k_usage);
+    if (!meter || !adapt)
+    {
+        return exposure;
+    }
+
+    const GPUMeterParams meter_params{state.pre_exposure, static_cast<float>(state.post.metering), {}};
+    builder.read_texture(color);
+    builder.write_storage_buffer(histogram);
+    builder.add_compute_pass("Histogram",
+                             [meter, meter_params, color, histogram, width = state.width,
+                              height = state.height](const RGResources& resources, GRICommandList& cmd)
+                             {
+                                 ShaderBinder binder(cmd, *meter);
+                                 const auto   uniforms =
+                                     Renderer::get_frame_allocator().allocate(&meter_params, sizeof(meter_params));
+                                 binder.uniform_buffer("g_meter", uniforms.buffer, uniforms.offset);
+                                 binder.texture("g_hdr", resources.get(color));
+                                 binder.storage_buffer("g_histogram", resources.get(histogram));
+                                 cmd.dispatch((width + 7u) / 8u, (height + 7u) / 8u, 1);
+                             });
+
+    const PostSettings&  post = state.post;
+    const GPUAdaptParams adapt_params{state.exposure_snaps ? 1.0f : 0.0f,
+                                      Math::clamp(view.delta_time, 0.0f, 0.1f),
+                                      post.speed_up,
+                                      post.speed_down,
+                                      post.min_ev,
+                                      post.max_ev,
+                                      post.compensation,
+                                      post.low_percent / 100.0f,
+                                      post.high_percent / 100.0f,
+                                      {}};
+    builder.read_storage_buffer(histogram);
+    builder.write_storage_buffer(exposure);
+    builder.write_storage_buffer(readback);
+    builder.add_compute_pass(
+        "Adapt",
+        [adapt, adapt_params, histogram, exposure, readback](const RGResources& resources, GRICommandList& cmd)
+        {
+            ShaderBinder binder(cmd, *adapt);
+            const auto   uniforms = Renderer::get_frame_allocator().allocate(&adapt_params, sizeof(adapt_params));
+            binder.uniform_buffer("g_adapt", uniforms.buffer, uniforms.offset);
+            binder.storage_buffer("g_histogram", resources.get(histogram));
+            binder.storage_buffer("g_exposure", resources.get(exposure));
+            binder.storage_buffer("g_readback", resources.get(readback));
+            cmd.dispatch(1, 1, 1);
+        });
+    return exposure;
+}
+
+} // namespace Ignis

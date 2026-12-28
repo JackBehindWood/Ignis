@@ -55,6 +55,15 @@ scene:
           sun_disc_angle: 0.545
         PostProcessComponent:
           ev100: 14.524678
+          exposure_mode: 1
+          compensation: 1.5
+          metering: 2
+          min_ev100: 6
+          max_ev100: 16
+          speed_up: 4
+          speed_down: 2
+          low_percentile: 40
+          high_percentile: 95
           tonemapper: 2
           agx_look: 2
           shadow_distance: 90

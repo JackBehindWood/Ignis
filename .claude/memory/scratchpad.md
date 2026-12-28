@@ -6,7 +6,7 @@
 - [x] 2 AgX, PBR Neutral, shared tonemap include
 - [x] 3 pre-exposure, manual EV100, atmosphere unit sun
 - [x] 4 physical units, versioned conversion
-- [ ] 5 auto exposure
+- [x] 5 auto exposure
 - [ ] 6 bloom
 - [ ] 7 grading, vignette, 3D textures, LUT asset
 - [ ] 8 inspector, debug views, popup

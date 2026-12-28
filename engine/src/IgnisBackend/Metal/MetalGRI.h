@@ -46,6 +46,7 @@ public:
     void         update_buffer(GRIBuffer* buffer, const void* data, uint32_t size, uint32_t offset = 0) override;
 
     GRISamplerStatePtr create_sampler_state(const GRISamplerDesc& desc) override;
+    void               read_buffer(GRIBuffer* buffer, void* out, uint32_t size, uint32_t offset) override;
     void               read_texture_sync(GRITexture2D* tex, uint32_t face, uint32_t mip, Vector<uint8_t>& out) override;
 
     void     invalidate_compiled_shader(uint64_t bytecode_hash) override;
