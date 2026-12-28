@@ -127,24 +127,25 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
         return static_cast<int32_t>(first);
     };
 
-    // Spots take their tiles before points do, so they are the last to lose them when the atlas is full.
+    // The order the shader picks faces in: +X, -X, +Y, -Y, +Z, -Z.
+    static const Math::Vec3f k_faces[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    // A little over 45 degrees, so the filter has texels past a face's edge.
+    const float face_half_angle = std::atan(1.0f + 6.0f / k_local_tile);
+
+    // Punctual lights come most important first, so they take tiles in that order.
     for (GPULightData& light : lights)
     {
-        if (light.type == LightType::Spot && light.shadow_index >= 0)
+        if (light.type == LightType::Directional || light.shadow_index < 0)
+        {
+            continue;
+        }
+        if (light.type == LightType::Spot)
         {
             const float cos_outer  = -light.angle_offset / light.angle_scale;
             const float half_angle = Math::min(std::acos(Math::clamp(cos_outer, -1.0f, 1.0f)), Math::radians(85.0f));
             light.shadow_index     = add_local(light.position, &light.direction, 1, half_angle, light.radius);
         }
-    }
-
-    // The order the shader picks faces in: +X, -X, +Y, -Y, +Z, -Z.
-    static const Math::Vec3f k_faces[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-    // A little over 45 degrees, so the filter has texels past a face's edge.
-    const float face_half_angle = std::atan(1.0f + 6.0f / k_local_tile);
-    for (GPULightData& light : lights)
-    {
-        if (light.type == LightType::Point && light.shadow_index >= 0)
+        else
         {
             light.shadow_index = add_local(light.position, k_faces, 6, face_half_angle, light.radius);
         }

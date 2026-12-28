@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "Ignis/Rendering/Shadows/Shadows.h"
 
 using namespace Ignis;
 
@@ -48,6 +49,35 @@ void check_shadow(AddLight add_light)
 
 TEST_SUITE("Shadows")
 {
+    TEST_CASE("the_most_important_lights_keep_their_shadows_when_the_atlas_is_full")
+    {
+        const auto wanting = [](LightType type)
+        {
+            GPULightData light;
+            light.type         = type;
+            light.shadow_index = 0;
+            light.angle_scale  = 4.0f;
+            light.angle_offset = -3.0f;
+            return light;
+        };
+        // In importance order: five points take 30 of the 32 tiles.
+        Vector<GPULightData> lights(5, wanting(LightType::Point));
+        lights.push_back(wanting(LightType::Point));
+        for (int i = 0; i < 3; ++i)
+        {
+            lights.push_back(wanting(LightType::Spot));
+        }
+
+        GPUFrameData frame{};
+        build_shadow_views(IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 60.0f, frame, lights);
+
+        CHECK(lights[4].shadow_index >= 0);
+        CHECK(lights[5].shadow_index == -1); // six tiles do not fit
+        CHECK(lights[6].shadow_index >= 0);  // one does
+        CHECK(lights[7].shadow_index >= 0);
+        CHECK(lights[8].shadow_index == -1);
+    }
+
     TEST_CASE("a_directional_light_is_blocked")
     {
         check_shadow(
