@@ -208,6 +208,21 @@ GRICOMMAND_MACRO(GRICommandEndComputePass)
     void execute(GRICommandListBase & cmd_list);
 };
 
+GRICOMMAND_MACRO(GRICommandPushDebugGroup)
+{
+    const char* name;
+    GRICommandPushDebugGroup(const char* name)
+        : name(name)
+    {
+    }
+    void execute(GRICommandListBase & cmd_list);
+};
+
+GRICOMMAND_MACRO(GRICommandPopDebugGroup)
+{
+    void execute(GRICommandListBase & cmd_list);
+};
+
 GRICOMMAND_MACRO(GRICommandSetVertexBuffer)
 {
     GRIBuffer* buffer;
@@ -517,6 +532,18 @@ public:
     inline void end_compute_pass()
     {
         ALLOC_COMMAND(GRICommandEndComputePass)();
+    }
+
+    // The name is copied, so it need not outlive the call.
+    inline void push_debug_group(const char* name)
+    {
+        const char* copy = static_cast<const char*>(alloc_copy(name, static_cast<int64_t>(strlen(name)) + 1, 1));
+        ALLOC_COMMAND(GRICommandPushDebugGroup)(copy);
+    }
+
+    inline void pop_debug_group()
+    {
+        ALLOC_COMMAND(GRICommandPopDebugGroup)();
     }
 
     inline void set_vertex_buffer(GRIBuffer* buffer, uint32_t offset = 0, uint32_t buffer_index = 29)

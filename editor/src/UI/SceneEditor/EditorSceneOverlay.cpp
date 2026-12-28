@@ -111,40 +111,32 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(Entity selected, RGTextu
         return {};
     }
 
-    if (!m_sel_instance_buf)
-    {
-        GRIBufferDesc desc;
-        desc.size          = static_cast<uint32_t>(sizeof(GPUInstanceData));
-        desc.usage         = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::VertexBuffer) |
-                                                         static_cast<uint32_t>(GRIBufferUsage::Dynamic));
-        m_sel_instance_buf = RenderSystem::get_gri()->create_buffer(desc);
-    }
-
     const TransformComponent& tc = selected.get_component<TransformComponent>();
     GPUInstanceData           inst;
     inst.world_matrix   = tc.to_mat4();
     inst.material_index = 0;
     inst.padding[0] = inst.padding[1] = inst.padding[2] = 0;
-    RenderSystem::get_gri()->update_buffer(m_sel_instance_buf.get(), &inst, sizeof(GPUInstanceData));
+    const FrameUniformAllocator::Allocation instance =
+        Renderer::get_frame_allocator().allocate(&inst, sizeof(GPUInstanceData));
 
     RGTextureHandle mask_rt = builder.import_texture("sel_mask", m_sel_mask_rt.get());
     builder.write_render_target(0, mask_rt, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.read_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::DontCare, 1.0f});
 
-    const MeshSlot slot     = mesh->get_mesh_slot();
-    GRIBuffer*     inst_buf = m_sel_instance_buf.get();
+    const MeshSlot slot = mesh->get_mesh_slot();
     builder.add_pass(
         "SelectionMask", RGPassType::Graphics,
-        [slot, sel_mat, surface, masked, inst_buf](GRICommandList& cmd)
+        [slot, sel_mat, surface, masked, instance](GRICommandList& cmd)
         {
             GRIBuffer* global_vb = StaticGeometryBatcher::get().get_global_vb();
             GRIBuffer* global_ib = StaticGeometryBatcher::get().get_global_ib();
-            if (!global_vb || !global_ib || !inst_buf)
+            if (!global_vb || !global_ib)
             {
                 return;
             }
             Renderer::bind_frame_data(cmd);
-            cmd.set_vertex_buffer(inst_buf, 0, static_cast<uint32_t>(DefaultBindings::InstanceData));
+            cmd.set_vertex_buffer(instance.buffer, instance.offset,
+                                  static_cast<uint32_t>(DefaultBindings::InstanceData));
             cmd.set_graphics_pipeline_state(sel_mat->get_pipeline_state());
             if (masked)
             {
@@ -163,23 +155,23 @@ void EditorSceneOverlay::draw_outline_composite(RGTextureHandle color, RGTexture
 {
     GRITexture2D* mask_tex    = m_sel_mask_rt.get();
     Material*     outline_mat = EditorResourceCache::get().get_material(EditorMaterial::SelectionOutline).get();
-    GRIBuffer*    params_buf  = EditorResourceCache::get().get_outline_params();
-    if (!mask_tex || !outline_mat || !params_buf)
+    if (!mask_tex || !outline_mat)
     {
         return;
     }
-    const OutlineParams params{{0.26f, 0.59f, 1.0f, 1.0f}, m_pixel_scale, {}};
-    RenderSystem::get_gri()->update_buffer(params_buf, &params, sizeof(params));
+    const OutlineParams                     params{{0.26f, 0.59f, 1.0f, 1.0f}, m_pixel_scale, {}};
+    const FrameUniformAllocator::Allocation uniforms =
+        Renderer::get_frame_allocator().allocate(&params, sizeof(params));
 
     builder.write_render_target(0, color, RGColorAttachmentDesc::load());
     builder.read_texture(mask_rt);
     builder.add_pass("OutlineComposite", RGPassType::Graphics,
-                     [outline_mat, params_buf, mask_tex](GRICommandList& cmd)
+                     [outline_mat, uniforms, mask_tex](GRICommandList& cmd)
                      {
                          cmd.set_graphics_pipeline_state(outline_mat->get_pipeline_state());
                          cmd.set_texture(mask_tex, 0, GRIShaderStage::Pixel);
-                         cmd.set_uniform_buffer(params_buf, static_cast<uint32_t>(DefaultBindings::MaterialArgs),
-                                                GRIShaderStage::Pixel);
+                         cmd.set_uniform_buffer(uniforms.buffer, static_cast<uint32_t>(DefaultBindings::MaterialArgs),
+                                                GRIShaderStage::Pixel, uniforms.offset);
                          cmd.draw_primitives(3);
                      });
 }

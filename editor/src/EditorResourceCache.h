@@ -50,7 +50,6 @@ public:
     void reload();
 
     SharedPtr<Material> get_material(EditorMaterial mat) const;
-    GRIBuffer*          get_outline_params() const;
     GRITexture2D*       get_folder_icon() const;
     GRITexture2D*       get_type_icon(const String& type_label) const;
     GRITexture2D*       get_play_icon() const;
@@ -121,7 +120,6 @@ private:
     mutable SharedMutex                     m_mutex;
     static constexpr size_t                 k_mat_count = static_cast<size_t>(EditorMaterial::Count);
     Array<SharedPtr<Material>, k_mat_count> m_materials{};
-    GRIBufferPtr                            m_outline_params;
     GRITexture2DPtr                         m_folder_icon;
     GRITexture2DPtr                         m_tex_placeholder_icon;
     GRITexture2DPtr                         m_mesh_icon;

@@ -7,3 +7,12 @@
 - [x] Hot reload while stopped: unique copy, hidden visibility, failed build keeps the old module
 - [x] Script UI: class picker, property fields from `saved_properties`, new script template, build errors, reload status
 - [ ] `forge compile <target>` in pyforge (ask Jack first), docs
+
+## Renderer V2, step 1: GPU foundations (branch renderer-v2)
+- [x] Failing test: frames in flight are bounded, allocator regions rotate
+- [x] `wait_for_frames`, per-frame allocator regions
+- [x] Single command buffer for compute and graphics
+- [x] Per-frame buffers in `SceneRenderer` and `EditorSceneOverlay`
+- [x] Debug groups
+- [ ] GPU pass timings
+- [ ] Reversed-Z

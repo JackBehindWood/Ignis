@@ -17,13 +17,13 @@ private:
     MetalDevice&                m_device;
     MetalStateCache             m_state_cache;
     MetalCommandBuffer*         m_command_buffer;
-    MetalCommandBuffer*         m_compute_command_buffer;
     MetalViewport*              m_active_viewport;
     MetalRenderCommandEncoder*  m_render_encoder;
     MetalComputeCommandEncoder* m_compute_encoder;
     MTL::Size                   m_active_threadgroup_size;
     MTL::SamplerState*          m_default_sampler;
     MetalBindlessArray          m_bindless_array;
+    Vector<MTL::CommandBuffer*> m_in_flight; // retained, oldest first
 
     void end_render_encoder()
     {
@@ -51,6 +51,11 @@ public:
 
     virtual void begin_frame() override;
     virtual void end_frame() override;
+
+    void wait_for_frames(uint32_t max_pending);
+
+    virtual void push_debug_group(const char* name) override;
+    virtual void pop_debug_group() override;
 
     virtual void begin_drawing_viewport(GRIViewport* viewport, GRITexture2D* render_target) override;
 

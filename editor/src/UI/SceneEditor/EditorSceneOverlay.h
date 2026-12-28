@@ -33,7 +33,6 @@ private:
     SharedPtr<Material> selection_material(bool masked, GRICullMode cull);
 
     GRITexture2DPtr  m_sel_mask_rt;
-    GRIBufferPtr     m_sel_instance_buf;
     SelectionShaders m_sel_shaders[2]; // opaque, masked
     uint32_t         m_width       = 0;
     uint32_t         m_height      = 0;

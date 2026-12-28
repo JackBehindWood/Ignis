@@ -87,14 +87,25 @@ private:
     GRITexture2DPtr m_cascade_atlas;
     GRITexture2DPtr m_local_atlas;
 
-    // Persistent GPU buffers — sized by engine constants in RenderScene.h.
-    GRIBufferPtr m_cull_input_buffer;       // GPUCullInstance[k_max_instances]
-    GRIBufferPtr m_visible_indices_buffer;  // uint32_t[k_max_instances*2]
-    GRIBufferPtr m_gpu_cull_visible_buffer; // uint32_t[k_max_instances*2] — GPU cull scratch
-    GRIBufferPtr m_atomic_counter_buffer;   // uint32_t[1]
-    GRIBufferPtr m_draw_args_buffer;        // DrawIndexedArguments[k_max_batches]
-    GRIBufferPtr m_cull_cb;                 // GPUCullConstants
-    GRIBufferPtr m_entity_data_buffer;      // GPUInstanceData[k_max_instances]
+    // Rewritten every frame, so each frame in flight has its own set; sized by the constants in RenderScene.h.
+    struct FrameBuffers
+    {
+        GRIBufferPtr cull_input;       // GPUCullInstance[k_max_instances]
+        GRIBufferPtr visible_indices;  // uint32_t[k_max_view_instances]
+        GRIBufferPtr gpu_cull_visible; // uint32_t[k_max_instances*2], GPU cull scratch
+        GRIBufferPtr atomic_counter;   // uint32_t[1]
+        GRIBufferPtr draw_args;        // DrawIndexedArguments[k_max_view_batches]
+        GRIBufferPtr cull_constants;   // GPUCullConstants
+        GRIBufferPtr entity_data;      // GPUInstanceData[k_max_instances]
+    };
+
+    FrameBuffers& frame_buffers()
+    {
+        return m_frame_buffers[m_frame_index];
+    }
+
+    FrameBuffers m_frame_buffers[k_frames_in_flight];
+    uint32_t     m_frame_index = 0;
 
     GRITexture2DPtr m_color_rt;
     GRITexture2DPtr m_ldr_rt;

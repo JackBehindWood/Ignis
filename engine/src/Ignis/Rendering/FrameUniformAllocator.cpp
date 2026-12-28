@@ -9,10 +9,10 @@ namespace Ignis
 void FrameUniformAllocator::init(uint32_t total_size_bytes)
 {
     IG_CORE_ASSERT(total_size_bytes > 0, "FrameUniformAllocator: size must be non-zero");
-    m_total_size = total_size_bytes;
+    m_region_size = (total_size_bytes + (k_alignment - 1)) & ~(k_alignment - 1);
 
     GRIBufferDesc desc;
-    desc.size     = total_size_bytes;
+    desc.size     = m_region_size * k_frames_in_flight;
     desc.usage    = GRIBufferUsage::UniformBuffer;
     m_ring_buffer = RenderSystem::get_gri()->create_buffer(desc);
 
@@ -24,26 +24,28 @@ void FrameUniformAllocator::shutdown()
 {
     m_ring_buffer = nullptr;
     m_mapped_ptr  = nullptr;
-    m_total_size  = 0;
+    m_region_size = 0;
     m_head        = 0;
-    m_frame_start = 0;
+    m_frame_index = 0;
 }
 
 void FrameUniformAllocator::begin_frame()
 {
-    m_frame_start = 0;
-    m_head        = 0;
+    // The region taken next was last read k_frames_in_flight frames ago.
+    RenderSystem::get_gri()->wait_for_frames(k_frames_in_flight - 1);
+    m_frame_index = (m_frame_index + 1) % k_frames_in_flight;
+    m_head        = m_frame_index * m_region_size;
 }
 
 void FrameUniformAllocator::end_frame()
 {
-    // max_frames_in_flight = 1: no GPU fence sync needed.
 }
 
 FrameUniformAllocator::Allocation FrameUniformAllocator::allocate(const void* data, uint32_t size)
 {
-    uint32_t aligned_offset = (m_head + (k_alignment - 1)) & ~(k_alignment - 1);
-    IG_CORE_ASSERT(aligned_offset + size <= m_total_size, "FrameUniformAllocator: ring buffer overflow");
+    const uint32_t aligned_offset = (m_head + (k_alignment - 1)) & ~(k_alignment - 1);
+    IG_CORE_ASSERT(aligned_offset + size <= (m_frame_index + 1) * m_region_size,
+                   "FrameUniformAllocator: ring buffer overflow");
 
     memcpy(m_mapped_ptr + aligned_offset, data, size);
     m_head = aligned_offset + size;

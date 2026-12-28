@@ -31,6 +31,16 @@ namespace Ignis
 		INTERNAL_DECORATOR(end_render_pass)();
 	}
 
+	void GRICommandPushDebugGroup::execute(GRICommandListBase& cmd_list)
+	{
+		INTERNAL_DECORATOR(push_debug_group)(name);
+	}
+
+	void GRICommandPopDebugGroup::execute(GRICommandListBase& cmd_list)
+	{
+		INTERNAL_DECORATOR(pop_debug_group)();
+	}
+
 	void GRICommandSetVertexBuffer::execute(GRICommandListBase& cmd_list)
 	{
 		INTERNAL_DECORATOR(set_vertex_buffer)(buffer, offset, buffer_index);

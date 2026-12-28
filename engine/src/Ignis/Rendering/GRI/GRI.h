@@ -17,6 +17,9 @@ public:
     virtual GRIRenderAPI       get_api() const = 0;
     virtual GRICommandContext* get_context()   = 0;
 
+    // Blocks until at most max_pending submitted frames are still running on the GPU.
+    virtual void wait_for_frames(uint32_t max_pending) = 0;
+
     virtual GRITexture2DPtr create_texture2d(const GRITexture2DDesc& desc) = 0;
     virtual GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc)   = 0;
     virtual GRIViewportPtr  create_viewport(const GRIViewportDesc& desc)   = 0;

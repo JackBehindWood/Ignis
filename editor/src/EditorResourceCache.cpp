@@ -328,7 +328,6 @@ void EditorResourceCache::shutdown()
         Renderer::get_resource_cache().evict(k_fallback_mesh_key);
         m_fallback_mesh.reset();
     }
-    m_outline_params.reset();
     for (auto& mat : m_materials)
     {
         mat.reset();
@@ -338,7 +337,6 @@ void EditorResourceCache::shutdown()
 void EditorResourceCache::reload()
 {
     UniqueLock lock(m_mutex);
-    m_outline_params.reset();
     for (auto& mat : m_materials)
     {
         mat.reset();
@@ -350,12 +348,6 @@ SharedPtr<Material> EditorResourceCache::get_material(EditorMaterial mat) const
 {
     SharedLock lock(m_mutex);
     return m_materials[static_cast<size_t>(mat)];
-}
-
-GRIBuffer* EditorResourceCache::get_outline_params() const
-{
-    SharedLock lock(m_mutex);
-    return m_outline_params.get();
 }
 
 GRITexture2D* EditorResourceCache::get_folder_icon() const
@@ -513,14 +505,6 @@ void EditorResourceCache::compile_all()
     {
         m_fallback_mesh = ThumbnailRenderer::make_sphere_mesh();
         Renderer::get_resource_cache().register_mesh(k_fallback_mesh_key, m_fallback_mesh);
-    }
-
-    if (!m_outline_params)
-    {
-        GRIBufferDesc desc;
-        desc.size        = sizeof(OutlineParams);
-        desc.usage       = GRIBufferUsage::UniformBuffer | GRIBufferUsage::Dynamic;
-        m_outline_params = RenderSystem::get_gri()->create_buffer(desc);
     }
 
     EditorPrimitives::init();

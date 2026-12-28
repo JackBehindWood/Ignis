@@ -88,7 +88,6 @@ struct RendererConfig
 {
     GRIPixelFormat render_target_format = GRIPixelFormat::BGRA8Unorm;
     GRIPixelFormat depth_format         = GRIPixelFormat::Depth32Float;
-    uint32_t       max_frames_in_flight = 1;
     // The HDR scene targets and every pipeline that draws into them; fixed at init.
     uint32_t msaa_samples        = RenderSettings{}.msaa_samples;
     uint32_t uniform_buffer_size = 4 * 1024 * 1024;

@@ -18,6 +18,11 @@ public:
     void init() override;
     void shutdown() override;
 
+    void wait_for_frames(uint32_t max_pending) override
+    {
+        m_context.wait_for_frames(max_pending);
+    }
+
     GRITexture2DPtr create_texture2d(const GRITexture2DDesc& desc) override;
     GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc) override;
     void            generate_mips(GRITexture2D* tex) override;

@@ -12,7 +12,6 @@ MetalCommandContext::MetalCommandContext(MetalDevice& device)
     : m_device(device),
       m_state_cache(device),
       m_command_buffer(nullptr),
-      m_compute_command_buffer(nullptr),
       m_active_viewport(nullptr),
       m_render_encoder(nullptr),
       m_compute_encoder(nullptr),
@@ -32,8 +31,8 @@ void MetalCommandContext::begin_frame()
 {
     IG_CORE_ASSERT(!m_command_buffer, "begin_frame called while a frame is already active (end_frame never called)");
 
-    m_command_buffer         = new MetalCommandBuffer(m_device.graphics_queue().get_queue()->commandBuffer());
-    m_compute_command_buffer = new MetalCommandBuffer(m_device.compute_queue().get_queue()->commandBuffer());
+    // Compute and render passes share one buffer, so they run in the order they are encoded.
+    m_command_buffer = new MetalCommandBuffer(m_device.graphics_queue().get_queue()->commandBuffer());
 }
 
 void MetalCommandContext::end_frame()
@@ -52,13 +51,53 @@ void MetalCommandContext::end_frame()
         m_active_viewport = nullptr;
     }
 
-    m_compute_command_buffer->get_buffer()->commit();
-    delete m_compute_command_buffer;
-    m_compute_command_buffer = nullptr;
-
+    m_command_buffer->get_buffer()->retain();
+    m_in_flight.push_back(m_command_buffer->get_buffer());
     m_command_buffer->get_buffer()->commit();
     delete m_command_buffer;
     m_command_buffer = nullptr;
+}
+
+void MetalCommandContext::wait_for_frames(uint32_t max_pending)
+{
+    size_t done = 0;
+    for (; done < m_in_flight.size(); ++done)
+    {
+        MTL::CommandBuffer* buffer = m_in_flight[done];
+        if (m_in_flight.size() - done > max_pending)
+        {
+            buffer->waitUntilCompleted();
+        }
+        else if (buffer->status() < MTL::CommandBufferStatusCompleted)
+        {
+            break;
+        }
+        buffer->release();
+    }
+    m_in_flight.erase(m_in_flight.begin(), m_in_flight.begin() + static_cast<std::ptrdiff_t>(done));
+}
+
+void MetalCommandContext::push_debug_group(const char* name)
+{
+    MTL_AUTORELEASE_POOL;
+    const NS::String* label = NS::String::string(name, NS::UTF8StringEncoding);
+    if (m_compute_encoder)
+    {
+        m_compute_encoder->get()->pushDebugGroup(label);
+        return;
+    }
+    IG_CORE_ASSERT(m_command_buffer, "push_debug_group called before begin_frame");
+    m_command_buffer->get_buffer()->pushDebugGroup(label);
+}
+
+void MetalCommandContext::pop_debug_group()
+{
+    if (m_compute_encoder)
+    {
+        m_compute_encoder->get()->popDebugGroup();
+        return;
+    }
+    m_command_buffer->get_buffer()->popDebugGroup();
 }
 
 void MetalCommandContext::begin_render_pass(const GRIRenderPassInfo& info, const Vector<GRIBuffer*>& storage_buffers,
@@ -141,12 +180,12 @@ void MetalCommandContext::end_render_pass()
 void MetalCommandContext::begin_compute_pass(const Vector<GRIBuffer*>&    storage_bufs,
                                              const Vector<GRITexture2D*>& storage_textures)
 {
-    IG_CORE_ASSERT(m_compute_command_buffer, "begin_compute_pass: no active command buffer");
+    IG_CORE_ASSERT(m_command_buffer, "begin_compute_pass: no active command buffer");
     IG_CORE_ASSERT(!m_compute_encoder, "begin_compute_pass: compute encoder already open");
 
     end_render_encoder();
 
-    MTL::ComputeCommandEncoder* raw = m_compute_command_buffer->get_buffer()->computeCommandEncoder();
+    MTL::ComputeCommandEncoder* raw = m_command_buffer->get_buffer()->computeCommandEncoder();
     IG_CORE_ASSERT(raw, "begin_compute_pass: failed to create compute command encoder");
     m_compute_encoder = new MetalComputeCommandEncoder(raw);
 
@@ -336,14 +375,14 @@ void MetalCommandContext::draw_indexed_primitives_instanced(uint32_t index_count
 
 void MetalCommandContext::set_compute_pipeline_state(GRIComputePipelineState* pso)
 {
-    IG_CORE_ASSERT(m_compute_command_buffer, "set_compute_pipeline_state called before begin_frame");
+    IG_CORE_ASSERT(m_command_buffer, "set_compute_pipeline_state called before begin_frame");
     IG_CORE_ASSERT(pso, "set_compute_pipeline_state: null PSO");
 
     end_render_encoder();
 
     if (!m_compute_encoder)
     {
-        MTL::ComputeCommandEncoder* raw = m_compute_command_buffer->get_buffer()->computeCommandEncoder();
+        MTL::ComputeCommandEncoder* raw = m_command_buffer->get_buffer()->computeCommandEncoder();
         IG_CORE_ASSERT(raw, "set_compute_pipeline_state: failed to create compute command encoder");
         m_compute_encoder = new MetalComputeCommandEncoder(raw);
     }

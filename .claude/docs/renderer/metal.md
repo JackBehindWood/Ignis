@@ -37,7 +37,7 @@ end_frame() / present()                — commits + presents drawable
 begin_render_pass(GRIRenderPassInfo&) / end_render_pass()
 ```
 
-Encodes draw calls between begin/end render pass.
+Compute and render passes share one graphics-queue command buffer per frame. `wait_for_frames(n)` blocks until at most `n` committed frames are unfinished.
 
 ## MetalShaderLibrary
 

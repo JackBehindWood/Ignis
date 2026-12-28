@@ -27,6 +27,9 @@ public:
                                     const Vector<GRITexture2D*>& storage_textures) = 0;
     virtual void end_compute_pass()                                                = 0;
 
+    virtual void push_debug_group(const char* name) = 0;
+    virtual void pop_debug_group()                  = 0;
+
     virtual void set_vertex_buffer(GRIBuffer* buffer, uint32_t offset, uint32_t buffer_index)                    = 0;
     virtual void set_index_buffer(GRIBuffer* buffer, GRIIndexFormat format, uint32_t offset)                     = 0;
     virtual void set_uniform_buffer(GRIBuffer* buffer, uint32_t slot, GRIShaderStage stage, uint32_t offset = 0) = 0;

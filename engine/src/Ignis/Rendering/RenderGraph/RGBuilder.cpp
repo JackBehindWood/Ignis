@@ -283,7 +283,9 @@ void RGBuilder::execute(GRICommandList& cmd)
                 compute_chain_open = true;
             }
 
+            cmd.push_debug_group(pass.name);
             pass.run_execute(cmd);
+            cmd.pop_debug_group();
 
             // Keep the encoder open only if the next pass continues this WAW chain.
             bool keep_chain = false;
@@ -355,9 +357,11 @@ void RGBuilder::execute(GRICommandList& cmd)
             }
 
             GRIRenderPassInfo info = m_graph.build_pass_info(pass);
+            cmd.push_debug_group(pass.name);
             cmd.begin_render_pass(info, std::move(res_bufs), std::move(res_texs));
             pass.run_execute(cmd);
             cmd.end_render_pass();
+            cmd.pop_debug_group();
         }
     }
 
