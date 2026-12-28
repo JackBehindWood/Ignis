@@ -1,4 +1,5 @@
 #include "ProjectManager.h"
+#include "Editing/StartupScene.h"
 #include "ProjectSerializer.h"
 #include "Ignis/Core/Platform.h"
 
@@ -188,6 +189,18 @@ void ProjectManager::save()
     ProjectSerializer::write(proj_file, m_descriptor);
 
     m_dirty.store(false);
+}
+
+bool ProjectManager::set_startup_scene(const Path& scene)
+{
+    const Optional<String> entry = startup_scene_entry(m_descriptor.root, scene);
+    if (!entry)
+    {
+        return false;
+    }
+    m_descriptor.startup_scene = *entry;
+    save();
+    return true;
 }
 
 OpenResult ProjectManager::create(const Path& directory, const String& name)

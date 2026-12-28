@@ -32,6 +32,8 @@ public:
     OpenResult open_in_memory(const ProjectDescriptor& desc);
     void       close();
     void       save();
+    // Saved at once. Empty: none. False for a scene outside the project.
+    bool       set_startup_scene(const Path& scene);
     OpenResult create(const Path& directory, const String& name);
 
     const ProjectDescriptor& descriptor() const

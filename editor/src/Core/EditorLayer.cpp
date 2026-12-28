@@ -18,6 +18,8 @@
 
 #ifdef ENGINE_IMGUI
 #include <Ignis/UI/ImGuiLayer.h>
+#include "UI/Panels/Tools/ProjectSettingsPanel.h"
+#include <Ignis/Scene/SceneSerializer.h>
 #include "UI/Workspace/SceneEditorWorkspace.h"
 #include "UI/Panels/Editing/SceneTreePanel.h"
 #include "UI/Panels/Tools/ConsolePanel.h"
@@ -57,6 +59,21 @@ void EditorLayer::attach()
     register_editor_asset_kinds(m_context, m_kinds);
     m_scene_ready = true;
 
+    const ProjectDescriptor& project = ProjectManager::get().descriptor();
+    if (!project.startup_scene.empty())
+    {
+        // The path is kept only when the load worked: Save would otherwise overwrite a broken file.
+        const Path scene = project.root / project.startup_scene;
+        if (SceneSerializer{}.deserialize(*m_context.scene, scene))
+        {
+            m_context.current_scene_path = scene;
+        }
+        else
+        {
+            IG_ERROR("EditorLayer: failed to load startup scene '{}'", scene.string());
+        }
+    }
+
 #ifdef ENGINE_IMGUI
     // TODO: this should probably be done per workspace!
     m_panel_registry.add<SceneTreePanel>(m_context);
@@ -70,6 +87,7 @@ void EditorLayer::attach()
     m_panel_registry.add<GpuTimingsPanel>();
     m_panel_registry.add<ShortcutsPanel>(m_context);
     m_panel_registry.add<CommandPalettePanel>(m_context);
+    m_panel_registry.add<ProjectSettingsPanel>();
 
     m_workspace_manager.register_workspace(create_unique<SceneEditorWorkspace>(m_context, m_panel_registry));
 
