@@ -94,9 +94,44 @@ void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
     }
 }
 
+// How many point and spot lights reach the surface, by range and cone: dark, blue, green, yellow, then red.
+float3 light_count_colour(SurfaceData s)
+{
+    uint count = 0;
+    for (uint i = 0; i < g_frame.num_punctual_lights; ++i)
+    {
+        LightData light    = g_lights[g_frame.num_directional_lights + i];
+        float3    to_light = light.position - s.world_pos;
+        float     dist     = length(to_light);
+        float3    L        = to_light / max(dist, 1e-4);
+        if (distance_attenuation(dist, light.radius)
+            * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) > 0.0)
+        {
+            ++count;
+        }
+    }
+
+    static const float3 k_heat[5] = { float3(0.05, 0.05, 0.15), float3(0.0, 0.35, 1.0), float3(0.2, 0.9, 0.2),
+                                      float3(1.0, 0.9, 0.0), float3(1.0, 0.1, 0.0) };
+    float facing = saturate(dot(s.normal, normalize(g_frame.camera_world_pos - s.world_pos)));
+    return k_heat[min(count, 4u)] * (0.6 + 0.4 * facing);
+}
+
 // The lit colour of a surface: linear HDR, or a display colour for the lighting debug views and encoded targets.
 float3 shade_surface(SurfaceData s)
 {
+    if (g_frame.debug_mode == DEBUG_MODE_LIGHT_COUNT)
+    {
+        return light_count_colour(s);
+    }
+    bool lighting_only = g_frame.debug_mode == DEBUG_MODE_LIGHTING_ONLY;
+    if (lighting_only)
+    {
+        s.albedo   = float3(0.5, 0.5, 0.5);
+        s.metallic = 0.0;
+        s.emissive = float3(0.0, 0.0, 0.0);
+    }
+
     float3 V     = normalize(g_frame.camera_world_pos - s.world_pos);
     float3 F0    = lerp(float3(0.04, 0.04, 0.04), s.albedo, s.metallic);
     float  NdotV = saturate(dot(s.normal, V));
@@ -119,7 +154,7 @@ float3 shade_surface(SurfaceData s)
     direct.specular *= energy;
     float3 ambient     = (diffuse_ibl + specular) * s.occlusion;
 
-    if (g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE)
+    if (g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE && !lighting_only)
     {
         if (g_frame.debug_mode == DEBUG_MODE_CASCADES)
         {
@@ -136,7 +171,7 @@ float3 shade_surface(SurfaceData s)
     }
 
     float3 colour = ambient + direct.diffuse + direct.specular + s.emissive;
-    if (g_frame.encode_output != 0)
+    if (g_frame.encode_output != 0 || lighting_only)
     {
         colour = linear_to_srgb(aces_filmic(colour * exp2(g_frame.exposure)));
     }

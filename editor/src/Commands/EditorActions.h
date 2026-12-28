@@ -44,7 +44,9 @@ inline constexpr const char* k_debug_view_names[] = {"View.Debug.None",
                                                      "View.Debug.DirectSpecular",
                                                      "View.Debug.IndirectDiffuse",
                                                      "View.Debug.IndirectSpecular",
-                                                     "View.Debug.ShadowCascades"};
+                                                     "View.Debug.ShadowCascades",
+                                                     "View.Debug.LightingOnly",
+                                                     "View.Debug.LightCount"};
 
 // The global and viewport actions of the scene editor. The context must outlive its registry.
 void register_editor_actions(SceneEditorContext& context);

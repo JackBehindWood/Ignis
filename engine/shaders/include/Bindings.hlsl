@@ -30,7 +30,7 @@ struct ShadowView
     float4   params;
 };
 
-// debug_mode values — mirror the View menu in SceneEditorWorkspace.cpp
+// debug_mode values — mirror the View menu in EditorActions.cpp
 #define DEBUG_MODE_NONE      0u
 #define DEBUG_MODE_ALBEDO    1u
 #define DEBUG_MODE_NORMALS   2u
@@ -43,6 +43,8 @@ struct ShadowView
 #define DEBUG_MODE_INDIRECT_DIFFUSE  9u
 #define DEBUG_MODE_INDIRECT_SPECULAR 10u
 #define DEBUG_MODE_CASCADES          11u
+#define DEBUG_MODE_LIGHTING_ONLY     12u
+#define DEBUG_MODE_LIGHT_COUNT       13u
 
 struct FrameUniforms
 {

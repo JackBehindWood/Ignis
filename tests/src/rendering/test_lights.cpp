@@ -65,6 +65,51 @@ TEST_SUITE("Lights")
         CHECK(outside == 0.0f);
     }
 
+    TEST_CASE("the_lighting_only_view_takes_the_colour_out_of_surfaces")
+    {
+        Scene  scene;
+        Entity wall                                           = add_wall(scene);
+        wall.get_component<MaterialComponent>().albedo_colour = {1.0f, 0.0f, 0.0f, 1.0f};
+        Entity light                                          = scene.create_entity("point");
+        light.add_component<TransformComponent>().position    = {0.0f, 0.0f, -3.0f};
+        light.add_component<PointLightComponent>().intensity  = 20.0f;
+
+        const auto lit  = view(scene).at(0.0f, 0.0f);
+        const auto only = view(scene, 12).at(0.0f, 0.0f);
+        CHECK(lit.x > lit.y + 50.0f);
+        CHECK(only.x > 50.0f);
+        CHECK(only.x == doctest::Approx(only.y).epsilon(0.02));
+        CHECK(only.x == doctest::Approx(only.z).epsilon(0.02));
+    }
+
+    TEST_CASE("the_light_count_view_gets_hotter_with_each_light_in_reach")
+    {
+        Scene scene;
+        add_wall(scene);
+        const auto add_light = [&](float x, float radius)
+        {
+            Entity light                                       = scene.create_entity("point");
+            light.add_component<TransformComponent>().position = {x, 0.0f, -1.0f};
+            auto& point                                        = light.add_component<PointLightComponent>();
+            point.radius                                       = radius;
+            point.intensity                                    = 0.0f; // the count is of reach, not of light
+        };
+        const auto centre = [&] { return view(scene, 13).at(0.0f, 0.0f); };
+
+        const auto none = centre();
+        add_light(0.0f, 3.0f);
+        const auto one = centre();
+        add_light(0.5f, 3.0f);
+        const auto two = centre();
+        add_light(0.0f, 0.5f); // too far from the wall to reach it
+        const auto unreached = centre();
+
+        CHECK(none.x + none.y + none.z < one.x + one.y + one.z);
+        CHECK(two.x > one.x);
+        CHECK(unreached.x == two.x);
+        CHECK(unreached.y == two.y);
+    }
+
     TEST_CASE("a_scene_without_lights_draws_black")
     {
         Scene scene;

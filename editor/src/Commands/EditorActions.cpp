@@ -213,9 +213,20 @@ void register_editor_actions(SceneEditorContext& context)
     gizmo("Viewport.GizmoRotate", "Rotate", Key::R, GizmoMode::Rotate);
     gizmo("Viewport.GizmoScale", "Scale", Key::S, GizmoMode::Scale);
 
-    static constexpr const char* k_debug_labels[] = {
-        "None",     "Albedo",         "Normals",         "Roughness",        "Metallic",          "Occlusion",
-        "Emissive", "Direct diffuse", "Direct specular", "Indirect diffuse", "Indirect specular", "Shadow cascades"};
+    static constexpr const char* k_debug_labels[] = {"None",
+                                                     "Albedo",
+                                                     "Normals",
+                                                     "Roughness",
+                                                     "Metallic",
+                                                     "Occlusion",
+                                                     "Emissive",
+                                                     "Direct diffuse",
+                                                     "Direct specular",
+                                                     "Indirect diffuse",
+                                                     "Indirect specular",
+                                                     "Shadow cascades",
+                                                     "Lighting only",
+                                                     "Light count"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
     {
