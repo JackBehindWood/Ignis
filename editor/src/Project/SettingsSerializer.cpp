@@ -21,6 +21,11 @@ static Path default_projects_root()
     return Path(home) / ".ignis" / "projects";
 }
 
+namespace
+{
+constexpr const char* k_deferred = "deferred";
+}
+
 bool SettingsSerializer::read_editor_settings(const Path& path, EditorSettings& out)
 {
     YamlReader r(path);
@@ -99,6 +104,9 @@ bool SettingsSerializer::read_engine_settings(const Path& path, EngineSettings& 
     out.rendering.vsync        = r.get_nested<bool>("rendering", "vsync", out.rendering.vsync);
     out.rendering.msaa_samples = r.get_nested<uint32_t>("rendering", "msaa_samples", out.rendering.msaa_samples);
     out.rendering.target_fps   = r.get_nested<uint32_t>("rendering", "target_fps", out.rendering.target_fps);
+    out.rendering.shading_path = r.get_nested<String>("rendering", "shading_path", "") == k_deferred
+                                     ? ShadingPath::Deferred
+                                     : ShadingPath::ForwardPlus;
 
     return true;
 }
@@ -119,6 +127,7 @@ bool SettingsSerializer::write_engine_settings(const Path& path, const EngineSet
         .set("vsync", s.rendering.vsync)
         .set("msaa_samples", s.rendering.msaa_samples)
         .set("target_fps", s.rendering.target_fps)
+        .set("shading_path", String(s.rendering.shading_path == ShadingPath::Deferred ? k_deferred : "forward_plus"))
         .end_map();
 
     if (!w.write(path))

@@ -1,7 +1,6 @@
 #include "igpch.h"
 #include "DeferredPipeline.h"
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
-#include "Ignis/Rendering/Passes/DepthPrePass.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
 namespace Ignis
@@ -12,7 +11,7 @@ void DeferredPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuil
 {
     const auto [color, depth, draws, gpu_visible, lighting] = inputs;
 
-    add_depth_prepass(view, builder, depth, draws, gpu_visible);
+    // No depth pre-pass: Apple GPUs hide surfaces themselves, and it measured slower.
     const GBufferHandles gbuffer = add_gbuffer_pass(view, builder, color, depth, draws);
 
     // The material channel views are done once the G-buffer pass has written them.

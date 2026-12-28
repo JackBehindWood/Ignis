@@ -54,6 +54,8 @@ void register_editor_menus(MenuRegistry& menus)
 
     menus.add("MenuBar/View", "show", action_id("View.Icons"));
     menus.add("MenuBar/View", "play", action_id("Play.Eject"));
+    menus.add("MenuBar/View", "shading", action_id("View.Shading.ForwardPlus"));
+    menus.add("MenuBar/View", "shading", action_id("View.Shading.Deferred"));
     for (const char* name : k_debug_view_names)
     {
         menus.add("MenuBar/View", "debug", action_id(name));

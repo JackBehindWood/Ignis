@@ -61,6 +61,7 @@ void Editor::bootstrap(const Path& engine_root, const Path& shaders_root)
     EditorSettingsManager::get().load();
     EditorSettingsManager::get().load_engine();
     Renderer::set_msaa_samples(EngineSettingsManager::get().settings().rendering.msaa_samples);
+    Renderer::set_shading_path(EngineSettingsManager::get().settings().rendering.shading_path);
 
     // --- Reload callback (routed through EditorAssetManager) ---
     EditorAssetManager::get().add_reload_callback(on_asset_reloaded);

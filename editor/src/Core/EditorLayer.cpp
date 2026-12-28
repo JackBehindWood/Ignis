@@ -1,4 +1,5 @@
 #include "edpch.h"
+#include "Ignis/Settings/EngineSettingsManager.h"
 #include "EditorLayer.h"
 #include "Assets/EditorAssetManager.h"
 #include "Project/EditorSettingsManager.h"
@@ -107,6 +108,9 @@ void EditorLayer::detach()
 void EditorLayer::update(Timestep ts)
 {
     InputSystem::begin_frame();
+
+    // Before anything is recorded: a change drops the materials recorded commands point at.
+    Renderer::set_shading_path(EngineSettingsManager::get().settings().rendering.shading_path);
 
     EditorAssetManager::get().update(2.0f);
 

@@ -178,6 +178,7 @@ TEST_SUITE("Lights")
 
     TEST_CASE("the_least_important_lights_are_dropped_past_the_limit")
     {
+        IgnisTests::init_log(); // the extractor warns
         Scene scene;
         for (uint32_t i = 0; i < k_max_punctual_lights + 10; ++i)
         {

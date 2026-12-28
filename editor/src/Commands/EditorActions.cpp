@@ -12,6 +12,7 @@
 #include "Editing/SceneEditorContext.h"
 #include <Ignis/Core/FileDialog.h>
 #include <Ignis/Rendering/Core/Renderer.h>
+#include <Ignis/Settings/EngineSettingsManager.h>
 
 namespace Ignis
 {
@@ -247,6 +248,23 @@ void register_editor_actions(SceneEditorContext& context)
              .run     = [c, i] { c->viewport.view.debug_mode = i; },
              .checked = [c, i] { return c->viewport.view.debug_mode == i; }});
     }
+
+    // The engine setting; the editor layer applies it before the next frame.
+    const auto shading = [&](const char* name, const char* label, ShadingPath path)
+    {
+        add({.name  = name,
+             .label = label,
+             .run =
+                 [path]
+             {
+                 EngineSettings settings         = EngineSettingsManager::get().settings();
+                 settings.rendering.shading_path = path;
+                 EngineSettingsManager::get().apply(settings);
+             },
+             .checked = [path] { return EngineSettingsManager::get().settings().rendering.shading_path == path; }});
+    };
+    shading("View.Shading.ForwardPlus", "Forward+", ShadingPath::ForwardPlus);
+    shading("View.Shading.Deferred", "Deferred", ShadingPath::Deferred);
 }
 
 } // namespace Ignis

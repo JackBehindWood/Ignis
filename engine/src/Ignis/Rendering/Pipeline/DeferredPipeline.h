@@ -6,7 +6,7 @@ namespace Ignis
 {
 class RGBuilder;
 
-// Deferred: depth pre-pass, G-buffer, one lighting pass over the light clusters, then what the G-buffer cannot
+// Deferred: G-buffer, one lighting pass over the light clusters, then what the G-buffer cannot
 // hold (materials without a G-buffer shader, the sky, blended materials) drawn forward.
 class DeferredPipeline
 {

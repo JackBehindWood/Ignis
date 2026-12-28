@@ -28,7 +28,7 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
     builder.write_render_target(1, gbuffer.albedo_metallic, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.write_render_target(2, gbuffer.normal_roughness, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.write_render_target(3, gbuffer.occlusion, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
-    builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::Store, k_far_depth});
+    builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});
     builder.add_pass("GBuffer", RGPassType::Graphics,
                      [&view, &state](const RGResources&, GRICommandList& cmd)
                      {

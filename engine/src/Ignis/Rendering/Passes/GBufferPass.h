@@ -13,8 +13,8 @@ struct GBufferHandles
     RGTextureHandle occlusion;
 };
 
-// Draws the opaque and masked materials that have a G-buffer shader over the depth pre-pass. Emissive, and the
-// material debug views, go to colour, which is cleared here.
+// Draws the opaque and masked materials that have a G-buffer shader, with their depth. Emissive, and the material
+// debug views, go to colour. Colour and depth are cleared here.
 GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHandle color, RGTextureHandle depth,
                                 const DrawHandles& draws);
 
