@@ -6,4 +6,4 @@
 - [x] Debug groups
 - [x] GPU pass timings
 - [x] Reversed-Z
-- [ ] Jack checks the editor: move and resize, outline, grid, sky, thumbnails, Window > GPU Timings
+- [x] Jack checks the editor: move and resize, outline, grid, sky, thumbnails, Window > GPU Timings
