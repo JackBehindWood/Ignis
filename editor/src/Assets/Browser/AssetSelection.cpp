@@ -1,0 +1,100 @@
+#include "edpch.h"
+#include "Assets/Browser/AssetSelection.h"
+
+namespace Ignis
+{
+
+Optional<int32_t> nav_target(NavRequest nav, int32_t previous, int32_t count, int32_t columns, bool grid)
+{
+    int32_t step = 0;
+    switch (nav)
+    {
+        case NavRequest::Down:
+            step = grid ? columns : 1;
+            break;
+        case NavRequest::Up:
+            step = grid ? -columns : -1;
+            break;
+        case NavRequest::Right:
+            step = grid ? 1 : 0;
+            break;
+        case NavRequest::Left:
+            step = grid ? -1 : 0;
+            break;
+        default:
+            break;
+    }
+    if (step == 0 || count <= 0)
+    {
+        return NullOpt;
+    }
+    if (previous < 0 || previous >= count)
+    {
+        return 0;
+    }
+    return std::clamp(previous + step, 0, count - 1);
+}
+
+bool AssetSelection::contains(const Path& path) const
+{
+    return std::ranges::find(m_paths, path) != m_paths.end();
+}
+
+void AssetSelection::clear()
+{
+    m_paths.clear();
+    m_anchor = -1;
+}
+
+void AssetSelection::set(const Path& path)
+{
+    m_paths = {path};
+}
+
+void AssetSelection::pick(const Path& path)
+{
+    set(path);
+    m_anchor = -1;
+}
+
+void AssetSelection::select_single(int32_t index, const Entries& entries)
+{
+    set(entries[index].path);
+    m_anchor = index;
+}
+
+void AssetSelection::toggle(const Path& path)
+{
+    if (const auto it = std::ranges::find(m_paths, path); it != m_paths.end())
+    {
+        m_paths.erase(it);
+        return;
+    }
+    m_paths.push_back(path);
+}
+
+void AssetSelection::select_range(int32_t from, int32_t to, const Entries& entries)
+{
+    const int32_t last = std::min(std::max(from, to), static_cast<int32_t>(entries.size()) - 1);
+    m_paths.clear();
+    for (int32_t i = std::min(from, to); i <= last; ++i)
+    {
+        m_paths.push_back(entries[i].path);
+    }
+}
+
+void AssetSelection::prune(const Entries& entries)
+{
+    if (m_paths.empty())
+    {
+        return;
+    }
+    std::erase_if(m_paths, [&entries](const Path& selected)
+                  { return std::ranges::none_of(entries, [&](const auto& e) { return e.path == selected; }); });
+    if (m_paths.empty())
+    {
+        m_anchor = -1;
+    }
+}
+
+} // namespace Ignis

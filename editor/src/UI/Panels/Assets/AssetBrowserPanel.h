@@ -4,6 +4,7 @@
 #include "Editing/SceneEditorContext.h"
 #include "Assets/AssetDirectoryModel.h"
 #include "Assets/Browser/AssetClipboard.h"
+#include "Assets/Browser/AssetSelection.h"
 
 namespace Ignis
 {
@@ -27,7 +28,7 @@ public:
 
 private:
     SceneEditorContext& m_context;
-    void                handle_keyboard_nav(const Vector<int32_t>& filtered);
+    void                handle_keyboard_nav();
     void                register_actions();
     void                open_entry(const AssetDirectoryModel::Entry e);
     void                draw_directory_tree();
@@ -35,9 +36,9 @@ private:
     void                draw_breadcrumb();
     void                draw_favorites_bar();
     void                draw_toolbar();
-    void                draw_grid_view(const Vector<int32_t>& filtered);
-    void                draw_list_view(const Vector<int32_t>& filtered);
-    void                draw_entry(int32_t fi, const Vector<int32_t>& filtered, const AssetDirectoryModel::Entry& e);
+    void                draw_grid_view();
+    void                draw_list_view();
+    void                draw_entry(int32_t index, const AssetDirectoryModel::Entry& e);
     void                draw_entry_context_menu(const AssetDirectoryModel::Entry& e);
     void                draw_background_context_menu();
     void                begin_new_script(bool split);
@@ -51,30 +52,11 @@ private:
     void                drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy);
     void                draw_background_drop_target();
 
-    bool is_selected(const Path& p) const;
-    void select_single(int32_t fi, const Vector<int32_t>& filtered);
-    void select_toggle(const Path& p);
-    void select_range(int32_t from_fi, int32_t to_fi, const Vector<int32_t>& filtered);
-
-    // Prunes m_selected_paths entries that no longer exist in the current model entries.
-    void sync_selection();
-
     void push_recent(const Path& p);
 
     // ---- Extracted sub-systems ----
     AssetDirectoryModel m_model;
     AssetClipboard      m_clipboard;
-
-    // Set by an action, applied in draw where the grid width is known.
-    enum class NavRequest : uint8_t
-    {
-        None,
-        Left,
-        Right,
-        Up,
-        Down,
-        Activate
-    };
 
     // ---- UI-local state ----
     NavRequest         m_nav        = NavRequest::None;
@@ -87,8 +69,7 @@ private:
     char m_rename_buf[256] = {};
     bool m_is_grid_view    = true;
 
-    Vector<Path> m_selected_paths;
-    int32_t      m_last_clicked_idx = -1;
+    AssetSelection m_selection;
 
     Vector<Path>                         m_favorites;
     Deque<Path>                          m_recent_files;

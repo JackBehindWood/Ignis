@@ -60,13 +60,13 @@ void AssetBrowserPanel::register_actions()
                                      .run           = std::move(run),
                                      .enabled       = std::move(enabled)});
     };
-    const auto has_selection = [this] { return !m_selected_paths.empty(); };
+    const auto has_selection = [this] { return !m_selection.empty(); };
 
     add(
-        "AssetBrowser.Copy", "Copy", {Key::C, Modifier::Super}, [this] { m_clipboard.copy(m_selected_paths); },
+        "AssetBrowser.Copy", "Copy", {Key::C, Modifier::Super}, [this] { m_clipboard.copy(m_selection.paths()); },
         has_selection);
     add(
-        "AssetBrowser.Cut", "Cut", {Key::X, Modifier::Super}, [this] { m_clipboard.cut(m_selected_paths); },
+        "AssetBrowser.Cut", "Cut", {Key::X, Modifier::Super}, [this] { m_clipboard.cut(m_selection.paths()); },
         has_selection);
     add(
         "AssetBrowser.Paste", "Paste", {Key::V, Modifier::Super},
@@ -108,13 +108,12 @@ void AssetBrowserPanel::update(float ts)
         {
             m_model.shutdown();
             m_model.init(new_root);
-            m_selected_paths.clear();
-            m_last_clicked_idx = -1;
+            m_selection.clear();
         }
         else
         {
             m_model.tick(ts);
-            sync_selection();
+            m_selection.prune(m_model.entries());
         }
 
         EditorResourceCache::get().tick_thumbnails();
@@ -123,80 +122,8 @@ void AssetBrowserPanel::update(float ts)
     {
         m_model.shutdown();
         m_clipboard.clear();
-        m_selected_paths.clear();
+        m_selection.clear();
         m_renaming_path.clear();
-        m_last_clicked_idx = -1;
-    }
-}
-
-void AssetBrowserPanel::sync_selection()
-{
-    if (m_selected_paths.empty())
-    {
-        return;
-    }
-
-    const auto& entries = m_model.entries();
-    m_selected_paths.erase(std::remove_if(m_selected_paths.begin(), m_selected_paths.end(),
-                                          [&entries](const Path& sel)
-                                          {
-                                              for (const auto& e : entries)
-                                              {
-                                                  if (e.path == sel)
-                                                  {
-                                                      return false;
-                                                  }
-                                              }
-                                              return true;
-                                          }),
-                           m_selected_paths.end());
-
-    if (m_selected_paths.empty())
-    {
-        m_last_clicked_idx = -1;
-    }
-}
-
-bool AssetBrowserPanel::is_selected(const Path& p) const
-{
-    for (const auto& s : m_selected_paths)
-    {
-        if (s == p)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-void AssetBrowserPanel::select_single(int32_t fi, const Vector<int32_t>& filtered)
-{
-    m_selected_paths.clear();
-    m_selected_paths.push_back(m_model.entries()[filtered[fi]].path);
-    m_last_clicked_idx = fi;
-}
-
-void AssetBrowserPanel::select_toggle(const Path& p)
-{
-    for (auto it = m_selected_paths.begin(); it != m_selected_paths.end(); ++it)
-    {
-        if (*it == p)
-        {
-            m_selected_paths.erase(it);
-            return;
-        }
-    }
-    m_selected_paths.push_back(p);
-}
-
-void AssetBrowserPanel::select_range(int32_t from_fi, int32_t to_fi, const Vector<int32_t>& filtered)
-{
-    int32_t lo = from_fi < to_fi ? from_fi : to_fi;
-    int32_t hi = from_fi < to_fi ? to_fi : from_fi;
-    m_selected_paths.clear();
-    for (int32_t i = lo; i <= hi && i < (int32_t)filtered.size(); i++)
-    {
-        m_selected_paths.push_back(m_model.entries()[filtered[i]].path);
     }
 }
 
@@ -242,19 +169,11 @@ void AssetBrowserPanel::draw()
     }
     draw_delete_confirm_modal();
 
-    const auto&     entries = m_model.entries();
-    Vector<int32_t> filtered;
-    filtered.reserve(entries.size());
-    for (int32_t i = 0; i < (int32_t)entries.size(); i++)
-    {
-        filtered.push_back(i);
-    }
-
     const bool focused = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows);
     m_context.shortcuts.set_active(ActionScope::AssetBrowser, focused);
     if (focused)
     {
-        handle_keyboard_nav(filtered);
+        handle_keyboard_nav();
     }
 
     ImGui::Separator();
@@ -279,11 +198,11 @@ void AssetBrowserPanel::draw()
         ImGui::BeginChild("##content_scroll", {0.0f, content_h}, ImGuiChildFlags_None);
         if (m_is_grid_view)
         {
-            draw_grid_view(filtered);
+            draw_grid_view();
         }
         else
         {
-            draw_list_view(filtered);
+            draw_list_view();
         }
         draw_background_context_menu();
         draw_background_drop_target();
@@ -355,7 +274,7 @@ void AssetBrowserPanel::draw_delete_confirm_modal()
 
     if (ImGui::BeginPopupModal("##delete_confirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        ImGui::Text("Delete %d item(s)?", (int32_t)m_selected_paths.size());
+        ImGui::Text("Delete %d item(s)?", (int32_t)m_selection.paths().size());
         ImGui::TextDisabled("Files move to .ignis_trash/ — restore via undo.");
         ImGui::Separator();
 
@@ -364,20 +283,19 @@ void AssetBrowserPanel::draw_delete_confirm_modal()
             Path trash = m_model.assets_root().parent_path() / ".ignis_trash";
             if (m_dispatcher)
             {
-                m_dispatcher->commit(create_unique<DeleteAssetsCmd>(&m_model, m_selected_paths, trash));
+                m_dispatcher->commit(create_unique<DeleteAssetsCmd>(&m_model, m_selection.paths(), trash));
             }
             else
             {
                 std::error_code ec;
                 Filesystem::create_directories(trash, ec);
-                for (const auto& p : m_selected_paths)
+                for (const auto& p : m_selection.paths())
                 {
                     Filesystem::remove_all(p, ec);
                 }
                 m_model.refresh();
             }
-            m_selected_paths.clear();
-            m_last_clicked_idx = -1;
+            m_selection.clear();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
@@ -510,8 +428,7 @@ void AssetBrowserPanel::draw_favorites_bar()
                 {
                     if (entry.path == m_recent_files[i])
                     {
-                        m_selected_paths.clear();
-                        m_selected_paths.push_back(entry.path);
+                        m_selection.set(entry.path);
                         break;
                     }
                 }
@@ -560,7 +477,7 @@ void AssetBrowserPanel::draw_toolbar()
 #endif
 }
 
-void AssetBrowserPanel::draw_grid_view(const Vector<int32_t>& filtered)
+void AssetBrowserPanel::draw_grid_view()
 {
 #ifdef ENGINE_IMGUI
     const float pad     = 8.0f;
@@ -574,7 +491,7 @@ void AssetBrowserPanel::draw_grid_view(const Vector<int32_t>& filtered)
         cols = 1;
     }
 
-    int32_t n    = (int32_t)filtered.size();
+    int32_t n    = static_cast<int32_t>(m_model.entries().size());
     int32_t rows = (n + cols - 1) / cols;
 
     ImGuiListClipper clipper;
@@ -594,15 +511,14 @@ void AssetBrowserPanel::draw_grid_view(const Vector<int32_t>& filtered)
                 {
                     ImGui::SameLine();
                 }
-                int32_t stable = filtered[fi];
                 // Opening a folder or pasting rebuilds the entries under this loop.
-                if (stable >= static_cast<int32_t>(m_model.entries().size()))
+                if (fi >= static_cast<int32_t>(m_model.entries().size()))
                 {
                     break;
                 }
-                const AssetDirectoryModel::Entry entry = m_model.entries()[stable];
-                ImGui::PushID(stable);
-                draw_entry(fi, filtered, entry);
+                const AssetDirectoryModel::Entry entry = m_model.entries()[fi];
+                ImGui::PushID(fi);
+                draw_entry(fi, entry);
                 ImGui::PopID();
             }
         }
@@ -611,7 +527,7 @@ void AssetBrowserPanel::draw_grid_view(const Vector<int32_t>& filtered)
 #endif
 }
 
-void AssetBrowserPanel::draw_list_view(const Vector<int32_t>& filtered)
+void AssetBrowserPanel::draw_list_view()
 {
 #ifdef ENGINE_IMGUI
     int32_t col_count = 1;
@@ -681,23 +597,22 @@ void AssetBrowserPanel::draw_list_view(const Vector<int32_t>& filtered)
 
     const auto&      entries = m_model.entries();
     ImGuiListClipper clipper;
-    clipper.Begin((int32_t)filtered.size());
+    clipper.Begin(static_cast<int32_t>(entries.size()));
     while (clipper.Step())
     {
         for (int32_t i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
         {
-            int32_t stable = filtered[i];
-            if (stable >= static_cast<int32_t>(entries.size()))
+            if (i >= static_cast<int32_t>(entries.size()))
             {
                 break;
             }
-            const AssetDirectoryModel::Entry de = entries[stable];
-            ImGui::PushID(stable);
+            const AssetDirectoryModel::Entry de = entries[i];
+            ImGui::PushID(i);
             ImGui::TableNextRow();
 
             int32_t col = 0;
             ImGui::TableSetColumnIndex(col++);
-            draw_entry(i, filtered, de);
+            draw_entry(i, de);
 
             if (m_col_show_type)
             {
@@ -749,10 +664,10 @@ void AssetBrowserPanel::draw_list_view(const Vector<int32_t>& filtered)
 #endif
 }
 
-void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, const AssetDirectoryModel::Entry& e)
+void AssetBrowserPanel::draw_entry(int32_t fi, const AssetDirectoryModel::Entry& e)
 {
 #ifdef ENGINE_IMGUI
-    bool selected = is_selected(e.path);
+    bool selected = m_selection.contains(e.path);
 
     if (m_is_grid_view)
     {
@@ -846,15 +761,15 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                 ImGuiIO& io = ImGui::GetIO();
                 if (io.KeySuper || io.KeyCtrl)
                 {
-                    select_toggle(e.path);
+                    m_selection.toggle(e.path);
                 }
-                else if (io.KeyShift && m_last_clicked_idx >= 0)
+                else if (io.KeyShift && m_selection.anchor() >= 0)
                 {
-                    select_range(m_last_clicked_idx, fi, filtered);
+                    m_selection.select_range(m_selection.anchor(), fi, m_model.entries());
                 }
-                else if (!right_clicked || !is_selected(e.path))
+                else if (!right_clicked || !m_selection.contains(e.path))
                 {
-                    select_single(fi, filtered);
+                    m_selection.select_single(fi, m_model.entries());
                 }
             }
 
@@ -867,7 +782,8 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
             {
                 AssetDragPayload    payload{};
                 std::error_code     ec;
-                const Vector<Path>& drag_set = is_selected(e.path) ? m_selected_paths : Vector<Path>{e.path};
+                const Vector<Path>& drag_set =
+                    m_selection.contains(e.path) ? m_selection.paths() : Vector<Path>{e.path};
 
                 for (const auto& src_path : drag_set)
                 {
@@ -1019,15 +935,15 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
             ImGuiIO& io = ImGui::GetIO();
             if (io.KeySuper || io.KeyCtrl)
             {
-                select_toggle(e.path);
+                m_selection.toggle(e.path);
             }
-            else if (io.KeyShift && m_last_clicked_idx >= 0)
+            else if (io.KeyShift && m_selection.anchor() >= 0)
             {
-                select_range(m_last_clicked_idx, fi, filtered);
+                m_selection.select_range(m_selection.anchor(), fi, m_model.entries());
             }
-            else if (!right_clicked || !is_selected(e.path))
+            else if (!right_clicked || !m_selection.contains(e.path))
             {
-                select_single(fi, filtered);
+                m_selection.select_single(fi, m_model.entries());
             }
         }
 
@@ -1042,7 +958,8 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
             {
                 AssetDragPayload    payload{};
                 std::error_code     ec;
-                const Vector<Path>& drag_set = is_selected(e.path) ? m_selected_paths : Vector<Path>{e.path};
+                const Vector<Path>& drag_set =
+                    m_selection.contains(e.path) ? m_selection.paths() : Vector<Path>{e.path};
 
                 for (const auto& src_path : drag_set)
                 {
@@ -1392,8 +1309,7 @@ void AssetBrowserPanel::draw_dependency_popup()
                 {
                     ImGui::CloseCurrentPopup();
                     m_model.navigate_to(paths[i].parent_path());
-                    m_selected_paths.clear();
-                    m_selected_paths.push_back(paths[i]);
+                    m_selection.set(paths[i]);
                 }
                 if (ImGui::IsItemHovered())
                 {
@@ -1549,77 +1465,34 @@ void AssetBrowserPanel::open_entry(const AssetDirectoryModel::Entry e)
     }
 }
 
-void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
+void AssetBrowserPanel::handle_keyboard_nav()
 {
-    const NavRequest nav = std::exchange(m_nav, NavRequest::None);
-    if (filtered.empty())
-    {
-        return;
-    }
-
-    int32_t n     = (int32_t)filtered.size();
-    int32_t prev  = (m_last_clicked_idx >= 0 && m_last_clicked_idx < n) ? m_last_clicked_idx : -1;
-    int32_t next  = prev;
-    bool    moved = false;
-
+#ifdef ENGINE_IMGUI
+    const NavRequest nav     = std::exchange(m_nav, NavRequest::None);
+    int32_t          columns = 1;
     if (m_is_grid_view)
     {
-        int32_t cols = (int32_t)(ImGui::GetContentRegionAvail().x / (k_thumbnail_size + 8.0f));
-        if (cols < 1)
-        {
-            cols = 1;
-        }
-        if (nav == NavRequest::Right)
-        {
-            next  = (prev < 0) ? 0 : std::min(prev + 1, n - 1);
-            moved = true;
-        }
-        if (nav == NavRequest::Left)
-        {
-            next  = (prev < 0) ? 0 : std::max(prev - 1, 0);
-            moved = true;
-        }
-        if (nav == NavRequest::Down)
-        {
-            next  = (prev < 0) ? 0 : std::min(prev + cols, n - 1);
-            moved = true;
-        }
-        if (nav == NavRequest::Up)
-        {
-            next  = (prev < 0) ? 0 : std::max(prev - cols, 0);
-            moved = true;
-        }
+        columns = std::max(static_cast<int32_t>(ImGui::GetContentRegionAvail().x / (k_thumbnail_size + 8.0f)), 1);
     }
-    else
+    const auto& entries = m_model.entries();
+    if (const auto next =
+            nav_target(nav, m_selection.anchor(), static_cast<int32_t>(entries.size()), columns, m_is_grid_view))
     {
-        if (nav == NavRequest::Down)
-        {
-            next  = (prev < 0) ? 0 : std::min(prev + 1, n - 1);
-            moved = true;
-        }
-        if (nav == NavRequest::Up)
-        {
-            next  = (prev < 0) ? 0 : std::max(prev - 1, 0);
-            moved = true;
-        }
+        m_selection.select_single(*next, entries);
     }
 
-    if (moved)
-    {
-        select_single(next, filtered);
-    }
-
-    if (nav == NavRequest::Activate && m_selected_paths.size() == 1)
+    if (nav == NavRequest::Activate && m_selection.paths().size() == 1)
     {
         for (const auto& e : m_model.entries())
         {
-            if (e.path == m_selected_paths[0])
+            if (e.path == m_selection.paths()[0])
             {
                 open_entry(e);
                 break;
             }
         }
     }
+#endif
 }
 
 void AssetBrowserPanel::draw_directory_tree()
@@ -1746,7 +1619,7 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
         }
         else
         {
-            bool               is_sel = is_selected(item.path);
+            bool               is_sel = m_selection.contains(item.path);
             ImGuiTreeNodeFlags flags =
                 ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
             if (is_sel)
@@ -1758,9 +1631,7 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
 
             if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
             {
-                m_selected_paths.clear();
-                m_selected_paths.push_back(item.path);
-                m_last_clicked_idx = -1;
+                m_selection.pick(item.path);
             }
             if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
             {

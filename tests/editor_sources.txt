@@ -33,3 +33,4 @@ Assets/Thumbnails/ThumbnailCache.h
 Assets/Thumbnails/PreviewSphere.cpp
 Assets/Thumbnails/PreviewSphere.h
 Commands/LoadSceneCmd.h
+Assets/Browser/AssetSelection.*
