@@ -143,7 +143,7 @@ void ViewportPanel::draw()
             if (material)
             {
                 const Path file = EditorAssetManager::get().try_get_source_path(material);
-                ImGui::SetTooltip("Drop to set the albedo of %s\nEvery entity using it changes",
+                ImGui::SetTooltip("Drop to use on the selected entity\nIt gets its own copy of %s",
                                   file.filename().string().c_str());
             }
             else if (hint)

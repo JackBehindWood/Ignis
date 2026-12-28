@@ -53,4 +53,3 @@ Assets/Browser/AssetFilter.*
 Assets/Browser/BrowserState.*
 Editing/ComponentClipboard.*
 Editing/ComponentDefaults.*
-Commands/MaterialCmds.*

@@ -30,4 +30,22 @@ void replace_material_slots(MeshRendererComponent& renderer, AssetID mesh_before
     }
 }
 
+MaterialComponent own_material(const MaterialDesc& desc, AssetID albedo)
+{
+    MaterialComponent component;
+    component.albedo_colour      = desc.albedo_colour;
+    component.emissive_colour    = desc.emissive_colour;
+    component.emissive_intensity = desc.emissive_intensity;
+    component.roughness_factor   = desc.roughness_factor;
+    component.metallic_factor    = desc.metallic_factor;
+    component.alpha_cutoff       = desc.alpha_mode == AlphaMode::Mask ? desc.alpha_cutoff : 0.0f;
+    component.albedo_tex         = albedo;
+    component.normal_tex         = desc.normal_tex;
+    component.roughness_tex      = desc.roughness_tex;
+    component.metallic_tex       = desc.metallic_tex;
+    component.ao_tex             = desc.ao_tex;
+    component.emissive_tex       = desc.emissive_tex;
+    return component;
+}
+
 } // namespace Ignis

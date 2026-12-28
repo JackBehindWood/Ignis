@@ -85,3 +85,22 @@ TEST_CASE("assignment: edited values are merged into what was saved, keeping unk
     load_values(type, &reloaded, saved);
     CHECK(reloaded.position.x == 2.0f);
 }
+
+TEST_CASE("assignment: a material asset becomes the entity's own, with another albedo")
+{
+    MaterialDesc desc;
+    desc.roughness_factor = 0.2f;
+    desc.normal_tex       = AssetID{7};
+    desc.albedo_tex       = AssetID{3};
+    desc.alpha_cutoff     = 0.5f;
+
+    const MaterialComponent own = own_material(desc, AssetID{42});
+    CHECK_FALSE(own.material_id);
+    CHECK(own.albedo_tex == AssetID{42});
+    CHECK(own.normal_tex == AssetID{7});
+    CHECK(own.roughness_factor == 0.2f);
+    CHECK(own.alpha_cutoff == 0.0f);
+
+    desc.alpha_mode = AlphaMode::Mask;
+    CHECK(own_material(desc, AssetID{42}).alpha_cutoff == 0.5f);
+}
