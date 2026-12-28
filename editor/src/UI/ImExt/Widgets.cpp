@@ -23,7 +23,6 @@ void draw_icon(ImDrawList* draw, Icon icon, ImVec2 centre, float r, ImU32 colour
             break;
         }
         case Icon::Reload:
-        case Icon::Reset:
         {
             const float radius = r * 0.65f;
             draw->PathArcTo(centre, radius, 0.3f, 5.3f, 20);
@@ -127,6 +126,41 @@ bool IconButton(const char* id, Icon icon, const char* tooltip, bool active)
     draw->AddRectFilled(min, max, frame_colour(active), 4.0f);
     draw_icon(draw, icon, {(min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f}, size * 0.4f,
               ImGui::GetColorU32(ImGuiCol_Text));
+    if (tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+    {
+        ImGui::SetTooltip("%s", tooltip);
+    }
+    return clicked;
+}
+
+bool ResetButton(const char* id, const char* tooltip)
+{
+    const float  size    = ImGui::GetFrameHeight();
+    const bool   clicked = ImGui::InvisibleButton(id, {size, size});
+    const bool   hovered = ImGui::IsItemHovered();
+    const ImVec2 min     = ImGui::GetItemRectMin();
+    const float  x       = min.x + size * 0.5f;
+    const float  y       = min.y + size * 0.5f;
+    const float  r       = size * 0.27f;
+    ImDrawList*  draw    = ImGui::GetWindowDrawList();
+    if (hovered)
+    {
+        draw->AddCircleFilled(
+            {x, y}, size * 0.48f,
+            ImGui::GetColorU32(ImGui::IsItemActive() ? ImGuiCol_ButtonActive : ImGuiCol_ButtonHovered));
+    }
+
+    // A straight run from the head on the left, turning back underneath.
+    const ImU32 colour = hovered ? ImGui::GetColorU32(ImGuiCol_Text) : IM_COL32(225, 170, 80, 255);
+    const float top    = y - r * 0.45f;
+    const float bend   = r * 0.6f;
+    draw->PathLineTo({x - r * 0.35f, top});
+    draw->PathLineTo({x + r * 0.35f, top});
+    draw->PathArcTo({x + r * 0.35f, top + bend}, bend, -IM_PI * 0.5f, IM_PI * 0.5f, 10);
+    draw->PathLineTo({x - r * 0.45f, top + 2.0f * bend});
+    draw->PathStroke(colour, 0, 1.5f);
+    draw->AddTriangleFilled({x - r, top}, {x - r * 0.3f, top - r * 0.5f}, {x - r * 0.3f, top + r * 0.5f}, colour);
+
     if (tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
     {
         ImGui::SetTooltip("%s", tooltip);

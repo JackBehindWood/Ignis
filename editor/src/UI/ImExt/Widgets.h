@@ -13,8 +13,7 @@ enum class Icon : uint8_t
     NewFolder,
     Grid,
     List,
-    More,
-    Reset
+    More
 };
 
 // A square button with a drawn icon. `active` keeps it lit, for one of a set of modes.
@@ -31,6 +30,9 @@ enum class ButtonKind : uint8_t
 };
 
 bool DialogButton(const char* label, ButtonKind kind);
+
+// A bare undo arrow for a changed value; a soft disc shows behind it on hover.
+bool ResetButton(const char* id, const char* tooltip);
 
 // Sliders that also take a typed value on double-click.
 bool SliderFloat(const char* label, float* value, float min, float max, const char* format = "%.3f");

@@ -370,7 +370,7 @@ void draw_property_rows(const PropertyView& view, const TypeInfo& type, void* ob
         if (!disabled && std::find(changed.begin(), changed.end(), property.name) != changed.end())
         {
             ImGui::TableSetColumnIndex(2);
-            if (ImExt::IconButton("##reset", ImExt::Icon::Reset, "Reset to default"))
+            if (ImExt::ResetButton("##reset", "Reset to default"))
             {
                 reset_property(type, property.name, object, view.defaults);
             }
