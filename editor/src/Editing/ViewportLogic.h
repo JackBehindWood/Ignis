@@ -3,6 +3,7 @@
 #include "Assets/AssetKindRegistry.h"
 #include "Assets/Browser/AssetDragPayload.h"
 #include <Ignis/Math/Mat4.h>
+#include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Scene.h>
 
@@ -29,8 +30,11 @@ struct LightSegment
     bool        inner = false;
 };
 
-// World lines showing the range and shape of an entity's lights.
-Vector<LightSegment> light_shapes(Entity entity);
+// The four directions a spot light's rim lines and handles go: its own +X, -X, +Z and -Z.
+Math::Vec3f cone_side(const TransformComponent& transform, uint8_t side);
+
+// World lines showing the range and shape of an entity's lights. `arrow_length` is the sun arrow's.
+Vector<LightSegment> light_shapes(Entity entity, float arrow_length = 2.0f);
 
 // The turn of the camera after a click on the orientation widget.
 class CameraSnap

@@ -55,7 +55,13 @@ Optional<Math::Vec2f> project_to_screen(const Math::Mat4f& view_projection, cons
                        min.y + (0.5f - clip.y / clip.w * 0.5f) * size.y};
 }
 
-Vector<LightSegment> light_shapes(Entity entity)
+Math::Vec3f cone_side(const TransformComponent& transform, uint8_t side)
+{
+    const Math::Vec3f axis = side < 2 ? Math::Vec3f{1.0f, 0.0f, 0.0f} : Math::Vec3f{0.0f, 0.0f, 1.0f};
+    return transform.rotation.rotate(axis) * (side % 2 == 0 ? 1.0f : -1.0f);
+}
+
+Vector<LightSegment> light_shapes(Entity entity, float arrow_length)
 {
     Vector<LightSegment> lines;
     if (!entity.has_component<TransformComponent>())
@@ -76,16 +82,10 @@ Vector<LightSegment> light_shapes(Entity entity)
             lines.push_back({point(i), point(i + 1), inner});
         }
     };
-    // Two axes perpendicular to a direction.
-    const auto basis = [](const Math::Vec3f& d)
-    {
-        const Math::Vec3f up = Math::abs(d.y) < 0.99f ? Math::Vec3f{0, 1, 0} : Math::Vec3f{1, 0, 0};
-        Math::Vec3f       x  = up.cross(d);
-        Math::normalize(x);
-        return Pair<Math::Vec3f, Math::Vec3f>{x, d.cross(x)};
-    };
 
-    const Math::Vec3f origin = entity.get_component<TransformComponent>().position;
+    const TransformComponent& transform = entity.get_component<TransformComponent>();
+    const Math::Vec3f         origin    = transform.position;
+    const Math::Vec3f         d         = transform.light_direction();
     if (entity.has_component<PointLightComponent>())
     {
         const float r = entity.get_component<PointLightComponent>().radius;
@@ -96,17 +96,15 @@ Vector<LightSegment> light_shapes(Entity entity)
     if (entity.has_component<SpotLightComponent>())
     {
         const SpotLightComponent& spot = entity.get_component<SpotLightComponent>();
-        const Math::Vec3f         d    = entity.get_component<TransformComponent>().light_direction();
-        const auto [x, y]              = basis(d);
-        const auto cone                = [&](float degrees, bool inner)
+        const auto                cone = [&](float degrees, bool inner)
         {
             const float angle = Math::radians(Math::clamp(degrees, 0.0f, 90.0f));
             const float depth = spot.radius * Math::cos(angle);
             const float width = spot.radius * Math::sin(angle);
-            circle(origin + d * depth, x, y, width, inner);
-            for (const Math::Vec3f& side : {x, x * -1.0f, y, y * -1.0f})
+            circle(origin + d * depth, cone_side(transform, 0), cone_side(transform, 2), width, inner);
+            for (uint8_t side = 0; side < 4; ++side)
             {
-                lines.push_back({origin, origin + d * depth + side * width, inner});
+                lines.push_back({origin, origin + d * depth + cone_side(transform, side) * width, inner});
             }
         };
         cone(spot.outer_cone_angle, false);
@@ -114,14 +112,12 @@ Vector<LightSegment> light_shapes(Entity entity)
     }
     if (entity.has_component<DirectionalLightComponent>())
     {
-        const Math::Vec3f d    = entity.get_component<TransformComponent>().light_direction();
-        const auto [x, y]      = basis(d);
-        const Math::Vec3f tip  = origin + d * 2.0f;
-        const Math::Vec3f neck = origin + d * 1.6f;
+        const Math::Vec3f tip  = origin + d * arrow_length;
+        const Math::Vec3f neck = origin + d * (arrow_length * 0.8f);
         lines.push_back({origin, tip});
-        for (const Math::Vec3f& side : {x, x * -1.0f, y, y * -1.0f})
+        for (uint8_t side = 0; side < 4; ++side)
         {
-            lines.push_back({tip, neck + side * 0.2f});
+            lines.push_back({tip, neck + cone_side(transform, side) * (arrow_length * 0.1f)});
         }
     }
     return lines;
