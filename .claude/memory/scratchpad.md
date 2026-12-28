@@ -4,5 +4,7 @@
 - [x] 2. include/Shading.hlsl
 - [x] 3. ViewState, ViewPreparation, Passes, ForwardPipeline, boundaries
 - [x] 4. docs and memory
-- [ ] 5. follow-ups: grid columns, Keep both, tree scroll (one commit each)
-- [ ] audit diff vs design; run editor with Metal validation
+- [x] 5. follow-ups: grid columns, Keep both, tree scroll (one commit each)
+- [x] audit diff vs design; run editor with Metal validation
+
+Waiting on the hand check.
