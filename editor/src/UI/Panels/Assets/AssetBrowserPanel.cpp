@@ -181,7 +181,8 @@ void AssetBrowserPanel::draw()
     float           content_h = ImGui::GetContentRegionAvail().y;
     float           table_h   = content_h - (m_reload.running() ? k_strip_h : 0.0f);
 
-    constexpr ImGuiTableFlags k_split_flags = ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
+    constexpr ImGuiTableFlags k_split_flags =
+        ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingFixedFit;
     if (ImGui::BeginTable("##browser_split_layout", 2, k_split_flags, {0.0f, table_h}))
     {
         ImGui::TableSetupColumn("##tree", ImGuiTableColumnFlags_WidthFixed, 180.0f);
@@ -452,23 +453,58 @@ void AssetBrowserPanel::draw_filter_bar()
                 }
                 else
                 {
-                    if (path.parent_path() != m_model.current_dir())
-                    {
-                        m_model.navigate_to(path.parent_path());
-                    }
-                    m_selection.set(path);
+                    reveal(path);
                 }
             }
             if (ImGui::IsItemHovered())
             {
-                ImGui::SetTooltip("%s", path.string().c_str());
+                ImGui::SetTooltip("%s\nRight-click to remove", path.string().c_str());
             }
+            draw_link_menu(path, id == 0);
             ImGui::PopID();
         }
         ImGui::PopID();
     };
     links("Favs", m_state.favorites, 0);
     links("Recent", m_recent.paths(), 1);
+#endif
+}
+
+void AssetBrowserPanel::reveal(const Path& path)
+{
+    if (path.parent_path() != m_model.current_dir())
+    {
+        m_model.navigate_to(path.parent_path());
+    }
+    m_selection.pick(path);
+}
+
+void AssetBrowserPanel::draw_link_menu(const Path& path, bool favorite)
+{
+#ifdef ENGINE_IMGUI
+    if (!ImGui::BeginPopupContextItem("##link_menu"))
+    {
+        return;
+    }
+    if (favorite)
+    {
+        if (ImGui::MenuItem("Remove from Favourites"))
+        {
+            m_context.dispatcher.commit(create_unique<UnpinFavoriteCmd>(&m_state.favorites, path));
+        }
+    }
+    else
+    {
+        if (ImGui::MenuItem("Remove from Recent"))
+        {
+            m_recent.remove(path);
+        }
+        if (ImGui::MenuItem("Clear Recent"))
+        {
+            m_recent.clear();
+        }
+    }
+    ImGui::EndPopup();
 #endif
 }
 

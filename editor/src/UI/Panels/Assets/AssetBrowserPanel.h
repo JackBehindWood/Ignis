@@ -49,18 +49,22 @@ private:
     void                handle_entry_item(const AssetDirectoryModel::Entry& e);
     void                apply_selection(const ImGuiMultiSelectIO& io);
     String              tag_line(const Path& path) const;
-    void                draw_drag_source(const AssetDirectoryModel::Entry& e);
-    void                draw_entry_context_menu(const AssetDirectoryModel::Entry& e);
-    void                draw_background_context_menu();
-    void                begin_new_script(bool split);
-    void                draw_new_folder_modal();
-    void                draw_add_tag_modal();
-    void                draw_delete_confirm_modal();
-    void                draw_paste_confirm_modal();
-    void                apply_rename(const RenameOutcome& outcome);
-    void                draw_hover_tooltip(const AssetDirectoryModel::Entry& e);
-    void                drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy);
-    void                draw_background_drop_target();
+    void                draw_drag_source(const Path& path, AssetKind kind, const String& name);
+    // A click that ended without becoming a drag or opening the node.
+    static bool tree_item_clicked();
+    void        reveal(const Path& path);
+    void        draw_link_menu(const Path& path, bool favorite);
+    void        draw_entry_context_menu(const AssetDirectoryModel::Entry& e);
+    void        draw_background_context_menu();
+    void        begin_new_script(bool split);
+    void        draw_new_folder_modal();
+    void        draw_add_tag_modal();
+    void        draw_delete_confirm_modal();
+    void        draw_paste_confirm_modal();
+    void        apply_rename(const RenameOutcome& outcome);
+    void        draw_hover_tooltip(const AssetDirectoryModel::Entry& e);
+    void        drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy);
+    void        draw_background_drop_target();
 
     static ImU32 kind_colour(AssetKind kind);
 

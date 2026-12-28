@@ -210,7 +210,7 @@ void AssetBrowserPanel::handle_entry_item(const AssetDirectoryModel::Entry& e)
     const ImVec2 min     = ImGui::GetItemRectMin();
     const ImVec2 max     = ImGui::GetItemRectMax();
 
-    draw_drag_source(e);
+    draw_drag_source(e.path, e.kind, e.display_name);
     if (e.is_dir)
     {
         if (auto target = ImExt::DragDrop::Target<AssetDragPayload>())
@@ -409,17 +409,17 @@ String AssetBrowserPanel::tag_line(const Path& path) const
     return line;
 }
 
-void AssetBrowserPanel::draw_drag_source(const AssetDirectoryModel::Entry& e)
+void AssetBrowserPanel::draw_drag_source(const Path& path, AssetKind kind, const String& name)
 {
 #ifdef ENGINE_IMGUI
     if (auto src = ImExt::DragDrop::Source<AssetDragPayload>())
     {
         const AssetDragPayload payload = build_drag_payload(
-            m_model.assets_root(), m_selection.contains(e.path) ? m_selection.paths() : Vector<Path>{e.path});
+            m_model.assets_root(), m_selection.contains(path) ? m_selection.paths() : Vector<Path>{path});
         src.set_payload(payload);
         if (payload.count <= 1)
         {
-            ImGui::Text("%s  [%s]", e.display_name.c_str(), asset_kind_info(e.kind).label);
+            ImGui::Text("%s  [%s]", name.c_str(), asset_kind_info(kind).label);
             return;
         }
         const DragCounts counts = count_drag_kinds(payload);

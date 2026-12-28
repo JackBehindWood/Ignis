@@ -14,6 +14,16 @@ void RecentFiles::push(const Path& path)
     }
 }
 
+void RecentFiles::remove(const Path& path)
+{
+    std::erase(m_paths, path);
+}
+
+void RecentFiles::clear()
+{
+    m_paths.clear();
+}
+
 void ReloadProgress::start()
 {
     m_running     = true;

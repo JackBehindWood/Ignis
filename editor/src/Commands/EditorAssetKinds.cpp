@@ -40,7 +40,9 @@ void register_editor_asset_kinds(SceneEditorContext& context, AssetKindRegistry&
 {
     SceneEditorContext* c = &context;
 
-    kinds.of(AssetKind::Script).open = [](const Path& path) { Shell::open_in_text_editor(path); };
+    const auto open_as_text          = [](const Path& path) { Shell::open_in_text_editor(path); };
+    kinds.of(AssetKind::Script).open = open_as_text;
+    kinds.of(AssetKind::Shader).open = open_as_text;
 
     kinds.of(AssetKind::Material).open = [c](const Path& path)
     {

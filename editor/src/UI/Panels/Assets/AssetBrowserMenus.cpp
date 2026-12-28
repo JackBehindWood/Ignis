@@ -90,6 +90,14 @@ void AssetBrowserPanel::draw_delete_confirm_modal()
 void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry& e)
 {
 #ifdef ENGINE_IMGUI
+    if (e.is_dir || m_context.kinds.of(e.kind).open)
+    {
+        if (ImGui::MenuItem("Open"))
+        {
+            open_entry(e);
+        }
+        ImGui::Separator();
+    }
     const char* kind_menu = asset_kind_info(e.kind).menu;
     if (m_context.menus.find(kind_menu))
     {

@@ -11,6 +11,8 @@ public:
     static constexpr size_t k_capacity = 10;
 
     void push(const Path& path);
+    void remove(const Path& path);
+    void clear();
 
     const Deque<Path>& paths() const
     {

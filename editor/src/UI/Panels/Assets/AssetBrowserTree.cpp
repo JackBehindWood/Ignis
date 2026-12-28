@@ -39,7 +39,19 @@ void AssetBrowserPanel::draw_directory_tree()
     }
 
     bool root_open = ImGui::TreeNodeEx(project_name.c_str(), root_flags);
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+    if (auto target = ImExt::DragDrop::Target<AssetDragPayload>())
+    {
+        if (target.peek())
+        {
+            target.draw_operation_feedback(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), 2.f);
+            ImGui::SetTooltip("%s into \"%s\"", target.is_copy() ? "Copy" : "Move", project_name.c_str());
+        }
+        if (const auto* p = target.accept())
+        {
+            drop_into_dir(p, m_model.assets_root(), target.is_copy());
+        }
+    }
+    if (tree_item_clicked())
     {
         m_model.navigate_to(m_model.assets_root());
     }
@@ -96,7 +108,8 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
                     }
                 }
             }
-            if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+            draw_drag_source(item.path, AssetKind::Folder, name);
+            if (tree_item_clicked())
             {
                 m_model.navigate_to(item.path);
             }
@@ -120,16 +133,45 @@ void AssetBrowserPanel::draw_directory_tree_node(const Path& dir)
             ImGui::TreeNodeEx(("     " + name + "###" + name).c_str(), flags);
             draw_tree_marker(asset_kind_of(item.path, false));
 
-            if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+            const AssetKind kind = asset_kind_of(item.path, false);
+            draw_drag_source(item.path, kind, name);
+            if (tree_item_clicked())
             {
-                m_selection.pick(item.path);
+                reveal(item.path);
             }
+            const auto& open = m_context.kinds.of(kind).open;
             if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
             {
                 m_recent.push(item.path);
+                if (open)
+                {
+                    open(item.path);
+                }
+            }
+            if (open && ImGui::BeginPopupContextItem())
+            {
+                if (ImGui::MenuItem("Open"))
+                {
+                    m_recent.push(item.path);
+                    open(item.path);
+                }
+                ImGui::EndPopup();
             }
         }
     }
+#endif
+}
+
+bool AssetBrowserPanel::tree_item_clicked()
+{
+#ifdef ENGINE_IMGUI
+    const ImVec2 drag = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
+    // The arrow only opens and closes the node.
+    const bool on_label = ImGui::GetMousePos().x >= ImGui::GetItemRectMin().x + ImGui::GetTreeNodeToLabelSpacing();
+    return on_label && drag.x == 0.0f && drag.y == 0.0f && ImGui::IsItemHovered() &&
+           ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+#else
+    return false;
 #endif
 }
 

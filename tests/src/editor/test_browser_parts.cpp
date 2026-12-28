@@ -23,6 +23,19 @@ TEST_CASE("browser: recent files are newest first, without repeats, at most ten"
     CHECK(std::ranges::count(recent.paths(), Path("5")) == 1);
 }
 
+TEST_CASE("browser: a recent file can be taken out, or all of them")
+{
+    RecentFiles recent;
+    recent.push("a");
+    recent.push("b");
+
+    recent.remove("a");
+    REQUIRE(recent.paths().size() == 1);
+    CHECK(recent.paths()[0] == Path("b"));
+    recent.clear();
+    CHECK(recent.paths().empty());
+}
+
 TEST_CASE("browser: a reload ends when its work is done, or when none ever starts")
 {
     ReloadProgress reload;
