@@ -66,7 +66,7 @@ void SceneExtractor::prepare(Scene& scene)
         {
             const uint64_t key = static_cast<uint64_t>(mesh_comp.mesh_id);
             // Not has_mesh: the batcher keeps its slot when a reload evicts the RenderMesh.
-            if (Renderer::get_resource_cache().find_mesh(key))
+            if (!mesh_comp.mesh_id || Renderer::get_resource_cache().find_mesh(key))
             {
                 continue;
             }

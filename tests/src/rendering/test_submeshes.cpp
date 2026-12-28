@@ -6,6 +6,7 @@
 #include "Ignis/Asset/AssetTexture2D.h"
 #include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Scene/MaterialResolver.h"
+#include "Core/ConsoleSink.h"
 
 using namespace Ignis;
 using namespace IgnisTests;
@@ -156,6 +157,24 @@ TEST_SUITE("KnownLimits")
         const Image mirrored = shot(-1.0f);
         CHECK(plain.at(0.0f, 0.0f).x > 20.0f);
         CHECK(mirrored.at(0.0f, 0.0f).y == doctest::Approx(plain.at(0.0f, 0.0f).y).epsilon(0.02));
+    }
+
+    TEST_CASE("a_mesh_renderer_without_a_mesh_loads_nothing")
+    {
+        init_renderer();
+        IgnisTests::init_log();
+        auto sink = std::make_shared<ConsoleSink>();
+        Log::add_sink(sink);
+
+        Scene scene;
+        scene.create_entity("empty").add_component<MeshRendererComponent>();
+        SceneExtractor extractor;
+        extractor.prepare(scene);
+
+        for (const LogEntry& entry : sink->snapshot())
+        {
+            CHECK(entry.message.find("invalid asset ID") == String::npos);
+        }
     }
 
     TEST_CASE("a_distant_cutout_keeps_its_coverage")
