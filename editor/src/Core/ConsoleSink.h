@@ -10,13 +10,18 @@
 namespace Ignis
 {
 
+// What the user typed into the console, outside spdlog's own levels.
+inline constexpr spdlog::level::level_enum k_user_level = static_cast<spdlog::level::level_enum>(10);
+
 struct LogEntry
 {
-    spdlog::level::level_enum level;
+    spdlog::level::level_enum level = spdlog::level::info;
     String                    timestamp;
     String                    message;
+    uint64_t                  id = 0;
 };
 
+// Any thread may log, so readers take a copy.
 class ConsoleSink : public spdlog::sinks::base_sink<Mutex>
 {
 public:
@@ -24,14 +29,10 @@ public:
 
     static ConsoleSink& get();
 
-    const Deque<LogEntry>& entries() const
-    {
-        return m_entries;
-    }
-    void clear()
-    {
-        m_entries.clear();
-    }
+    // Changes whenever the entries do.
+    uint64_t         revision();
+    Vector<LogEntry> snapshot();
+    void             clear();
 
     void push_user_input(const String& message);
 
@@ -42,7 +43,10 @@ protected:
     }
 
 private:
+    void push(spdlog::level::level_enum level, std::chrono::system_clock::time_point time, String message);
+
     Deque<LogEntry> m_entries;
+    uint64_t        m_revision = 0;
 };
 
 } // namespace Ignis

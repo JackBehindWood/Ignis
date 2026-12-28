@@ -92,7 +92,7 @@ void ConsolePanel::draw()
     static constexpr ImVec4 k_ts_color = {0.35f, 0.35f, 0.38f, 1.0f};
 
     // TODO: find a better way than to just loop each frame!
-    for (const LogEntry& e : sink.entries())
+    for (const LogEntry& e : sink.snapshot())
     {
         int32_t idx = static_cast<int32_t>(e.level);
         if (idx != 10 && (idx < 0 || idx > 5 || !m_filter[idx]))
