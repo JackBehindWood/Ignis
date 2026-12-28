@@ -1,4 +1,5 @@
 #include "edpch.h"
+#include "Assets/EditorAssetManager.h"
 #include "ViewportPanel.h"
 #include <Ignis/Reflection/Engine.gen.h>
 #include "Commands/SceneCommands.h"
@@ -134,7 +135,18 @@ void ViewportPanel::draw()
             ImU32       tint   = compat ? IM_COL32(100, 200, 100, 30) : IM_COL32(200, 80, 80, 30);
             ImGui::GetWindowDrawList()->AddRectFilled(rmin, rmax, tint);
             target.draw_compat_feedback(compat, rmin, rmax, 0.f);
-            if (hint)
+            const Entity& selected = data->selected_entity;
+            const AssetID material = hover->count > 0 && hover->items[0].kind == AssetKind::Texture &&
+                                             selected.is_valid() && selected.has_component<MaterialComponent>()
+                                         ? selected.get_component<MaterialComponent>().material_id
+                                         : AssetID{0};
+            if (material)
+            {
+                const Path file = EditorAssetManager::get().try_get_source_path(material);
+                ImGui::SetTooltip("Drop to set the albedo of %s\nEvery entity using it changes",
+                                  file.filename().string().c_str());
+            }
+            else if (hint)
             {
                 ImGui::SetTooltip("%s", hint);
             }

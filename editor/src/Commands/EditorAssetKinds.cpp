@@ -3,8 +3,10 @@
 
 #include "Assets/EditorAssetManager.h"
 #include "Assets/AssetKindRegistry.h"
+#include "Commands/MaterialCmds.h"
 #include "Commands/SceneCommands.h"
 #include "Editing/SceneEditorContext.h"
+#include <Ignis/Asset/AssetMaterial.h>
 #include <Ignis/Core/Shell.h>
 #include <Ignis/Reflection/Engine.gen.h>
 
@@ -32,6 +34,27 @@ void edit_selected_material(SceneEditorContext& context, const Function<bool(Mat
     {
         commit_component(context.dispatcher, *context.scene, entity, type, std::move(before));
     }
+}
+
+void set_material_asset_albedo(SceneEditorContext& context, AssetID material, AssetID texture)
+{
+    const Path file = EditorAssetManager::get().try_get_source_path(material);
+    if (file.empty())
+    {
+        IG_WARN("Texture drop ignored: the entity's material has no file");
+        return;
+    }
+    context.dispatcher.commit(create_unique<SetMaterialAlbedoCmd>(
+        file, texture,
+        [material](AssetID albedo)
+        {
+            if (const auto asset = EditorAssetManager::get().try_get_material(material))
+            {
+                MaterialDesc desc = asset->get_desc();
+                desc.albedo_tex   = albedo;
+                asset->set_desc(desc);
+            }
+        }));
 }
 
 } // namespace
@@ -80,15 +103,16 @@ void register_editor_asset_kinds(SceneEditorContext& context, AssetKindRegistry&
         {
             return;
         }
-        const AssetID id = EditorAssetManager::get().import_asset_at(path, AssetType::Texture2D);
+        const AssetID id     = EditorAssetManager::get().import_asset_at(path, AssetType::Texture2D);
+        Entity&       entity = c->selected_entity;
+        if (entity.has_component<MaterialComponent>() && entity.get_component<MaterialComponent>().material_id)
+        {
+            set_material_asset_albedo(*c, entity.get_component<MaterialComponent>().material_id, id);
+            return;
+        }
         edit_selected_material(*c,
                                [id](MaterialComponent& material)
                                {
-                                   if (material.material_id)
-                                   {
-                                       IG_WARN("Texture drop ignored: the entity uses a material asset");
-                                       return false;
-                                   }
                                    material.albedo_tex = id;
                                    return true;
                                });
