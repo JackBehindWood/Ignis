@@ -47,4 +47,18 @@ TEST_SUITE("SceneView")
         CHECK(front_together == front_alone.bgra);
         CHECK(side_together == side_alone.bgra);
     }
+
+    TEST_CASE("a_resize_to_the_same_size_takes_up_a_new_sample_count")
+    {
+        IgnisTests::init_renderer();
+        const uint32_t before = Renderer::get_config().msaa_samples;
+        SceneView      view;
+        view.resize(64, 64);
+
+        const uint32_t other = before == 1 ? 4u : 1u;
+        Renderer::set_msaa_samples(other);
+        view.resize(64, 64);
+        CHECK(view.state().samples == other);
+        Renderer::set_msaa_samples(before);
+    }
 }

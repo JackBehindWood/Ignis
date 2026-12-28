@@ -10,7 +10,8 @@ namespace Ignis
 
 void SceneView::resize(uint32_t w, uint32_t h)
 {
-    if (w == 0 || h == 0 || (w == m_state.width && h == m_state.height))
+    if (w == 0 || h == 0 ||
+        (w == m_state.width && h == m_state.height && m_state.samples == Renderer::get_config().msaa_samples))
     {
         return;
     }
