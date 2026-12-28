@@ -77,4 +77,5 @@ TEST_CASE("creating an entity undoes and redoes with the same UUID and parts")
     dispatcher.redo();
     REQUIRE(scene.find_entity(id).is_valid());
     CHECK(scene.find_entity(id).has_component<SkyComponent>());
+    CHECK(scene.find_entity(id).get_component<SkyComponent>().type == SkyType::Atmosphere);
 }
