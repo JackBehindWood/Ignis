@@ -78,7 +78,7 @@ void ImGuiLayer::apply_dark_theme()
     c[ImGuiCol_PlotLinesHovered]          = {0.48f, 0.62f, 0.77f, 1.00f};
     c[ImGuiCol_PlotHistogram]             = {0.38f, 0.52f, 0.67f, 1.00f};
     c[ImGuiCol_PlotHistogramHovered]      = {0.48f, 0.62f, 0.77f, 1.00f};
-    c[ImGuiCol_NavHighlight]              = {0.38f, 0.52f, 0.67f, 1.00f};
+    c[ImGuiCol_NavCursor]                 = {0.38f, 0.52f, 0.67f, 1.00f};
 }
 
 ImGuiLayer::ImGuiLayer()
