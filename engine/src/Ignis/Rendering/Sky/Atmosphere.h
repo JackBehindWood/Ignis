@@ -3,6 +3,8 @@
 #include "Ignis/Math/Math.h"
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Sky/Environment.h"
 
 #include <cstddef>
 
@@ -52,6 +54,8 @@ struct AtmospherePipelines
 {
     SharedPtr<ComputePipelineEntry> transmittance;
     SharedPtr<ComputePipelineEntry> multiscatter;
+    SharedPtr<ComputePipelineEntry> sky_view;
+    SharedPtr<Material>             sky;
 };
 
 // One view's tables, kept between its frames.
@@ -59,6 +63,7 @@ struct AtmosphereState
 {
     GRITexture2DPtr transmittance;
     GRITexture2DPtr multiscatter;
+    GRITexture2DPtr sky_view;
     uint64_t        table_key = 0;
 };
 
@@ -66,10 +71,15 @@ struct AtmosphereHandles
 {
     RGTextureHandle transmittance;
     RGTextureHandle multiscatter;
+    RGTextureHandle sky_view;
 };
 
 // Records the passes for whatever the state has not computed for these parameters yet.
 AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& state,
                                         const AtmospherePipelines& pipelines, const AtmosphereParams& air);
+
+// Draws the sky and the sun's disc behind the scene, into the current pass.
+void draw_atmosphere_sky(GRICommandList& cmd, const AtmospherePipelines& pipelines, const AtmosphereParams& air,
+                         const SkyCamera& camera, GRITexture2D* sky_view, GRITexture2D* transmittance);
 
 } // namespace Ignis

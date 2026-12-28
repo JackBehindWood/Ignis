@@ -90,7 +90,7 @@ Math::Vec3f sun_tint(const AtmosphereParams& air, const Math::Vec3f& toward_sun)
 AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& state,
                                         const AtmospherePipelines& pipelines, const AtmosphereParams& air)
 {
-    if (!pipelines.transmittance || !pipelines.multiscatter)
+    if (!pipelines.transmittance || !pipelines.multiscatter || !pipelines.sky_view)
     {
         return {};
     }
@@ -98,6 +98,7 @@ AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& sta
     {
         state.transmittance = make_table(256, 64);
         state.multiscatter  = make_table(32, 32);
+        state.sky_view      = make_table(192, 108);
     }
 
     AtmosphereHandles handles;
@@ -107,36 +108,68 @@ AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& sta
     // The tables depend on the air alone, and on the shaders that fill them.
     const uint64_t table_key =
         hash_of(&air, offsetof(AtmosphereParams, sun_direction), ShaderCache::get().generation() + 1);
-    if (table_key == state.table_key)
+    if (table_key != state.table_key)
     {
-        return handles;
+        state.table_key = table_key;
+
+        builder.write_storage_texture(handles.transmittance);
+        builder.add_compute_pass("AtmosphereTransmittance",
+                                 [air, pipeline = pipelines.transmittance,
+                                  output = handles.transmittance](const RGResources& resources, GRICommandList& cmd)
+                                 {
+                                     ShaderBinder binder(cmd, *pipeline);
+                                     bind_params(binder, air);
+                                     binder.storage_texture("g_output", resources.get(output));
+                                     cmd.dispatch(256 / 8, 64 / 8, 1);
+                                 });
+
+        builder.read_storage_texture(handles.transmittance);
+        builder.write_storage_texture(handles.multiscatter);
+        builder.add_compute_pass("AtmosphereMultiscatter",
+                                 [air, pipeline = pipelines.multiscatter, input = handles.transmittance,
+                                  output = handles.multiscatter](const RGResources& resources, GRICommandList& cmd)
+                                 {
+                                     ShaderBinder binder(cmd, *pipeline);
+                                     bind_params(binder, air);
+                                     binder.storage_texture("g_transmittance", resources.get(input));
+                                     binder.storage_texture("g_output", resources.get(output));
+                                     cmd.dispatch(32 / 8, 32 / 8, 1);
+                                 });
     }
-    state.table_key = table_key;
 
-    builder.write_storage_texture(handles.transmittance);
-    builder.add_compute_pass("AtmosphereTransmittance",
-                             [air, pipeline = pipelines.transmittance,
-                              output = handles.transmittance](const RGResources& resources, GRICommandList& cmd)
-                             {
-                                 ShaderBinder binder(cmd, *pipeline);
-                                 bind_params(binder, air);
-                                 binder.storage_texture("g_output", resources.get(output));
-                                 cmd.dispatch(256 / 8, 64 / 8, 1);
-                             });
-
+    handles.sky_view = builder.import_texture("atmosphere_sky_view", state.sky_view.get());
     builder.read_storage_texture(handles.transmittance);
-    builder.write_storage_texture(handles.multiscatter);
-    builder.add_compute_pass("AtmosphereMultiscatter",
-                             [air, pipeline = pipelines.multiscatter, input = handles.transmittance,
-                              output = handles.multiscatter](const RGResources& resources, GRICommandList& cmd)
-                             {
-                                 ShaderBinder binder(cmd, *pipeline);
-                                 bind_params(binder, air);
-                                 binder.storage_texture("g_transmittance", resources.get(input));
-                                 binder.storage_texture("g_output", resources.get(output));
-                                 cmd.dispatch(32 / 8, 32 / 8, 1);
-                             });
+    builder.read_storage_texture(handles.multiscatter);
+    builder.write_storage_texture(handles.sky_view);
+    builder.add_compute_pass(
+        "AtmosphereSkyView",
+        [air, pipeline = pipelines.sky_view, handles](const RGResources& resources, GRICommandList& cmd)
+        {
+            ShaderBinder binder(cmd, *pipeline);
+            bind_params(binder, air);
+            binder.storage_texture("g_transmittance", resources.get(handles.transmittance));
+            binder.storage_texture("g_multiscatter", resources.get(handles.multiscatter));
+            binder.storage_texture("g_output", resources.get(handles.sky_view));
+            cmd.dispatch(192 / 8, (108 + 7) / 8, 1);
+        });
     return handles;
+}
+
+void draw_atmosphere_sky(GRICommandList& cmd, const AtmospherePipelines& pipelines, const AtmosphereParams& air,
+                         const SkyCamera& camera, GRITexture2D* sky_view, GRITexture2D* transmittance)
+{
+    if (!pipelines.sky)
+    {
+        return;
+    }
+    const auto view = Renderer::get_frame_allocator().allocate(&camera, sizeof(camera));
+
+    ShaderBinder binder(cmd, *pipelines.sky->get_pipeline_entry());
+    binder.uniform_buffer("g_camera", view.buffer, view.offset);
+    bind_params(binder, air);
+    binder.texture("g_sky_view", sky_view);
+    binder.texture("g_transmittance", transmittance);
+    cmd.draw_primitives(3);
 }
 
 } // namespace Ignis

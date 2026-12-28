@@ -108,4 +108,55 @@ float2 multiscatter_uv(float r, float mu_sun)
                              k_multiscatter_size.y));
 }
 
+static const float2 k_sky_view_size = float2(192.0, 108.0);
+
+float camera_radius(Atmosphere air)
+{
+    return k_ground_radius + clamp(air.camera_altitude, 0.001, k_top_radius - k_ground_radius - 1.0);
+}
+
+// The sky view table is over the angle from the zenith, with most rows at the horizon, and the azimuth away from
+// the sun; the sky mirrors in the sun's vertical plane.
+void sky_view_parameters(float2 uv, float r, out float cos_zenith, out float cos_azimuth)
+{
+    float beta    = acos(sqrt(r * r - k_ground_radius * k_ground_radius) / r);
+    float horizon = k_pi - beta;
+    float v       = uv_to_unit(uv.y, k_sky_view_size.y);
+    float angle;
+    if (v < 0.5)
+    {
+        float c = 1.0 - 2.0 * v;
+        angle   = horizon * (1.0 - c * c);
+    }
+    else
+    {
+        float c = 2.0 * v - 1.0;
+        angle   = horizon + beta * c * c;
+    }
+    float u     = uv_to_unit(uv.x, k_sky_view_size.x);
+    cos_zenith  = cos(angle);
+    cos_azimuth = 1.0 - 2.0 * u * u;
+}
+
+float2 sky_view_uv(float r, float cos_zenith, float cos_azimuth)
+{
+    float beta    = acos(sqrt(r * r - k_ground_radius * k_ground_radius) / r);
+    float horizon = k_pi - beta;
+    float angle   = acos(clamp(cos_zenith, -1.0, 1.0));
+    float v       = angle < horizon ? 0.5 * (1.0 - sqrt(saturate(1.0 - angle / horizon)))
+                                    : 0.5 + 0.5 * sqrt(saturate((angle - horizon) / beta));
+    float u       = sqrt(saturate(0.5 - 0.5 * cos_azimuth));
+    return float2(unit_to_uv(u, k_sky_view_size.x), unit_to_uv(v, k_sky_view_size.y));
+}
+
+// The sky without the sun's disc, towards a world direction.
+float3 sky_view_radiance(Atmosphere air, Texture2D<float4> table, SamplerState smp, float3 direction)
+{
+    float2 flat_direction = direction.xz;
+    float2 flat_sun       = air.sun_direction.xz;
+    float  lengths        = length(flat_direction) * length(flat_sun);
+    float  cos_azimuth    = lengths > 1e-5 ? dot(flat_direction, flat_sun) / lengths : 1.0;
+    return table.SampleLevel(smp, sky_view_uv(camera_radius(air), direction.y, cos_azimuth), 0.0).rgb;
+}
+
 #endif

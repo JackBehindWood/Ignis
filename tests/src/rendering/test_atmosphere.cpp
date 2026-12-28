@@ -54,6 +54,18 @@ Math::Vec3f texel(GRITexture2D* table, uint32_t width, uint32_t x, uint32_t y)
     return {values[0], values[1], values[2]};
 }
 
+// The sky towards one direction, with a sun towards another. A wide disc covers the middle of the image.
+Math::Vec3f sky_towards(Math::Vec3f view, Math::Vec3f toward_sun, float intensity = 2.0f)
+{
+    Scene scene;
+    scene.create_entity("sky").add_component<SkyComponent>().sun_disc_angle = 5.0f;
+    Entity sun                                                              = scene.create_entity("sun");
+    sun.add_component<DirectionalLightComponent>().intensity                = intensity;
+    IgnisTests::aim(sun, Math::normalized(toward_sun) * -1.0f);
+    const Math::Vec3f eye = {0.0f, 1.0f, 0.0f};
+    return IgnisTests::render(scene, IgnisTests::look_from(eye, eye + Math::normalized(view))).at(0.0f, 0.0f);
+}
+
 } // namespace
 
 TEST_SUITE("Atmosphere")
@@ -118,5 +130,28 @@ TEST_SUITE("Atmosphere")
         CHECK(high.z > low.z);
         CHECK(high.z < 1.0f);
         CHECK(low.z > low.x); // the sky's second bounce is blue
+    }
+
+    TEST_CASE("the_sky_is_blue_overhead_and_red_around_a_low_sun")
+    {
+        const Math::Vec3f overhead = sky_towards({0.0f, 1.0f, 0.1f}, {1.0f, 1.0f, 0.0f});
+        CHECK(overhead.z > overhead.x + 30.0f);
+
+        const Math::Vec3f low      = {1.0f, 0.05f, 0.0f};
+        const Math::Vec3f near_sun = sky_towards({1.0f, 0.2f, 0.0f}, low);
+        const Math::Vec3f opposite = sky_towards({-1.0f, 0.2f, 0.0f}, low);
+        CHECK(near_sun.x > near_sun.z);
+        CHECK(near_sun.x - near_sun.z > opposite.x - opposite.z + 30.0f);
+    }
+
+    TEST_CASE("the_suns_disc_is_where_the_light_comes_from")
+    {
+        for (const Math::Vec3f toward :
+             {Math::Vec3f{1.0f, 1.0f, 0.0f}, Math::Vec3f{-1.0f, 1.0f, 0.0f}, Math::Vec3f{0.0f, 1.0f, 1.0f}})
+        {
+            CHECK(sky_towards(toward, toward).x > 240.0f);
+            CHECK(sky_towards({-toward.x, toward.y, -toward.z}, toward).x < 200.0f);
+        }
+        CHECK(sky_towards({0.0f, 1.0f, 1.0f}, {0.0f, 1.0f, 1.0f}, 0.0f) == Math::Vec3f::zero());
     }
 }
