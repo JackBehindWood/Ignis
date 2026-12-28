@@ -412,7 +412,11 @@ AssetID EditorAssetManager::import_asset_at(const Path& absolute_path, AssetType
 
 void EditorAssetManager::load_deferred(AssetID id)
 {
-    AssetManager::get().load_deferred(id);
+    // The scene may have asked for it already.
+    if (AssetManager::get().get_state(id) == AssetState::Unloaded)
+    {
+        AssetManager::get().load_deferred(id);
+    }
 }
 
 // --- Delegated API ---
