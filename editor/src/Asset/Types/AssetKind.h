@@ -24,6 +24,7 @@ struct AssetKindInfo
     AssetKind   kind;
     const char* label;
     AssetType   asset_type;
+    const char* menu; // the context menu entries only this kind has
 };
 
 const AssetKindInfo& asset_kind_info(AssetKind kind);

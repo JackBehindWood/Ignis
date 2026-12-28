@@ -7,6 +7,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Actions/EditorActions.h"
+#include "Actions/EditorAssetKinds.h"
 #include "Menus/EditorMenus.h"
 #include <Ignis/Core/Input.h>
 #include <Ignis/Events/KeyEvent.h>
@@ -53,6 +54,7 @@ void EditorLayer::attach()
     register_editor_actions(m_context);
     m_actions.set_keymap_file(EditorSettingsManager::keymap_path());
     register_editor_menus(m_menus);
+    register_editor_asset_kinds(m_context, m_kinds);
     m_scene_ready = true;
 
 #ifdef ENGINE_IMGUI

@@ -9,11 +9,14 @@ namespace Ignis
 namespace
 {
 
-constexpr AssetKindInfo k_kinds[] = {
-    {AssetKind::Other, "...", AssetType::None},        {AssetKind::Folder, "DIR", AssetType::None},
-    {AssetKind::Texture, "TEX", AssetType::Texture2D}, {AssetKind::Shader, "SHD", AssetType::Shader},
-    {AssetKind::Mesh, "MSH", AssetType::Mesh},         {AssetKind::Material, "MAT", AssetType::Material},
-    {AssetKind::Scene, "SCN", AssetType::None},        {AssetKind::Script, "SCR", AssetType::None}};
+constexpr AssetKindInfo k_kinds[] = {{AssetKind::Other, "...", AssetType::None, "Asset/Other"},
+                                     {AssetKind::Folder, "DIR", AssetType::None, "Asset/Folder"},
+                                     {AssetKind::Texture, "TEX", AssetType::Texture2D, "Asset/Texture"},
+                                     {AssetKind::Shader, "SHD", AssetType::Shader, "Asset/Shader"},
+                                     {AssetKind::Mesh, "MSH", AssetType::Mesh, "Asset/Mesh"},
+                                     {AssetKind::Material, "MAT", AssetType::Material, "Asset/Material"},
+                                     {AssetKind::Scene, "SCN", AssetType::None, "Asset/Scene"},
+                                     {AssetKind::Script, "SCR", AssetType::None, "Asset/Script"}};
 static_assert(std::size(k_kinds) == static_cast<size_t>(AssetKind::Count));
 
 constexpr Pair<StringView, AssetKind> k_extensions[] = {

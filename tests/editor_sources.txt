@@ -10,4 +10,4 @@ Commands/CreateEntityCmd.h
 Menus/*
 Actions/Keymap.*
 Actions/ActionSearch.*
-Asset/Types/*
+Asset/Types/AssetKind*

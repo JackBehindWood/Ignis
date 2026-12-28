@@ -819,24 +819,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
 
             if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(0))
             {
-                if (e.is_dir)
-                {
-                    m_model.navigate_to(e.path);
-                }
-                else
-                {
-                    push_recent(e.path);
-                    if (e.kind == AssetKind::Script)
-                    {
-                        Shell::open_in_text_editor(e.path);
-                    }
-                    if (e.kind == AssetKind::Material && m_dispatcher)
-                    {
-                        AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
-                        m_dispatcher->enqueue(
-                            create_unique<OpenMaterialEditorCmd>(m_context, MaterialTarget{UUID{}, mat_id}));
-                    }
-                }
+                open_entry(e);
             }
 
             if (auto src = ImExt::DragDrop::Source<AssetDragPayload>())
@@ -1009,24 +992,7 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
 
         if (sel_hovered && ImGui::IsMouseDoubleClicked(0))
         {
-            if (e.is_dir)
-            {
-                m_model.navigate_to(e.path);
-            }
-            else
-            {
-                push_recent(e.path);
-                if (e.kind == AssetKind::Script)
-                {
-                    Shell::open_in_text_editor(e.path);
-                }
-                if (e.kind == AssetKind::Material && m_dispatcher)
-                {
-                    AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
-                    m_dispatcher->enqueue(
-                        create_unique<OpenMaterialEditorCmd>(m_context, MaterialTarget{UUID{}, mat_id}));
-                }
-            }
+            open_entry(e);
         }
 
         if (!renaming)
@@ -1145,12 +1111,10 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
 void AssetBrowserPanel::draw_entry_context_menu(const AssetDirectoryModel::Entry& e)
 {
 #ifdef ENGINE_IMGUI
-    if (e.kind == AssetKind::Script)
+    const char* kind_menu = asset_kind_info(e.kind).menu;
+    if (m_context.menus.find(kind_menu))
     {
-        if (ImGui::MenuItem("Recompile", nullptr, false, !ScriptManager::get().is_building()))
-        {
-            ScriptManager::get().rebuild();
-        }
+        draw_menu(m_context.menus, m_context.actions, kind_menu);
         ImGui::Separator();
     }
     if (ImGui::MenuItem("Rename"))
@@ -1529,6 +1493,20 @@ void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) 
 #endif
 }
 
+void AssetBrowserPanel::open_entry(const AssetDirectoryModel::Entry& e)
+{
+    if (e.is_dir)
+    {
+        m_model.navigate_to(e.path);
+        return;
+    }
+    push_recent(e.path);
+    if (const auto& open = m_context.kinds.of(e.kind).open)
+    {
+        open(e.path);
+    }
+}
+
 void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
 {
     const NavRequest nav = std::exchange(m_nav, NavRequest::None);
@@ -1595,18 +1573,7 @@ void AssetBrowserPanel::handle_keyboard_nav(const Vector<int32_t>& filtered)
         {
             if (e.path == m_selected_paths[0])
             {
-                if (e.is_dir)
-                {
-                    m_model.navigate_to(e.path);
-                }
-                else
-                {
-                    push_recent(e.path);
-                    if (e.kind == AssetKind::Script)
-                    {
-                        Shell::open_in_text_editor(e.path);
-                    }
-                }
+                open_entry(e);
                 break;
             }
         }

@@ -37,6 +37,8 @@ void register_editor_menus(MenuRegistry& menus)
     menus.add_submenu("SceneTree/Create", "entity", "SceneTree/Primitive", "Create Primitive");
     menus.add("SceneTree/Entity", "edit", action_id("SceneTree.Destroy"));
 
+    menus.add("Asset/Script", "build", k_recompile);
+
     menus.add("Asset/Context", "edit", action_id("AssetBrowser.Delete"));
     menus.add("Asset/Context", "clipboard", action_id("AssetBrowser.Copy"));
     menus.add("Asset/Context", "clipboard", action_id("AssetBrowser.Cut"));

@@ -443,38 +443,25 @@ void ViewportPanel::draw()
     {
         if (const auto* hover = target.peek())
         {
-            bool has_mesh = false;
-            bool has_tex  = false;
-            bool has_mat  = false;
+            // A mesh's hint wins: spawning is the bigger change.
+            const char* hint = nullptr;
             for (uint32_t i = 0; i < hover->count; ++i)
             {
-                const AssetKind tl = hover->items[i].kind;
-                if (tl == AssetKind::Mesh)
+                const AssetKindHandlers& handlers = data->kinds.of(hover->items[i].kind);
+                if (handlers.drop_on_viewport && (!hint || hover->items[i].kind == AssetKind::Mesh))
                 {
-                    has_mesh = true;
-                }
-                else if (tl == AssetKind::Texture)
-                {
-                    has_tex = true;
-                }
-                else if (tl == AssetKind::Material)
-                {
-                    has_mat = true;
+                    hint = handlers.drop_hint;
                 }
             }
-            const bool compat = has_mesh || has_tex || has_mat;
+            const bool compat = hint != nullptr;
             ImVec2     rmin   = ImGui::GetItemRectMin();
             ImVec2     rmax   = ImGui::GetItemRectMax();
             ImU32      tint   = compat ? IM_COL32(100, 200, 100, 30) : IM_COL32(200, 80, 80, 30);
             ImGui::GetWindowDrawList()->AddRectFilled(rmin, rmax, tint);
             target.draw_compat_feedback(compat, rmin, rmax, 0.f);
-            if (has_mesh)
+            if (hint)
             {
-                ImGui::SetTooltip("Drop to spawn mesh");
-            }
-            else if (has_tex || has_mat)
-            {
-                ImGui::SetTooltip("Drop to assign to selected entity");
+                ImGui::SetTooltip("%s", hint);
             }
         }
         if (const AssetDragPayload* p = target.accept())
@@ -485,47 +472,9 @@ void ViewportPanel::draw()
                 for (uint32_t i = 0; i < p->count; ++i)
                 {
                     const auto& item = p->items[i];
-                    Path        abs  = pm.descriptor().root / pm.descriptor().asset_source_dir / item.rel_path;
-
-                    if (item.kind == AssetKind::Mesh)
+                    if (const auto& drop = data->kinds.of(item.kind).drop_on_viewport)
                     {
-                        String name = Path(item.rel_path).stem().string();
-                        data->dispatcher.commit(create_unique<SpawnMeshFromAssetCmd>(data->scene, abs, std::move(name),
-                                                                                     &data->selected_entity));
-                    }
-                    else if (item.kind == AssetKind::Texture && data->selected_entity.is_valid())
-                    {
-                        AssetID tex_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Texture2D);
-                        Entity& ent    = data->selected_entity;
-                        const Reflect::TypeInfo& type   = Reflect::TypeOf<MaterialComponent>::get();
-                        Optional<String>         before = snapshot_component(ent, type);
-                        if (!before)
-                        {
-                            ent.add_component<MaterialComponent>();
-                        }
-                        MaterialComponent& mc = ent.get_component<MaterialComponent>();
-                        if (mc.material_id)
-                        {
-                            IG_WARN("Texture drop ignored: the entity uses a material asset");
-                        }
-                        else
-                        {
-                            mc.albedo_tex = tex_id;
-                            commit_component(data->dispatcher, *data->scene, ent, type, std::move(before));
-                        }
-                    }
-                    else if (item.kind == AssetKind::Material && data->selected_entity.is_valid())
-                    {
-                        AssetID mat_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Material);
-                        Entity& ent    = data->selected_entity;
-                        const Reflect::TypeInfo& type   = Reflect::TypeOf<MaterialComponent>::get();
-                        Optional<String>         before = snapshot_component(ent, type);
-                        if (!before)
-                        {
-                            ent.add_component<MaterialComponent>();
-                        }
-                        ent.get_component<MaterialComponent>().material_id = mat_id;
-                        commit_component(data->dispatcher, *data->scene, ent, type, std::move(before));
+                        drop(pm.descriptor().root / pm.descriptor().asset_source_dir / item.rel_path);
                     }
                 }
             }

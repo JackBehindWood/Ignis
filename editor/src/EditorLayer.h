@@ -28,7 +28,9 @@ private:
     ActionRegistry     m_actions;
     ShortcutRouter     m_shortcuts{m_actions};
     MenuRegistry       m_menus;
-    SceneEditorContext m_context{&m_active_scene, m_viewport, m_dispatcher, m_panels, m_actions, m_shortcuts, m_menus};
+    AssetKindRegistry  m_kinds;
+    SceneEditorContext m_context{&m_active_scene, m_viewport,  m_dispatcher, m_panels,
+                                 m_actions,       m_shortcuts, m_menus,      m_kinds};
     bool               m_scene_ready = false;
 
 #ifdef ENGINE_IMGUI

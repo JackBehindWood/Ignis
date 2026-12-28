@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Actions/ShortcutRouter.h"
+#include "Asset/Types/AssetKindRegistry.h"
 #include "Commands/CommandDispatcher.h"
 #include "Menus/MenuRegistry.h"
 #include "Viewport/EditorView.h"
@@ -41,6 +42,7 @@ struct SceneEditorContext
     ActionRegistry&    actions;
     ShortcutRouter&    shortcuts;
     MenuRegistry&      menus;
+    AssetKindRegistry& kinds;
 
     Entity                selected_entity{};
     SimulationState       sim_state = SimulationState::Stopped;
