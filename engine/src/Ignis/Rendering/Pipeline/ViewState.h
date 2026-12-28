@@ -58,6 +58,8 @@ struct ViewState
     FrameUniformAllocator::Allocation frame{};
     FrameUniformAllocator::Allocation lights{};
     Vector<GPULightData>              light_data; // this view's copy, with its shadow indices
+    bool                              clustered = false;
+    FrameUniformAllocator::Allocation cluster_constants{};
 
     Vector<DrawBatch>  depth_batches;
     Vector<DrawBatch>  fwd_batches;

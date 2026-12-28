@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Passes/CullPass.h"
+#include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
@@ -41,6 +42,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     inputs.draws       = {vis_h, draw_args_h};
     inputs.gpu_visible = add_cull_pass(view, builder, entity_count);
     inputs.shadows     = add_shadow_passes(view, builder, inputs.draws);
+    inputs.clusters    = add_light_cluster_pass(view, builder);
     if (rs.atmosphere)
     {
         inputs.atmosphere = add_atmosphere_passes(

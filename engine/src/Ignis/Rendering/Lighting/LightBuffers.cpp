@@ -17,9 +17,17 @@ FrameUniformAllocator::Allocation upload_lights(FrameUniformAllocator& allocator
     return allocator.allocate(lights.data(), static_cast<uint32_t>(lights.size() * sizeof(GPULightData)));
 }
 
-void bind_lights(ShaderBinder& binder, const FrameUniformAllocator::Allocation& lights)
+void bind_lights(ShaderBinder& binder, const FrameUniformAllocator::Allocation& lights, GRIBuffer* clusters)
 {
     binder.storage_buffer("g_lights", lights.buffer, lights.offset);
+    if (clusters)
+    {
+        binder.storage_buffer("g_light_clusters", clusters);
+    }
+    else
+    {
+        binder.storage_buffer("g_light_clusters", lights.buffer, lights.offset);
+    }
 }
 
 } // namespace Ignis

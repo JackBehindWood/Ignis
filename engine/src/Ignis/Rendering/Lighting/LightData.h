@@ -10,8 +10,15 @@ namespace Ignis
 inline constexpr uint32_t k_max_directional_lights = 4;
 // Point and spot lights together, per view, after frustum culling.
 inline constexpr uint32_t k_max_punctual_lights = 4096;
-inline constexpr uint32_t k_shadow_cascades     = 4;
-inline constexpr uint32_t k_max_local_shadows   = 32;
+// The view frustum cut into screen tiles and depth slices; the sizes are repeated in Lights.hlsl.
+inline constexpr uint32_t k_cluster_columns        = 16;
+inline constexpr uint32_t k_cluster_rows           = 9;
+inline constexpr uint32_t k_cluster_slices         = 24;
+inline constexpr uint32_t k_cluster_count          = k_cluster_columns * k_cluster_rows * k_cluster_slices;
+inline constexpr uint32_t k_cluster_stride         = 256; // the count, then the light indices
+inline constexpr uint32_t k_max_lights_per_cluster = k_cluster_stride - 1;
+inline constexpr uint32_t k_shadow_cascades        = 4;
+inline constexpr uint32_t k_max_local_shadows      = 32;
 
 enum class LightType : uint32_t
 {

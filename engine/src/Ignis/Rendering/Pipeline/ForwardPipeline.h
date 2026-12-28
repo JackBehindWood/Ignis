@@ -15,6 +15,7 @@ struct PipelineInputs
     RGBufferHandle    gpu_visible;
     ShadowAtlases     shadows;
     AtmosphereHandles atmosphere; // when the scene has one
+    RGBufferHandle    clusters;   // the light lists, when the view uses them
 };
 
 // The forward pass order: depth pre-pass, then sky and lit geometry.

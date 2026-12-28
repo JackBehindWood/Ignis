@@ -12,3 +12,33 @@ float cone_attenuation(float3 spot_direction, float3 to_light, float angle_scale
     float a = saturate(dot(spot_direction, -to_light) * angle_scale + angle_offset);
     return a * a;
 }
+
+// The sizes in LightData.h.
+#define CLUSTER_COLUMNS 16u
+#define CLUSTER_ROWS    9u
+#define CLUSTER_SLICES  24u
+#define CLUSTER_STRIDE  256u
+
+// params: where slicing starts, its scale, enabled, orthographic. Perspective slices are exponential after a first
+// one that reaches from the eye to params.x; orthographic ones are even.
+uint cluster_slice(float depth, float4 params)
+{
+    if (params.w != 0.0)
+    {
+        return (uint)clamp((depth - params.x) * params.y, 0.0, CLUSTER_SLICES - 1.0);
+    }
+    if (depth < params.x)
+    {
+        return 0u;
+    }
+    return min(1u + (uint)(log(depth / params.x) * params.y), CLUSTER_SLICES - 1u);
+}
+
+float cluster_slice_start(uint slice, float4 params)
+{
+    if (params.w != 0.0)
+    {
+        return params.x + slice / params.y;
+    }
+    return slice == 0u ? 0.0 : params.x * exp((slice - 1u) / params.y);
+}

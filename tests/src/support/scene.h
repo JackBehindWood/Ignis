@@ -69,7 +69,8 @@ inline Ignis::CameraData look_from(Ignis::Math::Vec3f eye, Ignis::Math::Vec3f ta
 }
 
 // Extract, draw and tonemap, as a viewport frame does.
-inline Image render(Ignis::Scene& scene, const Ignis::CameraData& camera, uint32_t size = 64, uint32_t debug_mode = 0)
+inline Image render(Ignis::Scene& scene, const Ignis::CameraData& camera, uint32_t size = 64, uint32_t debug_mode = 0,
+                    bool clustered = true)
 {
     using namespace Ignis;
     init_renderer();
@@ -79,7 +80,8 @@ inline Image render(Ignis::Scene& scene, const Ignis::CameraData& camera, uint32
     SceneView      view;
     extractor.prepare(scene);
     view.resize(size, size);
-    view.debug_mode = debug_mode;
+    view.debug_mode       = debug_mode;
+    view.clustered_lights = clustered;
 
     Renderer::begin_frame(nullptr);
     RGBuilder builder;

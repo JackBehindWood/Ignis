@@ -12,8 +12,8 @@ namespace Ignis
 void ForwardPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuilder& builder,
                                  const PipelineInputs& inputs)
 {
-    ViewState& state                                                   = view.state();
-    const auto [color, depth, draws, gpu_visible, atlases, atmosphere] = inputs;
+    ViewState& state                                                             = view.state();
+    const auto [color, depth, draws, gpu_visible, atlases, atmosphere, clusters] = inputs;
 
     add_depth_prepass(view, builder, depth, draws, gpu_visible);
 
@@ -37,6 +37,10 @@ void ForwardPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuild
 
     // --- Forward scene pass ---
     read_draws(builder, draws);
+    if (clusters.is_valid())
+    {
+        builder.read_storage_buffer(clusters);
+    }
     builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::Store, k_far_depth});
     const bool            draw_sky    = rs.has_sky && view.debug_mode == 0;
@@ -46,7 +50,8 @@ void ForwardPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuild
     builder.add_pass(
         "ForwardScene", RGPassType::Graphics,
         [&view, &state, draw_sky, environment, sky_camera = rs.sky_camera, cascades = atlases.cascades,
-         local = atlases.local, atmosphere, air = rs.atmosphere](const RGResources& resources, GRICommandList& cmd)
+         local = atlases.local, atmosphere, air = rs.atmosphere,
+         clusters](const RGResources& resources, GRICommandList& cmd)
         {
             if (draw_sky && air && atmosphere.sky_view.is_valid())
             {
@@ -80,7 +85,7 @@ void ForwardPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuild
                     binder.emplace(cmd, *current);
                     view.bind_frame(*binder);
                     Renderer::bind_ibl(*binder, environment);
-                    bind_lights(*binder, state.lights);
+                    bind_lights(*binder, state.lights, clusters.is_valid() ? resources.get(clusters) : nullptr);
                     if (GRITexture2D* atlas = resources.try_get(cascades))
                     {
                         binder->texture("g_shadow_cascades", atlas);

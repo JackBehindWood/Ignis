@@ -27,6 +27,8 @@ public:
     }
 
     uint32_t debug_mode = 0;
+    // Off shades every light for every surface: the same image, slower.
+    bool clustered_lights = true;
 
 private:
     ViewState m_state;

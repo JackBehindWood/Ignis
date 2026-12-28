@@ -85,6 +85,8 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPUFrameData, cascade_ends),
             MEMBER(GPUFrameData, camera_forward),
             MEMBER(GPUFrameData, num_cascades),
+            MEMBER(GPUFrameData, cluster_depth_plane),
+            MEMBER(GPUFrameData, cluster_params),
             MEMBER(GPUFrameData, shadow_views),
         };
         CHECK(members_of(compiler, frame) == expected);

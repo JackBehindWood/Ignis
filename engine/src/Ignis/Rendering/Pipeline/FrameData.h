@@ -25,9 +25,12 @@ struct GPUFrameData
     float         cascade_ends[4] = {};           // view depth where each cascade stops
     Math::Vec3f   camera_forward;
     uint32_t      num_cascades = 0;
+    Math::Vec4f   cluster_depth_plane;    // dot with a world position gives its view depth
+    float         cluster_params[4] = {}; // where slicing starts, its scale, enabled, orthographic
     GPUShadowView shadow_views[k_shadow_cascades + k_max_local_shadows];
 };
 static_assert(offsetof(GPUFrameData, cascade_ends) == 112); // a float4 in FrameUniforms
-static_assert(offsetof(GPUFrameData, shadow_views) == 144);
+static_assert(offsetof(GPUFrameData, cluster_depth_plane) == 144);
+static_assert(offsetof(GPUFrameData, shadow_views) == 176);
 
 } // namespace Ignis

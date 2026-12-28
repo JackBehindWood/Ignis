@@ -164,6 +164,18 @@ public:
         return m_cull;
     }
 
+    void set_light_cluster_pipeline(SharedPtr<ComputePipelineEntry> entry)
+    {
+        UniqueLock lock(m_mutex);
+        m_light_clusters = std::move(entry);
+    }
+
+    SharedPtr<ComputePipelineEntry> get_light_cluster_pipeline() const
+    {
+        SharedLock lock(m_mutex);
+        return m_light_clusters;
+    }
+
     void set_atmosphere_pipelines(AtmospherePipelines pipelines)
     {
         UniqueLock lock(m_mutex);
@@ -225,6 +237,7 @@ public:
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
+        m_light_clusters.reset();
         m_atmosphere         = {};
         m_default_white_idx  = 0;
         m_default_normal_idx = 0;
@@ -250,6 +263,7 @@ private:
     SharedPtr<RenderShader>         m_error_vs;
     SharedPtr<RenderShader>         m_error_ps;
     SharedPtr<ComputePipelineEntry> m_cull;
+    SharedPtr<ComputePipelineEntry> m_light_clusters;
     AtmospherePipelines             m_atmosphere;
     uint32_t                        m_default_white_idx  = 0;
     uint32_t                        m_default_normal_idx = 0;

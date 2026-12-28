@@ -69,12 +69,50 @@ void shade_directional(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
     }
 }
 
-// Point and spot lights: the loop clustering narrows.
+// The point and spot lights to shade a position with: its cluster's list, or all of them without clusters.
+struct LightList
+{
+    uint base;
+    uint count;
+};
+
+LightList punctual_lights(float3 world_pos)
+{
+    LightList list;
+    list.base  = 0u;
+    list.count = g_frame.num_punctual_lights;
+    if (g_frame.cluster_params.z == 0.0)
+    {
+        return list;
+    }
+    float4 clip  = mul(g_frame.view_projection, float4(world_pos, 1.0));
+    float2 uv    = saturate(clip.xy / clip.w * 0.5 + 0.5);
+    uint2  tile  = min(uint2(uv * float2(CLUSTER_COLUMNS, CLUSTER_ROWS)),
+                       uint2(CLUSTER_COLUMNS - 1u, CLUSTER_ROWS - 1u));
+    float  depth = dot(g_frame.cluster_depth_plane.xyz, world_pos) + g_frame.cluster_depth_plane.w;
+    uint   slice = cluster_slice(depth, g_frame.cluster_params);
+
+    list.base  = ((slice * CLUSTER_ROWS + tile.y) * CLUSTER_COLUMNS + tile.x) * CLUSTER_STRIDE;
+    list.count = min(g_light_clusters[list.base], CLUSTER_STRIDE - 1u);
+    return list;
+}
+
+LightData punctual_light(LightList list, uint i)
+{
+    uint index = g_frame.num_directional_lights + i;
+    if (g_frame.cluster_params.z != 0.0)
+    {
+        index = g_light_clusters[list.base + 1u + i];
+    }
+    return g_lights[index];
+}
+
 void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
 {
-    for (uint i = 0; i < g_frame.num_punctual_lights; ++i)
+    LightList list = punctual_lights(s.world_pos);
+    for (uint i = 0; i < list.count; ++i)
     {
-        LightData light    = g_lights[g_frame.num_directional_lights + i];
+        LightData light    = punctual_light(list, i);
         float3    to_light = light.position - s.world_pos;
         float     dist     = length(to_light);
         float3    L        = to_light / max(dist, 1e-4);
@@ -98,9 +136,10 @@ void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
 float3 light_count_colour(SurfaceData s)
 {
     uint count = 0;
-    for (uint i = 0; i < g_frame.num_punctual_lights; ++i)
+    LightList list = punctual_lights(s.world_pos);
+    for (uint i = 0; i < list.count; ++i)
     {
-        LightData light    = g_lights[g_frame.num_directional_lights + i];
+        LightData light    = punctual_light(list, i);
         float3    to_light = light.position - s.world_pos;
         float     dist     = length(to_light);
         float3    L        = to_light / max(dist, 1e-4);

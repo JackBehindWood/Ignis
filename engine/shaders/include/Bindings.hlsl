@@ -61,6 +61,8 @@ struct FrameUniforms
     float4           cascade_ends;
     float3           camera_forward;
     uint             num_cascades;
+    float4           cluster_depth_plane;
+    float4           cluster_params;
     ShadowView       shadow_views[36];
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
@@ -93,6 +95,9 @@ ConstantBuffer<MaterialIndices> g_material : register(b0, space3);
 
 // space8 — Lights: directional first, then punctual
 StructuredBuffer<LightData> g_lights : register(t0, space8);
+
+// space9 — Each cluster's light count, then the indices into g_lights (see Lights.hlsl)
+StructuredBuffer<uint>      g_light_clusters : register(t0, space9);
 
 // space27 — All-entity instance data (MSL buffer index = descriptor set = 27)
 struct GPUInstanceData

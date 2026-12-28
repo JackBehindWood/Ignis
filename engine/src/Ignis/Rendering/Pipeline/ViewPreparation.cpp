@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Lighting/LightBuffers.h"
+#include "Ignis/Rendering/Passes/LightClusterPass.h"
 
 namespace Ignis
 {
@@ -298,6 +299,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     {
         state.shadow_draws.push_back({shadow, {}, 0, 0});
     }
+    prepare_light_clusters(state, rs.camera, fd, view.clustered_lights);
     state.frame = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
     upload_view_lights(state);
     for (ShadowDraw& draw : state.shadow_draws)
