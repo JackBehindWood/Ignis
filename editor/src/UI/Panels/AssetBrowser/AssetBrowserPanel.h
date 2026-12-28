@@ -29,7 +29,7 @@ private:
     SceneEditorContext& m_context;
     void                handle_keyboard_nav(const Vector<int32_t>& filtered);
     void                register_actions();
-    void                open_entry(const AssetDirectoryModel::Entry& e);
+    void                open_entry(const AssetDirectoryModel::Entry e);
     void                draw_directory_tree();
     void                draw_directory_tree_node(const Path& dir);
     void                draw_breadcrumb();

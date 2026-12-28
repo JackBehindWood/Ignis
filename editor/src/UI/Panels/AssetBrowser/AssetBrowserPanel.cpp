@@ -595,8 +595,14 @@ void AssetBrowserPanel::draw_grid_view(const Vector<int32_t>& filtered)
                     ImGui::SameLine();
                 }
                 int32_t stable = filtered[fi];
+                // Opening a folder or pasting rebuilds the entries under this loop.
+                if (stable >= static_cast<int32_t>(m_model.entries().size()))
+                {
+                    break;
+                }
+                const AssetDirectoryModel::Entry entry = m_model.entries()[stable];
                 ImGui::PushID(stable);
-                draw_entry(fi, filtered, m_model.entries()[stable]);
+                draw_entry(fi, filtered, entry);
                 ImGui::PopID();
             }
         }
@@ -680,8 +686,12 @@ void AssetBrowserPanel::draw_list_view(const Vector<int32_t>& filtered)
     {
         for (int32_t i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
         {
-            int32_t     stable = filtered[i];
-            const auto& de     = entries[stable];
+            int32_t stable = filtered[i];
+            if (stable >= static_cast<int32_t>(entries.size()))
+            {
+                break;
+            }
+            const AssetDirectoryModel::Entry de = entries[stable];
             ImGui::PushID(stable);
             ImGui::TableNextRow();
 
@@ -1524,7 +1534,8 @@ void AssetBrowserPanel::draw_hover_tooltip(const AssetDirectoryModel::Entry& e) 
 #endif
 }
 
-void AssetBrowserPanel::open_entry(const AssetDirectoryModel::Entry& e)
+// By value: navigating rebuilds the entries the argument may come from.
+void AssetBrowserPanel::open_entry(const AssetDirectoryModel::Entry e)
 {
     if (e.is_dir)
     {

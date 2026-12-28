@@ -20,20 +20,29 @@ namespace Ignis
 namespace
 {
 
-void request_load(const Path& path, AssetType type, Thumbnail& thumbnail)
+// False when the file cannot be imported, so that it is not tried again.
+bool request_load(const Path& path, AssetType type, Thumbnail& thumbnail)
 {
     if (!thumbnail.asset)
     {
         thumbnail.asset = EditorAssetManager::get().import_asset_at(path, type);
+        if (!thumbnail.asset)
+        {
+            return false;
+        }
         EditorAssetManager::get().load_deferred(thumbnail.asset);
     }
+    return true;
 }
 
 } // namespace
 
 ThumbnailStatus TextureThumbnail::generate(const Path& path, Thumbnail& thumbnail, ThumbnailRenderer&)
 {
-    request_load(path, AssetType::Texture2D, thumbnail);
+    if (!request_load(path, AssetType::Texture2D, thumbnail))
+    {
+        return ThumbnailStatus::Failed;
+    }
     const SharedPtr<AssetTexture2D> asset = EditorAssetManager::get().try_get_texture(thumbnail.asset);
     if (!asset)
     {
@@ -65,7 +74,10 @@ ThumbnailStatus TextureThumbnail::generate(const Path& path, Thumbnail& thumbnai
 
 ThumbnailStatus MeshThumbnail::generate(const Path& path, Thumbnail& thumbnail, ThumbnailRenderer& renderer)
 {
-    request_load(path, AssetType::Mesh, thumbnail);
+    if (!request_load(path, AssetType::Mesh, thumbnail))
+    {
+        return ThumbnailStatus::Failed;
+    }
     const SharedPtr<AssetMesh> asset = EditorAssetManager::get().try_get_mesh(thumbnail.asset);
     if (!asset)
     {
@@ -95,7 +107,10 @@ ThumbnailStatus MeshThumbnail::generate(const Path& path, Thumbnail& thumbnail, 
 
 ThumbnailStatus MaterialThumbnail::generate(const Path& path, Thumbnail& thumbnail, ThumbnailRenderer& renderer)
 {
-    request_load(path, AssetType::Material, thumbnail);
+    if (!request_load(path, AssetType::Material, thumbnail))
+    {
+        return ThumbnailStatus::Failed;
+    }
     SharedPtr<AssetMaterial> asset_mat = EditorAssetManager::get().try_get_material(thumbnail.asset);
     if (!asset_mat)
     {
