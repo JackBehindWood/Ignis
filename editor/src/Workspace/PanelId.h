@@ -21,4 +21,7 @@ struct PanelInfo
     PanelKind   kind;
 };
 
+// Panels that commands open.
+inline constexpr PanelId k_material_editor_panel = 8;
+
 } // namespace Ignis

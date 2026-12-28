@@ -15,7 +15,7 @@ public:
     {
     }
 
-    static constexpr PanelInfo k_info{8, "Material Editor", PanelKind::Closeable};
+    static constexpr PanelInfo k_info{k_material_editor_panel, "Material Editor", PanelKind::Closeable};
     void                       update(float ts) override;
     void                       draw() override;
 

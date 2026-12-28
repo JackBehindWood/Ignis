@@ -34,6 +34,9 @@ project "IgnisEditor"
         'IG_OUTPUT_DIR="' .. outputdir .. '"',
     }
 
+    filter "options:not imgui"
+        removefiles { "src/UI/**" }
+
     filter "options:imgui"
         defines    { "ENGINE_IMGUI" }
         includedirs { "%{include_dirs.imgui}", "%{include_dirs.imgui}/imgui", "%{include_dirs.imgui}/imgui/backends" }

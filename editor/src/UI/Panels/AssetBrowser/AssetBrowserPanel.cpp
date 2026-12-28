@@ -233,7 +233,7 @@ void AssetBrowserPanel::draw()
     draw_favorites_bar();
     draw_toolbar();
 
-    m_clipboard.draw_confirm_modal(m_dispatcher, &m_model);
+    draw_paste_confirm_modal();
 
     if (m_open_delete_confirm)
     {
@@ -313,6 +313,37 @@ void AssetBrowserPanel::draw()
         m_open_dep_popup = false;
     }
     draw_dependency_popup();
+#endif
+}
+
+void AssetBrowserPanel::draw_paste_confirm_modal()
+{
+#ifdef ENGINE_IMGUI
+    if (m_clipboard.take_confirm_request())
+    {
+        ImGui::OpenPopup("##paste_confirm");
+    }
+
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
+    if (ImGui::BeginPopupModal("##paste_confirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+        ImGui::TextUnformatted("One or more files already exist in the target folder.");
+        ImGui::TextUnformatted("Do you want to completely overwrite the existing items?");
+        ImGui::Separator();
+
+        if (ImGui::Button("Overwrite", {120.0f, 0.0f}))
+        {
+            m_clipboard.overwrite_pending(m_dispatcher, &m_model);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", {120.0f, 0.0f}))
+        {
+            m_clipboard.cancel_pending();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
 #endif
 }
 

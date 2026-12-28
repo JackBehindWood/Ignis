@@ -7,11 +7,11 @@
 #include "Ignis/Settings/EngineSettingsManager.h"
 #include "EditorSettingsManager.h"
 #include "Project/ProjectManager.h"
+#include "Scripting/ScriptManager.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 
 #ifdef ENGINE_IMGUI
 #include <Ignis/UI/ImGuiLayer.h>
-#include "Scripting/ScriptManager.h"
 #endif
 
 namespace Ignis
@@ -25,6 +25,7 @@ Editor::Editor(const ApplicationSpecification& spec)
     bootstrap(engine_root, shaders_root);
     push_layer(new EditorLayer());
 
+#ifdef ENGINE_IMGUI
     ImGuiLayer* imgui_layer = new ImGuiLayer();
     push_overlay(imgui_layer);
 
@@ -32,6 +33,7 @@ Editor::Editor(const ApplicationSpecification& spec)
 
     Filesystem::create_directories(ini_dir);
     imgui_layer->set_ini_path((ini_dir / "imgui.ini").string());
+#endif
 }
 
 Editor::~Editor()

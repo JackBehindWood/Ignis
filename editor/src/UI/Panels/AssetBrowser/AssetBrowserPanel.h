@@ -44,6 +44,7 @@ private:
     void                draw_add_tag_modal();
     void                draw_dependency_popup();
     void                draw_delete_confirm_modal();
+    void                draw_paste_confirm_modal();
     void                commit_rename();
     void                draw_hover_tooltip(const AssetDirectoryModel::Entry& e) const;
     void                draw_asset_status_badge(const AssetDirectoryModel::Entry& e) const;

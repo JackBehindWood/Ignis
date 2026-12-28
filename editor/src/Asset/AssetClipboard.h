@@ -18,8 +18,16 @@ public:
     // dispatches PasteAssetsCmd through dispatcher (may be null → direct filesystem op).
     void paste_into(const Path& dest, CommandDispatcher* dispatcher, AssetDirectoryModel* model);
 
-    // Must be called once per frame from the panel's draw() to render the overwrite confirm modal.
-    void draw_confirm_modal(CommandDispatcher* dispatcher, AssetDirectoryModel* model);
+    // A paste that would replace files waits for the UI to confirm it.
+    bool take_confirm_request()
+    {
+        return std::exchange(m_open_confirm, false);
+    }
+    void overwrite_pending(CommandDispatcher* dispatcher, AssetDirectoryModel* model);
+    void cancel_pending()
+    {
+        m_pending_srcs.clear();
+    }
 
     bool has_content() const
     {
@@ -28,10 +36,6 @@ public:
     bool is_cut() const
     {
         return m_is_cut;
-    }
-    bool needs_confirm_open() const
-    {
-        return m_open_confirm;
     }
     const Vector<Path>& paths() const
     {

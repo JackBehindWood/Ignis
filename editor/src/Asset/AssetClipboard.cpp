@@ -4,9 +4,6 @@
 #include "AssetDirectoryModel.h"
 #include "AssetBrowserCommands.h"
 
-#ifdef ENGINE_IMGUI
-#endif
-
 namespace Ignis
 {
 
@@ -53,39 +50,10 @@ void AssetClipboard::paste_into(const Path& dest, CommandDispatcher* dispatcher,
     }
 }
 
-void AssetClipboard::draw_confirm_modal(CommandDispatcher* dispatcher, AssetDirectoryModel* model)
+void AssetClipboard::overwrite_pending(CommandDispatcher* dispatcher, AssetDirectoryModel* model)
 {
-#ifdef ENGINE_IMGUI
-    if (m_open_confirm)
-    {
-        ImGui::OpenPopup("##paste_confirm");
-        m_open_confirm = false;
-    }
-
-    ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-    ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, {0.5f, 0.5f});
-
-    if (ImGui::BeginPopupModal("##paste_confirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-    {
-        ImGui::TextUnformatted("One or more files already exist in the target folder.");
-        ImGui::TextUnformatted("Do you want to completely overwrite the existing items?");
-        ImGui::Separator();
-
-        if (ImGui::Button("Overwrite", {120.0f, 0.0f}))
-        {
-            execute_paste(m_pending_srcs, m_pending_dest, m_pending_is_cut, true, dispatcher, model);
-            m_pending_srcs.clear();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel", {120.0f, 0.0f}))
-        {
-            m_pending_srcs.clear();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
-#endif
+    execute_paste(m_pending_srcs, m_pending_dest, m_pending_is_cut, true, dispatcher, model);
+    m_pending_srcs.clear();
 }
 
 void AssetClipboard::execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool overwrite,
