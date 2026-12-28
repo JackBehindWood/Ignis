@@ -1,7 +1,7 @@
 # Project State
 
 ## Current Focus
-**Renderer V2.** IHT 2.0 (sessions A, B, C) is merged into local dev; editor interaction for B and C not checked by hand. Step 1 (GPU foundations) done and checked in the editor on renderer-v2; panel registration cleaned up. Step 2 (folder moves, shader compile test, rendering layer rule) done; editor checked by hand and working; step 3 (renderer API: colour target arrays, binding by name, SceneView, graph handles and histories) implemented on renderer-v2 and covered by tests; editor not yet checked by hand. Next is step 4.
+**Renderer V2.** IHT 2.0 (sessions A, B, C) is merged into local dev; editor interaction for B and C not checked by hand. Step 1 (GPU foundations) done and checked in the editor on renderer-v2; panel registration cleaned up. Step 2 (folder moves, shader compile test, rendering layer rule) done; editor checked by hand and working; step 3 (renderer API: colour target arrays, binding by name, SceneView, graph handles and histories) implemented on renderer-v2 and covered by tests; editor checked with Metal validation and working. Step 4 (editor structure) design approved, implementing (`design.md` 4).
 
 **Rendering restored on PBR-Material branch. Compute Phase 4 (GPU frustum culling + indirect draws) complete.**
 
