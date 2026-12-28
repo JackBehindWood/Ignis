@@ -25,7 +25,7 @@ public:
     void   stop_scripts();
     Entity find_entity(UUID id);
 
-    Optional<CameraData> get_primary_camera_data() const;
+    Optional<CameraData> get_primary_camera_data(float aspect) const;
 
     struct EntityIterator
     {

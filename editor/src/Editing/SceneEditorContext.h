@@ -46,6 +46,7 @@ struct SceneEditorContext
 
     Entity                selected_entity{};
     SimulationState       sim_state = SimulationState::Stopped;
+    bool                  ejected   = false; // during play, back to the editor camera and tools
     GizmoMode             gizmo     = GizmoMode::Translate;
     Optional<Path>        current_scene_path{};
     Optional<Math::Vec3f> focus_request{};

@@ -93,4 +93,9 @@ TEST_CASE("two editor views in one graph each draw their own selection outline")
 
     submit([&](RGBuilder& builder) { frame.draw(a, {}, builder); });
     CHECK(read(a) != together_a);
+    const Vector<uint8_t> unselected = read(a);
+
+    a.game_view = true;
+    submit([&](RGBuilder& builder) { frame.draw(a, left, builder); });
+    CHECK(read(a) == unselected);
 }

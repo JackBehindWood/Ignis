@@ -100,20 +100,23 @@ void Scene::stop_scripts()
     }
 }
 
-Optional<CameraData> Scene::get_primary_camera_data() const
+Optional<CameraData> Scene::get_primary_camera_data(float aspect) const
 {
     auto cam_view = m_registry.view<const TransformComponent, const CameraComponent>();
     for (auto [handle, transform, cam_comp] : cam_view.each())
     {
-        if (!cam_comp.is_primary)
+        // Orthographic is not reversed-Z and the shadow cascades assume perspective.
+        if (!cam_comp.is_primary || cam_comp.camera.projection_type() != SceneCamera::ProjectionType::Perspective)
         {
             continue;
         }
 
-        const Math::Vec3f forward  = transform.rotation.rotate({0.0f, 0.0f, 1.0f});
-        const Math::Vec3f world_up = {0.0f, 1.0f, 0.0f};
-        const Math::Mat4f view     = Math::look_at(transform.position, transform.position + forward, world_up);
-        const Math::Mat4f proj     = cam_comp.camera.get_projection();
+        const Math::Vec3f forward = transform.rotation.rotate({0.0f, 0.0f, 1.0f});
+        const Math::Vec3f up      = transform.rotation.rotate({0.0f, 1.0f, 0.0f});
+        const Math::Mat4f view    = Math::look_at(transform.position, transform.position + forward, up);
+        SceneCamera       camera  = cam_comp.camera;
+        camera.set_aspect(aspect);
+        const Math::Mat4f proj = camera.get_projection();
         return CameraData::from_matrices(view, proj, transform.position);
     }
     return NullOpt;

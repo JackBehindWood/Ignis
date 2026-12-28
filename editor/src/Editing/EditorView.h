@@ -15,6 +15,7 @@ struct EditorView
     SceneView      view;
     CameraData     camera      = CameraData::identity();
     float          pixel_scale = 1.0f;
+    bool           game_view   = false; // the scene as the game shows it: no editor overlays
 };
 
 // Either may be null, which skips its pass.

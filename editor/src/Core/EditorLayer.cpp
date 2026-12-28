@@ -149,6 +149,7 @@ void EditorLayer::sync_play_mode()
     else
     {
         m_play.stop(m_context.selected_entity);
+        m_context.ejected = false;
     }
     m_context.scene = &m_play.scene();
     m_dispatcher.set_recording(!wanted);

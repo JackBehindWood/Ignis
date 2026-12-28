@@ -43,6 +43,7 @@ void register_editor_menus(MenuRegistry& menus)
     menus.add("Asset/Context", "clipboard", action_id("AssetBrowser.Copy"));
     menus.add("Asset/Context", "clipboard", action_id("AssetBrowser.Cut"));
 
+    menus.add("MenuBar/View", "play", action_id("Play.Eject"));
     for (const char* name : k_debug_view_names)
     {
         menus.add("MenuBar/View", "debug", action_id(name));

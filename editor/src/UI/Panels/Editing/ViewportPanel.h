@@ -34,6 +34,7 @@ private:
     SceneEditorContext& m_context;
     FlyCamera           m_fly_camera;
     bool                m_hovered        = false;
+    bool                m_no_play_camera = false;
     bool                m_resize_pending = false;
 
     // Targets are in display pixels; the image is laid out in ImGui points.

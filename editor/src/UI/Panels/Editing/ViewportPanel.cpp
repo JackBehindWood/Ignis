@@ -3,6 +3,7 @@
 #include "ViewportPanel.h"
 #include <Ignis/Reflection/Engine.gen.h>
 #include "Commands/SceneCommands.h"
+#include "Editing/ViewCamera.h"
 #include "Editing/ViewportLogic.h"
 #include "UI/Panels/Editing/ViewportLightOverlay.h"
 #include "UI/Panels/Editing/ViewportToolbar.h"
@@ -53,8 +54,10 @@ void ViewportPanel::update(float ts)
         m_orient_clicked = -1;
     }
 
+    const bool flying = !m_context.viewport.game_view;
+
     // RMB cancels active snap
-    if (m_hovered && io.MouseClicked[1])
+    if (flying && m_hovered && io.MouseClicked[1])
     {
         m_snap.cancel();
         m_fly_camera.on_mouse_button(Mouse::ButtonRight, true);
@@ -64,7 +67,7 @@ void ViewportPanel::update(float ts)
         m_fly_camera.on_mouse_button(Mouse::ButtonRight, false);
     }
     const float scroll = InputSystem::get_scroll_delta();
-    if (m_hovered && scroll != 0.0f)
+    if (flying && m_hovered && scroll != 0.0f)
     {
         m_fly_camera.on_mouse_scroll(scroll);
     }
@@ -73,7 +76,7 @@ void ViewportPanel::update(float ts)
 
     const bool pressing_gizmo_shortcut =
         io.KeyShift && (ImGui::IsKeyDown(ImGuiKey_T) || ImGui::IsKeyDown(ImGuiKey_R) || ImGui::IsKeyDown(ImGuiKey_S));
-    if (!pressing_gizmo_shortcut)
+    if (flying && !pressing_gizmo_shortcut)
     {
         m_fly_camera.update(ts);
     }
@@ -95,7 +98,12 @@ void ViewportPanel::update(float ts)
             data->focus_request.reset();
         }
 
-        data->viewport.camera = m_fly_camera.get_camera_data();
+        const float      aspect  = m_extent.height ? static_cast<float>(m_extent.width) / m_extent.height : 1.0f;
+        const ViewChoice choice  = choose_view(*data->scene, data->sim_state != SimulationState::Stopped, data->ejected,
+                                               m_fly_camera.get_camera_data(), aspect);
+        data->viewport.camera    = choice.camera;
+        data->viewport.game_view = choice.game_view;
+        m_no_play_camera         = choice.no_camera;
     }
 }
 
@@ -175,6 +183,17 @@ void ViewportPanel::draw()
     const ImVec2      vp_min = ImGui::GetItemRectMin();
     const ImVec2      vp_sz  = image_size;
     const CameraData& cd     = data->viewport.camera;
+
+    if (data->viewport.game_view)
+    {
+        draw_toolbar_overlay(data);
+        return;
+    }
+    if (m_no_play_camera)
+    {
+        ImGui::GetWindowDrawList()->AddText({vp_min.x + 12.0f, vp_min.y + vp_sz.y - 24.0f}, IM_COL32(255, 200, 80, 255),
+                                            "No perspective primary camera");
+    }
 
     bool gizmo_intercepted = false;
 

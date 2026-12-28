@@ -152,6 +152,12 @@ void register_editor_actions(SceneEditorContext& context)
              EditorAssetManager::get().reload_all();
              EditorResourceCache::get().reload();
          }});
+    add({.name          = "Play.Eject",
+         .label         = "Eject from Camera",
+         .default_chord = {Key::F8},
+         .run           = [c] { c->ejected = !c->ejected; },
+         .enabled       = [stopped] { return !stopped(); },
+         .checked       = [c] { return c->ejected; }});
     add({.name    = "Scripts.Recompile",
          .label   = "Recompile Scripts",
          .run     = [] { ScriptManager::get().rebuild(); },

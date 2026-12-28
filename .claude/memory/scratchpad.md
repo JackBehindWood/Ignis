@@ -1,7 +1,7 @@
 # Renderer V2 step 7 (design.md "step 7: lighting gizmos")
 - [x] 0. lab intensity check: correct (sRGB albedo)
 - [x] 1. aim by rotation + conversion
-- [ ] 2. play camera + eject
+- [x] 2. play camera + eject
 - [ ] 3. handle logic + drag undo
 - [ ] 4. handles in the viewport
 - [ ] 5. mesh picking
