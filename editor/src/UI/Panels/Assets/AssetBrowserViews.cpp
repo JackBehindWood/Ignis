@@ -44,8 +44,9 @@ void AssetBrowserPanel::draw_grid_view()
     constexpr float k_pad  = 8.0f;
     const float     cell_w = k_thumbnail_size + k_pad;
     const float     cell_h = k_thumbnail_size + 2.0f * ImGui::GetTextLineHeight() + k_pad;
-    const int32_t   cols   = std::max(static_cast<int32_t>(ImGui::GetContentRegionAvail().x / (cell_w + k_pad)), 1);
-    const int32_t   n      = static_cast<int32_t>(m_model.entries().size());
+    const int32_t   cols   = grid_columns(ImGui::GetContentRegionAvail().x, cell_w, k_pad);
+    m_grid_columns         = cols;
+    const int32_t n        = static_cast<int32_t>(m_model.entries().size());
 
     ImGuiMultiSelectIO* io =
         ImGui::BeginMultiSelect(ImGuiMultiSelectFlags_ClearOnEscape | ImGuiMultiSelectFlags_ClearOnClickVoid |

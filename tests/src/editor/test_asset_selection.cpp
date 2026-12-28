@@ -91,3 +91,10 @@ TEST_CASE("asset selection: select all and range requests from the widget")
     CHECK(selection.paths() == Vector<Path>{"c", "a", "b"});
     CHECK(selection.anchor() == 0);
 }
+
+TEST_CASE("asset selection: the grid has as many columns as its own width fits")
+{
+    CHECK(grid_columns(500.0f, 88.0f, 8.0f) == 5);
+    CHECK(grid_columns(95.0f, 88.0f, 8.0f) == 1);
+    CHECK(grid_columns(0.0f, 88.0f, 8.0f) == 1);
+}

@@ -75,6 +75,8 @@ private:
 
     // ---- UI-local state ----
     NavRequest m_nav = NavRequest::None;
+    // Of the grid as last drawn; the arrow keys move by it.
+    int32_t m_grid_columns = 1;
 
     AssetRename m_rename;
 

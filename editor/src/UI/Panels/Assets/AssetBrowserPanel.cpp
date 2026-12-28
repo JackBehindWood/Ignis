@@ -252,12 +252,8 @@ void AssetBrowserPanel::handle_keyboard_nav()
 {
 #ifdef ENGINE_IMGUI
     const NavRequest nav     = std::exchange(m_nav, NavRequest::None);
-    int32_t          columns = 1;
-    if (m_state.grid_view)
-    {
-        columns = std::max(static_cast<int32_t>(ImGui::GetContentRegionAvail().x / (k_thumbnail_size + 16.0f)), 1);
-    }
-    const auto& entries = m_model.entries();
+    const int32_t    columns = m_state.grid_view ? m_grid_columns : 1;
+    const auto&      entries = m_model.entries();
     if (const auto next =
             nav_target(nav, m_selection.anchor(), static_cast<int32_t>(entries.size()), columns, m_state.grid_view))
     {

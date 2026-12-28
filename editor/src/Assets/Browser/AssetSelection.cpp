@@ -35,6 +35,11 @@ Optional<int32_t> nav_target(NavRequest nav, int32_t previous, int32_t count, in
     return std::clamp(previous + step, 0, count - 1);
 }
 
+int32_t grid_columns(float width, float cell_width, float gap)
+{
+    return std::max(static_cast<int32_t>(width / (cell_width + gap)), 1);
+}
+
 bool AssetSelection::contains(const Path& path) const
 {
     return std::ranges::find(m_paths, path) != m_paths.end();

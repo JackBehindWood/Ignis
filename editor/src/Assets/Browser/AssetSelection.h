@@ -18,6 +18,9 @@ enum class NavRequest : uint8_t
 // The entry a movement lands on; none when it does not move in this view.
 Optional<int32_t> nav_target(NavRequest nav, int32_t previous, int32_t count, int32_t columns, bool grid);
 
+// How many tiles fit side by side; never less than one.
+int32_t grid_columns(float width, float cell_width, float gap);
+
 // What the asset browser has selected. The anchor is the entry a range starts from.
 class AssetSelection
 {
