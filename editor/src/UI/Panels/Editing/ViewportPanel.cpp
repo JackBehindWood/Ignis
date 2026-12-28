@@ -89,6 +89,13 @@ void ViewportPanel::update(float ts)
 
     if (data)
     {
+        if (data->view_request)
+        {
+            m_fly_camera.set_orientation(data->view_request->yaw, data->view_request->pitch);
+            m_fly_camera.set_position(data->view_request->position);
+            data->view_request.reset();
+        }
+
         if (data->focus_request)
         {
             const CameraData& cd   = m_fly_camera.get_camera_data();

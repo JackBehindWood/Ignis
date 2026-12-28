@@ -188,9 +188,18 @@ void register_editor_actions(SceneEditorContext& context)
          .label = "Camera",
          .run   = [c] { create(*c, "Camera", [](Entity entity) { entity.add_component<CameraComponent>(); }); }});
     add({.name    = "Entity.AlignWithView",
-         .label   = "Align With View",
+         .label   = "Move to View",
          .run     = [c] { align_with_view(*c->scene, c->selected_entity, c->viewport.camera, c->dispatcher); },
          .enabled = [c] { return c->selected_entity.is_valid() && !c->viewport.game_view; }});
+    add({.name  = "View.AlignToSelected",
+         .label = "Align View to Selected",
+         .run   = [c] { c->view_request = view_of(c->selected_entity); },
+         .enabled =
+             [c]
+         {
+             return c->selected_entity.is_valid() && c->selected_entity.has_component<TransformComponent>() &&
+                    !c->viewport.game_view;
+         }});
     add({.name = "Create.Cube", .label = "Cube", .run = [c] { create(*c, "Cube", primitive(PrimShape::Cube)); }});
     add({.name  = "Create.Sphere",
          .label = "Sphere",

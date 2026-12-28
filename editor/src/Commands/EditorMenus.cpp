@@ -40,7 +40,9 @@ void register_editor_menus(MenuRegistry& menus)
     }
     menus.add_submenu("SceneTree/Create", "entity", "SceneTree/Primitive", "Create Primitive");
     menus.add("SceneTree/Entity", "edit", action_id("SceneTree.Destroy"));
+    menus.add("SceneTree/Entity", "view", action_id("View.AlignToSelected"));
     menus.add("SceneTree/Entity", "view", action_id("Entity.AlignWithView"));
+    menus.add("MenuBar/Edit", "entity", action_id("View.AlignToSelected"));
     menus.add("MenuBar/Edit", "entity", action_id("Entity.AlignWithView"));
 
     menus.add("Asset/Script", "build", k_recompile);

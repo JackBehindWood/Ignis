@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Commands/AlignWithView.h"
 #include "Commands/ShortcutRouter.h"
 #include "Assets/AssetKindRegistry.h"
 #include "Commands/CommandDispatcher.h"
@@ -51,6 +52,7 @@ struct SceneEditorContext
     bool                  show_icons = true;
     Optional<Path>        current_scene_path{};
     Optional<Math::Vec3f> focus_request{};
+    Optional<ViewPose>    view_request{}; // the editor camera moves here
     MaterialTarget        material_editor_target{};
 };
 

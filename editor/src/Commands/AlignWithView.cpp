@@ -19,4 +19,13 @@ void align_with_view(Scene& scene, Entity entity, const CameraData& view, Comman
     commit_component(dispatcher, scene, entity, type, std::move(before));
 }
 
+ViewPose view_of(Entity entity)
+{
+    const TransformComponent& transform = entity.get_component<TransformComponent>();
+    const bool light = entity.has_component<SpotLightComponent>() || entity.has_component<DirectionalLightComponent>();
+    const Math::Vec3f forward = light ? transform.light_direction() : transform.rotation.rotate({0.0f, 0.0f, 1.0f});
+    const float       pitch   = Math::degrees(std::asin(Math::clamp(forward.y, -1.0f, 1.0f)));
+    return {transform.position, Math::degrees(Math::atan2(forward.z, forward.x)), Math::clamp(pitch, -89.0f, 89.0f)};
+}
+
 } // namespace Ignis

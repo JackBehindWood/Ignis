@@ -36,3 +36,25 @@ TEST_CASE("align with view: a camera looks, and a spot aims, where the viewer lo
     CHECK(spot.get_component<TransformComponent>().light_direction().y == doctest::Approx(-1.0f));
     CHECK(spot.get_component<TransformComponent>().position.x == 0.0f);
 }
+
+TEST_CASE("align view to selected: the viewer goes to the entity and looks the way it does")
+{
+    IgnisTests::init_log();
+    Scene  scene;
+    Entity camera = scene.create_entity("camera");
+    camera.add_component<CameraComponent>();
+    camera.get_component<TransformComponent>().position = {1.0f, 2.0f, 3.0f};
+    camera.get_component<TransformComponent>().rotation = Math::view_rotation(Math::normalized(Math::Vec3f{1, -1, 0}));
+
+    ViewPose pose = view_of(camera);
+    CHECK(pose.position.y == 2.0f);
+    CHECK(pose.yaw == doctest::Approx(0.0f)); // the fly camera's yaw 0 looks along +X
+    CHECK(pose.pitch == doctest::Approx(-45.0f));
+
+    Entity spot = scene.create_entity("spot");
+    spot.add_component<SpotLightComponent>();
+    spot.get_component<TransformComponent>().rotation = Math::light_rotation({0.0f, 0.0f, 1.0f});
+    pose                                              = view_of(spot);
+    CHECK(pose.yaw == doctest::Approx(90.0f));
+    CHECK(pose.pitch == doctest::Approx(0.0f));
+}
