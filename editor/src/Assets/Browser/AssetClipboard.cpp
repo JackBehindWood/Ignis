@@ -45,7 +45,7 @@ void AssetClipboard::request(const Vector<Path>& srcs, const Path& dest, bool is
                             });
     if (!conflict)
     {
-        execute_paste(srcs, dest, is_cut, false, from_clipboard, dispatcher, files);
+        execute_paste(srcs, dest, is_cut, PasteConflict::Skip, from_clipboard, dispatcher, files);
         return;
     }
     m_pending_srcs           = srcs;
@@ -57,14 +57,25 @@ void AssetClipboard::request(const Vector<Path>& srcs, const Path& dest, bool is
 
 void AssetClipboard::overwrite_pending(CommandDispatcher& dispatcher, IAssetFiles& files)
 {
-    execute_paste(m_pending_srcs, m_pending_dest, m_pending_is_cut, true, m_pending_from_clipboard, dispatcher, files);
+    resolve_pending(PasteConflict::Overwrite, dispatcher, files);
+}
+
+void AssetClipboard::keep_both_pending(CommandDispatcher& dispatcher, IAssetFiles& files)
+{
+    resolve_pending(PasteConflict::KeepBoth, dispatcher, files);
+}
+
+void AssetClipboard::resolve_pending(PasteConflict on_conflict, CommandDispatcher& dispatcher, IAssetFiles& files)
+{
+    execute_paste(m_pending_srcs, m_pending_dest, m_pending_is_cut, on_conflict, m_pending_from_clipboard, dispatcher,
+                  files);
     m_pending_srcs.clear();
 }
 
-void AssetClipboard::execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool overwrite,
+void AssetClipboard::execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, PasteConflict on_conflict,
                                    bool from_clipboard, CommandDispatcher& dispatcher, IAssetFiles& files)
 {
-    dispatcher.commit(create_unique<PasteAssetsCmd>(files, srcs, dest, is_cut, overwrite));
+    dispatcher.commit(create_unique<PasteAssetsCmd>(files, srcs, dest, is_cut, on_conflict));
 
     if (is_cut && from_clipboard)
     {

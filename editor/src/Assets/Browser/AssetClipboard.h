@@ -7,6 +7,7 @@ namespace Ignis
 
 class CommandDispatcher;
 class IAssetFiles;
+enum class PasteConflict : uint8_t;
 
 class AssetClipboard
 {
@@ -26,6 +27,7 @@ public:
         return std::exchange(m_open_confirm, false);
     }
     void overwrite_pending(CommandDispatcher& dispatcher, IAssetFiles& files);
+    void keep_both_pending(CommandDispatcher& dispatcher, IAssetFiles& files);
     void cancel_pending()
     {
         m_pending_srcs.clear();
@@ -52,8 +54,9 @@ public:
 private:
     void request(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool from_clipboard,
                  CommandDispatcher& dispatcher, IAssetFiles& files);
-    void execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, bool overwrite, bool from_clipboard,
-                       CommandDispatcher& dispatcher, IAssetFiles& files);
+    void execute_paste(const Vector<Path>& srcs, const Path& dest, bool is_cut, PasteConflict on_conflict,
+                       bool from_clipboard, CommandDispatcher& dispatcher, IAssetFiles& files);
+    void resolve_pending(PasteConflict on_conflict, CommandDispatcher& dispatcher, IAssetFiles& files);
 
     Vector<Path> m_clipboard;
     bool         m_is_cut = false;

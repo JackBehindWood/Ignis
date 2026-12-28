@@ -81,20 +81,28 @@ private:
 
 // ---- Paste -----------------------------------------------------------------
 
+// What a paste does where the name is taken.
+enum class PasteConflict : uint8_t
+{
+    Skip,
+    Overwrite,
+    KeepBoth
+};
+
 struct PasteAssetsCmd : IReversibleCommand
 {
-    IAssetFiles* files;
-    Vector<Path> src_paths; // original source locations (NOT staging paths)
-    Path         dest_dir;
-    bool         is_cut;
-    bool         overwrite;
+    IAssetFiles*  files;
+    Vector<Path>  src_paths; // original source locations (NOT staging paths)
+    Path          dest_dir;
+    bool          is_cut;
+    PasteConflict conflict;
 
-    PasteAssetsCmd(IAssetFiles& f, Vector<Path> srcs, Path dest, bool cut, bool ovr)
+    PasteAssetsCmd(IAssetFiles& f, Vector<Path> srcs, Path dest, bool cut, PasteConflict on_conflict)
         : files(&f),
           src_paths(std::move(srcs)),
           dest_dir(std::move(dest)),
           is_cut(cut),
-          overwrite(ovr)
+          conflict(on_conflict)
     {
     }
 

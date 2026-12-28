@@ -63,16 +63,21 @@ void PasteAssetsCmd::execute()
     m_placed.clear();
     for (const auto& src : src_paths)
     {
-        const Path dst = dest_dir / src.filename();
+        Path dst = dest_dir / src.filename();
         if (!Filesystem::exists(src) || is_within(dst, src) || is_within(src, dst))
         {
             continue;
         }
 
+        if (conflict == PasteConflict::KeepBoth)
+        {
+            dst = unique_path(dst);
+        }
+
         Placed placed{src, dst, {}};
         if (Filesystem::exists(dst))
         {
-            if (!overwrite)
+            if (conflict != PasteConflict::Overwrite)
             {
                 IG_WARN("'{}' already exists", dst.string());
                 continue;

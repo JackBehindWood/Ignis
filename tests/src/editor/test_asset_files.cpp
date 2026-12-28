@@ -182,3 +182,31 @@ TEST_CASE("asset files: creating a folder that exists does not let undo remove i
     dispatcher.undo();
     CHECK(Filesystem::is_directory(root / "dest"));
 }
+
+TEST_CASE("asset files: keep both pastes beside the existing file")
+{
+    for (const bool cut : {false, true})
+    {
+        const Path root = fresh("asset_keep_both");
+        DiskFiles  files;
+        files.root = root;
+        CommandDispatcher dispatcher;
+        AssetClipboard    clipboard;
+        write(root / "dest" / "a.txt", "old");
+
+        cut ? clipboard.cut({root / "a.txt"}) : clipboard.copy({root / "a.txt"});
+        clipboard.paste_into(root / "dest", dispatcher, files);
+        REQUIRE(clipboard.take_confirm_request());
+        clipboard.keep_both_pending(dispatcher, files);
+
+        CHECK(read(root / "dest" / "a.txt") == "old");
+        const Path copy = root / "dest" / "a 1.txt";
+        CHECK(read(copy) == "a");
+        CHECK(Filesystem::exists(root / "a.txt") != cut);
+
+        dispatcher.undo();
+        CHECK_FALSE(Filesystem::exists(copy));
+        CHECK(read(root / "dest" / "a.txt") == "old");
+        CHECK(read(root / "a.txt") == "a");
+    }
+}

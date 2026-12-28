@@ -38,12 +38,18 @@ void AssetBrowserPanel::draw_paste_confirm_modal()
     if (ImGui::BeginPopupModal("##paste_confirm", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
         ImGui::TextUnformatted("One or more files already exist in the target folder.");
-        ImGui::TextUnformatted("Do you want to completely overwrite the existing items?");
+        ImGui::TextUnformatted("Overwrite the existing items, or keep both under a new name?");
         ImGui::Separator();
 
         if (ImExt::DialogButton("Overwrite", ImExt::ButtonKind::Danger))
         {
             m_clipboard.overwrite_pending(m_context.dispatcher, m_files);
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::SameLine();
+        if (ImExt::DialogButton("Keep both", ImExt::ButtonKind::Secondary))
+        {
+            m_clipboard.keep_both_pending(m_context.dispatcher, m_files);
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
