@@ -2,7 +2,6 @@
 
 #ifdef ENGINE_IMGUI
 #include "WorkspaceManager.h"
-#include "Commands/EditorCommands.h"
 
 namespace Ignis
 {
@@ -10,10 +9,10 @@ namespace Ignis
 // TODO: remove hardcoded colours and style values and replace with theme system integration!
 constexpr int32_t MIN_WORKSPACES_FOR_TABS = 2;
 
-WorkspaceManager::WorkspaceManager(PanelRegistry& registry, CommandDispatcher& dispatcher)
+WorkspaceManager::WorkspaceManager(PanelRegistry& registry, PanelStates& panels)
     : m_registry(registry),
       m_dock(registry),
-      m_dispatcher(dispatcher)
+      m_panels(panels)
 {
 }
 
@@ -42,17 +41,9 @@ void WorkspaceManager::update(Timestep ts)
     }
 }
 
-IWorkspaceData* WorkspaceManager::active_data()
-{
-    auto it = m_workspaces.find(m_active_id);
-    return it != m_workspaces.end() ? it->second->data() : nullptr;
-}
-
 void WorkspaceManager::draw_imgui()
 {
     EditorInputManager::begin_frame();
-    m_dispatcher.flush(*this);
-
     if (m_pending_id != m_active_id)
     {
         do_activate(m_pending_id);
@@ -132,6 +123,21 @@ void WorkspaceManager::draw_imgui()
     ImGuiID ds_id =
         ImGui::DockSpace(ImGui::GetID("##MainDockspace"), {0.0f, 0.0f}, ImGuiDockNodeFlags_PassthruCentralNode);
 
+    if (m_panels.take_layout_reset())
+    {
+        m_panels.reset(active_def.allowed_panels);
+        m_layout_dirty = true;
+    }
+
+    if (const Optional<PanelId> focus = m_panels.take_focus())
+    {
+        if (const PanelDescriptor* desc = m_registry.find(*focus))
+        {
+            // Brings a panel that is behind another tab to the front.
+            ImGui::SetWindowFocus(desc->info.title);
+        }
+    }
+
     if (m_layout_dirty)
     {
         m_dock.compile_layout(ds_id, active_def.default_layout, host_size);
@@ -142,8 +148,7 @@ void WorkspaceManager::draw_imgui()
     // docked at the top, as currently they blend together a bit too much.
     for (const auto& panel : active_ws.get_active_panels())
     {
-        auto it = m_panel_open.find(panel->get_id());
-        if (it == m_panel_open.end() || !it->second)
+        if (!m_panels.is_open(panel->get_id()))
         {
             continue;
         }
@@ -160,8 +165,8 @@ void WorkspaceManager::draw_imgui()
         }
 
         panel->push_window_style();
-        ImGui::Begin(panel->get_title(), p_open, panel->get_window_flags());
-        panel->draw(active_ws.data());
+        m_panels.set_visible(panel->get_id(), ImGui::Begin(panel->get_title(), p_open, panel->get_window_flags()));
+        panel->draw();
         EditorInputManager::set_panel_active(panel->get_title(),
                                              ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByPopup));
         ImGui::End();
@@ -169,7 +174,7 @@ void WorkspaceManager::draw_imgui()
 
         if (p_open && !open)
         {
-            m_dispatcher.enqueue(create_unique<ClosePanelCmd>(panel->get_id()));
+            m_panels.close(panel->get_id());
         }
     }
 
@@ -195,38 +200,6 @@ void WorkspaceManager::flush_resize()
     }
 }
 
-void WorkspaceManager::cmd_open_panel(PanelId id)
-{
-    m_panel_open[id] = true;
-
-    // Brings an already open panel to the front, such as a tab behind another.
-    if (auto it = m_workspaces.find(m_active_id); it != m_workspaces.end())
-    {
-        for (const auto& panel : it->second->get_active_panels())
-        {
-            if (panel->get_id() == id)
-            {
-                ImGui::SetWindowFocus(panel->get_title());
-            }
-        }
-    }
-}
-
-void WorkspaceManager::cmd_close_panel(PanelId id)
-{
-    m_panel_open[id] = false;
-}
-
-void WorkspaceManager::cmd_reset_layout()
-{
-    m_layout_dirty = true;
-}
-
-void WorkspaceManager::cmd_activate_workspace(WorkspaceId id)
-{
-    m_pending_id = id;
-}
-
 void WorkspaceManager::draw_workspace_tab_bar()
 {
     ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline, ImVec4(0.38f, 0.52f, 0.67f, 1.0f));
@@ -246,7 +219,7 @@ void WorkspaceManager::draw_workspace_tab_bar()
             {
                 if (ws_id != m_active_id)
                 {
-                    m_dispatcher.enqueue(create_unique<ActivateWorkspaceCmd>(ws_id));
+                    activate(ws_id);
                 }
                 ImGui::EndTabItem();
             }
@@ -280,28 +253,7 @@ void WorkspaceManager::do_activate(WorkspaceId id)
     m_active_id    = id;
     m_layout_dirty = true;
 
-    m_panel_open.clear();
-    for (PanelId pid : it->second->definition().allowed_panels)
-    {
-        m_panel_open[pid] = true;
-    }
-}
-
-void OpenPanelCmd::execute(WorkspaceManager& mgr)
-{
-    mgr.cmd_open_panel(id);
-}
-void ClosePanelCmd::execute(WorkspaceManager& mgr)
-{
-    mgr.cmd_close_panel(id);
-}
-void ResetLayoutCmd::execute(WorkspaceManager& mgr)
-{
-    mgr.cmd_reset_layout();
-}
-void ActivateWorkspaceCmd::execute(WorkspaceManager& mgr)
-{
-    mgr.cmd_activate_workspace(target);
+    m_panels.reset(it->second->definition().allowed_panels);
 }
 
 } // namespace Ignis

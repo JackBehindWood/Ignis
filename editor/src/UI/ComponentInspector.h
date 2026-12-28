@@ -7,11 +7,17 @@ namespace Ignis
 {
 
 class CommandDispatcher;
+struct SceneEditorContext;
 
 // Draws an entity's components from their reflected types and records what the user changes.
 class ComponentInspector
 {
 public:
+    explicit ComponentInspector(SceneEditorContext& context)
+        : m_context(context)
+    {
+    }
+
     void draw(Scene& scene, Entity entity, CommandDispatcher* dispatcher, bool playing);
 
     static void   add(Scene& scene, Entity entity, const Reflect::TypeInfo& type, CommandDispatcher* dispatcher);
@@ -19,6 +25,8 @@ public:
     static String title(const Reflect::TypeInfo& type);
 
 private:
+    SceneEditorContext& m_context;
+
     struct PendingEdit
     {
         UUID                     entity;

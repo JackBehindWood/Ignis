@@ -72,7 +72,7 @@ static Entity pick_entity(Scene& scene, const ImExt::WorldRay& ray)
     return hit;
 }
 
-static void draw_toolbar_overlay(SceneEditorData* data)
+static void draw_toolbar_overlay(SceneEditorContext* data)
 {
     auto& cache = EditorResourceCache::get();
 
@@ -120,8 +120,8 @@ static void draw_toolbar_overlay(SceneEditorData* data)
         return clicked;
     };
 
-    SimulationState sim   = *data->sim_state;
-    GizmoMode&      gizmo = *data->gizmo;
+    SimulationState sim   = data->sim_state;
+    GizmoMode&      gizmo = data->gizmo;
 
     auto draw_gizmo_btn = [&]()
     {
@@ -151,7 +151,7 @@ static void draw_toolbar_overlay(SceneEditorData* data)
     {
         if (image_btn("##play", cache.get_play_icon(), false))
         {
-            *data->sim_state = SimulationState::Playing;
+            data->sim_state = SimulationState::Playing;
         }
         ImGui::SameLine();
         draw_gizmo_btn();
@@ -160,24 +160,24 @@ static void draw_toolbar_overlay(SceneEditorData* data)
     {
         if (image_btn("##pause", cache.get_pause_icon(), false))
         {
-            *data->sim_state = SimulationState::Paused;
+            data->sim_state = SimulationState::Paused;
         }
         ImGui::SameLine();
         if (image_btn("##stop", cache.get_stop_icon(), false))
         {
-            *data->sim_state = SimulationState::Stopped;
+            data->sim_state = SimulationState::Stopped;
         }
     }
     else // Paused
     {
         if (image_btn("##play", cache.get_play_icon(), false))
         {
-            *data->sim_state = SimulationState::Playing;
+            data->sim_state = SimulationState::Playing;
         }
         ImGui::SameLine();
         if (image_btn("##stop", cache.get_stop_icon(), false))
         {
-            *data->sim_state = SimulationState::Stopped;
+            data->sim_state = SimulationState::Stopped;
         }
     }
 
@@ -187,7 +187,8 @@ static void draw_toolbar_overlay(SceneEditorData* data)
 
 } // namespace Utils
 
-ViewportPanel::ViewportPanel()
+ViewportPanel::ViewportPanel(SceneEditorContext& context)
+    : m_context(context)
 {
     m_fly_camera.focus_on({0.0f, 0.0f, 0.0f}, {0.0f, 4.0f, -12.0f});
     m_fly_camera.set_perspective(60.0f, 0.1f, 1000.0f);
@@ -334,25 +335,25 @@ void ViewportPanel::pop_window_style()
     ImGui::PopStyleVar();
 }
 
-void ViewportPanel::update(float ts, IWorkspaceData* ctx)
+void ViewportPanel::update(float ts)
 {
-    ImGuiIO&         io   = ImGui::GetIO();
-    SceneEditorData* data = static_cast<SceneEditorData*>(ctx);
+    ImGuiIO&            io   = ImGui::GetIO();
+    SceneEditorContext* data = &m_context;
 
     using namespace EditorActions;
-    if (data && data->gizmo)
+    if (data)
     {
         if (InputSystem::was_action_started(k_gizmo_translate))
         {
-            *data->gizmo = GizmoMode::Translate;
+            data->gizmo = GizmoMode::Translate;
         }
         else if (InputSystem::was_action_started(k_gizmo_rotate))
         {
-            *data->gizmo = GizmoMode::Rotate;
+            data->gizmo = GizmoMode::Rotate;
         }
         else if (InputSystem::was_action_started(k_gizmo_scale))
         {
-            *data->gizmo = GizmoMode::Scale;
+            data->gizmo = GizmoMode::Scale;
         }
     }
 
@@ -427,13 +428,13 @@ void ViewportPanel::update(float ts, IWorkspaceData* ctx)
             data->focus_request.reset();
         }
 
-        data->viewport->camera = m_fly_camera.get_camera_data();
+        data->viewport.camera = m_fly_camera.get_camera_data();
     }
 }
 
-void ViewportPanel::draw(IWorkspaceData* ctx)
+void ViewportPanel::draw()
 {
-    SceneEditorData* data = static_cast<SceneEditorData*>(ctx);
+    SceneEditorContext* data = &m_context;
 
     const ImVec2       avail = ImGui::GetContentRegionAvail();
     const ImVec2       scale = ImGui::GetIO().DisplayFramebufferScale;
@@ -449,7 +450,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
                                                       static_cast<float>(m_extent.height) / scale.y}
                                              : avail;
 
-    GRITexture2D* color_rt = data->viewport->view.get_output();
+    GRITexture2D* color_rt = data->viewport.view.get_output();
     if (color_rt)
     {
         ImTextureID tex_id = reinterpret_cast<ImTextureID>(color_rt->get_native_handle());
@@ -497,7 +498,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
         if (const AssetDragPayload* p = target.accept())
         {
             auto& pm = ProjectManager::get();
-            if (pm.is_open() && data->dispatcher)
+            if (pm.is_open())
             {
                 for (uint32_t i = 0; i < p->count; ++i)
                 {
@@ -507,14 +508,13 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
                     if (std::strcmp(item.type_label, "MSH") == 0)
                     {
                         String name = Path(item.rel_path).stem().string();
-                        data->dispatcher->commit(create_unique<SpawnMeshFromAssetCmd>(data->scene, abs, std::move(name),
-                                                                                      data->selected_entity));
+                        data->dispatcher.commit(create_unique<SpawnMeshFromAssetCmd>(data->scene, abs, std::move(name),
+                                                                                     &data->selected_entity));
                     }
-                    else if (std::strcmp(item.type_label, "TEX") == 0 && data->selected_entity &&
-                             data->selected_entity->is_valid())
+                    else if (std::strcmp(item.type_label, "TEX") == 0 && data->selected_entity.is_valid())
                     {
                         AssetID tex_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Texture2D);
-                        Entity& ent    = *data->selected_entity;
+                        Entity& ent    = data->selected_entity;
                         const Reflect::TypeInfo& type   = Reflect::TypeOf<MaterialComponent>::get();
                         Optional<String>         before = snapshot_component(ent, type);
                         if (!before)
@@ -529,14 +529,13 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
                         else
                         {
                             mc.albedo_tex = tex_id;
-                            commit_component(*data->dispatcher, *data->scene, ent, type, std::move(before));
+                            commit_component(data->dispatcher, *data->scene, ent, type, std::move(before));
                         }
                     }
-                    else if (std::strcmp(item.type_label, "MAT") == 0 && data->selected_entity &&
-                             data->selected_entity->is_valid())
+                    else if (std::strcmp(item.type_label, "MAT") == 0 && data->selected_entity.is_valid())
                     {
                         AssetID mat_id = EditorAssetManager::get().import_asset_at(abs, AssetType::Material);
-                        Entity& ent    = *data->selected_entity;
+                        Entity& ent    = data->selected_entity;
                         const Reflect::TypeInfo& type   = Reflect::TypeOf<MaterialComponent>::get();
                         Optional<String>         before = snapshot_component(ent, type);
                         if (!before)
@@ -544,7 +543,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
                             ent.add_component<MaterialComponent>();
                         }
                         ent.get_component<MaterialComponent>().material_id = mat_id;
-                        commit_component(*data->dispatcher, *data->scene, ent, type, std::move(before));
+                        commit_component(data->dispatcher, *data->scene, ent, type, std::move(before));
                     }
                 }
             }
@@ -556,7 +555,7 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
     // Viewport bounds — valid after ImGui::Image above
     const ImVec2      vp_min = ImGui::GetItemRectMin();
     const ImVec2      vp_sz  = image_size;
-    const CameraData& cd     = data->viewport->camera;
+    const CameraData& cd     = data->viewport.camera;
 
     bool gizmo_intercepted = false;
 
@@ -567,10 +566,9 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
         draw_light_icons<SpotLightComponent>(*data->scene, cd, vp_min, vp_sz);
     }
 
-    if (data->selected_entity && data->selected_entity->is_valid() &&
-        data->selected_entity->has_component<TransformComponent>())
+    if (data->selected_entity.is_valid() && data->selected_entity.has_component<TransformComponent>())
     {
-        draw_light_shapes(*data->selected_entity, cd, vp_min, vp_sz);
+        draw_light_shapes(data->selected_entity, cd, vp_min, vp_sz);
 
         ImExt::GizmoCtx gctx;
         gctx.vp_min    = vp_min;
@@ -583,13 +581,13 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
         const Reflect::TypeInfo& transform_type = Reflect::TypeOf<TransformComponent>::get();
         if (!m_gizmo_was_active)
         {
-            m_gizmo_before = snapshot_component(*data->selected_entity, transform_type);
+            m_gizmo_before = snapshot_component(data->selected_entity, transform_type);
         }
 
-        TransformComponent& tc = data->selected_entity->get_component<TransformComponent>();
+        TransformComponent& tc = data->selected_entity.get_component<TransformComponent>();
         Math::Transformf    xf{tc.position, tc.rotation, tc.scale};
 
-        if (ImExt::ManipulateTransform(xf, *data->gizmo, gctx))
+        if (ImExt::ManipulateTransform(xf, data->gizmo, gctx))
         {
             tc.position = xf.position;
             tc.rotation = xf.rotation;
@@ -598,19 +596,16 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
 
         const bool gizmo_active = ImExt::IsGizmoActive();
 
-        if (!gizmo_active && m_gizmo_was_active && data->dispatcher)
+        if (!gizmo_active && m_gizmo_was_active)
         {
-            commit_component(*data->dispatcher, *data->scene, *data->selected_entity, transform_type, m_gizmo_before);
+            commit_component(data->dispatcher, *data->scene, data->selected_entity, transform_type, m_gizmo_before);
         }
 
         m_gizmo_was_active = gizmo_active;
         gizmo_intercepted  = gizmo_active;
     }
 
-    if (data->sim_state && data->gizmo)
-    {
-        Utils::draw_toolbar_overlay(data);
-    }
+    Utils::draw_toolbar_overlay(data);
 
     const ImVec2 orient_center{vp_min.x + vp_sz.x - 70.0f, vp_min.y + 70.0f};
     m_orient_clicked = ImExt::DrawCameraOrientation(cd.view, orient_center, 50.0f);
@@ -633,21 +628,21 @@ void ViewportPanel::draw(IWorkspaceData* ctx)
             const ImExt::WorldRay ray        = ImExt::screen_to_world_ray(mouse_pos, vp_min, vp_sz, cd);
             Entity                hit_entity = Utils::pick_entity(*data->scene, ray);
 
-            *data->selected_entity = hit_entity;
+            data->selected_entity = hit_entity;
         }
     }
 }
 
-void ViewportPanel::flush_resize(IWorkspaceData* ctx)
+void ViewportPanel::flush_resize()
 {
     if (!m_resize_pending)
     {
         return;
     }
 
-    SceneEditorData* data = static_cast<SceneEditorData*>(ctx);
-    data->viewport->view.resize(m_pending_extent.width, m_pending_extent.height);
-    data->viewport->pixel_scale = m_pending_pixel_scale;
+    SceneEditorContext* data = &m_context;
+    data->viewport.view.resize(m_pending_extent.width, m_pending_extent.height);
+    data->viewport.pixel_scale = m_pending_pixel_scale;
     m_fly_camera.set_aspect(static_cast<float>(m_pending_extent.width) / static_cast<float>(m_pending_extent.height));
     m_extent         = m_pending_extent;
     m_pixel_scale    = m_pending_pixel_scale;

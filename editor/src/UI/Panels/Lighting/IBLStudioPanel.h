@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/Panels/IPanel.h"
+#include "Workspace/SceneEditorContext.h"
 #include <Ignis/Rendering/Core/FrameUniformAllocator.h>
 #include <Ignis/Rendering/GRI/GRIResource.h>
 #include <Ignis/Rendering/Resources/RenderTexture2D.h>
@@ -11,11 +12,17 @@ namespace Ignis
 class IBLStudioPanel : public IPanel
 {
 public:
+    explicit IBLStudioPanel(SceneEditorContext& context)
+        : m_context(context)
+    {
+    }
+
     static constexpr PanelInfo k_info{6, "IBL Studio", PanelKind::Popup};
-    void                       update(float ts, IWorkspaceData* ctx) override;
-    void                       draw(IWorkspaceData* ctx) override;
+    void                       update(float ts) override;
+    void                       draw() override;
 
 private:
+    SceneEditorContext& m_context;
     enum class BakeState
     {
         Idle,

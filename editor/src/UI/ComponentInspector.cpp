@@ -465,7 +465,8 @@ void draw_mesh_renderer(const TypeInfo& type, MeshRendererComponent& renderer)
     draw_material_slots(renderer);
 }
 
-void draw_material(Entity entity, const TypeInfo& type, MaterialComponent& material, CommandDispatcher* dispatcher)
+void draw_material(Entity entity, const TypeInfo& type, MaterialComponent& material, CommandDispatcher* dispatcher,
+                   SceneEditorContext& context)
 {
     for (const Property& property : type.properties)
     {
@@ -484,7 +485,7 @@ void draw_material(Entity entity, const TypeInfo& type, MaterialComponent& mater
         const UUID id = entity.get_component<IDComponent>().id;
         if (dispatcher)
         {
-            dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(MaterialTarget{id, AssetID{}}));
+            dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(context, MaterialTarget{id, AssetID{}}));
         }
     }
 }
@@ -886,7 +887,7 @@ void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, Comma
         }
         else if (is_type<MaterialComponent>(type))
         {
-            draw_material(entity, type, *static_cast<MaterialComponent*>(component), dispatcher);
+            draw_material(entity, type, *static_cast<MaterialComponent*>(component), dispatcher, m_context);
         }
         else if (is_type<ScriptComponent>(type))
         {

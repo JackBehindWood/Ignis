@@ -1,10 +1,10 @@
 #pragma once
 
-#include "UI/Panels/IWorkspaceData.h"
 #include "Commands/CommandDispatcher.h"
+#include "Viewport/EditorView.h"
+#include "Workspace/PanelStates.h"
 #include <Ignis/Scene/Scene.h>
 #include <Ignis/Scene/Entity.h>
-#include "Viewport/EditorView.h"
 
 namespace Ignis
 {
@@ -29,17 +29,20 @@ enum class GizmoMode : uint8_t
     Scale
 };
 
-struct SceneEditorData : IWorkspaceData
+// What the scene editor's panels, menus and commands work on.
+struct SceneEditorContext
 {
-    Scene*                scene           = nullptr;
-    EditorView*           viewport        = nullptr;
-    Entity*               selected_entity = nullptr;
-    SimulationState*      sim_state       = nullptr;
-    GizmoMode*            gizmo           = nullptr;
-    CommandDispatcher*    dispatcher      = nullptr;
-    Optional<Path>        current_scene_path;
-    Optional<Math::Vec3f> focus_request;
-    MaterialTarget        material_editor_target;
+    Scene*             scene; // the edit scene, or the play copy
+    EditorView&        viewport;
+    CommandDispatcher& dispatcher;
+    PanelStates&       panels;
+
+    Entity                selected_entity{};
+    SimulationState       sim_state = SimulationState::Stopped;
+    GizmoMode             gizmo     = GizmoMode::Translate;
+    Optional<Path>        current_scene_path{};
+    Optional<Math::Vec3f> focus_request{};
+    MaterialTarget        material_editor_target{};
 };
 
 } // namespace Ignis

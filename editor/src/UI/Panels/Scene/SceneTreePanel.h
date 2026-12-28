@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/Panels/IPanel.h"
+#include "Workspace/SceneEditorContext.h"
 
 namespace Ignis
 {
@@ -10,12 +11,13 @@ class SceneTreePanel : public IPanel
 public:
     static constexpr PanelInfo k_info{1, "Scene Tree", PanelKind::Docked};
 
-    SceneTreePanel() = default;
+    explicit SceneTreePanel(SceneEditorContext& context);
 
-    void draw(IWorkspaceData* ctx) override;
+    void draw() override;
 
 private:
-    void draw_entity_node(SceneEditorData* data, Entity& e);
+    SceneEditorContext& m_context;
+    void                draw_entity_node(SceneEditorContext* data, Entity& e);
 
     char m_search_buffer[256] = "";
 };

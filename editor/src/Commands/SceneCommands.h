@@ -2,7 +2,6 @@
 
 #include <Ignis/Asset/Gltf.h>
 #include "Commands/CommandDispatcher.h"
-#include "UI/Workspace/WorkspaceManager.h"
 #include "Workspace/SceneEditorContext.h"
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
@@ -184,17 +183,16 @@ struct RemoveEntityCmd : IReversibleCommand
 
 struct NewSceneCmd : IEditorCommand
 {
-    Scene*             scene;
-    CommandDispatcher* dispatcher;
+    SceneEditorContext& context;
 
-    NewSceneCmd(Scene* s, CommandDispatcher* d)
-        : scene(s),
-          dispatcher(d)
+    explicit NewSceneCmd(SceneEditorContext& c)
+        : context(c)
     {
     }
 
-    void execute(WorkspaceManager& wm) override
+    void execute() override
     {
+        Scene* scene = context.scene;
         scene->clear();
         // The starter scene of UE5 and Unity: a sky and a sun, both ordinary entities.
         Entity sky = scene->create_entity("Sky");
@@ -205,12 +203,8 @@ struct NewSceneCmd : IEditorCommand
         DirectionalLightComponent& light = sun.add_component<DirectionalLightComponent>();
         light.direction                  = {-0.45f, -0.65f, 0.60f};
         light.intensity                  = 2.0f;
-        dispatcher->clear_history();
-        auto* ws_data = static_cast<SceneEditorData*>(wm.active_data());
-        if (ws_data)
-        {
-            ws_data->current_scene_path = NullOpt;
-        }
+        context.dispatcher.clear_history();
+        context.current_scene_path = NullOpt;
     }
 };
 
@@ -227,7 +221,7 @@ struct LoadSceneCmd : IEditorCommand
     {
     }
 
-    void execute(WorkspaceManager&) override
+    void execute() override
     {
         SceneSerializer serializer;
         if (!serializer.deserialize(*scene, path))
@@ -249,7 +243,7 @@ struct SaveSceneCmd : IEditorCommand
     {
     }
 
-    void execute(WorkspaceManager&) override
+    void execute() override
     {
         SceneSerializer serializer;
         serializer.serialize(*scene, path);
@@ -258,16 +252,16 @@ struct SaveSceneCmd : IEditorCommand
 
 struct LoadProjectCmd : IEditorCommand
 {
-    Path               path;
-    CommandDispatcher* dispatcher;
+    Path                path;
+    SceneEditorContext& context;
 
-    LoadProjectCmd(Path p, CommandDispatcher* d)
+    LoadProjectCmd(Path p, SceneEditorContext& c)
         : path(std::move(p)),
-          dispatcher(d)
+          context(c)
     {
     }
 
-    void execute(WorkspaceManager& wm) override
+    void execute() override
     {
         auto& pm = ProjectManager::get();
         pm.close();
@@ -277,41 +271,35 @@ struct LoadProjectCmd : IEditorCommand
             IG_ERROR("LoadProjectCmd: failed to open '{}' — OpenResult={}", path.string(), static_cast<int>(result));
             return;
         }
-        dispatcher->clear_history();
-
-        auto* ws_data = static_cast<SceneEditorData*>(wm.active_data());
-        if (!ws_data)
-        {
-            return;
-        }
+        context.dispatcher.clear_history();
 
         const auto& startup = pm.descriptor().startup_scene;
         if (!startup.empty())
         {
             const Path      scene_path = pm.descriptor().root / startup;
             SceneSerializer serializer;
-            if (serializer.deserialize(*ws_data->scene, scene_path))
+            if (serializer.deserialize(*context.scene, scene_path))
             {
-                ws_data->current_scene_path = scene_path;
+                context.current_scene_path = scene_path;
             }
             else
             {
                 IG_ERROR("LoadProjectCmd: failed to load startup scene '{}'", scene_path.string());
-                ws_data->scene->clear();
-                ws_data->current_scene_path = NullOpt;
+                context.scene->clear();
+                context.current_scene_path = NullOpt;
             }
         }
         else
         {
-            ws_data->scene->clear();
-            ws_data->current_scene_path = NullOpt;
+            context.scene->clear();
+            context.current_scene_path = NullOpt;
         }
     }
 };
 
 struct SaveProjectCmd : IEditorCommand
 {
-    void execute(WorkspaceManager&) override
+    void execute() override
     {
         ProjectManager::get().save();
     }
@@ -397,18 +385,17 @@ struct SpawnMeshFromAssetCmd : IReversibleCommand
 
 struct OpenMaterialEditorCmd : IEditorCommand
 {
-    MaterialTarget target;
-    explicit OpenMaterialEditorCmd(MaterialTarget t)
-        : target(t)
+    SceneEditorContext& context;
+    MaterialTarget      target;
+    OpenMaterialEditorCmd(SceneEditorContext& c, MaterialTarget t)
+        : context(c),
+          target(t)
     {
     }
-    void execute(WorkspaceManager& wm) override
+    void execute() override
     {
-        if (auto* d = static_cast<SceneEditorData*>(wm.active_data()))
-        {
-            d->material_editor_target = target;
-        }
-        wm.cmd_open_panel(MaterialEditorPanel::k_info.id);
+        context.material_editor_target = target;
+        context.panels.open(MaterialEditorPanel::k_info.id);
     }
 };
 

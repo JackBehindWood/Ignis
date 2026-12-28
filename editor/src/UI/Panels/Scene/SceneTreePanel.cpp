@@ -11,10 +11,15 @@
 namespace Ignis
 {
 
-void SceneTreePanel::draw(IWorkspaceData* ctx)
+SceneTreePanel::SceneTreePanel(SceneEditorContext& context)
+    : m_context(context)
 {
-    SceneEditorData* data  = static_cast<SceneEditorData*>(ctx);
-    Scene&           scene = *data->scene;
+}
+
+void SceneTreePanel::draw()
+{
+    SceneEditorContext* data  = &m_context;
+    Scene&              scene = *data->scene;
 
     float counter_width    = ImGui::CalcTextSize("(9999)").x;
     float add_button_width = ImGui::GetContentRegionAvail().x - counter_width - ImGui::GetStyle().ItemSpacing.x;
@@ -30,10 +35,7 @@ void SceneTreePanel::draw(IWorkspaceData* ctx)
     {
         if (ImGui::MenuItem("Create Empty"))
         {
-            if (data->dispatcher)
-            {
-                data->dispatcher->commit(create_unique<CreateEntityCmd>(&scene, "Entity", data->selected_entity));
-            }
+            data->dispatcher.commit(create_unique<CreateEntityCmd>(&scene, "Entity", &data->selected_entity));
         }
         if (ImGui::MenuItem("Create Sky"))
         {
@@ -106,16 +108,12 @@ void SceneTreePanel::draw(IWorkspaceData* ctx)
 
     if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && ImGui::IsWindowHovered())
     {
-        *data->selected_entity = Entity{};
+        data->selected_entity = Entity{};
     }
 
-    if (data->selected_entity->is_valid() && ImGui::IsWindowFocused() && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
+    if (data->selected_entity.is_valid() && ImGui::IsWindowFocused() && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
     {
-        if (data->dispatcher)
-        {
-            data->dispatcher->commit(
-                create_unique<RemoveEntityCmd>(&scene, *data->selected_entity, data->selected_entity));
-        }
+        data->dispatcher.commit(create_unique<RemoveEntityCmd>(&scene, data->selected_entity, &data->selected_entity));
     }
 
     if (ImGui::BeginPopupContextWindow("##SceneTreeCtx",
@@ -123,10 +121,7 @@ void SceneTreePanel::draw(IWorkspaceData* ctx)
     {
         if (ImGui::MenuItem("Create Empty"))
         {
-            if (data->dispatcher)
-            {
-                data->dispatcher->commit(create_unique<CreateEntityCmd>(&scene, "Entity", data->selected_entity));
-            }
+            data->dispatcher.commit(create_unique<CreateEntityCmd>(&scene, "Entity", &data->selected_entity));
         }
         if (ImGui::MenuItem("Create Sky"))
         {
@@ -158,7 +153,7 @@ void SceneTreePanel::draw(IWorkspaceData* ctx)
     }
 }
 
-void SceneTreePanel::draw_entity_node(SceneEditorData* data, Entity& e)
+void SceneTreePanel::draw_entity_node(SceneEditorContext* data, Entity& e)
 {
     Scene& scene = *data->scene;
 
@@ -169,7 +164,7 @@ void SceneTreePanel::draw_entity_node(SceneEditorData* data, Entity& e)
     }
 
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_SpanAvailWidth;
-    if (data->selected_entity->is_valid() && *data->selected_entity == e)
+    if (data->selected_entity.is_valid() && data->selected_entity == e)
     {
         flags |= ImGuiTreeNodeFlags_Selected;
     }
@@ -178,7 +173,7 @@ void SceneTreePanel::draw_entity_node(SceneEditorData* data, Entity& e)
 
     if (ImGui::IsItemClicked())
     {
-        *data->selected_entity = e;
+        data->selected_entity = e;
     }
 
     if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
@@ -204,9 +199,9 @@ void SceneTreePanel::draw_entity_node(SceneEditorData* data, Entity& e)
         ImGui::TreePop();
     }
 
-    if (destroy && data->dispatcher)
+    if (destroy)
     {
-        data->dispatcher->commit(create_unique<RemoveEntityCmd>(&scene, e, data->selected_entity));
+        data->dispatcher.commit(create_unique<RemoveEntityCmd>(&scene, e, &data->selected_entity));
     }
 }
 

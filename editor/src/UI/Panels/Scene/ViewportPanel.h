@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/Panels/IPanel.h"
+#include "Workspace/SceneEditorContext.h"
 #include <Ignis/Scene/FlyCamera.h>
 #include <Ignis/Math/Transform.h>
 #include <Ignis/UI/RenderExtent.h>
@@ -13,25 +14,26 @@ class ViewportPanel : public IPanel
 public:
     static constexpr PanelInfo k_info{2, "Viewport", PanelKind::Docked};
 
-    ViewportPanel();
+    explicit ViewportPanel(SceneEditorContext& context);
 
-    void update(float ts, IWorkspaceData* ctx) override;
-    void draw(IWorkspaceData* ctx) override;
+    void update(float ts) override;
+    void draw() override;
 
     bool has_pending_resize() const override
     {
         return m_resize_pending;
     }
-    void flush_resize(IWorkspaceData* ctx) override;
+    void flush_resize() override;
 
     void             push_window_style() override;
     void             pop_window_style() override;
     ImGuiWindowFlags get_window_flags() const override;
 
 private:
-    FlyCamera m_fly_camera;
-    bool      m_hovered        = false;
-    bool      m_resize_pending = false;
+    SceneEditorContext& m_context;
+    FlyCamera           m_fly_camera;
+    bool                m_hovered        = false;
+    bool                m_resize_pending = false;
 
     // Targets are in display pixels; the image is laid out in ImGui points.
     RenderExtent m_extent;

@@ -1,25 +1,9 @@
 #pragma once
 
-#include "IWorkspaceData.h"
+#include "Workspace/PanelId.h"
 
 namespace Ignis
 {
-
-using PanelId = uint32_t;
-
-enum class PanelKind : uint8_t
-{
-    Docked,    // part of the dock layout, always open
-    Closeable, // docked, opened and closed on demand
-    Popup      // floating, closed until opened from the Window menu
-};
-
-struct PanelInfo
-{
-    PanelId     id;
-    const char* title; // the string passed to ImGui::Begin()
-    PanelKind   kind;
-};
 
 // A panel declares `static constexpr PanelInfo k_info` and is added with PanelRegistry::add<T>().
 class IPanel
@@ -45,20 +29,17 @@ public:
     }
 
     // Called once per frame before draw(), driven by WorkspaceBase::update().
-    // ctx may be null for context-free panels.
-    virtual void update(float ts, IWorkspaceData* ctx)
+    virtual void update(float ts)
     {
     }
 
-    // ctx is null for context-free panels (ConsolePanel, ProfilerPanel, etc.).
-    // Context-needing panels static_cast to their concrete IWorkspaceData subtype.
-    virtual void draw(IWorkspaceData* ctx) = 0;
+    virtual void draw() = 0;
 
     virtual bool has_pending_resize() const
     {
         return false;
     }
-    virtual void flush_resize(IWorkspaceData* ctx)
+    virtual void flush_resize()
     {
     }
 

@@ -11,7 +11,7 @@ class ConsolePanel : public IPanel
 public:
     static constexpr PanelInfo k_info{3, "Console", PanelKind::Docked};
 
-    void draw(IWorkspaceData* ctx) override;
+    void draw() override;
 
 private:
     bool m_filter[6]      = {true, true, true, true, true, true};

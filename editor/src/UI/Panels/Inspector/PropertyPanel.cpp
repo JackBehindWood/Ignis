@@ -7,18 +7,24 @@
 namespace Ignis
 {
 
-void PropertyPanel::draw(IWorkspaceData* ctx)
+PropertyPanel::PropertyPanel(SceneEditorContext& context)
+    : m_context(context),
+      m_inspector(context)
 {
-    SceneEditorData* data     = static_cast<SceneEditorData*>(ctx);
-    Entity*          selected = data->selected_entity;
+}
 
-    if (!selected || !selected->is_valid())
+void PropertyPanel::draw()
+{
+    SceneEditorContext* data     = &m_context;
+    Entity*             selected = &data->selected_entity;
+
+    if (!selected->is_valid())
     {
         ImGui::TextDisabled("No entity selected");
         return;
     }
 
-    m_inspector.draw(*data->scene, *selected, data->dispatcher, *data->sim_state != SimulationState::Stopped);
+    m_inspector.draw(*data->scene, *selected, &data->dispatcher, data->sim_state != SimulationState::Stopped);
 
     ImGui::Spacing();
     ImGui::Separator();
@@ -33,7 +39,7 @@ void PropertyPanel::draw(IWorkspaceData* ctx)
     draw_add_component_popup(data, selected);
 }
 
-void PropertyPanel::draw_add_component_popup(SceneEditorData* data, Entity* selected)
+void PropertyPanel::draw_add_component_popup(SceneEditorContext* data, Entity* selected)
 {
     ImGui::SetNextWindowSize({280.0f, 0.0f});
     if (ImGui::BeginPopup("##AddComponent"))
@@ -50,7 +56,7 @@ void PropertyPanel::draw_add_component_popup(SceneEditorData* data, Entity* sele
         {
             if (ImGui::MenuItem(ComponentInspector::title(type).c_str()))
             {
-                ComponentInspector::add(*data->scene, *selected, type, data->dispatcher);
+                ComponentInspector::add(*data->scene, *selected, type, &data->dispatcher);
                 m_component_search[0] = '\0';
             }
         };

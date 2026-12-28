@@ -58,7 +58,7 @@ void IBLStudioPanel::draw_preview()
     m_drawn = state;
 }
 
-void IBLStudioPanel::update(float /*ts*/, IWorkspaceData* ctx)
+void IBLStudioPanel::update(float /*ts*/)
 {
     draw_preview();
 
@@ -75,9 +75,9 @@ void IBLStudioPanel::update(float /*ts*/, IWorkspaceData* ctx)
     };
 
     Path        hdr_path(m_hdr_path);
-    auto*       data = static_cast<SceneEditorData*>(ctx);
+    auto*       data = &m_context;
     const auto& pm   = ProjectManager::get();
-    if (!data || !data->scene || !pm.is_open())
+    if (!data->scene || !pm.is_open())
     {
         return fail("Error: no scene");
     }
@@ -123,7 +123,7 @@ void IBLStudioPanel::update(float /*ts*/, IWorkspaceData* ctx)
     m_state  = BakeState::Done;
 }
 
-void IBLStudioPanel::draw(IWorkspaceData* /*ctx*/)
+void IBLStudioPanel::draw()
 {
     ImGui::InputText("HDR Path", m_hdr_path, sizeof(m_hdr_path));
     ImGui::SameLine();

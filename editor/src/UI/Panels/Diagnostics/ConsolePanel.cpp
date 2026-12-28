@@ -58,7 +58,7 @@ static ImVec4 level_color(spdlog::level::level_enum lvl)
     }
 }
 
-void ConsolePanel::draw(IWorkspaceData*)
+void ConsolePanel::draw()
 {
     ConsoleSink& sink = ConsoleSink::get();
     ImGuiIO&     io   = ImGui::GetIO();

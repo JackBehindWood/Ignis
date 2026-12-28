@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/Panels/IPanel.h"
+#include "Workspace/SceneEditorContext.h"
 #include <Ignis/Input/InputContext.h>
 #include "Asset/AssetDirectoryModel.h"
 #include "Asset/AssetClipboard.h"
@@ -13,12 +14,12 @@ class CommandDispatcher;
 class AssetBrowserPanel : public IPanel
 {
 public:
-    AssetBrowserPanel();
+    explicit AssetBrowserPanel(SceneEditorContext& context);
     ~AssetBrowserPanel();
 
     static constexpr PanelInfo k_info{5, "Asset Browser", PanelKind::Docked};
-    void                       update(float ts, IWorkspaceData* ctx) override;
-    void                       draw(IWorkspaceData* ctx) override;
+    void                       update(float ts) override;
+    void                       draw() override;
 
     virtual ImGuiWindowFlags get_window_flags() const override
     {
@@ -26,26 +27,27 @@ public:
     }
 
 private:
-    void handle_keyboard_nav(const Vector<int32_t>& filtered);
-    void draw_directory_tree();
-    void draw_directory_tree_node(const Path& dir);
-    void draw_breadcrumb();
-    void draw_favorites_bar();
-    void draw_toolbar();
-    void draw_grid_view(const Vector<int32_t>& filtered);
-    void draw_list_view(const Vector<int32_t>& filtered);
-    void draw_entry(int32_t fi, const Vector<int32_t>& filtered, const AssetDirectoryModel::Entry& e);
-    void draw_entry_context_menu(const AssetDirectoryModel::Entry& e);
-    void draw_background_context_menu();
-    void begin_new_script(bool split);
-    void draw_add_tag_modal();
-    void draw_dependency_popup();
-    void draw_delete_confirm_modal();
-    void commit_rename();
-    void draw_hover_tooltip(const AssetDirectoryModel::Entry& e) const;
-    void draw_asset_status_badge(const AssetDirectoryModel::Entry& e) const;
-    void drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy);
-    void draw_background_drop_target();
+    SceneEditorContext& m_context;
+    void                handle_keyboard_nav(const Vector<int32_t>& filtered);
+    void                draw_directory_tree();
+    void                draw_directory_tree_node(const Path& dir);
+    void                draw_breadcrumb();
+    void                draw_favorites_bar();
+    void                draw_toolbar();
+    void                draw_grid_view(const Vector<int32_t>& filtered);
+    void                draw_list_view(const Vector<int32_t>& filtered);
+    void                draw_entry(int32_t fi, const Vector<int32_t>& filtered, const AssetDirectoryModel::Entry& e);
+    void                draw_entry_context_menu(const AssetDirectoryModel::Entry& e);
+    void                draw_background_context_menu();
+    void                begin_new_script(bool split);
+    void                draw_add_tag_modal();
+    void                draw_dependency_popup();
+    void                draw_delete_confirm_modal();
+    void                commit_rename();
+    void                draw_hover_tooltip(const AssetDirectoryModel::Entry& e) const;
+    void                draw_asset_status_badge(const AssetDirectoryModel::Entry& e) const;
+    void                drop_into_dir(const AssetDragPayload* p, const Path& dest, bool is_copy);
+    void                draw_background_drop_target();
 
     bool is_selected(const Path& p) const;
     void select_single(int32_t fi, const Vector<int32_t>& filtered);

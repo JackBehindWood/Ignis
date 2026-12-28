@@ -98,7 +98,7 @@ void draw_size(uint64_t bytes)
 
 } // namespace
 
-void ShaderCachePanel::update(float ts, IWorkspaceData* ctx)
+void ShaderCachePanel::update(float ts)
 {
     bool changed = false;
     if (!m_queued.empty())
@@ -135,7 +135,7 @@ void ShaderCachePanel::refresh()
               [](const ShaderRecord& a, const ShaderRecord& b) { return row_key(a) < row_key(b); });
 }
 
-void ShaderCachePanel::draw(IWorkspaceData* ctx)
+void ShaderCachePanel::draw()
 {
     draw_toolbar();
     ImGui::Separator();

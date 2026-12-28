@@ -10,6 +10,7 @@
 #include "String.h"
 #include "Vector.h"
 #include "Deque.h"
+#include "Function.h"
 #include "UnorderedMap.h"
 #include "UnorderedSet.h"
 #include "Array.h"

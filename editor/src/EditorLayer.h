@@ -3,6 +3,8 @@
 #include <Ignis.h>
 #include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 #include "Viewport/EditorView.h"
+#include "Workspace/PlaySession.h"
+#include "Workspace/SceneEditorContext.h"
 
 #ifdef ENGINE_IMGUI
 #include "UI/Panels/PanelRegistry.h"
@@ -20,15 +22,16 @@ private:
     SceneRenderer      m_scene_renderer;
     EditorSceneOverlay m_overlay;
     RGBuilder          m_builder;
+    PlaySession        m_play{m_active_scene};
+    CommandDispatcher  m_dispatcher;
+    PanelStates        m_panels;
+    SceneEditorContext m_context{&m_active_scene, m_viewport, m_dispatcher, m_panels};
     bool               m_scene_ready = false;
-    // A copy of the edit scene, alive from Play to Stop.
-    UniquePtr<Scene> m_play_scene;
 
 #ifdef ENGINE_IMGUI
-    PanelRegistry     m_panel_registry;
-    CommandDispatcher m_dispatcher;
-    WorkspaceManager  m_workspace_manager{m_panel_registry, m_dispatcher};
-    InputContext      m_global_editor_ctx{"EditorGlobal", 100};
+    PanelRegistry    m_panel_registry;
+    WorkspaceManager m_workspace_manager{m_panel_registry, m_panels};
+    InputContext     m_global_editor_ctx{"EditorGlobal", 100};
 #endif
 
 public:
@@ -45,7 +48,7 @@ public:
 
 #ifdef ENGINE_IMGUI
 private:
-    void sync_play_mode(struct SceneEditorData& data);
+    void sync_play_mode();
 #endif
 };
 } // namespace Ignis

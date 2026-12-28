@@ -2,7 +2,6 @@
 #include "SceneEditorWorkspace.h"
 
 #include "Commands/SceneCommands.h"
-#include "Commands/EditorCommands.h"
 #include "UI/Panels/Scene/SceneTreePanel.h"
 #include "UI/Panels/Diagnostics/ConsolePanel.h"
 #include "UI/Panels/Scene/ViewportPanel.h"
@@ -41,17 +40,10 @@ inline constexpr ImGuiShortcutString get_shortcut_name(ActionID id)
 }
 } // namespace Utils
 
-SceneEditorWorkspace::SceneEditorWorkspace(Scene& scene, EditorView& viewport, PanelRegistry& registry,
-                                           CommandDispatcher& dispatcher)
-    : m_viewport_ctx("EditorViewport", k_viewport_mappings, std::size(k_viewport_mappings), 200)
+SceneEditorWorkspace::SceneEditorWorkspace(SceneEditorContext& context, PanelRegistry& registry)
+    : m_data(context),
+      m_viewport_ctx("EditorViewport", k_viewport_mappings, std::size(k_viewport_mappings), 200)
 {
-    m_data.scene           = &scene;
-    m_data.viewport        = &viewport;
-    m_data.selected_entity = &m_selected_entity;
-    m_data.sim_state       = &m_sim_state;
-    m_data.gizmo           = &m_gizmo;
-    m_data.dispatcher      = &dispatcher;
-
     m_def = make_definition(registry);
 
     m_registry = &registry;
@@ -121,7 +113,7 @@ void SceneEditorWorkspace::draw_compile_screen()
 {
 #ifdef ENGINE_IMGUI
     // Only a build that Play is waiting for blocks the editor.
-    const bool waiting = *m_data.sim_state != SimulationState::Stopped && ScriptManager::get().is_building();
+    const bool waiting = m_data.sim_state != SimulationState::Stopped && ScriptManager::get().is_building();
     if (waiting && !ImGui::IsPopupOpen("##compiling"))
     {
         ImGui::OpenPopup("##compiling");
@@ -136,7 +128,7 @@ void SceneEditorWorkspace::draw_compile_screen()
     ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), {320.0f, 0.0f}, "");
     if (ImGui::Button("Cancel"))
     {
-        *m_data.sim_state = SimulationState::Stopped;
+        m_data.sim_state = SimulationState::Stopped;
     }
     if (!waiting)
     {
@@ -154,10 +146,10 @@ void SceneEditorWorkspace::draw_menu_bar()
     if (ImGui::BeginMenu("File"))
     {
         // The menu's scene is the play copy until Stop.
-        ImGui::BeginDisabled(*m_data.sim_state != SimulationState::Stopped);
+        ImGui::BeginDisabled(m_data.sim_state != SimulationState::Stopped);
         if (ImGui::MenuItem("New Scene", Utils::get_shortcut_name(k_new_scene)))
         {
-            m_data.dispatcher->enqueue(create_unique<NewSceneCmd>(m_data.scene, m_data.dispatcher));
+            m_data.dispatcher.enqueue(create_unique<NewSceneCmd>(m_data));
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Load Project...", Utils::get_shortcut_name(k_load_project)))
@@ -171,13 +163,13 @@ void SceneEditorWorkspace::draw_menu_bar()
             if (auto path = FileDialog::open(FileDialogMode::OpenProject, opts))
             {
                 Application::get().reset_frame_time();
-                m_data.dispatcher->enqueue(create_unique<LoadProjectCmd>(*path, m_data.dispatcher));
+                m_data.dispatcher.enqueue(create_unique<LoadProjectCmd>(*path, m_data));
             }
         }
         if (ImGui::MenuItem("Save Project", Utils::get_shortcut_name(k_save_project), false,
                             ProjectManager::get().is_open()))
         {
-            m_data.dispatcher->enqueue(create_unique<SaveProjectCmd>());
+            m_data.dispatcher.enqueue(create_unique<SaveProjectCmd>());
         }
 
         ImGui::Separator();
@@ -185,7 +177,7 @@ void SceneEditorWorkspace::draw_menu_bar()
         {
             if (m_data.current_scene_path)
             {
-                m_data.dispatcher->enqueue(create_unique<SaveSceneCmd>(m_data.scene, *m_data.current_scene_path));
+                m_data.dispatcher.enqueue(create_unique<SaveSceneCmd>(m_data.scene, *m_data.current_scene_path));
             }
             else
             {
@@ -199,7 +191,7 @@ void SceneEditorWorkspace::draw_menu_bar()
                 {
                     Application::get().reset_frame_time();
                     m_data.current_scene_path = *path;
-                    m_data.dispatcher->enqueue(create_unique<SaveSceneCmd>(m_data.scene, *path));
+                    m_data.dispatcher.enqueue(create_unique<SaveSceneCmd>(m_data.scene, *path));
                 }
             }
         }
@@ -215,7 +207,7 @@ void SceneEditorWorkspace::draw_menu_bar()
             {
                 Application::get().reset_frame_time();
                 m_data.current_scene_path = *path;
-                m_data.dispatcher->enqueue(create_unique<SaveSceneCmd>(m_data.scene, *path));
+                m_data.dispatcher.enqueue(create_unique<SaveSceneCmd>(m_data.scene, *path));
             }
         }
         if (ImGui::MenuItem("Load Scene", Utils::get_shortcut_name(k_load_scene)))
@@ -230,7 +222,7 @@ void SceneEditorWorkspace::draw_menu_bar()
             {
                 Application::get().reset_frame_time();
                 m_data.current_scene_path = *path;
-                m_data.dispatcher->enqueue(create_unique<LoadSceneCmd>(m_data.scene, *path, m_data.dispatcher));
+                m_data.dispatcher.enqueue(create_unique<LoadSceneCmd>(m_data.scene, *path, &m_data.dispatcher));
             }
         }
         ImGui::EndDisabled();
@@ -244,12 +236,12 @@ void SceneEditorWorkspace::draw_menu_bar()
 
     if (ImGui::BeginMenu("Edit"))
     {
-        auto* d = m_data.dispatcher;
-        if (ImGui::MenuItem("Undo", Utils::get_shortcut_name(k_undo), false, d && d->can_undo()))
+        auto* d = &m_data.dispatcher;
+        if (ImGui::MenuItem("Undo", Utils::get_shortcut_name(k_undo), false, d->can_undo()))
         {
             d->undo();
         }
-        if (ImGui::MenuItem("Redo", Utils::get_shortcut_name(k_redo), false, d && d->can_redo()))
+        if (ImGui::MenuItem("Redo", Utils::get_shortcut_name(k_redo), false, d->can_redo()))
         {
             d->redo();
         }
@@ -277,7 +269,7 @@ void SceneEditorWorkspace::draw_menu_bar()
     {
         if (ImGui::MenuItem("Empty Entity"))
         {
-            m_data.dispatcher->commit(create_unique<CreateEntityCmd>(m_data.scene, "Entity", m_data.selected_entity));
+            m_data.dispatcher.commit(create_unique<CreateEntityCmd>(m_data.scene, "Entity", &m_data.selected_entity));
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Cube"))
@@ -310,15 +302,18 @@ void SceneEditorWorkspace::draw_menu_bar()
                     continue;
                 }
                 const String label = popups ? String(desc.info.title) + "..." : String(desc.info.title);
-                if (ImGui::MenuItem(label.c_str()))
+                // A docked panel cannot be closed, so there is only something to do while another tab hides it.
+                const bool enabled = desc.info.kind != PanelKind::Docked || !m_data.panels.is_visible(desc.info.id);
+                if (ImGui::MenuItem(label.c_str(), nullptr, false, enabled))
                 {
-                    m_data.dispatcher->enqueue(create_unique<OpenPanelCmd>(desc.info.id));
+                    m_data.panels.open(desc.info.id);
                 }
             }
             ImGui::Separator();
         }
         if (ImGui::MenuItem("Reset Layout"))
         {
+            m_data.panels.request_layout_reset();
         }
         ImGui::EndMenu();
     }
@@ -337,13 +332,13 @@ void SceneEditorWorkspace::draw_menu_bar()
                                                          "Indirect diffuse",
                                                          "Indirect specular",
                                                          "Shadow cascades"};
-        uint32_t                     current          = m_data.viewport->view.debug_mode;
+        uint32_t                     current          = m_data.viewport.view.debug_mode;
         for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
         {
             bool selected = (current == i);
             if (ImGui::MenuItem(k_debug_labels[i], nullptr, selected))
             {
-                m_data.viewport->view.debug_mode = i;
+                m_data.viewport.view.debug_mode = i;
             }
         }
         ImGui::EndMenu();
@@ -369,7 +364,7 @@ void SceneEditorWorkspace::flush_resize()
     {
         if (p->has_pending_resize())
         {
-            p->flush_resize(&m_data);
+            p->flush_resize();
         }
     }
 }

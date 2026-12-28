@@ -12,7 +12,6 @@ public:
     virtual ~IWorkspace() = default;
 
     virtual const WorkspaceDefinition&       definition() const        = 0;
-    virtual IWorkspaceData*                  data()                    = 0;
     virtual void                             draw_menu_bar()           = 0;
     virtual void                             update(Timestep ts)       = 0;
     virtual const Vector<UniquePtr<IPanel>>& get_active_panels() const = 0;
@@ -27,7 +26,7 @@ public:
 };
 
 // WorkspaceBase owns the panel collection so concrete workspaces only
-// override definition(), data(), draw_menu_bar(), and update().
+// override definition(), draw_menu_bar(), and update().
 class WorkspaceBase : public IWorkspace
 {
 public:
@@ -35,7 +34,7 @@ public:
     {
         for (auto& panel : m_panels)
         {
-            panel->update(ts.get_seconds(), data());
+            panel->update(ts.get_seconds());
         }
     }
 

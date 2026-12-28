@@ -7,17 +7,18 @@ namespace Ignis
 
 struct PanelDescriptor
 {
-    PanelInfo info;
-    UniquePtr<IPanel> (*factory)();
+    PanelInfo                     info;
+    Function<UniquePtr<IPanel>()> factory;
 };
 
 class PanelRegistry
 {
 public:
-    template <typename T>
-    void add()
+    // The arguments are what the panel is constructed from; they must outlive the registry.
+    template <typename T, typename... Args>
+    void add(Args&... args)
     {
-        register_panel({T::k_info, []() -> UniquePtr<IPanel> { return create_unique<T>(); }});
+        register_panel({T::k_info, [&args...]() -> UniquePtr<IPanel> { return create_unique<T>(args...); }});
     }
     UniquePtr<IPanel>              create(PanelId id) const;
     const PanelDescriptor*         find(PanelId id) const;

@@ -10,11 +10,17 @@ class GRITexture2D;
 class MaterialEditorPanel : public IPanel
 {
 public:
+    explicit MaterialEditorPanel(SceneEditorContext& context)
+        : m_context(context)
+    {
+    }
+
     static constexpr PanelInfo k_info{8, "Material Editor", PanelKind::Closeable};
-    void                       update(float ts, IWorkspaceData* ctx) override;
-    void                       draw(IWorkspaceData* ctx) override;
+    void                       update(float ts) override;
+    void                       draw() override;
 
 private:
+    SceneEditorContext& m_context;
     enum class SlotEdit : uint8_t
     {
         None,

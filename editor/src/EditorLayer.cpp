@@ -63,18 +63,17 @@ void EditorLayer::attach()
 
 #ifdef ENGINE_IMGUI
     // TODO: this should probably be done per workspace!
-    m_panel_registry.add<SceneTreePanel>();
-    m_panel_registry.add<ViewportPanel>();
+    m_panel_registry.add<SceneTreePanel>(m_context);
+    m_panel_registry.add<ViewportPanel>(m_context);
     m_panel_registry.add<ConsolePanel>();
-    m_panel_registry.add<PropertyPanel>();
-    m_panel_registry.add<AssetBrowserPanel>();
-    m_panel_registry.add<MaterialEditorPanel>();
-    m_panel_registry.add<IBLStudioPanel>();
+    m_panel_registry.add<PropertyPanel>(m_context);
+    m_panel_registry.add<AssetBrowserPanel>(m_context);
+    m_panel_registry.add<MaterialEditorPanel>(m_context);
+    m_panel_registry.add<IBLStudioPanel>(m_context);
     m_panel_registry.add<ShaderCachePanel>();
     m_panel_registry.add<GpuTimingsPanel>();
 
-    m_workspace_manager.register_workspace(
-        create_unique<SceneEditorWorkspace>(m_active_scene, m_viewport, m_panel_registry, m_dispatcher));
+    m_workspace_manager.register_workspace(create_unique<SceneEditorWorkspace>(m_context, m_panel_registry));
 
     m_workspace_manager.activate(1);
 
@@ -124,17 +123,14 @@ void EditorLayer::update(Timestep ts)
         EditorResourceCache::get().reload();
     }
 
-    auto* ws_data = static_cast<SceneEditorData*>(m_workspace_manager.active_data());
-    if (ws_data)
-    {
-        sync_play_mode(*ws_data);
-    }
-    const bool playing = static_cast<bool>(m_play_scene);
+    m_dispatcher.flush();
+    sync_play_mode();
+    const bool playing = m_play.playing();
     ScriptManager::get().update(!playing, ts);
 
     if (!playing && InputSystem::was_action_started(k_new_scene))
     {
-        m_dispatcher.enqueue(create_unique<NewSceneCmd>(&m_active_scene, &m_dispatcher));
+        m_dispatcher.enqueue(create_unique<NewSceneCmd>(m_context));
     }
     if (!playing && InputSystem::was_action_started(k_load_scene))
     {
@@ -147,18 +143,15 @@ void EditorLayer::update(Timestep ts)
         if (auto path = FileDialog::open(FileDialogMode::OpenScene, opts))
         {
             Application::get().reset_frame_time();
-            if (ws_data)
-            {
-                ws_data->current_scene_path = *path;
-            }
+            m_context.current_scene_path = *path;
             m_dispatcher.enqueue(create_unique<LoadSceneCmd>(&m_active_scene, *path, &m_dispatcher));
         }
     }
     if (InputSystem::was_action_started(k_save_scene))
     {
-        if (ws_data && ws_data->current_scene_path)
+        if (m_context.current_scene_path)
         {
-            m_dispatcher.enqueue(create_unique<SaveSceneCmd>(&m_active_scene, *ws_data->current_scene_path));
+            m_dispatcher.enqueue(create_unique<SaveSceneCmd>(&m_active_scene, *m_context.current_scene_path));
         }
         else
         {
@@ -171,10 +164,7 @@ void EditorLayer::update(Timestep ts)
             if (auto path = FileDialog::save_scene(opts))
             {
                 Application::get().reset_frame_time();
-                if (ws_data)
-                {
-                    ws_data->current_scene_path = *path;
-                }
+                m_context.current_scene_path = *path;
                 m_dispatcher.enqueue(create_unique<SaveSceneCmd>(&m_active_scene, *path));
             }
         }
@@ -190,7 +180,7 @@ void EditorLayer::update(Timestep ts)
         if (auto path = FileDialog::open(FileDialogMode::OpenProject, opts))
         {
             Application::get().reset_frame_time();
-            m_dispatcher.enqueue(create_unique<LoadProjectCmd>(*path, &m_dispatcher));
+            m_dispatcher.enqueue(create_unique<LoadProjectCmd>(*path, m_context));
         }
     }
     if (InputSystem::was_action_started(k_save_project))
@@ -200,8 +190,8 @@ void EditorLayer::update(Timestep ts)
 #endif
 
 #ifdef ENGINE_IMGUI
-    Scene& scene = m_play_scene ? *m_play_scene : m_active_scene;
-    if (ws_data && *ws_data->sim_state == SimulationState::Playing)
+    Scene& scene = m_play.scene();
+    if (m_context.sim_state == SimulationState::Playing)
     {
         scene.update(ts);
     }
@@ -220,10 +210,10 @@ void EditorLayer::update(Timestep ts)
 }
 
 #ifdef ENGINE_IMGUI
-void EditorLayer::sync_play_mode(SceneEditorData& data)
+void EditorLayer::sync_play_mode()
 {
-    const bool wanted = *data.sim_state != SimulationState::Stopped;
-    if (wanted == static_cast<bool>(m_play_scene))
+    const bool wanted = m_context.sim_state != SimulationState::Stopped;
+    if (wanted == m_play.playing())
     {
         return;
     }
@@ -239,29 +229,17 @@ void EditorLayer::sync_play_mode(SceneEditorData& data)
         if (gate == PlayGate::Failed)
         {
             IG_ERROR("Cannot play: {}", ScriptManager::get().status());
-            *data.sim_state = SimulationState::Stopped;
+            m_context.sim_state = SimulationState::Stopped;
             return;
         }
-    }
-
-    Entity&    selected = *data.selected_entity;
-    const UUID id       = selected.is_valid() ? selected.get_component<IDComponent>().id : UUID{};
-    if (wanted)
-    {
-        m_play_scene = SceneSerializer::clone(m_active_scene);
-        m_play_scene->start_scripts();
+        m_play.start(m_context.selected_entity);
     }
     else
     {
-        m_play_scene->stop_scripts();
+        m_play.stop(m_context.selected_entity);
     }
-    data.scene = wanted ? m_play_scene.get() : &m_active_scene;
-    selected   = id != UUID{} ? data.scene->find_entity(id) : Entity{};
+    m_context.scene = &m_play.scene();
     m_dispatcher.set_recording(!wanted);
-    if (!wanted)
-    {
-        m_play_scene.reset();
-    }
 }
 #endif
 
@@ -277,20 +255,13 @@ void EditorLayer::render()
         return;
     }
 
-    Entity selected;
-#ifdef ENGINE_IMGUI
-    if (auto* data = static_cast<SceneEditorData*>(m_workspace_manager.active_data()))
-    {
-        selected = data->selected_entity->is_valid() ? *data->selected_entity : Entity{};
-    }
-#endif
-    auto&                  cache = EditorResourceCache::get();
+    const Entity           selected = m_context.selected_entity.is_valid() ? m_context.selected_entity : Entity{};
+    auto&                  cache    = EditorResourceCache::get();
     const OverlayMaterials materials{cache.get_material(EditorMaterial::Grid).get(),
                                      cache.get_material(EditorMaterial::SelectionOutline).get()};
 
     Renderer::begin_frame(Application::get().get_window().get_viewport());
-    render_editor_view(m_scene_renderer, m_overlay, m_viewport, m_play_scene ? *m_play_scene : m_active_scene, selected,
-                       materials, m_builder);
+    render_editor_view(m_scene_renderer, m_overlay, m_viewport, m_play.scene(), selected, materials, m_builder);
     m_builder.execute(RenderSystem::get_command_list());
     Renderer::end_frame();
 }

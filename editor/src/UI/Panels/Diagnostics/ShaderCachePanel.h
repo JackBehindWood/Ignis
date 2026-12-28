@@ -10,8 +10,8 @@ class ShaderCachePanel : public IPanel
 {
 public:
     static constexpr PanelInfo k_info{7, "Shader Cache", PanelKind::Popup};
-    void                       update(float ts, IWorkspaceData* ctx) override;
-    void                       draw(IWorkspaceData* ctx) override;
+    void                       update(float ts) override;
+    void                       draw() override;
 
 private:
     void refresh();

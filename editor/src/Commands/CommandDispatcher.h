@@ -5,12 +5,10 @@
 namespace Ignis
 {
 
-class WorkspaceManager;
-
 struct IEditorCommand
 {
-    virtual ~IEditorCommand()                   = default;
-    virtual void execute(WorkspaceManager& mgr) = 0;
+    virtual ~IEditorCommand() = default;
+    virtual void execute()    = 0;
 };
 
 struct IReversibleCommand
@@ -30,7 +28,8 @@ public:
     static constexpr uint32_t k_history_max = 100;
 
     void enqueue(UniquePtr<IEditorCommand> cmd);
-    void flush(WorkspaceManager& mgr);
+    // Commands enqueued while flushing run at the next flush.
+    void flush();
 
     void commit(UniquePtr<IReversibleCommand> cmd);
     void undo();

@@ -1,2 +1,5 @@
 Commands/CommandDispatcher.*
 Viewport/*
+Workspace/PanelId.h
+Workspace/PanelStates.*
+Workspace/PlaySession.*

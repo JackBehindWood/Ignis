@@ -80,9 +80,11 @@ String derive_type_label_for(const Path& path)
 
 } // namespace
 
-AssetBrowserPanel::AssetBrowserPanel()
-    : m_input_ctx("AssetBrowser", k_nav_mappings, std::size(k_nav_mappings), 50)
+AssetBrowserPanel::AssetBrowserPanel(SceneEditorContext& context)
+    : m_context(context),
+      m_input_ctx("AssetBrowser", k_nav_mappings, std::size(k_nav_mappings), 50)
 {
+    m_dispatcher = &context.dispatcher;
     InputSystem::register_context(&m_input_ctx);
 }
 
@@ -92,13 +94,8 @@ AssetBrowserPanel::~AssetBrowserPanel()
     m_model.shutdown();
 }
 
-void AssetBrowserPanel::update(float ts, IWorkspaceData* ctx)
+void AssetBrowserPanel::update(float ts)
 {
-    if (ctx)
-    {
-        m_dispatcher = static_cast<SceneEditorData*>(ctx)->dispatcher;
-    }
-
     auto& pm = ProjectManager::get();
     if (pm.is_open())
     {
@@ -230,7 +227,7 @@ void AssetBrowserPanel::push_recent(const Path& p)
     }
 }
 
-void AssetBrowserPanel::draw(IWorkspaceData*)
+void AssetBrowserPanel::draw()
 {
 #ifdef ENGINE_IMGUI
     if (m_model.current_dir().empty())
@@ -872,7 +869,8 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                     if (e.type_label == "MAT" && m_dispatcher)
                     {
                         AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
-                        m_dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(MaterialTarget{UUID{}, mat_id}));
+                        m_dispatcher->enqueue(
+                            create_unique<OpenMaterialEditorCmd>(m_context, MaterialTarget{UUID{}, mat_id}));
                     }
                 }
             }
@@ -1061,7 +1059,8 @@ void AssetBrowserPanel::draw_entry(int32_t fi, const Vector<int32_t>& filtered, 
                 if (e.type_label == "MAT" && m_dispatcher)
                 {
                     AssetID mat_id = EditorAssetManager::get().import_asset_at(e.path, AssetType::Material);
-                    m_dispatcher->enqueue(create_unique<OpenMaterialEditorCmd>(MaterialTarget{UUID{}, mat_id}));
+                    m_dispatcher->enqueue(
+                        create_unique<OpenMaterialEditorCmd>(m_context, MaterialTarget{UUID{}, mat_id}));
                 }
             }
         }

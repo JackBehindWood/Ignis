@@ -7,7 +7,7 @@
 namespace Ignis
 {
 
-void GpuTimingsPanel::update(float ts, IWorkspaceData* /*ctx*/)
+void GpuTimingsPanel::update(float ts)
 {
     m_since_refresh += ts;
     if (m_since_refresh >= 0.25f)
@@ -17,7 +17,7 @@ void GpuTimingsPanel::update(float ts, IWorkspaceData* /*ctx*/)
     }
 }
 
-void GpuTimingsPanel::draw(IWorkspaceData* /*ctx*/)
+void GpuTimingsPanel::draw()
 {
     if (m_timings.empty())
     {

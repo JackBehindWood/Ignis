@@ -16,13 +16,9 @@
 namespace Ignis
 {
 
-void MaterialEditorPanel::update(float, IWorkspaceData* ctx)
+void MaterialEditorPanel::update(float)
 {
-    if (!ctx)
-    {
-        return;
-    }
-    m_target = static_cast<SceneEditorData*>(ctx)->material_editor_target;
+    m_target = m_context.material_editor_target;
 }
 
 MaterialEditorPanel::SlotEdit MaterialEditorPanel::draw_pbr_texture_slot(const char* label, AssetID& asset,
@@ -161,7 +157,7 @@ static void draw_pipeline_layout(const MergedPipelineReflection& layout)
     ImGui::EndTable();
 }
 
-void MaterialEditorPanel::draw(IWorkspaceData* ctx)
+void MaterialEditorPanel::draw()
 {
     MaterialComponent* component = nullptr;
     Entity             entity;
@@ -169,8 +165,8 @@ void MaterialEditorPanel::draw(IWorkspaceData* ctx)
 
     if (!asset_id)
     {
-        auto* data = static_cast<SceneEditorData*>(ctx);
-        if (data && data->scene && m_target.entity)
+        auto* data = &m_context;
+        if (data->scene && m_target.entity)
         {
             entity = data->scene->find_entity(m_target.entity);
         }

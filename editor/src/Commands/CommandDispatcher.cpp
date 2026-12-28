@@ -8,13 +8,14 @@ void CommandDispatcher::enqueue(UniquePtr<IEditorCommand> cmd)
     m_queue.push_back(std::move(cmd));
 }
 
-void CommandDispatcher::flush(WorkspaceManager& mgr)
+void CommandDispatcher::flush()
 {
-    for (auto& cmd : m_queue)
-    {
-        cmd->execute(mgr);
-    }
+    Vector<UniquePtr<IEditorCommand>> queue = std::move(m_queue);
     m_queue.clear();
+    for (auto& cmd : queue)
+    {
+        cmd->execute();
+    }
 }
 
 void CommandDispatcher::commit(UniquePtr<IReversibleCommand> cmd)

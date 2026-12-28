@@ -10,16 +10,12 @@ namespace Ignis
 class SceneEditorWorkspace : public WorkspaceBase
 {
 public:
-    SceneEditorWorkspace(Scene& scene, EditorView& viewport, PanelRegistry& registry, CommandDispatcher& dispatcher);
+    SceneEditorWorkspace(SceneEditorContext& context, PanelRegistry& registry);
     ~SceneEditorWorkspace();
 
     const WorkspaceDefinition& definition() const override
     {
         return m_def;
-    }
-    IWorkspaceData* data() override
-    {
-        return &m_data;
     }
     void draw_menu_bar() override;
     void draw_compile_screen();
@@ -32,10 +28,7 @@ private:
 
     const PanelRegistry* m_registry = nullptr;
     WorkspaceDefinition  m_def;
-    SceneEditorData      m_data;
-    Entity               m_selected_entity;
-    SimulationState      m_sim_state = SimulationState::Stopped;
-    GizmoMode            m_gizmo     = GizmoMode::Translate;
+    SceneEditorContext&  m_data;
     InputContext         m_viewport_ctx;
 };
 
