@@ -11,7 +11,7 @@ using namespace IgnisTests::Golden;
 namespace
 {
 
-IgnisTests::Image render_golden_scene(const Scene& scene, bool dither)
+IgnisTests::Image render_golden_scene(const Scene& scene, bool dither, int32_t shift = 0, bool temporal = false)
 {
     SceneExtractor extractor;
     SceneRenderer  renderer;
@@ -19,14 +19,21 @@ IgnisTests::Image render_golden_scene(const Scene& scene, bool dither)
     Scene&         source = const_cast<Scene&>(scene);
     extractor.prepare(source);
     view.resize(k_size, k_size);
-    view.dither = dither;
+    view.dither             = dither;
+    view.pre_exposure_shift = shift;
+    view.temporal_aa        = temporal;
 
     const CameraData camera = IgnisTests::look_from({0.5f, 3.0f, -5.0f}, {0.0f, 0.6f, 0.0f});
-    Renderer::begin_frame(nullptr);
-    RGBuilder builder;
-    renderer.render_post(view, renderer.render_scene(view, extractor.extract(source, camera), builder), builder);
-    builder.execute(RenderSystem::get_command_list());
-    Renderer::end_frame();
+    for (int frame = 0; frame < (temporal ? 8 : 1); ++frame)
+    {
+        // The history is rescaled when the factor changes under it.
+        view.pre_exposure_shift = temporal && frame < 4 ? 0 : shift;
+        Renderer::begin_frame(nullptr);
+        RGBuilder builder;
+        renderer.render_post(view, renderer.render_scene(view, extractor.extract(source, camera), builder), builder);
+        builder.execute(RenderSystem::get_command_list());
+        Renderer::end_frame();
+    }
 
     IgnisTests::Image image;
     image.size = k_size;
@@ -129,6 +136,52 @@ Rgb reference_agx(Rgb c, AgXLook look)
 
 TEST_SUITE("Post")
 {
+    TEST_CASE("pre_exposure_changes_no_pixel")
+    {
+        IgnisTests::init_renderer();
+        const Lighting  lighting;
+        const Materials materials;
+        for (const SkyType sky : {SkyType::HDRI, SkyType::Atmosphere})
+        {
+            Scene scene;
+            build_scene(scene, materials);
+            add_more_lights(scene);
+            for (auto [entity, component] : scene.registry().view<SkyComponent>().each())
+            {
+                component.type = sky;
+            }
+            auto& glow = IgnisTests::add_shape(scene, PrimitiveShape::Sphere, {0.0f, 0.4f, -1.4f}, {0.6f, 0.6f, 0.6f})
+                             .get_component<MaterialComponent>();
+            glow.emissive_colour                                = {0.9f, 0.6f, 0.3f, 1.0f};
+            Entity panel                                        = scene.create_entity("panel");
+            panel.add_component<TransformComponent>().position  = {-2.0f, 2.0f, -1.0f};
+            panel.add_component<RectLightComponent>().intensity = 6.0f;
+            IgnisTests::aim(panel, {0.5f, -0.8f, 0.3f});
+
+            for (const ShadingPath path : {ShadingPath::ForwardPlus, ShadingPath::Deferred})
+            {
+                Renderer::set_shading_path(path);
+                for (const bool temporal : {false, true})
+                {
+                    const IgnisTests::Image base = render_golden_scene(scene, false, 0, temporal);
+                    for (const int32_t shift : {-4, 4})
+                    {
+                        const IgnisTests::Image moved = render_golden_scene(scene, false, shift, temporal);
+                        int                     apart = 0;
+                        for (size_t i = 0; i < base.bgra.size(); ++i)
+                        {
+                            apart += std::abs(int(base.bgra[i]) - int(moved.bgra[i])) > 1;
+                        }
+                        INFO("sky " << int(sky) << " path " << int(path) << " temporal " << temporal << " shift "
+                                    << shift);
+                        CHECK(apart == 0);
+                    }
+                }
+            }
+            Renderer::set_shading_path(ShadingPath::ForwardPlus);
+        }
+    }
+
     TEST_CASE("each_tonemapper_matches_its_reference")
     {
         struct Operator

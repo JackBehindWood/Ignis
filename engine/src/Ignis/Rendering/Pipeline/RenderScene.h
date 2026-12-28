@@ -107,6 +107,7 @@ struct RenderScene
     float                      shadow_distance = 60.0f;
     bool                       has_sky         = false;
     SkyCamera                  sky_camera;
+    Math::Vec3f                sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
     Optional<AtmosphereParams> atmosphere;
     Vector<MovedProxy>         moved; // visible ones
     uint64_t                   scene_revision = 0;

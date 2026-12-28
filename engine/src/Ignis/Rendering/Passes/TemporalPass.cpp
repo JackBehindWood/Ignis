@@ -25,12 +25,13 @@ struct TemporalParams
     float       jitter_ndc[2];
     float       exposure;
     float       history_valid;
-    float       _pad[2];
+    float       history_scale; // from the history's pre-exposure to this frame's
+    float       _pad;
 };
 
-float exposure_factor(const RenderScene& rs)
+float exposure_factor(const ViewState& state)
 {
-    return std::exp2(rs.frame_data.exposure);
+    return std::exp2(state.post.exposure);
 }
 
 } // namespace
@@ -103,20 +104,22 @@ RGTextureHandle add_temporal_pass(SceneView& view, const RenderScene& rs, RGBuil
     params.previous_depth_plane     = state.previous_depth_plane;
     params.previous_depth_plane.w += state.previous_depth_plane.x * eye.x + state.previous_depth_plane.y * eye.y +
                                      state.previous_depth_plane.z * eye.z;
-    params.depth_plane       = {v.m[2], v.m[6], v.m[10], 0.0f};
-    const float       width  = static_cast<float>(state.width);
-    const float       height = static_cast<float>(state.height);
-    const Math::Vec2f pixels = jitter_pixels(state.jitter_frame - 1);
-    params.size[0]           = width;
-    params.size[1]           = height;
-    params.inverse_size[0]   = 1.0f / width;
-    params.inverse_size[1]   = 1.0f / height;
-    params.jitter_pixels[0]  = pixels.x;
-    params.jitter_pixels[1]  = pixels.y;
-    params.jitter_ndc[0]     = state.jitter.x;
-    params.jitter_ndc[1]     = state.jitter.y;
-    params.exposure          = exposure_factor(rs);
-    params.history_valid     = history.previous_valid && depths.previous_valid ? 1.0f : 0.0f;
+    params.depth_plane         = {v.m[2], v.m[6], v.m[10], 0.0f};
+    const float       width    = static_cast<float>(state.width);
+    const float       height   = static_cast<float>(state.height);
+    const Math::Vec2f pixels   = jitter_pixels(state.jitter_frame - 1);
+    params.size[0]             = width;
+    params.size[1]             = height;
+    params.inverse_size[0]     = 1.0f / width;
+    params.inverse_size[1]     = 1.0f / height;
+    params.jitter_pixels[0]    = pixels.x;
+    params.jitter_pixels[1]    = pixels.y;
+    params.jitter_ndc[0]       = state.jitter.x;
+    params.jitter_ndc[1]       = state.jitter.y;
+    params.exposure            = exposure_factor(state);
+    params.history_scale       = state.pre_exposure / state.history_pre_exposure;
+    state.history_pre_exposure = state.pre_exposure;
+    params.history_valid       = history.previous_valid && depths.previous_valid ? 1.0f : 0.0f;
 
     builder.add_pass("Temporal", RGPassType::Graphics,
                      [params, color, depth, motion, previous = history.previous, previous_depth = depths.previous,

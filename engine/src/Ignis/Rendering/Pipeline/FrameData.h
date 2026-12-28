@@ -13,7 +13,7 @@ struct GPUFrameData
 {
     Math::Mat4f view_projection;
     Math::Vec3f camera_world_pos;
-    float       _pad0                  = 0.0f;
+    float       pre_exposure           = 1.0f; // already applied to everything that emits light
     uint32_t    num_directional_lights = 0;
     uint32_t    num_punctual_lights    = 0;
     uint32_t    debug_mode             = 0;
@@ -29,8 +29,8 @@ struct GPUFrameData
     float         cluster_params[4] = {}; // where slicing starts, its scale, enabled, orthographic
     GPUShadowView shadow_views[k_shadow_cascades + k_max_local_shadows];
     Math::Mat4f   cluster_view_projection; // view_projection without jitter, which the light lists are built with
-    float         mip_bias = 0.0f;         // for material textures
-    float         _pad1[3] = {};
+    float         mip_bias  = 0.0f;        // for material textures
+    Math::Vec3f   sky_scale = {1.0f, 1.0f, 1.0f}; // the sky's maps to scene radiance, pre-exposed
 };
 static_assert(offsetof(GPUFrameData, cascade_ends) == 112); // a float4 in FrameUniforms
 static_assert(offsetof(GPUFrameData, cluster_depth_plane) == 144);

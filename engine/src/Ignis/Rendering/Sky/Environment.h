@@ -25,6 +25,7 @@ struct alignas(16) SkyCamera
     Math::Vec4f right;
     Math::Vec4f up;
     Math::Vec4f forward;
+    Math::Vec4f scale = {1.0f, 1.0f, 1.0f, 0.0f}; // the sky's maps to scene radiance
 
     static SkyCamera from_matrices(const Math::Mat4f& view, const Math::Mat4f& projection)
     {

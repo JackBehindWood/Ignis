@@ -260,10 +260,11 @@ float3 shade_surface(SurfaceData s)
     static const float k_max_prefilter_mip = 4.0;
     float3 F_ibl       = F_SchlickRoughness(NdotV, F0, s.roughness);
     float3 kD_ibl      = (1.0 - F_ibl) * (1.0 - s.metallic);
-    float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, sky_direction(s.normal)).rgb;
+    float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, sky_direction(s.normal)).rgb * g_frame.sky_scale;
     float3 diffuse_ibl = kD_ibl * s.albedo * irradiance;
     float3 R           = sky_direction(reflect(-V, s.normal));
-    float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, R, s.roughness * k_max_prefilter_mip).rgb;
+    float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, R, s.roughness * k_max_prefilter_mip).rgb
+                         * g_frame.sky_scale;
     float3 specular    = prefiltered * (F_ibl * brdf_s.x + brdf_s.y) * energy;
     direct.specular *= energy;
     float3 ambient     = (diffuse_ibl + specular) * s.occlusion;
@@ -275,7 +276,7 @@ float3 shade_surface(SurfaceData s)
             static const float3 k_tints[5] = { float3(1, 0.3, 0.3), float3(0.3, 1, 0.3), float3(0.3, 0.3, 1),
                                                float3(1, 1, 0.3), float3(1, 1, 1) };
             float3 tint = k_tints[min(shadow_cascade(s.world_pos), 4u)];
-            return tint * linear_to_srgb(saturate(direct.diffuse + s.albedo * 0.1));
+            return tint * linear_to_srgb(saturate(direct.diffuse / g_frame.pre_exposure + s.albedo * 0.1));
         }
         float3 term = direct.diffuse;
         if (g_frame.debug_mode == DEBUG_MODE_DIRECT_SPECULAR)   term = direct.specular;
@@ -284,7 +285,7 @@ float3 shade_surface(SurfaceData s)
         return linear_to_srgb(aces_filmic(term * exp2(g_frame.exposure)));
     }
 
-    float3 colour = ambient + direct.diffuse + direct.specular + s.emissive;
+    float3 colour = ambient + direct.diffuse + direct.specular + s.emissive * g_frame.pre_exposure;
     if (g_frame.encode_output != 0 || lighting_only)
     {
         colour = linear_to_srgb(aces_filmic(colour * exp2(g_frame.exposure)));

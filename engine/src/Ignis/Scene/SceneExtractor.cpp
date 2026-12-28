@@ -446,6 +446,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     const auto skies = scene.registry().view<SkyComponent>();
     m_scene.has_sky  = !skies.empty();
     m_scene.atmosphere.reset();
+    m_scene.sky_radiance = {1.0f, 1.0f, 1.0f};
     if (m_scene.has_sky && skies.get<SkyComponent>(skies.front()).type == SkyType::Atmosphere)
     {
         const SkyComponent& settings = skies.get<SkyComponent>(skies.front());
@@ -453,12 +454,15 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             make_atmosphere_params({settings.ground_albedo, settings.rayleigh_scale, settings.mie_scale,
                                     settings.mie_anisotropy, settings.ozone_scale, settings.sun_disc_angle});
         air.camera_altitude = Math::max(camera.position.y, 0.0f) * 0.001f;
+        // The tables hold a sun of one, so its brightness and colour change without baking them again.
+        air.sun_illuminance  = {1.0f, 1.0f, 1.0f};
+        m_scene.sky_radiance = Math::Vec3f::zero();
         if (atmosphere_sun != entt::null)
         {
             // The air between it and the ground colours its light.
-            GPULightData& sun   = m_scene.lights.front();
-            air.sun_direction   = -sun.direction;
-            air.sun_illuminance = sun.color * sun.intensity;
+            GPULightData& sun    = m_scene.lights.front();
+            air.sun_direction    = -sun.direction;
+            m_scene.sky_radiance = sun.color * sun.intensity;
 
             const Math::Vec3f tint = sun_tint(air, air.sun_direction);
             sun.color              = {sun.color.x * tint.x, sun.color.y * tint.y, sun.color.z * tint.z};
@@ -471,7 +475,6 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     }
     m_scene.sky_camera = SkyCamera::from_matrices(camera.view, camera.projection);
     SkyCamera& sky     = m_scene.sky_camera;
-    sky.right.w        = fd.exposure;
     if (m_scene.has_sky && !m_scene.atmosphere && scene.registry().all_of<TransformComponent>(skies.front()))
     {
         // A photographed sky turns with its entity's yaw, sun and all.

@@ -74,7 +74,7 @@ TEST_SUITE("ShaderLayout")
         const Vector<Member> expected = {
             MEMBER(GPUFrameData, view_projection),
             MEMBER(GPUFrameData, camera_world_pos),
-            MEMBER(GPUFrameData, _pad0),
+            MEMBER(GPUFrameData, pre_exposure),
             MEMBER(GPUFrameData, num_directional_lights),
             MEMBER(GPUFrameData, num_punctual_lights),
             MEMBER(GPUFrameData, debug_mode),
@@ -90,7 +90,7 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPUFrameData, shadow_views),
             MEMBER(GPUFrameData, cluster_view_projection),
             MEMBER(GPUFrameData, mip_bias),
-            MEMBER(GPUFrameData, _pad1),
+            MEMBER(GPUFrameData, sky_scale),
         };
         CHECK(members_of(compiler, frame) == expected);
         CHECK(compiler.get_declared_struct_size(frame) == sizeof(GPUFrameData));

@@ -5,6 +5,7 @@ struct SkyCamera
     float4 right;
     float4 up;
     float4 forward;
+    float4 scale;
 };
 
 ConstantBuffer<SkyCamera> g_camera : register(b0, space1);
@@ -31,7 +32,7 @@ float4 PSMain(VSOut input) : SV_TARGET
 {
     float3 dir    = normalize(g_camera.forward.xyz + g_camera.right.xyz * input.ndc.x
                               + g_camera.up.xyz * input.ndc.y);
-    float3 colour = g_sky.SampleLevel(g_sampler, dir, 0.0).rgb;
+    float3 colour = g_sky.SampleLevel(g_sampler, dir, 0.0).rgb * g_camera.scale.rgb;
 #if IG_ENCODE
     colour = linear_to_srgb(aces_filmic(colour * exp2(g_camera.right.w)));
 #endif

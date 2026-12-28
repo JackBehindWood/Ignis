@@ -5,6 +5,7 @@ struct SkyCamera
     float4 right;
     float4 up;
     float4 forward;
+    float4 scale;
 };
 
 ConstantBuffer<SkyCamera>  g_camera        : register(b0, space1);
@@ -44,5 +45,5 @@ float4 PSMain(VSOut input) : SV_TARGET
         colour += disc * transmittance_to_sun(g_transmittance, g_ibl_sampler, r, dir.y);
     }
     // The target is 16 bit float.
-    return float4(min(colour, 65000.0), 1.0);
+    return float4(min(colour * g_camera.scale.rgb, 65000.0), 1.0);
 }

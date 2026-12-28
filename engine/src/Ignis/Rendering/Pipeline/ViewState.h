@@ -97,9 +97,12 @@ struct ViewState
     GRITexture2DPtr ldr_rt;
     GRITexture2DPtr depth_rt;
     GRITexture2DPtr resolved_depth_rt; // only when multisampled
-    uint32_t        samples = 1;
-    uint32_t        width   = 0;
-    uint32_t        height  = 0;
+    uint32_t        samples              = 1;
+    uint32_t        width                = 0;
+    uint32_t        height               = 0;
+    float           pre_exposure         = 1.0f; // this frame's; post.exposure is what remains to be applied
+    float           history_pre_exposure = 1.0f; // the one the temporal history holds
+    Math::Vec3f     sky_scale            = {1.0f, 1.0f, 1.0f};
     PostSettings    post;
 };
 

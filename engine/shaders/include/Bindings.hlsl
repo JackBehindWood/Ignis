@@ -52,7 +52,7 @@ struct FrameUniforms
 {
     float4x4         view_projection;
     float3           camera_world_pos;
-    float            _pad0;
+    float            pre_exposure;
     uint             num_directional_lights;
     uint             num_punctual_lights;
     uint             debug_mode;
@@ -68,7 +68,7 @@ struct FrameUniforms
     ShadowView       shadow_views[36];
     float4x4         cluster_view_projection;
     float            mip_bias;
-    float3           _pad1;
+    float3           sky_scale;
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 

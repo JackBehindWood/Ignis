@@ -14,7 +14,8 @@ struct TemporalParams
     float2   jitter_ndc;
     float    exposure; // as a factor
     float    history_valid;
-    float2   _pad;
+    float    history_scale; // from the history's pre-exposure to this frame's
+    float    _pad;
 };
 ConstantBuffer<TemporalParams> g_temporal : register(b0, space10);
 
@@ -50,14 +51,16 @@ float3 sanitised(float3 colour)
     return select(or(isnan(colour), isinf(colour)), 0.0, clamp(colour, 0.0, 65000.0));
 }
 
+// Into exposed and tonemapped units, which the pre-exposure does not change, so the small constants here hold for any.
 float3 compressed(float3 colour)
 {
-    return colour / (1.0 + luminance(colour) * g_temporal.exposure);
+    float3 exposed = colour * g_temporal.exposure;
+    return exposed / (1.0 + luminance(exposed));
 }
 
 float3 expanded(float3 colour)
 {
-    return colour / max(1.0 - luminance(colour) * g_temporal.exposure, 1e-4);
+    return colour / (max(1.0 - luminance(colour), 1e-4) * g_temporal.exposure);
 }
 
 float3 to_ycocg(float3 c)
@@ -187,7 +190,7 @@ Output PSMain(float4 position : SV_POSITION)
     float  alpha   = 1.0;
     if (usable && !hidden)
     {
-        float3 history = to_ycocg(compressed(sanitised(sample_history(history_uv))));
+        float3 history = to_ycocg(compressed(sanitised(sample_history(history_uv) * g_temporal.history_scale)));
         int2   old     = clamp(int2(history_uv * g_temporal.size), int2(0, 0), last);
         frames         = g_history.Load(int3(old, 0)).a;
 

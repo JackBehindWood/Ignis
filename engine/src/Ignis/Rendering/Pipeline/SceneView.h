@@ -43,6 +43,8 @@ public:
     float sharpness = 0.5f;
     // Noise of one code value against banding. Off by default, so renders compare exactly.
     bool dither = false;
+    // Moves exposure between the light and the develop step; the image must not change.
+    int32_t pre_exposure_shift = 0;
 
     // The debug view the scene's own passes draw.
     uint32_t scene_debug_mode() const

@@ -72,7 +72,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         if (state.samples > 1)
         {
             flat_depth = add_depth_resolve(view, builder, depth);
-            flat_color = add_colour_resolve(view, std::exp2(rs.frame_data.exposure), builder, color);
+            flat_color = add_colour_resolve(view, std::exp2(state.post.exposure), builder, color);
         }
         const MotionHandles   motion = add_motion_pass(view, builder, flat_depth);
         const RGTextureHandle output = add_temporal_pass(view, rs, builder, flat_color, flat_depth, motion);
