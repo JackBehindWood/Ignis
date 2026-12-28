@@ -2,7 +2,7 @@
 
 #include <Ignis.h>
 #include "../support/scene.h"
-#include "Viewport/EditorView.h"
+#include "Editing/EditorView.h"
 
 using namespace Ignis;
 

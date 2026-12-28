@@ -3,7 +3,7 @@
 #include <Ignis.h>
 #include <fstream>
 
-#include "Actions/ShortcutRouter.h"
+#include "Commands/ShortcutRouter.h"
 #include "../support/gpu.h"
 
 using namespace Ignis;

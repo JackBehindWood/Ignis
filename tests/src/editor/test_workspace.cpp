@@ -5,8 +5,8 @@
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/SceneRegistry.h>
 
-#include "Workspace/PanelStates.h"
-#include "Workspace/PlaySession.h"
+#include "Editing/PanelStates.h"
+#include "Editing/PlaySession.h"
 
 using namespace Ignis;
 

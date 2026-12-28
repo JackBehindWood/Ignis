@@ -53,10 +53,10 @@ def editor_boundaries(project_root: Path) -> BoundarySpec:
     backends = spec.pattern("backends", r"^IgnisBackend/", allow_empty=True)
     apple = spec.pattern("apple", APPLE, allow_empty=True)
     asset_manager = spec.pattern("asset-manager", r"(^|/)AssetManager\.h$")
-    owner = spec.files("editor-asset-manager", "Asset/EditorAssetManager.cpp")
+    owner = spec.files("editor-asset-manager", "Assets/EditorAssetManager.cpp")
 
     windowing = spec.pattern("imgui-glfw", WINDOWING)
-    logic = spec.files("logic", "{Actions,Asset/Types,Commands,Menus,Thumbnails,Workspace,Viewport}/**")
+    logic = spec.files("logic", "{Assets,Commands,Core,Editing,Project,Utils}/**")
     spec.forbid(logic, windowing, because="only UI/ draws")
 
     listed = (project_root / "tests/editor_sources.txt").read_text().split()
@@ -67,5 +67,5 @@ def editor_boundaries(project_root: Path) -> BoundarySpec:
 
     backends.must_not_be_included(because="the editor uses the engine's interfaces")
     apple.must_not_be_included(because="Apple headers stay in IgnisBackend")
-    asset_manager.only_included_by(owner, message="{file}: use Asset/EditorAssetManager.h, not {path}")
+    asset_manager.only_included_by(owner, message="{file}: use Assets/EditorAssetManager.h, not {path}")
     return spec

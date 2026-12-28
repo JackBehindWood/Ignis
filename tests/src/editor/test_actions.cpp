@@ -3,7 +3,7 @@
 #include <Ignis.h>
 #include <Ignis/Scene/Components/Components.h>
 
-#include "Actions/ShortcutRouter.h"
+#include "Commands/ShortcutRouter.h"
 #include "Commands/CreateEntityCmd.h"
 
 using namespace Ignis;

@@ -2,8 +2,8 @@
 
 #include <Ignis.h>
 
-#include "Thumbnails/ThumbnailCache.h"
-#include "Thumbnails/ThumbnailRenderer.h"
+#include "Assets/Thumbnails/ThumbnailCache.h"
+#include "Assets/Thumbnails/ThumbnailRenderer.h"
 
 using namespace Ignis;
 

@@ -57,13 +57,19 @@ def test_editor_rule_fires(tmp_path, include):
 
 
 def test_only_editor_asset_manager_includes_asset_manager(tmp_path):
-    assert _violations(EDITOR, tmp_path, "Asset/EditorAssetManager.cpp", '"Ignis/Asset/AssetManager.h"') == []
+    assert _violations(EDITOR, tmp_path, "Assets/EditorAssetManager.cpp", '"Ignis/Asset/AssetManager.h"') == []
 
 
 @pytest.mark.parametrize("file, include", [
     ("Commands/CommandDispatcher.cpp", '"Project/ProjectManager.h"'),
-    ("Commands/CommandDispatcher.h", '"Asset/EditorAssetManager.h"'),
-    ("Viewport/A.cpp", "<imgui.h>"),
+    ("Commands/CommandDispatcher.h", '"Assets/EditorAssetManager.h"'),
+    ("Assets/A.cpp", "<imgui.h>"),
+    ("Assets/Browser/A.cpp", "<imgui.h>"),
+    ("Commands/A.cpp", "<imgui.h>"),
+    ("Core/A.cpp", "<imgui.h>"),
+    ("Editing/A.cpp", "<imgui.h>"),
+    ("Project/A.cpp", "<imgui.h>"),
+    ("Utils/A.cpp", "<imgui.h>"),
 ])
 def test_editor_logic_rule_fires(tmp_path, file, include):
     assert len(_violations(EDITOR, tmp_path, file, include)) == 1

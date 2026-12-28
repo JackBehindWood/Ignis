@@ -2,7 +2,7 @@
 
 #include <Ignis.h>
 
-#include "Actions/ActionSearch.h"
+#include "Commands/ActionSearch.h"
 
 using namespace Ignis;
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "WorkspaceDefinition.h"
-#include "../Panels/IPanel.h"
+#include "UI/Workspace/IPanel.h"
 
 namespace Ignis
 {

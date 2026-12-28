@@ -4,14 +4,14 @@
 #include "Commands/CommandDispatcher.h"
 #include "Commands/CreateEntityCmd.h"
 #include "Commands/LoadSceneCmd.h"
-#include "Workspace/SceneEditorContext.h"
+#include "Editing/SceneEditorContext.h"
 #include <Ignis/Scene/Entity.h>
 #include <Ignis/Scene/Components/Components.h>
 #include <Ignis/Rendering/Resources/PBRMaterialParams.h>
 #include <Ignis/Scene/SceneSerializer.h>
 #include <Ignis/Reflection/TypeRegistry.h>
 #include <Ignis/Math/Transform.h>
-#include "Asset/EditorAssetManager.h"
+#include "Assets/EditorAssetManager.h"
 #include <Ignis/Asset/Asset.h>
 #include "Project/ProjectManager.h"
 

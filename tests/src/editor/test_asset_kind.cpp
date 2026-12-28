@@ -2,7 +2,7 @@
 
 #include <Ignis.h>
 
-#include "Asset/Types/AssetKind.h"
+#include "Assets/AssetKind.h"
 
 using namespace Ignis;
 

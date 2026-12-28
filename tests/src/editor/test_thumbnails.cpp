@@ -3,7 +3,7 @@
 #include <Ignis.h>
 #include <Ignis/Foundation/BinaryStream.h>
 #include "../support/scene.h"
-#include "Thumbnails/ThumbnailRenderer.h"
+#include "Assets/Thumbnails/ThumbnailRenderer.h"
 
 #include <cstdlib>
 

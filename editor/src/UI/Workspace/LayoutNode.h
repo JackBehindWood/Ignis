@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Panels/IPanel.h"
+#include "UI/Workspace/IPanel.h"
 
 namespace Ignis
 {

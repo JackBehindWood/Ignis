@@ -3,10 +3,10 @@
 #ifdef ENGINE_IMGUI
 #include <Ignis/UI/IImGuiDrawable.h>
 #include "IWorkspace.h"
-#include "../DockManager.h"
-#include "Actions/ShortcutRouter.h"
-#include "Actions/ShortcutRouter.h"
-#include "Workspace/PanelStates.h"
+#include "UI/Workspace/DockManager.h"
+#include "Commands/ShortcutRouter.h"
+#include "Commands/ShortcutRouter.h"
+#include "Editing/PanelStates.h"
 
 namespace Ignis
 {

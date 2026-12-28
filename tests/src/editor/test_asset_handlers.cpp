@@ -2,8 +2,8 @@
 
 #include <Ignis.h>
 
-#include "Asset/Types/AssetKindRegistry.h"
-#include "Menus/EditorMenus.h"
+#include "Assets/AssetKindRegistry.h"
+#include "Commands/EditorMenus.h"
 
 using namespace Ignis;
 

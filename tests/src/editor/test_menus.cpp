@@ -2,8 +2,8 @@
 
 #include <Ignis.h>
 
-#include "Actions/EditorActions.h"
-#include "Menus/EditorMenus.h"
+#include "Commands/EditorActions.h"
+#include "Commands/EditorMenus.h"
 
 using namespace Ignis;
 

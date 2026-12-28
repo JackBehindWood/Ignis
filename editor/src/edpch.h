@@ -6,16 +6,16 @@
 #include <imgui_internal.h>
 #endif
 #include <Ignis.h>
-#include "UIUtils.h"
-#include "UI/EditorPayloads.h"
-#include "Logging/ConsoleSink.h"
+#include "Utils/UIUtils.h"
+#include "Assets/Browser/AssetDragPayload.h"
+#include "Core/ConsoleSink.h"
 #ifdef ENGINE_IMGUI
-#include "UI/ComponentInspector.h"
+#include "UI/Panels/Editing/ComponentInspector.h"
 #endif
 #include "Commands/SceneCommands.h"
-#include "Thumbnails/ThumbnailRenderer.h"
-#include "EditorResourceCache.h"
-#include "Asset/EditorAssetManager.h"
-#include "Asset/AssetDirectoryModel.h"
-#include "Asset/AssetClipboard.h"
-#include "Asset/AssetBrowserCommands.h"
+#include "Assets/Thumbnails/ThumbnailRenderer.h"
+#include "Assets/EditorResourceCache.h"
+#include "Assets/EditorAssetManager.h"
+#include "Assets/AssetDirectoryModel.h"
+#include "Assets/Browser/AssetClipboard.h"
+#include "Assets/Browser/AssetBrowserCommands.h"
