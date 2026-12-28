@@ -11,6 +11,8 @@ namespace Ignis
 {
 
 static constexpr uint32_t k_uniform_buf_size = 65536;
+// Draws that fit the uniform buffer's region; a longer queue is submitted in several frames.
+static constexpr size_t k_batch_size = 4;
 
 static void make_thumbnail_frame_data(Math::Vec3f center, float radius, GPUFrameData& out)
 {
@@ -118,11 +120,15 @@ void ThumbnailRenderer::flush()
     }
 
     GRICommandList& cmd = RenderSystem::get_command_list();
-    cmd.begin_frame();
-    m_uniform_alloc.begin_frame();
 
-    for (const ThumbnailRenderRequest& req : m_queue)
+    for (size_t index = 0; index < m_queue.size(); ++index)
     {
+        const ThumbnailRenderRequest& req = m_queue[index];
+        if (index % k_batch_size == 0)
+        {
+            cmd.begin_frame();
+            m_uniform_alloc.begin_frame();
+        }
         GPUFrameData fu;
         make_thumbnail_frame_data(req.bounds_center, req.bounds_radius, fu);
         FrameUniformAllocator::Allocation fu_alloc = m_uniform_alloc.allocate(&fu, sizeof(fu));
@@ -164,11 +170,14 @@ void ThumbnailRenderer::flush()
         cmd.set_index_buffer(ib, idx_fmt);
         cmd.draw_indexed_primitives(index_count, 0, 0);
         cmd.end_render_pass();
-    }
 
-    m_uniform_alloc.end_frame();
-    cmd.end_frame();
-    RenderSystem::submit();
+        if ((index + 1) % k_batch_size == 0 || index + 1 == m_queue.size())
+        {
+            m_uniform_alloc.end_frame();
+            cmd.end_frame();
+            RenderSystem::submit();
+        }
+    }
     // The recorded commands hold raw pointers into the requests until here.
     m_queue.clear();
 }

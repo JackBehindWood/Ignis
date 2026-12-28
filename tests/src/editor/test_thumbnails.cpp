@@ -81,3 +81,26 @@ TEST_CASE("a mesh thumbnail matches its stored image")
     }
     CHECK(differing <= 8);
 }
+
+TEST_CASE("one flush takes any number of queued thumbnails")
+{
+    IgnisTests::init_renderer();
+    ThumbnailRenderer thumbnails;
+    thumbnails.init();
+    const SharedPtr<Material> material = make_preview_material();
+
+    Vector<GRITexture2DPtr> targets;
+    for (int i = 0; i < 40; ++i)
+    {
+        targets.push_back(ThumbnailRenderer::create_target());
+        thumbnails.enqueue(
+            {.mesh = thumbnails.get_sphere_mesh(), .material = material.get(), .output_rt = targets.back().get()});
+    }
+    thumbnails.flush();
+
+    Vector<uint8_t> first, last;
+    RenderSystem::get_gri()->read_texture_sync(targets.front().get(), 0, 0, first);
+    RenderSystem::get_gri()->read_texture_sync(targets.back().get(), 0, 0, last);
+    CHECK(first == last);
+    thumbnails.shutdown();
+}
