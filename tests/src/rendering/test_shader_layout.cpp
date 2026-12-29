@@ -92,11 +92,14 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPUFrameData, mip_bias),
             MEMBER(GPUFrameData, sky_scale),
             MEMBER(GPUFrameData, screen_direct_occlusion),
+            Member{"frame_pad0", offsetof(GPUFrameData, frame_pad)},
+            Member{"frame_pad1", offsetof(GPUFrameData, frame_pad) + 4},
+            Member{"frame_pad2", offsetof(GPUFrameData, frame_pad) + 8},
         };
         CHECK(members_of(compiler, frame) == expected);
         CHECK(compiler.get_declared_struct_size(frame) == sizeof(GPUFrameData));
 
-        const uint32_t views = static_cast<uint32_t>(expected.size() - 5);
+        const uint32_t views = static_cast<uint32_t>(expected.size() - 8);
         CHECK(compiler.type_struct_member_array_stride(frame, views) == sizeof(GPUShadowView));
         const Vector<Member> view = {MEMBER(GPUShadowView, view_projection), MEMBER(GPUShadowView, atlas_rect),
                                      MEMBER(GPUShadowView, params)};
