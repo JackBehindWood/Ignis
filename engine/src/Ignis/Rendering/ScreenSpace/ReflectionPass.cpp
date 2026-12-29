@@ -116,7 +116,7 @@ void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& buil
     params.jitter_ndc[1]             = state.jitter.y;
     params.size[0]                   = width;
     params.size[1]                   = height;
-    const ScreenGrid grid            = screen_grid(view);
+    const ScreenGrid grid            = screen_grid(view, screen_sampling(view).reflection_scale);
     params.half_size[0]              = grid.size[0];
     params.half_size[1]              = grid.size[1];
     params.offset[0]                 = grid.offset[0];

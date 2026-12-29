@@ -2,6 +2,7 @@
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include "../support/screen_reference.h"
+#include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
 
 #include <cstdlib>
@@ -1426,6 +1427,15 @@ TEST_SUITE("ScreenSpace")
         MESSAGE("darkened " << darkened << " of " << hits);
         REQUIRE(hits > 100);
         CHECK(darkened > hits * 9 / 10);
+    }
+
+    // Full resolution occlusion costs four times the march for little to see.
+    TEST_CASE("ultra_traces_only_reflections_at_full_resolution")
+    {
+        SceneView view;
+        view.screen_quality = ScreenQuality::Ultra;
+        CHECK(screen_sampling(view).scale == 2);
+        CHECK(screen_sampling(view).reflection_scale == 1);
     }
 
     TEST_CASE("every_quality_level_traces_the_mirror_and_the_bounce")

@@ -25,7 +25,7 @@ struct ScreenGrid
     uint32_t offset[2];
 };
 
-ScreenGrid screen_grid(SceneView& view);
+ScreenGrid screen_grid(SceneView& view, uint32_t scale);
 
 // The view's quality setting as sample counts, with what a test asks for in its place.
 ScreenSampling screen_sampling(const SceneView& view);

@@ -57,15 +57,17 @@ DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBui
     params.jitter_ndc[1]             = state.jitter.y;
     params.size[0]                   = state.width;
     params.size[1]                   = state.height;
-    const ScreenGrid grid            = screen_grid(view);
-    params.half_size[0]              = grid.size[0];
-    params.half_size[1]              = grid.size[1];
-    params.scale                     = grid.scale;
-    params.offset[0]                 = offset[0];
-    params.offset[1]                 = offset[1];
-    params.frame                     = state.noise_frame;
-    params.kind                      = static_cast<uint32_t>(kind);
-    params.second                    = kind == DenoiseKind::Reflections || rs.screen.gi ? 1 : 0;
+    const ScreenSampling sampling    = screen_sampling(view);
+    const ScreenGrid     grid =
+        screen_grid(view, kind == DenoiseKind::Reflections ? sampling.reflection_scale : sampling.scale);
+    params.half_size[0] = grid.size[0];
+    params.half_size[1] = grid.size[1];
+    params.scale        = grid.scale;
+    params.offset[0]    = offset[0];
+    params.offset[1]    = offset[1];
+    params.frame        = state.noise_frame;
+    params.kind         = static_cast<uint32_t>(kind);
+    params.second       = kind == DenoiseKind::Reflections || rs.screen.gi ? 1 : 0;
 
     const RGTextureDesc desc{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
     const RGHistoryTextureHandles open   = builder.import_history("denoised", history.signal, desc);

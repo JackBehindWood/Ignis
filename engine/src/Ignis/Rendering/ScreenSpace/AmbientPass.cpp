@@ -66,7 +66,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
                              Math::max(rs.screen.gi ? rs.screen.gi_distance : rs.screen.ao_radius, 0.01f)};
     params.size[0]        = width;
     params.size[1]        = height;
-    const ScreenGrid grid = screen_grid(view);
+    const ScreenGrid grid = screen_grid(view, screen_sampling(view).scale);
     params.half_size[0]   = grid.size[0];
     params.half_size[1]   = grid.size[1];
     params.offset[0]      = grid.offset[0];

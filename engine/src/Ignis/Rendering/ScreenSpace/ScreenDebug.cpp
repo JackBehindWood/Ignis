@@ -27,7 +27,9 @@ RGTextureHandle add_screen_debug_pass(SceneView& view, RGBuilder& builder, const
                                       const ScreenLightingHandles& screen)
 {
     const ViewState& state = view.state();
-    const ScreenGrid grid  = screen_grid(view);
+    // The history shown is the occlusion's where it ran, else the reflections'.
+    const ScreenSampling sampling = screen_sampling(view);
+    const ScreenGrid grid = screen_grid(view, screen.indirect.is_valid() ? sampling.scale : sampling.reflection_scale);
 
     DebugParams params{};
     params.size[0]   = state.width;
