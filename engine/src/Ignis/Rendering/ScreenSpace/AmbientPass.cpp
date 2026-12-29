@@ -99,14 +99,16 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
     out.view_depth = builder.import_texture(
         "screen_view_depth", screen_target(state.screen_view_depth_rt, width, height, GRIPixelFormat::R32Float));
 
-    for (const RGTextureHandle texture : {inputs.depth, inputs.normal, velocity, colour})
+    // Without bounce light there is no last frame to read, so any texture fills the slot.
+    const RGTextureHandle lit = colour.is_valid() ? colour : inputs.normal;
+    for (const RGTextureHandle texture : {inputs.depth, inputs.normal, velocity, lit})
     {
         builder.read_storage_texture(texture);
     }
     builder.write_storage_texture(march.open);
     builder.write_storage_texture(march.bounce);
     builder.add_compute_pass("AmbientMarch",
-                             [params, inputs, velocity, colour, march,
+                             [params, inputs, velocity, lit, march,
                               march_with = pipeline.march](const RGResources& resources, GRICommandList& cmd)
                              {
                                  if (!march_with)
@@ -118,7 +120,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
                                  binder.storage_texture("g_depth", resources.get(inputs.depth));
                                  binder.storage_texture("g_normal", resources.get(inputs.normal));
                                  binder.storage_texture("g_velocity", resources.get(velocity));
-                                 binder.storage_texture("g_colour", resources.get(colour));
+                                 binder.storage_texture("g_colour", resources.get(lit));
                                  binder.storage_texture("g_march", resources.get(march.open));
                                  binder.storage_texture("g_march_bounce", resources.get(march.bounce));
                                  cmd.dispatch((params.half_size[0] + 7) / 8, (params.half_size[1] + 7) / 8, 1);

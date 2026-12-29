@@ -34,6 +34,12 @@ struct ScreenEffectSettings
     {
         return ambient_occlusion || gi || reflections;
     }
+
+    // Bounce light and reflections take their light from the last lit frame.
+    bool reads_lit_colour() const
+    {
+        return gi || reflections;
+    }
 };
 
 } // namespace Ignis

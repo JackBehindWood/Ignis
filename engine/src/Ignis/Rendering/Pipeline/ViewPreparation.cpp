@@ -463,7 +463,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         state.ambient_history.invalidate();
         state.reflection_history.invalidate();
     }
-    if (state.temporal ? first : !state.history_valid || !state.screen)
+    if (state.temporal ? first : !state.history_valid || !state.screen || !rs.screen.reads_lit_colour())
     {
         state.color_history.invalidate();
     }

@@ -439,7 +439,7 @@ TEST_SUITE("ScreenSpace")
         const Settings settings(ShadingPath::ForwardPlus, 1);
         Scene          scene;
         add_boxes(scene);
-        add_ambient_occlusion(scene);
+        add_reflections(scene);
         Viewer viewer;
         // Odd sizes, whose last texels cover three.
         constexpr uint32_t k_width = 131, k_height = 97;
@@ -471,7 +471,8 @@ TEST_SUITE("ScreenSpace")
             const Settings settings(ShadingPath::ForwardPlus, samples);
             Scene          scene;
             add_boxes(scene);
-            add_ambient_occlusion(scene);
+            // Reflections read the last frame and, with no BRDF table here, leave it unchanged; bounce light would not.
+            add_reflections(scene);
             Entity sun = scene.create_entity("sun");
             sun.add_component<DirectionalLightComponent>();
             IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
@@ -542,6 +543,43 @@ TEST_SUITE("ScreenSpace")
         const Vector<String> names = passes_run(viewer, scene);
         CHECK(std::count(names.begin(), names.end(), "AmbientMarch") == 1);
         CHECK(RenderSystem::get_gri()->get_frame_milliseconds() > 0.0f);
+    }
+
+    TEST_CASE("only_the_pyramids_and_history_something_reads_are_built")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        struct Wanted
+        {
+            bool occlusion, bounce, reflections;
+            bool depth, colour;
+        };
+        for (const Wanted wanted : {Wanted{true, false, false, false, false}, Wanted{true, true, false, false, true},
+                                    Wanted{false, false, true, true, true}})
+        {
+            Scene scene;
+            add_boxes(scene);
+            if (wanted.occlusion)
+            {
+                add_ambient_occlusion(scene);
+            }
+            if (wanted.bounce)
+            {
+                add_bounce(scene);
+            }
+            if (wanted.reflections)
+            {
+                add_reflections(scene);
+            }
+            Viewer viewer;
+            viewer.view.temporal_aa = false;
+            viewer.render(scene, 2);
+            const Vector<String> names = passes_run(viewer, scene);
+            const auto           ran   = [&](const char* name)
+            { return std::find(names.begin(), names.end(), name) != names.end(); };
+            CHECK(ran("DepthPyramid") == wanted.depth);
+            CHECK(ran("ColourPyramid") == wanted.colour);
+            CHECK(ran("ColourHistory") == wanted.colour);
+        }
     }
 
     TEST_CASE("a_flat_floor_is_fully_open_from_any_height")

@@ -77,12 +77,18 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     }
     if (state.screen)
     {
-        screen                        = add_screen_inputs(view, builder, depth, geometry.normal);
-        motion                        = add_motion_pass(view, builder, screen.depth);
-        const RGTextureHandle closest = add_depth_pyramid(view, builder, screen.depth);
-        // Read before this frame's lit colour replaces the pre-exposure it was stored at.
-        const float           scale  = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
-        const RGTextureHandle colour = add_colour_pyramid(view, builder, lit.previous, scale);
+        screen = add_screen_inputs(view, builder, depth, geometry.normal);
+        motion = add_motion_pass(view, builder, screen.depth);
+        // Only reflections march the depth pyramid, and only they and bounce light read the last lit frame.
+        const RGTextureHandle closest =
+            rs.screen.reflections ? add_depth_pyramid(view, builder, screen.depth) : RGTextureHandle{};
+        RGTextureHandle colour;
+        if (rs.screen.reads_lit_colour())
+        {
+            // Read before this frame's lit colour replaces the pre-exposure it was stored at.
+            const float scale = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
+            colour            = add_colour_pyramid(view, builder, lit.previous, scale);
+        }
         if (rs.screen.ambient_occlusion || rs.screen.gi)
         {
             inputs.lighting.screen = add_ambient_pass(view, rs, builder, screen, motion.velocity, colour);
@@ -102,7 +108,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     }
 
     // Debug views hold display colours, which must not be read back as light.
-    if (state.screen && !state.temporal && view.scene_debug_mode() == 0)
+    if (state.screen && rs.screen.reads_lit_colour() && !state.temporal && view.scene_debug_mode() == 0)
     {
         const RGTextureHandle flat =
             state.samples > 1 ? add_colour_resolve(view, std::exp2(state.post.exposure), builder, color) : color;
