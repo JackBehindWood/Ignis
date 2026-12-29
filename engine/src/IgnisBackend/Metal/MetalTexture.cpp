@@ -98,6 +98,21 @@ MetalTexture2D::MetalTexture2D(MetalDevice* device, const GRITexture2DDesc& desc
     MTL::TextureDescriptor* tex_desc =
         MTL::TextureDescriptor::texture2DDescriptor(mtl_format, desc.width, desc.height, desc.num_mip_levels > 1);
 
+    if (desc.depth > 1)
+    {
+        tex_desc->setTextureType(MTL::TextureType3D);
+        tex_desc->setDepth(desc.depth);
+        tex_desc->setUsage(MTL::TextureUsageShaderRead);
+        m_texture = m_device.get_device()->newTexture(tex_desc);
+        if (desc.initial_data)
+        {
+            const uint32_t row = desc.width * bytes_per_pixel(desc.format);
+            m_texture->replaceRegion(MTL::Region::Make3D(0, 0, 0, desc.width, desc.height, desc.depth), 0, 0,
+                                     desc.initial_data, row, row * desc.height);
+        }
+        return;
+    }
+
     if (desc.sample_count > 1)
     {
         tex_desc->setTextureType(MTL::TextureType2DMultisample);

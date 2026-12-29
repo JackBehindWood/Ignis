@@ -43,7 +43,8 @@ void AssetManager::init(const AssetManagerConfig& config)
 
 void AssetManager::init_default_fallbacks()
 {
-    constexpr AssetType k_types[] = {AssetType::Mesh, AssetType::Texture2D, AssetType::Shader, AssetType::Material};
+    constexpr AssetType k_types[] = {AssetType::Mesh, AssetType::Texture2D, AssetType::Shader, AssetType::Material,
+                                     AssetType::ColourLut};
     for (AssetType t : k_types)
     {
         AssetHandler* h = AssetHandler::get(t);
@@ -156,10 +157,11 @@ void AssetManager::load_registry()
     {
         return;
     }
-    const UnorderedMap<String, AssetType> types = {
-        {".obj", AssetType::Mesh},      {".gltf", AssetType::Mesh},     {".glb", AssetType::Mesh},
-        {".png", AssetType::Texture2D}, {".jpg", AssetType::Texture2D}, {".jpeg", AssetType::Texture2D},
-        {".tga", AssetType::Texture2D}, {".bmp", AssetType::Texture2D}, {".mat", AssetType::Material}};
+    const UnorderedMap<String, AssetType> types = {{".obj", AssetType::Mesh},      {".gltf", AssetType::Mesh},
+                                                   {".glb", AssetType::Mesh},      {".png", AssetType::Texture2D},
+                                                   {".jpg", AssetType::Texture2D}, {".jpeg", AssetType::Texture2D},
+                                                   {".tga", AssetType::Texture2D}, {".bmp", AssetType::Texture2D},
+                                                   {".mat", AssetType::Material},  {".cube", AssetType::ColourLut}};
     for (const auto& file : Filesystem::recursive_directory_iterator(m_config.asset_root))
     {
         String extension = file.path().extension().string();

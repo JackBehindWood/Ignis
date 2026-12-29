@@ -1,5 +1,8 @@
 #include "igpch.h"
 #include "SceneExtractor.h"
+#include "Ignis/Asset/AssetColourLut.h"
+#include "Ignis/Asset/AssetManager.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
 #include <numbers>
 #include "Components/Components.h"
 #include "Ignis/Asset/AssetManager.h"
@@ -38,6 +41,10 @@ void register_scene_mesh(uint64_t key, const AssetMesh& mesh)
 
 void SceneExtractor::prepare(Scene& scene)
 {
+    for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
+    {
+        prepare_lut(post.lut);
+    }
     AssetManager& am = AssetManager::get();
 
     // Fallback material — created once; used for any entity whose material isn't ready.
@@ -114,6 +121,34 @@ void SceneExtractor::prepare(Scene& scene)
             }
         }
     }
+}
+
+void SceneExtractor::prepare_lut(AssetID id)
+{
+    if (!id)
+    {
+        return;
+    }
+    AssetManager&             assets = AssetManager::get();
+    SharedPtr<AssetColourLut> asset  = assets.get_asset_as<AssetColourLut>(id);
+    if (!asset)
+    {
+        asset = assets.load_sync<AssetColourLut>(id);
+    }
+    if (!asset || (asset == m_lut_asset && id == m_lut_id))
+    {
+        return;
+    }
+    GRITexture2DDesc desc;
+    desc.width             = asset->get_size();
+    desc.height            = asset->get_size();
+    desc.depth             = asset->get_size();
+    desc.format            = GRIPixelFormat::RGBA16Float;
+    desc.initial_data      = asset->get_texels().data();
+    desc.initial_data_size = asset->get_texels().size();
+    m_lut                  = RenderSystem::get_gri()->create_texture2d(desc);
+    m_lut_asset            = asset;
+    m_lut_id               = id;
 }
 
 void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& camera)
@@ -434,6 +469,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     fd.num_punctual_lights = static_cast<uint32_t>(m_scene.lights.size()) - fd.num_directional_lights;
 
     m_scene.post          = {};
+    m_scene.colour_lut    = nullptr;
     m_scene.post.exposure = Photometry::exposure_from_ev100(Photometry::k_default_ev100);
     for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
     {
@@ -449,6 +485,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         m_scene.post.gamma           = post.gamma;
         m_scene.post.gain            = post.gain;
         m_scene.post.vignette        = post.vignette;
+        m_scene.post.lut_strength    = post.lut_strength;
+        m_scene.colour_lut           = post.lut && post.lut == m_lut_id ? m_lut : nullptr;
         m_scene.post.auto_exposure   = post.exposure_mode == ExposureMode::Auto;
         m_scene.post.metering        = static_cast<uint32_t>(post.metering);
         m_scene.post.compensation    = post.compensation;

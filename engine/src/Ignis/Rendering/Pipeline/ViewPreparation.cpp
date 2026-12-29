@@ -361,6 +361,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     GPUFrameData fd   = rs.frame_data;
     fd.debug_mode     = view.scene_debug_mode();
     state.post        = rs.post;
+    state.colour_lut  = rs.colour_lut;
     state.frame_index = Renderer::get_frame_allocator().get_frame_index();
     if (state.scene_revision != rs.scene_revision)
     {

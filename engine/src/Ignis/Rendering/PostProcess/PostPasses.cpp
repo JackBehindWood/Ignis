@@ -19,7 +19,7 @@ using PassParams = Array<float, 24>;
 // A fullscreen pass from one image into another, with four floats of parameters.
 void add_image_pass(RGBuilder& builder, const char* name, SharedPtr<Material> material, const char* input_name,
                     RGTextureHandle input, RGTextureHandle output, const PassParams& params,
-                    RGBufferHandle exposure = {}, RGTextureHandle bloom = {})
+                    RGBufferHandle exposure = {}, RGTextureHandle bloom = {}, GRITexture2DPtr lut = nullptr)
 {
     if (bloom.is_valid())
     {
@@ -33,7 +33,7 @@ void add_image_pass(RGBuilder& builder, const char* name, SharedPtr<Material> ma
     builder.write_render_target(0, output, {GRILoadAction::DontCare, GRIStoreAction::Store, {}});
     builder.add_pass(
         name, RGPassType::Graphics,
-        [material, input_name, input, params, exposure, bloom](const RGResources& resources, GRICommandList& cmd)
+        [material, input_name, input, params, exposure, bloom, lut](const RGResources& resources, GRICommandList& cmd)
         {
             if (!material)
             {
@@ -51,6 +51,10 @@ void add_image_pass(RGBuilder& builder, const char* name, SharedPtr<Material> ma
             if (bloom.is_valid())
             {
                 binder.texture("g_bloom", resources.get(bloom));
+            }
+            if (lut)
+            {
+                binder.texture("g_lut", lut.get());
             }
             cmd.draw_primitives(3);
         });
@@ -76,37 +80,40 @@ void add_post_passes(SceneView& view, const PostSettings& settings, RGBuilder& b
     {
         bloom = add_bloom_passes(view, builder, color);
     }
-    const Math::Vec3f cones = white_balance_scale(settings.temperature, settings.tint);
-    const PassParams  develop{settings.exposure,
-                              dither,
-                              static_cast<float>(settings.tonemapper),
-                              static_cast<float>(settings.agx_look),
-                              state.adapting ? 1.0f : 0.0f,
-                              std::log2(state.pre_exposure),
-                              bloom.is_valid() ? settings.bloom_intensity : 0.0f,
-                              settings.vignette,
-                              cones.x,
-                              cones.y,
-                              cones.z,
-                              settings.contrast,
-                              settings.lift.x,
-                              settings.lift.y,
-                              settings.lift.z,
-                              settings.saturation,
-                              settings.gamma.x,
-                              settings.gamma.y,
-                              settings.gamma.z,
-                              0.0f,
-                              settings.gain.x,
-                              settings.gain.y,
-                              settings.gain.z,
-                              0.0f};
+    // A shader that names a texture needs one bound, used or not.
+    const GRITexture2DPtr lut          = state.colour_lut ? state.colour_lut : cache.get_identity_lut();
+    const float           lut_strength = state.colour_lut && !passthrough ? settings.lut_strength : 0.0f;
+    const Math::Vec3f     cones        = white_balance_scale(settings.temperature, settings.tint);
+    const PassParams      develop{settings.exposure,
+                                  dither,
+                                  static_cast<float>(settings.tonemapper),
+                                  static_cast<float>(settings.agx_look),
+                                  state.adapting ? 1.0f : 0.0f,
+                                  std::log2(state.pre_exposure),
+                                  bloom.is_valid() ? settings.bloom_intensity : 0.0f,
+                                  settings.vignette,
+                                  cones.x,
+                                  cones.y,
+                                  cones.z,
+                                  settings.contrast,
+                                  settings.lift.x,
+                                  settings.lift.y,
+                                  settings.lift.z,
+                                  settings.saturation,
+                                  settings.gamma.x,
+                                  settings.gamma.y,
+                                  settings.gamma.z,
+                                  lut_strength,
+                                  settings.gain.x,
+                                  settings.gain.y,
+                                  settings.gain.z,
+                                  0.0f};
     add_image_pass(builder, "Develop", cache.get_develop_material(passthrough, sharpen), "g_hdr", color, developed,
-                   develop, exposure, bloom.is_valid() ? bloom : color);
+                   develop, exposure, bloom.is_valid() ? bloom : color, lut);
     if (sharpen)
     {
         add_image_pass(builder, "Output", cache.get_output_material(passthrough), "g_image", developed, target,
-                       {view.sharpness, dither, 0.0f, 0.0f});
+                       {view.sharpness, dither, lut_strength}, {}, {}, lut);
     }
 }
 

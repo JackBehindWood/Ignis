@@ -111,6 +111,18 @@ public:
         m_bloom[up] = std::move(material);
     }
 
+    // A 3D table that leaves every colour as it is, for when a scene has none.
+    GRITexture2DPtr get_identity_lut() const
+    {
+        SharedLock lock(m_mutex);
+        return m_identity_lut;
+    }
+    void set_identity_lut(GRITexture2DPtr table)
+    {
+        UniqueLock lock(m_mutex);
+        m_identity_lut = std::move(table);
+    }
+
     void set_output_material(bool passthrough, SharedPtr<Material> material)
     {
         UniqueLock lock(m_mutex);
@@ -327,6 +339,7 @@ public:
         m_output[1].reset();
         m_bloom[0].reset();
         m_bloom[1].reset();
+        m_identity_lut.reset();
         m_pbr_vs.reset();
         m_pbr_ps.reset();
         m_pbr_ps_masked.reset();
@@ -359,6 +372,7 @@ private:
     SharedPtr<Material>                                    m_develop[2][2];
     SharedPtr<Material>                                    m_output[2];
     SharedPtr<Material>                                    m_bloom[2];
+    GRITexture2DPtr                                        m_identity_lut;
     SharedPtr<RenderShader>                                m_pbr_vs;
     SharedPtr<RenderShader>                                m_pbr_ps;
     SharedPtr<RenderShader>                                m_pbr_ps_masked;

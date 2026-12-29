@@ -1,7 +1,6 @@
 // The scene's linear image, one sample per pixel, as a display image.
 #pragma pack_matrix(column_major)
 #include "Tonemap.hlsl"
-#include "Output.hlsl"
 #include "Grading.hlsl"
 
 struct DevelopParams
@@ -19,15 +18,15 @@ struct DevelopParams
     float3 lift;
     float  saturation;
     float3 gamma;
-    float  _pad0;
+    float  lut_strength;
     float3 gain;
     float  _pad1;
 };
+#include "Output.hlsl"
 ConstantBuffer<DevelopParams> g_params : register(b0, space3);
 Texture2D<float4> g_hdr : register(t0);
 StructuredBuffer<float4> g_exposure : register(t1, space11);
 Texture2D<float4> g_bloom : register(t2); // at half size; the image itself when there is none
-SamplerState      g_post_sampler : register(s0);
 
 float4 VSMain(uint vid : SV_VertexID) : SV_POSITION
 {
@@ -59,6 +58,6 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
 #if IG_LINEAR_OUT
     return float4(colour, 1.0);
 #else
-    return float4(encode_output(colour, position.xy, g_params.dither), 1.0);
+    return float4(encode_output(colour, position.xy, g_params.dither, g_params.lut_strength), 1.0);
 #endif
 }

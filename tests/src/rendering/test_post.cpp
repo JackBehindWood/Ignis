@@ -2,6 +2,7 @@
 #include "doctest/doctest.h"
 #include "../support/golden.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+#include "Ignis/Asset/AssetManager.h"
 
 #include <cstdlib>
 
@@ -222,6 +223,59 @@ TEST_SUITE("Post")
         const auto edged = frame([](PostProcessComponent& p) { p.vignette = 1.0f; });
         CHECK(edged.at(0.0f, 0.0f).x == centre.x);
         CHECK(edged.at(0.9f, 0.9f).x < plain.at(0.9f, 0.9f).x - 30.0f);
+    }
+
+    TEST_CASE("a_lookup_table_maps_the_encoded_image")
+    {
+        IgnisTests::init_renderer();
+        const Path dir   = IgnisTests::make_temp_dir("colour_lut");
+        const auto write = [&](const char* name, bool invert)
+        {
+            String text = "TITLE \"test\"\nLUT_3D_SIZE 2\n";
+            for (int i = 0; i < 8; ++i)
+            {
+                for (int c = 0; c < 3; ++c)
+                {
+                    const int v = (i >> c) & 1;
+                    text += std::to_string(invert ? 1 - v : v) + (c < 2 ? " " : "\n");
+                }
+            }
+            BinaryWriter(dir / name).write_bytes(text.data(), text.size());
+        };
+        write("identity.cube", false);
+        write("invert.cube", true);
+
+        AssetManagerConfig config;
+        config.compiled_root       = dir / "compiled";
+        config.asset_root          = dir;
+        config.engine_shaders_root = IG_ENGINE_SHADERS_DIR;
+        config.enable_file_watcher = false;
+        AssetManager::get().shutdown();
+        AssetManager::get().init(config);
+        const AssetID identity = AssetManager::get().import(dir / "identity.cube", AssetType::ColourLut, true);
+        const AssetID invert   = AssetManager::get().import(dir / "invert.cube", AssetType::ColourLut, true);
+
+        const auto frame = [](AssetID table)
+        {
+            Scene  scene;
+            Entity quad =
+                IgnisTests::add_shape(scene, PrimitiveShape::Plane, {0.0f, 0.0f, 0.0f}, {40.0f, 40.0f, 40.0f});
+            auto& material              = quad.get_component<MaterialComponent>();
+            material.emissive_colour    = {0.8f, 0.5f, 0.3f, 1.0f};
+            material.emissive_intensity = 6000.0f;
+            auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
+            post.bloom                  = false;
+            post.lut                    = table;
+            return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f})).at(0.0f, 0.0f);
+        };
+        const auto plain = frame(AssetID{0});
+        const auto same  = frame(identity);
+        const auto other = frame(invert);
+        CHECK(std::abs(same.x - plain.x) <= 1.0f);
+        CHECK(std::abs(same.z - plain.z) <= 1.0f);
+        CHECK(std::abs(other.x - (255.0f - plain.x)) <= 2.0f);
+        CHECK(std::abs(other.z - (255.0f - plain.z)) <= 2.0f);
+        AssetManager::get().shutdown();
     }
 
     TEST_CASE("bloom_spreads_light_without_making_any")

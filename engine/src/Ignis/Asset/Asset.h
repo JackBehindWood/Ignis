@@ -16,6 +16,7 @@ enum class AssetType : uint16_t
     Shader,
     Mesh,
     Material,
+    ColourLut,
 };
 
 struct AssetMetadata

@@ -157,6 +157,7 @@ struct GRITexture2DDesc
     uint32_t       height                 = 0;
     uint32_t       num_mip_levels         = 1;
     uint32_t       array_layers           = 1;
+    uint32_t       depth                  = 1; // > 1: a 3D texture, only sampled
     uint32_t       sample_count           = 1; // > 1: a multisample render target
     GRIPixelFormat format                 = GRIPixelFormat::BGRA8Unorm;
     bool           is_cubemap             = false;

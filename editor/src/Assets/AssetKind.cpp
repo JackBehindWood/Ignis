@@ -16,7 +16,8 @@ constexpr AssetKindInfo k_kinds[] = {{AssetKind::Other, "...", AssetType::None, 
                                      {AssetKind::Mesh, "MSH", AssetType::Mesh, "Asset/Mesh"},
                                      {AssetKind::Material, "MAT", AssetType::Material, "Asset/Material"},
                                      {AssetKind::Scene, "SCN", AssetType::None, "Asset/Scene"},
-                                     {AssetKind::Script, "SCR", AssetType::None, "Asset/Script"}};
+                                     {AssetKind::Script, "SCR", AssetType::None, "Asset/Script"},
+                                     {AssetKind::ColourLut, "LUT", AssetType::ColourLut, "Asset/Other"}};
 static_assert(std::size(k_kinds) == static_cast<size_t>(AssetKind::Count));
 
 constexpr Pair<StringView, AssetKind> k_extensions[] = {
@@ -25,7 +26,7 @@ constexpr Pair<StringView, AssetKind> k_extensions[] = {
     {".glsl", AssetKind::Shader},  {".metal", AssetKind::Shader},   {".obj", AssetKind::Mesh},
     {".fbx", AssetKind::Mesh},     {".gltf", AssetKind::Mesh},      {".glb", AssetKind::Mesh},
     {".mat", AssetKind::Material}, {".igmat", AssetKind::Material}, {".igscene", AssetKind::Scene},
-    {".h", AssetKind::Script},     {".cpp", AssetKind::Script}};
+    {".h", AssetKind::Script},     {".cpp", AssetKind::Script},     {".cube", AssetKind::ColourLut}};
 
 } // namespace
 

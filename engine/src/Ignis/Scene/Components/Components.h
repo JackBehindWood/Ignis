@@ -231,6 +231,13 @@ struct PostProcessComponent
     IG_PROPERTY(Edit, Save, Min = 0, Max = 1, Tooltip = "Darkens the corners")
     float vignette = 0.0f;
 
+    IG_PROPERTY(Edit, Save, DisplayName = "Lookup Table", AssetType = ColourLut,
+                Tooltip = "A .cube grade, applied to the image after the tonemapper")
+    AssetID lut;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Table Strength", Min = 0, Max = 1)
+    float lut_strength = 1.0f;
+
     IG_PROPERTY(Edit, Save, DisplayName = "Exposure Mode",
                 Tooltip = "Manual: the EV100 above. Auto: the camera follows the image")
     ExposureMode exposure_mode = ExposureMode::Manual;

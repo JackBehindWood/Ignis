@@ -214,6 +214,23 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         s_global_cache.set_temporal_material(debug_view,
                                              fullscreen(engine_shaders_root / "post" / "temporal.hlsl", opts, targets));
     }
+    {
+        Array<__fp16, 8 * 4> texels{};
+        for (uint32_t i = 0; i < 8; ++i)
+        {
+            texels[i * 4 + 0] = static_cast<__fp16>(i & 1);
+            texels[i * 4 + 1] = static_cast<__fp16>((i >> 1) & 1);
+            texels[i * 4 + 2] = static_cast<__fp16>((i >> 2) & 1);
+        }
+        GRITexture2DDesc desc;
+        desc.width             = 2;
+        desc.height            = 2;
+        desc.depth             = 2;
+        desc.format            = GRIPixelFormat::RGBA16Float;
+        desc.initial_data      = texels.data();
+        desc.initial_data_size = sizeof(texels);
+        s_global_cache.set_identity_lut(RenderSystem::get_gri()->create_texture2d(desc));
+    }
     for (const bool up : {false, true})
     {
         ShaderCompilerOptions opts;

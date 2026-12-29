@@ -8,7 +8,8 @@ struct OutputParams
 {
     float sharpness; // 0 to 1
     float dither;    // on or off
-    float2 _pad;
+    float lut_strength;
+    float _pad;
 };
 ConstantBuffer<OutputParams> g_params : register(b0, space3);
 Texture2D<float4> g_image : register(t0);
@@ -37,5 +38,5 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
     float3 room   = sqrt(saturate(min(low, 1.0 - high) / max(high, 1e-4)));
     float3 weight = -room * lerp(0.0, 0.2, g_params.sharpness);
     float3 colour = saturate((centre + weight * (n + s + w + e)) / (1.0 + 4.0 * weight));
-    return float4(encode_output(colour, position.xy, g_params.dither), 1.0);
+    return float4(encode_output(colour, position.xy, g_params.dither, g_params.lut_strength), 1.0);
 }

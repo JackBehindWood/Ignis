@@ -16,6 +16,7 @@ enum class AssetKind : uint8_t
     Material,
     Scene,
     Script,
+    ColourLut,
     Count
 };
 

@@ -6,7 +6,7 @@ namespace Ignis
 
 const AssetKindInfo& slot_kind(AssetType type)
 {
-    const bool known = type == AssetType::Mesh || type == AssetType::Material;
+    const bool known = type == AssetType::Mesh || type == AssetType::Material || type == AssetType::ColourLut;
     return asset_kind_info(known ? asset_kind_for(type) : AssetKind::Texture);
 }
 

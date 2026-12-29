@@ -6,15 +6,17 @@
 #include "MeshHandler.h"
 #include "MaterialHandler.h"
 #include "TextureHandler.h"
+#include "ColourLutHandler.h"
 
 namespace Ignis
 {
 AssetHandler* AssetHandler::get(AssetType type)
 {
-    static ShaderHandler   s_shader_handler;
-    static MeshHandler     s_mesh_handler;
-    static TextureHandler  s_texture_handler;
-    static MaterialHandler s_material_handler;
+    static ShaderHandler    s_shader_handler;
+    static MeshHandler      s_mesh_handler;
+    static TextureHandler   s_texture_handler;
+    static MaterialHandler  s_material_handler;
+    static ColourLutHandler s_lut_handler;
 
     switch (type)
     {
@@ -26,6 +28,8 @@ AssetHandler* AssetHandler::get(AssetType type)
             return &s_texture_handler;
         case AssetType::Material:
             return &s_material_handler;
+        case AssetType::ColourLut:
+            return &s_lut_handler;
         default:
             return nullptr;
     }

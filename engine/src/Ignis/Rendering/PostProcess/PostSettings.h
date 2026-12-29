@@ -19,6 +19,7 @@ struct PostSettings
     Math::Vec3f gamma           = {1.0f, 1.0f, 1.0f};
     Math::Vec3f gain            = {1.0f, 1.0f, 1.0f};
     float       vignette        = 0.0f;
+    float       lut_strength    = 1.0f; // of the scene\'s lookup table
     bool        bloom           = false;
     float       bloom_intensity = 0.04f; // the share of the image the spread light replaces
     float       bloom_scatter   = 0.7f;

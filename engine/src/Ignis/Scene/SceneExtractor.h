@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Scene.h"
+#include "Ignis/Asset/AssetColourLut.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/CameraData.h"
 
@@ -37,6 +38,8 @@ private:
     };
 
     // Appends the point and spot lights the camera can see, most important first.
+    // Uploads a scene's lookup table, again once it was edited on disk.
+    void prepare_lut(AssetID id);
     void add_punctual_lights(const Scene& scene, const CameraData& camera);
 
     Vector<RankedLight> m_light_scratch;
@@ -50,6 +53,9 @@ private:
     UnorderedMap<uint64_t, Math::Mat4f> m_worlds;
     Vector<Math::Mat4f>                 m_previous_by_instance;
     uint64_t                            m_revision = 0;
+    AssetID                             m_lut_id{0};
+    SharedPtr<AssetColourLut>           m_lut_asset;
+    GRITexture2DPtr                     m_lut;
 };
 
 } // namespace Ignis

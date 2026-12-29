@@ -107,6 +107,7 @@ struct RenderScene
     float                      shadow_distance = 60.0f;
     bool                       has_sky         = false;
     SkyCamera                  sky_camera;
+    GRITexture2DPtr            colour_lut; // 3D, for the graded image; none when the scene has no table
     Math::Vec3f                sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
     Optional<AtmosphereParams> atmosphere;
     Vector<MovedProxy>         moved; // visible ones

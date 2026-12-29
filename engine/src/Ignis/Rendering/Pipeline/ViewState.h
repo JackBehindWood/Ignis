@@ -105,6 +105,7 @@ struct ViewState
     float           history_pre_exposure = 1.0f; // the one the temporal history holds
     Math::Vec3f     sky_scale            = {1.0f, 1.0f, 1.0f};
     PostSettings    post;
+    GRITexture2DPtr colour_lut;
     GRIBufferPtr    exposure;  // of an adapting view, carried from frame to frame
     GRIBufferPtr    histogram; // cleared by the pass that reads it
     bool            adapting          = false;

@@ -64,8 +64,10 @@ void AssetRegistry::set_source(AssetID id, const Path& source_path)
 namespace
 {
 
-constexpr Pair<AssetType, const char*> k_persisted_types[] = {
-    {AssetType::Mesh, "mesh"}, {AssetType::Texture2D, "texture"}, {AssetType::Material, "material"}};
+constexpr Pair<AssetType, const char*> k_persisted_types[] = {{AssetType::Mesh, "mesh"},
+                                                              {AssetType::Texture2D, "texture"},
+                                                              {AssetType::Material, "material"},
+                                                              {AssetType::ColourLut, "colour_lut"}};
 
 } // namespace
 

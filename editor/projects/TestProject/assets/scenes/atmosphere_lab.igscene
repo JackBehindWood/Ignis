@@ -55,6 +55,8 @@ scene:
           gamma: [1, 1, 1]
           gain: [1, 1, 1]
           vignette: 0
+          lut: 0
+          lut_strength: 1
           exposure_mode: 0
           compensation: 0
           metering: 1
