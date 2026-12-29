@@ -284,6 +284,19 @@ void build_commands(ViewState& state, const RenderScene& rs)
                                            static_cast<uint32_t>(total_batches * sizeof(DrawIndexedArguments)));
 }
 
+void update_history(ViewState& state, const RenderScene& rs)
+{
+    const uint32_t generation = Renderer::get_pipeline_generation();
+    const bool     reset      = state.history_stale || state.history_cuts != state.cuts ||
+                                state.history_revision != rs.scene_revision || state.history_generation != generation;
+    state.history_stale       = false;
+    state.history_cuts        = state.cuts;
+    state.history_revision    = rs.scene_revision;
+    state.history_generation  = generation;
+    state.history_valid       = !reset;
+    state.noise_frame         = reset ? 0 : state.noise_frame + 1;
+}
+
 void build_motion(ViewState& state, const RenderScene& rs)
 {
     state.motion_draws.clear();
@@ -380,13 +393,10 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         plain.lut_strength  = 0.0f;
         state.post          = plain;
     }
-    state.colour_lut  = rs.colour_lut;
-    state.frame_index = Renderer::get_frame_allocator().get_frame_index();
-    if (state.scene_revision != rs.scene_revision)
-    {
-        state.scene_revision = rs.scene_revision;
-        state.jitter_frame   = 0;
-    }
+    state.colour_lut     = rs.colour_lut;
+    state.frame_index    = Renderer::get_frame_allocator().get_frame_index();
+    state.scene_revision = rs.scene_revision;
+    update_history(state, rs);
     prepare_exposure(view);
     // Light is scaled by a power of two near the exposure before it is stored, so night and noon both fit 16 bits.
     const int   stops  = static_cast<int>(std::floor(state.post.exposure)) + view.pre_exposure_shift;
@@ -415,13 +425,10 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     GPUFrameData overlay       = fd;
     state.jitter               = {0.0f, 0.0f};
     state.temporal             = view.temporal_aa && view.scene_debug_mode() == 0;
-    if (!state.temporal || state.scene_revision != rs.scene_revision ||
-        state.pipeline_generation != Renderer::get_pipeline_generation() || state.debug_mode != view.debug_mode)
+    if (!state.temporal || !state.history_valid || state.debug_mode != view.debug_mode)
     {
-        state.debug_mode          = view.debug_mode;
-        state.jitter_frame        = 0;
-        state.scene_revision      = rs.scene_revision;
-        state.pipeline_generation = Renderer::get_pipeline_generation();
+        state.debug_mode   = view.debug_mode;
+        state.jitter_frame = 0;
     }
     const bool        first       = state.jitter_frame == 0;
     const Math::Mat4f view_matrix = rs.camera.view;

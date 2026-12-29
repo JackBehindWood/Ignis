@@ -19,7 +19,7 @@ void SceneView::resize(uint32_t w, uint32_t h)
     m_state.velocity_rt      = nullptr;
     m_state.overlay_depth_rt = nullptr;
     m_state.reactive_rt      = nullptr;
-    m_state.jitter_frame     = 0;
+    m_state.history_stale    = true;
 
     m_state.width  = w;
     m_state.height = h;

@@ -61,4 +61,57 @@ TEST_SUITE("SceneView")
         CHECK(view.state().samples == other);
         Renderer::set_msaa_samples(before);
     }
+
+    TEST_CASE("history_lasts_until_something_cuts_it")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube);
+        const CameraData camera = IgnisTests::look_from({0.0f, 2.0f, -4.0f});
+        SceneExtractor   extractor;
+        SceneRenderer    renderer;
+        SceneView        view;
+        view.resize(64, 64);
+        const auto render = [&]
+        {
+            Renderer::begin_frame(nullptr);
+            RGBuilder builder;
+            renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+            builder.execute(RenderSystem::get_command_list());
+            Renderer::end_frame();
+        };
+        // Without TAA, which has no say in it.
+        render();
+        CHECK_FALSE(view.state().history_valid);
+        render();
+        render();
+        CHECK(view.state().history_valid);
+        CHECK(view.state().noise_frame == 2);
+
+        view.reset_history();
+        render();
+        CHECK_FALSE(view.state().history_valid);
+        CHECK(view.state().noise_frame == 0);
+
+        view.resize(32, 32);
+        render();
+        CHECK_FALSE(view.state().history_valid);
+
+        render();
+        scene.clear();
+        render();
+        CHECK_FALSE(view.state().history_valid);
+    }
+
+    TEST_CASE("only_the_post_views_count_as_post_views")
+    {
+        SceneView view;
+        view.debug_mode = k_bloom_debug_mode;
+        CHECK(view.post_debug_mode() == 1);
+        view.debug_mode = k_luminance_debug_mode;
+        CHECK(view.post_debug_mode() == 2);
+        view.debug_mode = k_luminance_debug_mode + 1;
+        CHECK(view.post_debug_mode() == 0);
+        CHECK(view.replaces_image());
+    }
 }

@@ -83,7 +83,7 @@ void register_editor_menus(MenuRegistry& menus)
     view_modes("Lighting", 7, 12);
     view_modes("Lights", 13, 14);
     view_modes("Temporal", 15, 16);
-    view_modes("Post", 17, std::size(k_debug_view_names) - 1);
+    view_modes("Post", 17, 18);
 
     for (const char* name : {"View.Camera.Top", "View.Camera.Bottom", "View.Camera.Front", "View.Camera.Back",
                              "View.Camera.Left", "View.Camera.Right"})

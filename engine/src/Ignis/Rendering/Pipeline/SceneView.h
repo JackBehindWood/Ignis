@@ -26,7 +26,6 @@ public:
     // The next render starts its accumulation again: for camera cuts.
     void reset_history()
     {
-        m_state.jitter_frame = 0;
         ++m_state.cuts;
     }
     // Binds the frame data of the last render without its jitter, for passes drawn over it.
@@ -71,7 +70,9 @@ public:
     // 1 for bloom, 2 for luminance, 0 for neither.
     uint32_t post_debug_mode() const
     {
-        return debug_mode >= k_bloom_debug_mode ? debug_mode - k_bloom_debug_mode + 1 : 0;
+        return debug_mode >= k_bloom_debug_mode && debug_mode <= k_luminance_debug_mode
+                   ? debug_mode - k_bloom_debug_mode + 1
+                   : 0;
     }
 
     // The debug view the scene's own passes draw.

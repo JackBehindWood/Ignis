@@ -86,8 +86,14 @@ struct ViewState
     bool                              temporal     = false; // this frame accumulates
     Math::Mat4f                       previous_view_projection;
     Math::Vec4f                       previous_depth_plane;
-    uint64_t                          scene_revision      = 0;
-    uint32_t                          pipeline_generation = 0;
+    uint64_t                          scene_revision = 0;
+    // Whether what earlier frames left can be carried on from, and how many frames ago it last could not.
+    bool                              history_valid      = false;
+    uint32_t                          noise_frame        = 0;
+    bool                              history_stale      = true; // the targets were reallocated
+    uint32_t                          history_cuts       = 0;
+    uint64_t                          history_revision   = 0;
+    uint32_t                          history_generation = 0;
     Vector<MotionDraw>                motion_draws;
     SharedPtr<GRITexture2D>           overlay_depth_rt; // unjittered, for what draws over an accumulated frame
     GRITexture2DPtr                   velocity_rt;      // uv motion, the previous view depth, written
