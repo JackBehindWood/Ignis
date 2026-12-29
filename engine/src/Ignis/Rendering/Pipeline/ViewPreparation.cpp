@@ -453,8 +453,12 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     const Math::Vec4f depth_plane{view_matrix.m[2], view_matrix.m[6], view_matrix.m[10], view_matrix.m[14]};
     if (first)
     {
-        state.color_history.invalidate();
         state.depth_history.invalidate();
+    }
+    // Without accumulation the colour history is the last lit frame, which screen space effects alone read.
+    if (state.temporal ? first : !state.history_valid || !state.screen)
+    {
+        state.color_history.invalidate();
     }
     if (!state.history_valid || (state.temporal && first))
     {

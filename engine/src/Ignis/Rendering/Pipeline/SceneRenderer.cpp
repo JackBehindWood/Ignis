@@ -9,6 +9,7 @@
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Passes/TemporalPass.h"
 #include "Ignis/Rendering/PostProcess/PostPasses.h"
+#include "Ignis/Rendering/ScreenSpace/Pyramids.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
@@ -62,12 +63,23 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     const GeometryHandles geometry =
         deferred ? m_deferred.add_geometry(view, builder, inputs) : m_forward.add_geometry(view, builder, inputs);
     // Screen space effects read the surfaces, and where they were, before anything is lit.
-    ScreenInputs  screen;
-    MotionHandles motion;
+    ScreenInputs            screen;
+    MotionHandles           motion;
+    RGHistoryTextureHandles lit;
+    if (state.temporal || state.screen)
+    {
+        // Written by the temporal pass, or by a copy of the lit frame when there is none.
+        const RGTextureDesc desc{state.width, state.height, GRIPixelFormat::RGBA16Float, 1, 1, true};
+        lit = builder.import_history("taa_color", state.color_history, desc);
+    }
     if (state.screen)
     {
         screen = add_screen_inputs(view, builder, depth, geometry.normal);
         motion = add_motion_pass(view, builder, screen.depth);
+        add_depth_pyramid(view, builder, screen.depth);
+        // Read before this frame's lit colour replaces the pre-exposure it was stored at.
+        const float scale = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
+        add_colour_pyramid(view, builder, lit.previous, scale);
     }
     if (deferred)
     {
@@ -76,6 +88,14 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     else
     {
         m_forward.add_lighting(view, rs, builder, inputs, geometry);
+    }
+
+    // Debug views hold display colours, which must not be read back as light.
+    if (state.screen && !state.temporal && view.scene_debug_mode() == 0)
+    {
+        const RGTextureHandle flat =
+            state.samples > 1 ? add_colour_resolve(view, std::exp2(state.post.exposure), builder, color) : color;
+        add_colour_history(view, builder, flat, lit.current);
     }
 
     SceneRenderHandles handles{color, depth};
@@ -95,7 +115,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         {
             motion = add_motion_pass(view, builder, flat_depth);
         }
-        const RGTextureHandle output = add_temporal_pass(view, rs, builder, flat_color, flat_depth, motion);
+        const RGTextureHandle output = add_temporal_pass(view, rs, builder, flat_color, flat_depth, motion, lit);
         handles                      = {output, flat_depth, inputs.draws, inputs.gpu_visible};
     }
     if (state.temporal || state.screen)

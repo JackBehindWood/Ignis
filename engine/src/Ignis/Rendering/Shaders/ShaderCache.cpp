@@ -463,16 +463,35 @@ static bool introduces_binding(const ShaderReflection& now, const ShaderReflecti
            check(now.separate_samplers, before.separate_samplers);
 }
 
+namespace
+{
+
+// What tells two compiles of one source apart: the defines, and the entry points they start at.
+Vector<Pair<String, String>> variant_of(const ShaderCompilerOptions& opts)
+{
+    Vector<Pair<String, String>> variant = opts.defines;
+    for (uint8_t i = 0; i < opts.count; ++i)
+    {
+        if (!opts.stages[i].entry_point.empty())
+        {
+            variant.push_back({"entry", opts.stages[i].entry_point});
+        }
+    }
+    return variant;
+}
+
+} // namespace
+
 uint64_t ShaderCache::variant_key_of(const Request& request)
 {
-    return mix_defines(hash_path(request.source_path), request.opts.defines);
+    return mix_defines(hash_path(request.source_path), variant_of(request.opts));
 }
 
 uint64_t ShaderCache::variant_hash_of(const Request& request)
 {
     const uint64_t content = request.is_inline ? fnv1a(request.inline_source.data(), request.inline_source.size())
                                                : hash_content(request.source_path);
-    return mix_defines(content, request.opts.defines);
+    return mix_defines(content, variant_of(request.opts));
 }
 
 SharedPtr<RenderShader> ShaderCache::find_current(uint64_t stage_key, uint64_t variant_hash) const

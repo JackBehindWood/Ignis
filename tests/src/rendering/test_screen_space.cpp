@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "Ignis/Rendering/ScreenSpace/Pyramids.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -126,6 +127,70 @@ uint32_t surface_texels(const Vector<Packed>& texels)
     return count;
 }
 
+Vector<float> floats_of(GRITexture2D* texture, uint32_t mip)
+{
+    Vector<uint8_t> bytes;
+    RenderSystem::get_gri()->read_texture_sync(texture, 0, mip, bytes);
+    Vector<float> values(bytes.size() / 4);
+    std::memcpy(values.data(), bytes.data(), values.size() * 4);
+    return values;
+}
+
+// RGBA16Float texels, channel by channel.
+Vector<float> halves_of(GRITexture2D* texture, uint32_t mip)
+{
+    Vector<uint8_t> bytes;
+    RenderSystem::get_gri()->read_texture_sync(texture, 0, mip, bytes);
+    Vector<float> values(bytes.size() / 2);
+    for (size_t i = 0; i < values.size(); ++i)
+    {
+        __fp16 value;
+        std::memcpy(&value, bytes.data() + i * 2, 2);
+        values[i] = value;
+    }
+    return values;
+}
+
+// The next level down of a `width` by `height` image; an odd size leaves its last row and column to the last texel.
+template <typename Combine>
+Vector<float> halved(const Vector<float>& source, uint32_t width, uint32_t height, uint32_t channels, Combine combine)
+{
+    const uint32_t w = std::max(width / 2, 1u), h = std::max(height / 2, 1u);
+    Vector<float>  out(size_t(w) * h * channels);
+    for (uint32_t y = 0; y < h; ++y)
+    {
+        for (uint32_t x = 0; x < w; ++x)
+        {
+            const uint32_t last_x = x + 1 == w ? width - 1 : 2 * x + 1;
+            const uint32_t last_y = y + 1 == h ? height - 1 : 2 * y + 1;
+            for (uint32_t c = 0; c < channels; ++c)
+            {
+                Vector<float> texels;
+                for (uint32_t sy = 2 * y; sy <= last_y; ++sy)
+                {
+                    for (uint32_t sx = 2 * x; sx <= last_x; ++sx)
+                    {
+                        texels.push_back(source[(size_t(sy) * width + sx) * channels + c]);
+                    }
+                }
+                out[(size_t(y) * w + x) * channels + c] = combine(texels);
+            }
+        }
+    }
+    return out;
+}
+
+// Values further apart than `tolerance` of the larger, or by 0.001.
+uint32_t values_apart(const Vector<float>& a, const Vector<float>& b, float tolerance)
+{
+    uint32_t apart = 0;
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        apart += std::abs(a[i] - b[i]) > std::max(std::max(std::abs(a[i]), std::abs(b[i])) * tolerance, 0.001f);
+    }
+    return apart;
+}
+
 } // namespace
 
 TEST_SUITE("ScreenSpace")
@@ -142,5 +207,102 @@ TEST_SUITE("ScreenSpace")
         CHECK(texels_apart(forward, deferred) == 0);
         // Multisampled keeps the closest sample, which differs from the pixel's centre along edges.
         CHECK(texels_apart(sampled, deferred) < k_size * k_size / 50);
+    }
+
+    TEST_CASE("the_depth_pyramid_holds_the_closest_depth_under_each_texel")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_boxes(scene);
+        add_ambient_occlusion(scene);
+        Viewer viewer;
+        // Odd sizes, whose last texels cover three.
+        constexpr uint32_t k_width = 131, k_height = 97;
+        viewer.view.resize(k_width, k_height);
+        viewer.render(scene, 2);
+
+        ViewState& state = viewer.view.state();
+        REQUIRE(state.depth_pyramid_rt);
+        Vector<float> expected = floats_of(state.depth_rt.get(), 0);
+        REQUIRE(expected.size() == size_t(k_width) * k_height);
+        CHECK(floats_of(state.depth_pyramid_rt.get(), 0) == expected);
+        uint32_t width = k_width, height = k_height;
+        for (uint32_t mip = 1; mip < pyramid_levels(k_width, k_height); ++mip)
+        {
+            INFO("mip " << mip);
+            expected = halved(expected, width, height, 1, [](const Vector<float>& texels)
+                              { return *std::max_element(texels.begin(), texels.end()); });
+            width    = std::max(width / 2, 1u);
+            height   = std::max(height / 2, 1u);
+            CHECK(floats_of(state.depth_pyramid_rt.get(), mip) == expected);
+        }
+    }
+
+    TEST_CASE("the_colour_pyramid_holds_the_last_lit_frame_at_this_frames_exposure")
+    {
+        for (const uint32_t samples : {1u, 4u})
+        {
+            INFO("samples " << samples);
+            const Settings settings(ShadingPath::ForwardPlus, samples);
+            Scene          scene;
+            add_boxes(scene);
+            add_ambient_occlusion(scene);
+            Entity sun = scene.create_entity("sun");
+            sun.add_component<DirectionalLightComponent>();
+            IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+            Viewer viewer;
+            viewer.view.temporal_aa = false;
+            viewer.render(scene, 3);
+            ViewState& state = viewer.view.state();
+            REQUIRE(state.colour_pyramid_rt);
+
+            // A still scene: the frame before is the frame now, whatever pre-exposure each is stored at.
+            const Vector<float> before     = halves_of(state.colour_pyramid_rt.get(), 0);
+            viewer.view.pre_exposure_shift = 1;
+            viewer.render(scene);
+            Vector<float> scaled = before;
+            for (size_t i = 0; i < scaled.size(); ++i)
+            {
+                scaled[i] *= i % 4 == 3 ? 1.0f : 2.0f;
+            }
+            const Vector<float> after = halves_of(state.colour_pyramid_rt.get(), 0);
+            CHECK(*std::max_element(before.begin(), before.end()) > 0.0f);
+            CHECK(values_apart(after, scaled, 0.01f) == 0);
+            if (samples == 1)
+            {
+                viewer.render(scene);
+                CHECK(values_apart(halves_of(state.colour_pyramid_rt.get(), 0), halves_of(state.color_rt.get(), 0),
+                                   0.01f) == 0);
+            }
+
+            Vector<float> expected = halves_of(state.colour_pyramid_rt.get(), 0);
+            uint32_t      width = k_size, height = k_size;
+            for (uint32_t mip = 1; mip < pyramid_levels(k_size, k_size); ++mip)
+            {
+                INFO("mip " << mip);
+                expected = halved(expected, width, height, 4,
+                                  [](const Vector<float>& texels)
+                                  {
+                                      float sum = 0.0f;
+                                      for (const float texel : texels)
+                                      {
+                                          sum += texel;
+                                      }
+                                      return sum / static_cast<float>(texels.size());
+                                  });
+                width /= 2;
+                height /= 2;
+                CHECK(values_apart(halves_of(state.colour_pyramid_rt.get(), mip), expected, 0.01f) == 0);
+                expected = halves_of(state.colour_pyramid_rt.get(), mip);
+            }
+
+            viewer.view.reset_history();
+            viewer.render(scene);
+            const Vector<float> cut = halves_of(state.colour_pyramid_rt.get(), 0);
+            for (size_t i = 0; i < cut.size(); ++i)
+            {
+                REQUIRE(cut[i] == (i % 4 == 3 ? 1.0f : 0.0f));
+            }
+        }
     }
 }

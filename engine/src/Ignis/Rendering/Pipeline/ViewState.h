@@ -89,22 +89,25 @@ struct ViewState
     Math::Vec4f                       previous_depth_plane;
     uint64_t                          scene_revision = 0;
     // Whether what earlier frames left can be carried on from, and how many frames ago it last could not.
-    bool                              history_valid      = false;
-    uint32_t                          noise_frame        = 0;
-    bool                              history_stale      = true; // the targets were reallocated
-    uint32_t                          history_cuts       = 0;
-    uint64_t                          history_revision   = 0;
-    uint32_t                          history_generation = 0;
-    Vector<MotionDraw>                motion_draws;
-    SharedPtr<GRITexture2D>           overlay_depth_rt; // unjittered, for what draws over an accumulated frame
-    GRITexture2DPtr                   velocity_rt;      // uv motion, the previous view depth, written
-    GRITexture2DPtr                   reactive_rt;
-    bool                              screen = false; // this frame runs screen space effects
-    ScreenEffectSettings              screen_settings;
-    GRITexture2DPtr                   screen_normal_rt; // normal and roughness as the G-buffer packs them
-    GRITexture2DPtr                   screen_depth_rt;  // one sample of a multisampled depth
-    RGHistoryTexture                  color_history;    // linear colour, frames accumulated
-    RGHistoryTexture                  depth_history;    // view depth
+    bool                    history_valid      = false;
+    uint32_t                noise_frame        = 0;
+    bool                    history_stale      = true; // the targets were reallocated
+    uint32_t                history_cuts       = 0;
+    uint64_t                history_revision   = 0;
+    uint32_t                history_generation = 0;
+    Vector<MotionDraw>      motion_draws;
+    SharedPtr<GRITexture2D> overlay_depth_rt; // unjittered, for what draws over an accumulated frame
+    GRITexture2DPtr         velocity_rt;      // uv motion, the previous view depth, written
+    GRITexture2DPtr         reactive_rt;
+    bool                    screen = false; // this frame runs screen space effects
+    ScreenEffectSettings    screen_settings;
+    GRITexture2DPtr         screen_normal_rt;  // normal and roughness as the G-buffer packs them
+    GRITexture2DPtr         screen_depth_rt;   // one sample of a multisampled depth
+    GRITexture2DPtr         depth_pyramid_rt;  // closest depth of each area
+    GRITexture2DPtr         colour_pyramid_rt; // last frame's lit colour and its means
+
+    RGHistoryTexture                  color_history; // linear colour, frames accumulated
+    RGHistoryTexture                  depth_history; // view depth
     uint32_t                          debug_mode = 0;
     FrameUniformAllocator::Allocation lights{};
     Vector<GPULightData>              light_data; // this view's copy, with its shadow indices

@@ -7,6 +7,7 @@
 #include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
+#include "Ignis/Rendering/Resources/ScreenPipelines.h"
 
 namespace Ignis
 {
@@ -263,6 +264,15 @@ public:
         m_error_ps = std::move(ps);
     }
 
+    void set_pyramid_pipelines(PyramidPipelines pipelines)
+    {
+        m_pyramids = std::move(pipelines);
+    }
+    const PyramidPipelines& get_pyramid_pipelines() const
+    {
+        return m_pyramids;
+    }
+
     void set_cull_pipeline(SharedPtr<ComputePipelineEntry> entry)
     {
         UniqueLock lock(m_mutex);
@@ -372,6 +382,7 @@ public:
         m_prepass_ps[0].reset();
         m_prepass_ps[1].reset();
         m_screen_inputs.reset();
+        m_pyramids = {};
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
@@ -407,6 +418,7 @@ private:
     SharedPtr<Material>                                    m_deferred_lighting;
     SharedPtr<RenderShader>                                m_prepass_ps[2];
     SharedPtr<Material>                                    m_screen_inputs;
+    PyramidPipelines                                       m_pyramids;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_colour_resolve;

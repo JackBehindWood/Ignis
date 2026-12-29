@@ -63,14 +63,15 @@ RGTextureHandle add_colour_resolve(SceneView& view, float exposure, RGBuilder& b
 }
 
 RGTextureHandle add_temporal_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder, RGTextureHandle color,
-                                  RGTextureHandle depth, const MotionHandles& motion)
+                                  RGTextureHandle depth, const MotionHandles& motion,
+                                  const RGHistoryTextureHandles& history)
 {
     ViewState& state = view.state();
 
-    const RGTextureDesc           color_desc{state.width, state.height, GRIPixelFormat::RGBA16Float};
-    const RGTextureDesc           depth_desc{state.width, state.height, GRIPixelFormat::R16Float};
-    const RGHistoryTextureHandles history = builder.import_history("taa_color", state.color_history, color_desc);
-    const RGHistoryTextureHandles depths  = builder.import_history("taa_depth", state.depth_history, depth_desc);
+    const RGTextureDesc color_desc{state.width, state.height, GRIPixelFormat::RGBA16Float};
+    const RGTextureDesc depth_desc{state.width, state.height, GRIPixelFormat::R16Float};
+
+    const RGHistoryTextureHandles depths = builder.import_history("taa_depth", state.depth_history, depth_desc);
 
     const bool shows_accumulation =
         view.debug_mode >= k_first_temporal_debug_mode && view.debug_mode < k_bloom_debug_mode;

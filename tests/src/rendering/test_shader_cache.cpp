@@ -78,6 +78,38 @@ TEST_SUITE("ShaderCache")
         cache.clear_memory();
     }
 
+    TEST_CASE("each_entry_point_of_a_source_is_a_shader_of_its_own")
+    {
+        IgnisTests::init_gpu();
+        const Path  dir    = IgnisTests::make_temp_dir("shader_cache_entries");
+        const Path  source = dir / "entries.hlsl";
+        const char* text   = R"(
+RWBuffer<uint> g_out : register(u0);
+[numthreads(1, 1, 1)] void CSFirst() { g_out[0] = 1; }
+[numthreads(2, 1, 1)] void CSSecond() { g_out[0] = 2; }
+)";
+        BinaryWriter(source).write_bytes(text, std::strlen(text));
+
+        ShaderCache& cache = ShaderCache::get();
+        cache.clear_memory();
+        cache.set_cache_root(dir);
+        cache.set_engine_cache_root(dir);
+
+        ShaderCompilerOptions first;
+        first.stages[0]              = {GRIShaderStage::Compute, "CSFirst"};
+        first.count                  = 1;
+        ShaderCompilerOptions second = first;
+        second.stages[0]             = {GRIShaderStage::Compute, "CSSecond"};
+
+        const SharedPtr<RenderShader> one = cache.get_or_compile(source, GRIShaderStage::Compute, first);
+        const SharedPtr<RenderShader> two = cache.get_or_compile(source, GRIShaderStage::Compute, second);
+        REQUIRE(one);
+        REQUIRE(two);
+        CHECK(one != two);
+        CHECK(blob_count(dir) == 2);
+        cache.clear_memory();
+    }
+
     TEST_CASE("the_source_decides_which_cache_a_shader_lands_in")
     {
         IgnisTests::init_gpu();

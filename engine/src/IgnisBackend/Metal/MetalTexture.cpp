@@ -30,6 +30,8 @@ static MTL::PixelFormat to_metal_pixel_format(GRIPixelFormat fmt)
             return MTL::PixelFormatR8Unorm;
         case GRIPixelFormat::R16Float:
             return MTL::PixelFormatR16Float;
+        case GRIPixelFormat::R32Float:
+            return MTL::PixelFormatR32Float;
         default:
             return MTL::PixelFormatBGRA8Unorm;
     }
@@ -77,6 +79,8 @@ static uint32_t bytes_per_pixel_mtl(MTL::PixelFormat fmt)
             return 1;
         case MTL::PixelFormatR16Float:
             return 2;
+        case MTL::PixelFormatR32Float:
+            return 4;
         default:
             return 4;
     }
