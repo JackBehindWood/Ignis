@@ -316,7 +316,10 @@ void CSAmbientUpsample(uint3 id : SV_DispatchThreadID)
         float  weight   = (bilinear.x * bilinear.y + 0.001) * exp(-off) * facing;
         float4 traced   = g_traced.Load(int3(half, 0));
         sum += weight * traced;
-        bounce += weight * g_traced_bounce.Load(int3(half, 0)).rgb;
+        if (g_params.bounce != 0)
+        {
+            bounce += weight * g_traced_bounce.Load(int3(half, 0)).rgb;
+        }
         total += weight;
     }
 

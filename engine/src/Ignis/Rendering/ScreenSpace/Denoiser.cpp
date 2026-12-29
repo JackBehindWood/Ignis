@@ -28,6 +28,7 @@ struct DenoiseParams
     uint32_t    kind;
     uint32_t    scale;
     float       history_scale;
+    uint32_t    second; // whether the second signal holds anything
 };
 
 void bind_params(ShaderBinder& binder, const DenoiseParams& params)
@@ -64,6 +65,7 @@ DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBui
     params.offset[1]                 = offset[1];
     params.frame                     = state.noise_frame;
     params.kind                      = static_cast<uint32_t>(kind);
+    params.second                    = kind == DenoiseKind::Reflections || rs.screen.gi ? 1 : 0;
 
     const RGTextureDesc desc{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
     const RGHistoryTextureHandles open   = builder.import_history("denoised", history.signal, desc);

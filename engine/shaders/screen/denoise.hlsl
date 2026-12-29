@@ -19,6 +19,7 @@ struct DenoiseParams
     uint     kind; // 0 occlusion and bounce, 1 reflections with the ray length beside them
     uint     scale; // full pixels to a traced one, each way
     float    history_scale; // the pre-exposure now over the one the history was stored at
+    uint     second; // 0 when there is no bounced light, so the second signal is left alone
 };
 
 ConstantBuffer<DenoiseParams> g_params : register(b0, space8);
@@ -98,8 +99,11 @@ History gather(float2 at, float expected, float3 N)
         }
         past.signal += weight * g_history.Load(int3(q, 0));
         past.fast += weight * g_fast.Load(int3(q, 0));
-        past.bounce += weight * g_history_bounce.Load(int3(q, 0));
-        past.fast_bounce += weight * g_fast_bounce.Load(int3(q, 0));
+        if (g_params.second != 0)
+        {
+            past.bounce += weight * g_history_bounce.Load(int3(q, 0));
+            past.fast_bounce += weight * g_fast_bounce.Load(int3(q, 0));
+        }
         past.frames += weight * meta.a;
         past.total += weight;
     }
@@ -128,7 +132,7 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
     float  depth  = g_depth.Load(int3(pixel, 0));
     float4 packed = g_normal.Load(int3(pixel, 0));
     float4 sample_value = g_signal.Load(int3(id.xy, 0));
-    float4 sample_bounce = g_bounce.Load(int3(id.xy, 0));
+    float4 sample_bounce = g_params.second != 0 ? g_bounce.Load(int3(id.xy, 0)) : float4(0.0, 0.0, 0.0, 0.0);
     if (depth == 0.0 || packed.a > 0.5)
     {
         g_out_signal[id.xy] = sample_value;
@@ -229,7 +233,7 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
     }
     float4 centre = g_signal.Load(int3(id.xy, 0));
     float4 meta   = g_meta.Load(int3(id.xy, 0));
-    float4 centre_bounce = g_bounce.Load(int3(id.xy, 0));
+    float4 centre_bounce = g_params.second != 0 ? g_bounce.Load(int3(id.xy, 0)) : float4(0.0, 0.0, 0.0, 0.0);
     if (meta.a == 0.0)
     {
         g_out_signal[id.xy] = centre;
@@ -274,7 +278,7 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
             }
         }
         q = int2(floor(float2(id.xy) + 0.5 + along * bounce_radius));
-        if (any(q != int2(id.xy)))
+        if (g_params.second != 0 && any(q != int2(id.xy)))
         {
             float weight = shared_surface(q, P, N, meta.z);
             if (weight > 0.0)
@@ -307,9 +311,12 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
                 float4 value = g_fast.Load(int3(q, 0));
                 mean += value;
                 square += value * value;
-                value = g_fast_bounce.Load(int3(q, 0));
-                bounce_mean += value;
-                bounce_square += value * value;
+                if (g_params.second != 0)
+                {
+                    value = g_fast_bounce.Load(int3(q, 0));
+                    bounce_mean += value;
+                    bounce_square += value * value;
+                }
                 count += 1.0;
             }
         }
