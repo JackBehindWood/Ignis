@@ -24,6 +24,7 @@ struct ReflectParams
     float    most; // the brightest a hit may be, in scene colour
     float    pixel_scale; // pixels one unit covers at view depth 1
     uint     scale; // full pixels to a traced one, each way
+    uint     iterations;
 };
 
 ConstantBuffer<ReflectParams> g_params : register(b0, space8);
@@ -44,7 +45,6 @@ RWTexture2D<float>  g_view_depth : register(u13, space9);
 
 static const float k_min_roughness = 0.045;
 static const float k_mirror        = 0.08; // below this a neighbour's ray says nothing about this lobe
-static const uint  k_iterations    = 96;
 
 int2 source_of(uint2 half_pixel)
 {
@@ -93,7 +93,7 @@ bool march(float3 origin, float3 end, out float2 hit)
     int   level  = 0;
     uint  width, height, levels;
     g_pyramid.GetDimensions(0, width, height, levels);
-    for (uint i = 0; i < k_iterations && t <= 1.0; ++i)
+    for (uint i = 0; i < g_params.iterations && t <= 1.0; ++i)
     {
         float2 at = origin.xy + delta.xy * t;
         if (any(at < 0.0) || any(at >= float2(g_params.size)))

@@ -37,6 +37,7 @@ struct ReflectParams
     float       most;
     float       pixel_scale;
     uint32_t    scale;
+    uint32_t    iterations;
 };
 
 using Bindings = Array<Pair<const char*, RGTextureHandle>, 8>;
@@ -120,6 +121,7 @@ void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& buil
     params.offset[0]                 = grid.offset[0];
     params.offset[1]                 = grid.offset[1];
     params.scale                     = grid.scale;
+    params.iterations                = screen_sampling(view).iterations;
     params.frame                     = state.noise_frame;
     params.intensity                 = Math::clamp(rs.screen.ssr_intensity, 0.0f, 1.0f);
     params.max_roughness             = Math::clamp(rs.screen.ssr_max_roughness, 0.05f, 1.0f);

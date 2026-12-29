@@ -56,7 +56,7 @@ ScreenGrid screen_grid(SceneView& view)
 
 ScreenSampling screen_sampling(const SceneView& view)
 {
-    static constexpr ScreenSampling k_levels[] = {{2, 1, 6, 8}, {2, 2, 8, 12}, {1, 2, 16, 24}};
+    static constexpr ScreenSampling k_levels[] = {{2, 1, 6, 8, 48}, {2, 2, 8, 12, 48}, {1, 2, 16, 24, 96}};
     ScreenSampling                  sampling   = k_levels[static_cast<uint8_t>(view.screen_quality)];
     if (view.screen_slices)
     {
@@ -66,6 +66,10 @@ ScreenSampling screen_sampling(const SceneView& view)
     {
         sampling.steps    = view.screen_steps;
         sampling.gi_steps = view.screen_steps;
+    }
+    if (view.screen_iterations)
+    {
+        sampling.iterations = view.screen_iterations;
     }
     return sampling;
 }

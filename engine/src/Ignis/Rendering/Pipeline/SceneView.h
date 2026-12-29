@@ -48,9 +48,10 @@ public:
     bool          screen_effects = true;
     ScreenQuality screen_quality = ScreenQuality::High;
     // Zero takes the quality setting's; tests ask for enough to converge.
-    uint32_t screen_slices = 0;
-    uint32_t screen_steps  = 0;
-    bool     screen_filter = true; // over frames and space; off to measure the method alone
+    uint32_t screen_slices     = 0;
+    uint32_t screen_steps      = 0;
+    uint32_t screen_iterations = 0;    // of a reflection ray's search
+    bool     screen_filter     = true; // over frames and space; off to measure the method alone
     // Jitters the camera and accumulates over frames. Off in the debug views.
     bool temporal_aa = false;
     // Of the accumulated image, 0 to 1.

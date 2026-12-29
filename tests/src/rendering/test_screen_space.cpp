@@ -1240,6 +1240,44 @@ TEST_SUITE("ScreenSpace")
         CHECK(ghosts < misses / 50);
     }
 
+    // Long rays need a large view: at 128 pixels none runs out of iterations.
+    TEST_CASE("the_quality_settings_search_far_enough_for_long_rays")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        Entity floor = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {40.0f, 0.2f, 40.0f});
+        floor.get_component<MaterialComponent>().metallic_factor  = 1.0f;
+        floor.get_component<MaterialComponent>().roughness_factor = 0.0f;
+        for (int x = -3; x <= 3; ++x)
+        {
+            IgnisTests::add_shape(scene, PrimitiveShape::Cube, {float(x) * 1.5f, 1.0f, 8.0f}, {0.4f, 2.0f, 0.4f});
+        }
+        add_reflections(scene);
+        Viewer viewer;
+        viewer.view.resize(1024, 1024);
+        viewer.camera             = IgnisTests::look_from({0.3f, 0.7f, -6.0f}, {0.0f, 0.6f, 8.0f});
+        viewer.view.temporal_aa   = false;
+        viewer.view.screen_filter = false;
+        const auto found          = [&](uint32_t iterations)
+        {
+            viewer.view.screen_iterations = iterations;
+            viewer.view.reset_history();
+            viewer.render(scene, 2);
+            const Vector<float> specular = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+            uint32_t            hits     = 0;
+            for (size_t i = 3; i < specular.size(); i += 4)
+            {
+                hits += specular[i] > 0.5f;
+            }
+            return hits;
+        };
+        const uint32_t all = found(256);
+        MESSAGE("found " << all << ", by default " << found(0) << ", in 24 " << found(24));
+        REQUIRE(all > 1000);
+        CHECK(found(0) > all * 96 / 100); // 97.1% measured in 48 iterations
+        CHECK(found(24) < all * 96 / 100);
+    }
+
     TEST_CASE("surfaces_past_the_roughness_limit_are_as_without_reflections")
     {
         const Settings settings(ShadingPath::ForwardPlus, 1);
