@@ -28,7 +28,8 @@ float half_to_float(uint16_t half)
     return value;
 }
 
-Frame render_path(Scene& scene, const CameraData& camera, ShadingPath path, uint32_t debug_mode, bool clustered)
+Frame render_path(Scene& scene, const CameraData& camera, ShadingPath path, uint32_t debug_mode, bool clustered,
+                  uint32_t frames = 2)
 {
     IgnisTests::init_renderer();
     Renderer::set_msaa_samples(1);
@@ -43,8 +44,8 @@ Frame render_path(Scene& scene, const CameraData& camera, ShadingPath path, uint
     view.clustered_lights = clustered;
 
     Frame frame;
-    // Twice, as the atmosphere builds its sky light in the first frame.
-    for (int i = 0; i < 2; ++i)
+    // Twice at least, as the atmosphere builds its sky light in the first frame.
+    for (uint32_t i = 0; i < frames; ++i)
     {
         Renderer::begin_frame(nullptr);
         RGBuilder builder;
@@ -139,13 +140,15 @@ struct Case
     Scene*     scene      = nullptr;
     CameraData camera     = IgnisTests::look_from({0.5f, 3.0f, -5.0f}, {0.0f, 0.6f, 0.0f});
     uint32_t   debug_mode = 0;
+    uint32_t   frames     = 2;
 };
 
 void check_parity(const Case& row)
 {
     CAPTURE(row.name);
-    const Frame forward  = render_path(*row.scene, row.camera, ShadingPath::ForwardPlus, row.debug_mode, true);
-    const Frame deferred = render_path(*row.scene, row.camera, ShadingPath::Deferred, row.debug_mode, true);
+    const Frame forward =
+        render_path(*row.scene, row.camera, ShadingPath::ForwardPlus, row.debug_mode, true, row.frames);
+    const Frame deferred = render_path(*row.scene, row.camera, ShadingPath::Deferred, row.debug_mode, true, row.frames);
 
     Difference d = compare(forward, deferred);
     // The debug views leave display colours in scene colour, so only a lit frame has linear colour to compare.
@@ -535,6 +538,16 @@ TEST_SUITE("Deferred")
         add_stage(emissive);
         add_emissive(emissive);
         check_parity({"emissive", &emissive});
+
+        // The bounce and the reflections read the last frame, so these gather for a while.
+        Scene screen;
+        add_stage(screen);
+        add_emissive(screen);
+        add_mirrors(screen);
+        screen.create_entity("ao").add_component<AmbientOcclusionComponent>();
+        screen.create_entity("gi").add_component<ScreenSpaceGIComponent>();
+        screen.create_entity("ssr").add_component<ScreenSpaceReflectionsComponent>();
+        check_parity({.name = "screen_effects", .scene = &screen, .frames = 32});
 
         Scene from_files;
         add_stage(from_files);

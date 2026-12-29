@@ -44,7 +44,7 @@ void build_scene(Scene& scene, uint32_t lights)
 }
 
 void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samples, bool temporal, bool moving = false,
-             bool post = false)
+             bool post = false, uint32_t screen = 0, ScreenQuality quality = ScreenQuality::High)
 {
     Renderer::set_msaa_samples(samples);
     Renderer::set_shading_path(path);
@@ -59,14 +59,29 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
         entity.add_component<ExposureComponent>().mode          = ExposureMode::Auto;
     }
 
+    // Bit 0 occlusion, 1 bounce light, 2 reflections.
+    if (screen & 1)
+    {
+        scene.create_entity("ao").add_component<AmbientOcclusionComponent>();
+    }
+    if (screen & 2)
+    {
+        scene.create_entity("gi").add_component<ScreenSpaceGIComponent>();
+    }
+    if (screen & 4)
+    {
+        scene.create_entity("ssr").add_component<ScreenSpaceReflectionsComponent>();
+    }
+
     SceneExtractor extractor;
     SceneRenderer  renderer;
     SceneView      view;
     extractor.prepare(scene);
     view.resize(k_width, k_height);
-    view.temporal_aa   = temporal;
-    view.auto_exposure = post;
-    view.delta_time    = 1.0f / 60.0f;
+    view.temporal_aa    = temporal;
+    view.screen_quality = quality;
+    view.auto_exposure  = post;
+    view.delta_time     = 1.0f / 60.0f;
     const Math::Vec3f eye{0.0f, 12.0f, -22.0f};
     const CameraData  camera = CameraData::from_matrices(
         Math::look_at(eye, {0.0f, 0.0f, -2.0f}, Math::Vec3f{0.0f, 1.0f, 0.0f}),
@@ -152,6 +167,19 @@ TEST_SUITE("ShadingCost")
         }
         measure("forward+ 4x+taa moving", 100u, ShadingPath::ForwardPlus, 4, true, true);
         measure("deferred+taa moving   ", 100u, ShadingPath::Deferred, 4, true, true);
+        constexpr Pair<const char*, uint32_t> k_effects[] = {
+            {"off", 0}, {"ao", 1}, {"ao+gi", 3}, {"ssr", 4}, {"all", 7}};
+        for (const auto [path, name] :
+             {Pair{ShadingPath::ForwardPlus, "forward+"}, Pair{ShadingPath::Deferred, "deferred"}})
+        {
+            for (const auto& [effect, bits] : k_effects)
+            {
+                const String label = String(name) + " 1x+taa " + effect;
+                measure(label.c_str(), 100u, path, 1, true, false, false, bits);
+            }
+            measure((String(name) + " 1x+taa all low").c_str(), 100u, path, 1, true, false, false, 7,
+                    ScreenQuality::Low);
+        }
         Renderer::set_shading_path(ShadingPath::ForwardPlus);
         Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
     }
