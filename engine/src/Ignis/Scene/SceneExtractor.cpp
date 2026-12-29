@@ -74,7 +74,8 @@ void SceneExtractor::prepare(Scene& scene)
 
             SharedPtr<Material> fallback = Renderer::get_material_factory().create_with_params(
                 vs, ps, "standard_mesh", Renderer::get_scene_layout(), {}, {}, {}, true, std::move(params_buf),
-                defaults, nullptr, Renderer::get_global_cache().get_gbuffer_ps(false));
+                defaults, nullptr, Renderer::get_global_cache().get_gbuffer_ps(false),
+                Renderer::get_global_cache().get_prepass_ps(false));
             Renderer::get_resource_cache().register_material(k_fallback_material_key, std::move(fallback));
         }
     }
@@ -492,6 +493,15 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             break;
         }
     };
+    m_scene.screen = {};
+    first(TypeTag<AmbientOcclusionComponent>{},
+          [&](const AmbientOcclusionComponent& c)
+          {
+              m_scene.screen.ambient_occlusion = true;
+              m_scene.screen.ao_intensity      = c.intensity;
+              m_scene.screen.ao_radius         = c.radius;
+              m_scene.screen.ao_direct         = c.direct_light;
+          });
     first(TypeTag<ExposureComponent>{},
           [&](const ExposureComponent& c)
           {

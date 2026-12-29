@@ -2,7 +2,7 @@
 #include "AlphaClip.hlsl"
 #include "SurfaceNormal.hlsl"
 #include "Shading.hlsl"
-#if IG_GBUFFER
+#if IG_GBUFFER || IG_PREPASS
 #include "GBuffer.hlsl"
 #endif
 
@@ -97,7 +97,22 @@ void finish_surface(inout SurfaceData surface, float3 vertex_normal)
     surface.metallic  = saturate(surface.metallic);
 }
 
-#if IG_GBUFFER
+#if IG_PREPASS
+#if IG_MASKED
+float4 PSMain(PixelIn input, out uint coverage : SV_Coverage) : SV_TARGET
+#else
+float4 PSMain(PixelIn input) : SV_TARGET
+#endif
+{
+    float4      albedo_sample;
+    SurfaceData surface = material_surface(input, albedo_sample);
+#if IG_MASKED
+    coverage = material_coverage(albedo_sample.a, input.uv);
+#endif
+    finish_surface(surface, input.world_normal);
+    return encode_normal_roughness(surface);
+}
+#elif IG_GBUFFER
 #if IG_MASKED
 GBufferOutput PSMain(PixelIn input, out uint coverage : SV_Coverage)
 #else

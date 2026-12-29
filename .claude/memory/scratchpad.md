@@ -3,7 +3,7 @@ Each sub-step: tests first and seen to fail, `forge boundaries check`, `forge co
 
 - [x] 0 Baseline: suite repeatedly (flaky Energy / MSAA golden), lab additions, "before" screenshot
 - [x] 1 History flag and noise index, debug view ranges (Motion move goes with 2, shared reprojection with 5)
-- [ ] 2 Normal pre-pass, deferred forward pre-pass, screen inputs, MSAA resolve
+- [x] 2 Normal pre-pass, deferred forward pre-pass, screen inputs, MSAA resolve
 - [ ] 3 R32Float, depth pyramid, colour history and mips
 - [ ] 4 CPU reference, AO with bent normal, shade_surface hookup (Look)
 - [ ] 5 Denoiser

@@ -42,7 +42,8 @@ public:
                                            const GRIRasterDesc& raster, const GRIBlendDesc& blend, bool casts_shadows,
                                            GRIBufferPtr params, PBRMaterialParams pbr_params = {},
                                            SharedPtr<RenderShader> depth_ps   = nullptr,
-                                           SharedPtr<RenderShader> gbuffer_ps = nullptr);
+                                           SharedPtr<RenderShader> gbuffer_ps = nullptr,
+                                           SharedPtr<RenderShader> prepass_ps = nullptr);
 
     SharedPtr<ComputePipelineEntry> get_or_create_compute(SharedPtr<RenderShader> cs);
 

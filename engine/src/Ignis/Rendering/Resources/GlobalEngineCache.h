@@ -170,6 +170,28 @@ public:
         m_gbuffer_ps        = std::move(ps);
         m_gbuffer_ps_masked = std::move(ps_masked);
     }
+    SharedPtr<RenderShader> get_prepass_ps(bool masked) const
+    {
+        SharedLock lock(m_mutex);
+        return m_prepass_ps[masked];
+    }
+    void set_prepass_shaders(SharedPtr<RenderShader> ps, SharedPtr<RenderShader> ps_masked)
+    {
+        UniqueLock lock(m_mutex);
+        m_prepass_ps[0] = std::move(ps);
+        m_prepass_ps[1] = std::move(ps_masked);
+    }
+    // Picks the closest sample of a multisampled depth and normal target.
+    SharedPtr<Material> get_screen_inputs_material() const
+    {
+        SharedLock lock(m_mutex);
+        return m_screen_inputs;
+    }
+    void set_screen_inputs_material(SharedPtr<Material> material)
+    {
+        UniqueLock lock(m_mutex);
+        m_screen_inputs = std::move(material);
+    }
     // Vertex and pixel shaders of the motion pass: opaque, masked, blended.
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> get_motion_shaders(uint32_t variant) const
     {
@@ -347,6 +369,9 @@ public:
         m_gbuffer_ps.reset();
         m_gbuffer_ps_masked.reset();
         m_deferred_lighting.reset();
+        m_prepass_ps[0].reset();
+        m_prepass_ps[1].reset();
+        m_screen_inputs.reset();
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
@@ -380,6 +405,8 @@ private:
     SharedPtr<RenderShader>                                m_gbuffer_ps;
     SharedPtr<RenderShader>                                m_gbuffer_ps_masked;
     SharedPtr<Material>                                    m_deferred_lighting;
+    SharedPtr<RenderShader>                                m_prepass_ps[2];
+    SharedPtr<Material>                                    m_screen_inputs;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_colour_resolve;

@@ -297,10 +297,24 @@ void update_history(ViewState& state, const RenderScene& rs)
     state.noise_frame         = reset ? 0 : state.noise_frame + 1;
 }
 
+void create_screen_targets(ViewState& state)
+{
+    GRITexture2DDesc desc;
+    desc.width             = state.width;
+    desc.height            = state.height;
+    desc.format            = GRIPixelFormat::RGB10A2Unorm;
+    state.screen_normal_rt = RenderSystem::get_gri()->create_texture2d(desc);
+    if (state.samples > 1)
+    {
+        desc.format           = GRIPixelFormat::Depth32Float;
+        state.screen_depth_rt = RenderSystem::get_gri()->create_texture2d(desc);
+    }
+}
+
 void build_motion(ViewState& state, const RenderScene& rs)
 {
     state.motion_draws.clear();
-    if (!state.temporal)
+    if (!state.temporal && !state.screen)
     {
         return;
     }
@@ -393,7 +407,11 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         plain.lut_strength  = 0.0f;
         state.post          = plain;
     }
-    state.colour_lut     = rs.colour_lut;
+    state.colour_lut      = rs.colour_lut;
+    state.screen_settings = rs.screen;
+    // The material and direct light views show nothing the effects change.
+    const uint32_t shown = view.scene_debug_mode();
+    state.screen         = view.screen_effects && rs.screen.any() && (shown == 0 || shown >= 9);
     state.frame_index    = Renderer::get_frame_allocator().get_frame_index();
     state.scene_revision = rs.scene_revision;
     update_history(state, rs);
@@ -437,6 +455,9 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     {
         state.color_history.invalidate();
         state.depth_history.invalidate();
+    }
+    if (!state.history_valid || (state.temporal && first))
+    {
         state.previous_view_projection = rs.camera.view_projection;
         state.previous_depth_plane     = depth_plane;
     }
@@ -500,6 +521,10 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         RenderSystem::get_gri()->update_buffer(state.frame_buffers().atomic_counter.get(), &zero, sizeof(uint32_t));
     }
 
+    if (state.screen && !state.screen_normal_rt)
+    {
+        create_screen_targets(state);
+    }
     build_commands(state, rs);
     build_motion(state, rs);
 }

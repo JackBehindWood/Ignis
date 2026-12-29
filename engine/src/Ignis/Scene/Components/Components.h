@@ -307,6 +307,22 @@ struct ShadowSettingsComponent
     float distance = 60.0f; // how far from the camera the sun casts shadows
 };
 
+// Darkens the sky's light where nearby surfaces block it.
+IG_CLASS(Component, Category = "Lighting")
+struct AmbientOcclusionComponent
+{
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1)
+    float intensity = 1.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Radius (m)", Min = 0.05, Max = 10,
+                Tooltip = "How far away a surface still darkens another")
+    float radius = 1.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Direct Light", Min = 0, Max = 1,
+                Tooltip = "Also darkens direct light in creases. Not physical")
+    float direct_light = 0.0f;
+};
+
 IG_CLASS(Component, Category = "Lighting")
 struct PointLightComponent
 {

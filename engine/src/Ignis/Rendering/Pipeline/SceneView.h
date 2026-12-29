@@ -40,6 +40,8 @@ public:
     uint32_t debug_mode = 0;
     // Off shades every light for every surface: the same image, slower.
     bool clustered_lights = true;
+    // Off leaves out the scene's screen space effects.
+    bool screen_effects = true;
     // Jitters the camera and accumulates over frames. Off in the debug views.
     bool temporal_aa = false;
     // Of the accumulated image, 0 to 1.

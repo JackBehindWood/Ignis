@@ -33,7 +33,13 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
     float2 ndc    = position.xy * g_deferred.inverse_size * float2(2.0, -2.0) + float2(-1.0, 1.0);
     float4 offset = mul(g_deferred.inverse_view_projection, float4(ndc, depth, 1.0));
 
-    SurfaceData surface = decode_gbuffer(g_gbuffer0.Load(pixel), g_gbuffer1.Load(pixel), g_gbuffer2.Load(pixel),
+    // A surface whose depth is in but not its G-buffer is drawn forward.
+    float4 normal_roughness = g_gbuffer1.Load(pixel);
+    if (normal_roughness.a > 0.5)
+    {
+        discard;
+    }
+    SurfaceData surface = decode_gbuffer(g_gbuffer0.Load(pixel), normal_roughness, g_gbuffer2.Load(pixel),
                                          g_frame.camera_world_pos + offset.xyz / offset.w);
     return float4(shade_surface(surface), 0.0);
 }

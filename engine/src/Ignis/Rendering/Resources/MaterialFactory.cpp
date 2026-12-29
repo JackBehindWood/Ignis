@@ -193,13 +193,12 @@ SharedPtr<Material> MaterialFactory::get_or_create(SharedPtr<RenderShader> vs, S
     return mat;
 }
 
-SharedPtr<Material> MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps,
-                                                        const String& layout, const RenderTargetLayout& targets,
-                                                        const GRIDepthStencilDesc& depth_stencil,
-                                                        const GRIRasterDesc& raster, const GRIBlendDesc& blend,
-                                                        bool casts_shadows, GRIBufferPtr params,
-                                                        PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps,
-                                                        SharedPtr<RenderShader> gbuffer_ps)
+SharedPtr<Material>
+MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps, const String& layout,
+                                    const RenderTargetLayout& targets, const GRIDepthStencilDesc& depth_stencil,
+                                    const GRIRasterDesc& raster, const GRIBlendDesc& blend, bool casts_shadows,
+                                    GRIBufferPtr params, PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps,
+                                    SharedPtr<RenderShader> gbuffer_ps, SharedPtr<RenderShader> prepass_ps)
 {
     auto& gc = Renderer::get_global_cache();
     if (!pbr_params.albedo_tex)
@@ -238,6 +237,17 @@ SharedPtr<Material> MaterialFactory::create_with_params(SharedPtr<RenderShader> 
         CacheKey gbuffer_key{vs.get(),      gbuffer_ps.get(), layout, Renderer::get_gbuffer_layout(),
                              depth_stencil, raster,           {}};
         material->set_gbuffer_pipeline(get_entry(gbuffer_key, vs, gbuffer_ps));
+    }
+    if (prepass_ps && !blend.enable)
+    {
+        GRIDepthStencilDesc closer;
+        closer.depth_func = GRICompareFunc::GreaterEqual;
+        const CacheKey prepass_key{
+            vs.get(), prepass_ps.get(),
+            layout,   RenderTargetLayout::single(GRIPixelFormat::RGB10A2Unorm, targets.depth, targets.samples),
+            closer,   raster,
+            {}};
+        material->set_prepass_pipeline(get_entry(prepass_key, vs, prepass_ps));
     }
     if (casts_shadows)
     {

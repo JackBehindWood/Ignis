@@ -6,12 +6,31 @@
 namespace Ignis
 {
 
-void ForwardPipeline::add_passes(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                                 const PipelineInputs& inputs)
+GeometryHandles ForwardPipeline::add_geometry(SceneView& view, RGBuilder& builder, const PipelineInputs& inputs)
 {
     const auto [color, depth, draws, gpu_visible, lighting] = inputs;
+    ViewState& state                                        = view.state();
+    if (!state.screen)
+    {
+        add_depth_prepass(view, builder, depth, draws, gpu_visible, state.frame);
+        return {};
+    }
+    GeometryHandles geometry;
+    geometry.normal =
+        state.samples > 1
+            ? builder.create_texture("screen_normal_samples",
+                                     {state.width, state.height, GRIPixelFormat::RGB10A2Unorm, 1, state.samples})
+            : builder.import_texture("screen_normal", state.screen_normal_rt.get());
+    add_surface_prepass(view, builder, depth, geometry.normal, draws, gpu_visible);
+    add_depth_fill(view, builder, depth, draws,
+                   [](const Material& material) { return material.get_prepass_entry() != nullptr; });
+    return geometry;
+}
 
-    add_depth_prepass(view, builder, depth, draws, gpu_visible, view.state().frame);
+void ForwardPipeline::add_lighting(SceneView& view, const RenderScene& rs, RGBuilder& builder,
+                                   const PipelineInputs& inputs, const GeometryHandles&)
+{
+    const auto [color, depth, draws, gpu_visible, lighting] = inputs;
 
     builder.read_texture(depth);
     read_lighting(builder, lighting);

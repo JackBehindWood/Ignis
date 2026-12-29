@@ -9,6 +9,7 @@
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Passes/TemporalPass.h"
 #include "Ignis/Rendering/PostProcess/PostPasses.h"
+#include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
@@ -57,33 +58,53 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     {
         state.atmosphere.invalidate_light();
     }
-    if (Renderer::get_config().shading_path == ShadingPath::Deferred)
+    const bool            deferred = Renderer::get_config().shading_path == ShadingPath::Deferred;
+    const GeometryHandles geometry =
+        deferred ? m_deferred.add_geometry(view, builder, inputs) : m_forward.add_geometry(view, builder, inputs);
+    // Screen space effects read the surfaces, and where they were, before anything is lit.
+    ScreenInputs  screen;
+    MotionHandles motion;
+    if (state.screen)
     {
-        m_deferred.add_passes(view, rs, builder, inputs);
+        screen = add_screen_inputs(view, builder, depth, geometry.normal);
+        motion = add_motion_pass(view, builder, screen.depth);
+    }
+    if (deferred)
+    {
+        m_deferred.add_lighting(view, rs, builder, inputs, geometry);
     }
     else
     {
-        m_forward.add_passes(view, rs, builder, inputs);
+        m_forward.add_lighting(view, rs, builder, inputs, geometry);
     }
+
+    SceneRenderHandles handles{color, depth};
     if (state.temporal)
     {
         RGTextureHandle flat_color = color;
-        RGTextureHandle flat_depth = depth;
+        RGTextureHandle flat_depth = state.screen ? screen.depth : depth;
         if (state.samples > 1)
         {
-            flat_depth = add_depth_resolve(view, builder, depth);
+            if (!state.screen)
+            {
+                flat_depth = add_depth_resolve(view, builder, depth);
+            }
             flat_color = add_colour_resolve(view, std::exp2(state.post.exposure), builder, color);
         }
-        const MotionHandles   motion = add_motion_pass(view, builder, flat_depth);
+        if (!state.screen)
+        {
+            motion = add_motion_pass(view, builder, flat_depth);
+        }
         const RGTextureHandle output = add_temporal_pass(view, rs, builder, flat_color, flat_depth, motion);
-
+        handles                      = {output, flat_depth, inputs.draws, inputs.gpu_visible};
+    }
+    if (state.temporal || state.screen)
+    {
         state.previous_view_projection = rs.camera.view_projection;
         const Math::Mat4f& v           = rs.camera.view;
         state.previous_depth_plane     = {v.m[2], v.m[6], v.m[10], v.m[14]};
-        return {output, flat_depth, inputs.draws, inputs.gpu_visible};
     }
-
-    return {color, depth};
+    return handles;
 }
 
 SceneRenderHandles SceneRenderer::render_post(SceneView& view, const SceneRenderHandles& scene, RGBuilder& builder)

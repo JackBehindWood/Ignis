@@ -23,6 +23,8 @@ struct MaterialShaders
     SharedPtr<RenderShader> depth_ps;   // masked materials only
     SharedPtr<RenderShader> gbuffer_ps; // opaque and masked materials on the deferred path
     bool                    failed = false;
+    SharedPtr<RenderShader> prepass_ps; // opaque and masked materials whose shader handles IG_PREPASS
+    bool                    wants_prepass = false;
 };
 
 uint32_t resolve_texture(AssetID id, MaterialTextureSlot slot, uint32_t fallback)
@@ -70,8 +72,8 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
 
     const MaterialShaders shaders  = get_shaders();
     const bool            deferred = Renderer::get_config().shading_path == ShadingPath::Deferred;
-    const bool            missing =
-        !shaders.vs || !shaders.ps || (masked && !shaders.depth_ps) || (deferred && !blend && !shaders.gbuffer_ps);
+    const bool missing = !shaders.vs || !shaders.ps || (masked && !shaders.depth_ps) ||
+                         (deferred && !blend && !shaders.gbuffer_ps) || (shaders.wants_prepass && !shaders.prepass_ps);
     if (!VertexDeclarationRegistry::get().find(desc.vertex_layout))
     {
         return nullptr;
@@ -121,7 +123,8 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
     SharedPtr<Material> material = Renderer::get_material_factory().create_with_params(
         missing ? gec.get_error_vs() : shaders.vs, missing ? gec.get_error_ps() : shaders.ps, desc.vertex_layout,
         Renderer::get_scene_layout(), ds, raster, blend_desc, true, std::move(buffer), params,
-        masked && !missing ? shaders.depth_ps : nullptr, missing ? nullptr : shaders.gbuffer_ps);
+        masked && !missing ? shaders.depth_ps : nullptr, missing ? nullptr : shaders.gbuffer_ps,
+        missing ? nullptr : shaders.prepass_ps);
     if (missing)
     {
         material->mark_placeholder();
@@ -214,9 +217,13 @@ SharedPtr<Material> resolve_inline_material(uint64_t key, const MaterialDesc& de
                             [&]
                             {
                                 // Compiled at startup, so a missing one has failed.
-                                return MaterialShaders{
-                                    gec.get_pbr_vs(), masked ? gec.get_pbr_ps_masked() : gec.get_pbr_ps(),
-                                    masked ? gec.get_pbr_depth_ps() : nullptr, gec.get_gbuffer_ps(masked), true};
+                                return MaterialShaders{gec.get_pbr_vs(),
+                                                       masked ? gec.get_pbr_ps_masked() : gec.get_pbr_ps(),
+                                                       masked ? gec.get_pbr_depth_ps() : nullptr,
+                                                       gec.get_gbuffer_ps(masked),
+                                                       true,
+                                                       gec.get_prepass_ps(masked),
+                                                       desc.alpha_mode != AlphaMode::Blend};
                             });
 }
 
@@ -263,6 +270,15 @@ SharedPtr<Material> resolve_material(AssetID id)
                 Vector<Pair<String, String>> gbuffer_defines = colour_defines;
                 gbuffer_defines.push_back({"IG_GBUFFER", "1"});
                 shaders.gbuffer_ps = compile(GRIShaderStage::Pixel, gbuffer_defines);
+            }
+            // Named in the source, since a shader that ignores the define compiles to its colour output.
+            if (desc.alpha_mode != AlphaMode::Blend && Filesystem::exists(asset->get_shader_source()) &&
+                BinaryReader(asset->get_shader_source()).read_all_text().find("IG_PREPASS") != String::npos)
+            {
+                Vector<Pair<String, String>> prepass_defines = colour_defines;
+                prepass_defines.push_back({"IG_PREPASS", "1"});
+                shaders.wants_prepass = true;
+                shaders.prepass_ps    = compile(GRIShaderStage::Pixel, prepass_defines);
             }
             shaders.failed = ShaderCache::get().has_error(asset->get_shader_source()) ||
                              !Filesystem::exists(asset->get_shader_source());

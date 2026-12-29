@@ -5,6 +5,7 @@
 #include "Ignis/Rendering/Shadows/Shadows.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/PostProcess/PostSettings.h"
+#include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
 #include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Rendering/RenderGraph/RGHistory.h"
@@ -98,8 +99,12 @@ struct ViewState
     SharedPtr<GRITexture2D>           overlay_depth_rt; // unjittered, for what draws over an accumulated frame
     GRITexture2DPtr                   velocity_rt;      // uv motion, the previous view depth, written
     GRITexture2DPtr                   reactive_rt;
-    RGHistoryTexture                  color_history; // linear colour, frames accumulated
-    RGHistoryTexture                  depth_history; // view depth
+    bool                              screen = false; // this frame runs screen space effects
+    ScreenEffectSettings              screen_settings;
+    GRITexture2DPtr                   screen_normal_rt; // normal and roughness as the G-buffer packs them
+    GRITexture2DPtr                   screen_depth_rt;  // one sample of a multisampled depth
+    RGHistoryTexture                  color_history;    // linear colour, frames accumulated
+    RGHistoryTexture                  depth_history;    // view depth
     uint32_t                          debug_mode = 0;
     FrameUniformAllocator::Allocation lights{};
     Vector<GPULightData>              light_data; // this view's copy, with its shadow indices

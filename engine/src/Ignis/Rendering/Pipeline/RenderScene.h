@@ -8,6 +8,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Pipeline/FrameData.h"
 #include "Ignis/Rendering/PostProcess/PostSettings.h"
+#include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
 
 namespace Ignis
 {
@@ -113,6 +114,7 @@ struct RenderScene
     Vector<MovedProxy>         moved; // visible ones
     uint64_t                   scene_revision = 0;
     PostSettings               post;
+    ScreenEffectSettings       screen;
 };
 
 } // namespace Ignis

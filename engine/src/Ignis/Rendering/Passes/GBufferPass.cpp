@@ -20,13 +20,15 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
         desc.format = layout.colors[slot];
         return builder.create_texture(name, desc);
     };
-    const GBufferHandles gbuffer{target("gbuffer_albedo", 1), target("gbuffer_normal", 2),
-                                 target("gbuffer_occlusion", 3)};
+    // Screen space effects read the normals outside this graph's transients, as the forward path writes them.
+    const RGTextureHandle normal = state.screen ? builder.import_texture("gbuffer_normal", state.screen_normal_rt.get())
+                                                : target("gbuffer_normal", 2);
+    const GBufferHandles  gbuffer{target("gbuffer_albedo", 1), normal, target("gbuffer_occlusion", 3)};
 
     read_draws(builder, draws);
     builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_render_target(1, gbuffer.albedo_metallic, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
-    builder.write_render_target(2, gbuffer.normal_roughness, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
+    builder.write_render_target(2, gbuffer.normal_roughness, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_render_target(3, gbuffer.occlusion, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});
     builder.add_pass("GBuffer", RGPassType::Graphics,

@@ -148,6 +148,15 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, gbuffer_opts);
     s_global_cache.set_gbuffer_shaders(std::move(gbuffer_ps), std::move(gbuffer_ps_masked));
 
+    ShaderCompilerOptions prepass_opts;
+    prepass_opts.defines               = {{"IG_MASKED", "0"}, {"IG_PREPASS", "1"}};
+    SharedPtr<RenderShader> prepass_ps = ShaderCache::get().get_or_compile(
+        engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, prepass_opts);
+    prepass_opts.defines                      = {{"IG_MASKED", "1"}, {"IG_PREPASS", "1"}};
+    SharedPtr<RenderShader> prepass_ps_masked = ShaderCache::get().get_or_compile(
+        engine_shaders_root / "geometry" / "pbr.hlsl", GRIShaderStage::Pixel, prepass_opts);
+    s_global_cache.set_prepass_shaders(std::move(prepass_ps), std::move(prepass_ps_masked));
+
     const Path motion = engine_shaders_root / "geometry" / "motion.hlsl";
     for (uint32_t variant = 0; variant < 3; ++variant)
     {
@@ -176,6 +185,25 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
                 s_material_factory.get_or_create(
                     resolve_vs, resolve_ps, "",
                     RenderTargetLayout::single(GRIPixelFormat::Unknown, GRIPixelFormat::Depth32Float), ds, raster, {}));
+        }
+    }
+
+    {
+        ShaderCompilerOptions opts;
+        opts.defines                      = {{"IG_SAMPLES", std::to_string(samples > 1 ? samples : 4)}};
+        const Path              inputs    = engine_shaders_root / "screen" / "inputs.hlsl";
+        SharedPtr<RenderShader> inputs_vs = ShaderCache::get().get_or_compile(inputs, GRIShaderStage::Vertex, opts);
+        SharedPtr<RenderShader> inputs_ps = ShaderCache::get().get_or_compile(inputs, GRIShaderStage::Pixel, opts);
+        if (samples > 1 && inputs_vs && inputs_ps)
+        {
+            GRIDepthStencilDesc ds;
+            ds.depth_func = GRICompareFunc::Always;
+            GRIRasterDesc raster;
+            raster.cull_mode = GRICullMode::None;
+            s_global_cache.set_screen_inputs_material(s_material_factory.get_or_create(
+                inputs_vs, inputs_ps, "",
+                RenderTargetLayout::single(GRIPixelFormat::RGB10A2Unorm, GRIPixelFormat::Depth32Float), ds, raster,
+                {}));
         }
     }
 

@@ -64,6 +64,15 @@ public:
     {
         m_gbuffer_pipeline = std::move(gbuffer);
     }
+    // Writes depth, normal and roughness; null for materials screen effects only see the depth of.
+    const PipelineEntry* get_prepass_entry() const
+    {
+        return m_prepass_pipeline.get();
+    }
+    void set_prepass_pipeline(SharedPtr<PipelineEntry> prepass)
+    {
+        m_prepass_pipeline = std::move(prepass);
+    }
     RenderShader* get_vertex_shader() const
     {
         return m_pipeline->vs.get();
@@ -121,6 +130,7 @@ private:
     SharedPtr<PipelineEntry>    m_depth_pipeline;
     SharedPtr<PipelineEntry>    m_shadow_pipeline;
     SharedPtr<PipelineEntry>    m_gbuffer_pipeline;
+    SharedPtr<PipelineEntry>    m_prepass_pipeline;
     const GRIVertexDeclaration* m_vertex_decl = nullptr; // borrowed from VertexDeclarationRegistry
     GRIBufferPtr                m_params_buffer;
     GRIRasterDesc               m_raster_desc;
