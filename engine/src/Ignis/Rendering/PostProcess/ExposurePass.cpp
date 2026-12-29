@@ -11,7 +11,8 @@ namespace Ignis
 namespace
 {
 
-constexpr uint32_t k_histogram_bins = 256; // Exposure.hlsl's
+// The result, then the histogram four bins to a row.
+constexpr uint32_t k_readback_floats = 4 + ExposureStats::k_bins;
 
 struct GPUMeterParams
 {
@@ -54,30 +55,36 @@ void prepare_exposure(SceneView& view)
     if (!state.exposure)
     {
         state.exposure  = zeroed_buffer(4 * sizeof(float));
-        state.histogram = zeroed_buffer(k_histogram_bins * sizeof(uint32_t));
+        state.histogram = zeroed_buffer(ExposureStats::k_bins * sizeof(uint32_t));
     }
     GRIBufferPtr& readback = state.frame_buffers().exposure_readback;
     if (!readback)
     {
-        readback = zeroed_buffer(4 * sizeof(float));
+        readback = zeroed_buffer(k_readback_floats * sizeof(float));
     }
 
     // The debug views show their own colours, which nothing exposes.
-    const bool adapting     = state.post.auto_exposure && view.auto_exposure && view.debug_mode == 0;
-    state.exposure_snaps    = adapting && (!state.adapting || state.exposure_cuts != state.cuts ||
-                                           state.exposure_revision != state.scene_revision);
-    state.adapting          = adapting;
-    state.exposure_cuts     = state.cuts;
-    state.exposure_revision = state.scene_revision;
+    const bool adapting = state.post.auto_exposure && view.auto_exposure && !view.replaces_image();
+    state.exposure_snaps =
+        adapting && !view.lock_exposure &&
+        (!state.adapting || state.exposure_cuts != state.cuts || state.exposure_revision != state.scene_revision);
+    state.adapting             = adapting;
+    state.exposure_cuts        = state.cuts;
+    state.exposure_revision    = state.scene_revision;
+    state.exposure_stats.valid = false;
     if (!adapting)
     {
         return;
     }
-    float reached[4] = {};
+    float reached[k_readback_floats] = {};
     RenderSystem::get_gri()->read_buffer(readback.get(), reached, sizeof(reached));
     if (reached[2] != 0.0f && !state.exposure_snaps)
     {
-        state.post.exposure = reached[1];
+        state.post.exposure          = reached[1];
+        state.exposure_stats.valid   = true;
+        state.exposure_stats.ev100   = reached[0];
+        state.exposure_stats.metered = reached[3];
+        std::copy_n(reached + 4, ExposureStats::k_bins, state.exposure_stats.histogram.begin());
     }
 }
 
@@ -118,7 +125,7 @@ RGBufferHandle add_exposure_passes(SceneView& view, RGBuilder& builder, RGTextur
 
     const PostSettings&  post = state.post;
     const GPUAdaptParams adapt_params{state.exposure_snaps ? 1.0f : 0.0f,
-                                      Math::clamp(view.delta_time, 0.0f, 0.1f),
+                                      view.lock_exposure ? 0.0f : Math::clamp(view.delta_time, 0.0f, 0.1f),
                                       post.speed_up,
                                       post.speed_down,
                                       post.min_ev,

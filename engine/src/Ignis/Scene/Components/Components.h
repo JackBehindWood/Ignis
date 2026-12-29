@@ -106,7 +106,7 @@ struct DirectionalLightComponent
     IG_PROPERTY(Edit, Save, Colour)
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
-    IG_PROPERTY(Edit, Save, Min = 0)
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity (lux)", Min = 0)
     float intensity = Photometry::legacy_lux(1.0f); // lux
 
     IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
@@ -163,7 +163,7 @@ IG_ENUM()
 enum class Tonemapper : uint8_t
 {
     ACES,
-    PBRNeutral,
+    Neutral,
     AgX,
 };
 
@@ -202,7 +202,8 @@ struct ExposureComponent
                 Tooltip = "The camera's exposure value: each step up halves the brightness. About 15 is a sunny day")
     float ev100 = Photometry::k_default_ev100;
 
-    IG_PROPERTY(Edit, Save, Min = -8, Max = 8, Tooltip = "Auto: stops brighter or darker than metered")
+    IG_PROPERTY(Edit, Save, DisplayName = "Bias (EV)", Min = -8, Max = 8,
+                Tooltip = "Auto: stops brighter or darker than metered")
     float compensation = 0.0f;
 
     IG_PROPERTY(Edit, Save, Tooltip = "Auto: which part of the image is measured")
@@ -222,11 +223,11 @@ struct ExposureComponent
                 Tooltip = "Auto: how fast it follows a scene that gets darker")
     float speed_down = 1.0f;
 
-    IG_PROPERTY(Edit, Save, DisplayName = "Low Percentile", Min = 0, Max = 99,
+    IG_PROPERTY(Edit, Save, DisplayName = "Low Cut %", Min = 0, Max = 99,
                 Tooltip = "Auto: the darkest share of the image the meter ignores")
     float low_percentile = 75.0f;
 
-    IG_PROPERTY(Edit, Save, DisplayName = "High Percentile", Min = 1, Max = 100,
+    IG_PROPERTY(Edit, Save, DisplayName = "High Cut %", Min = 1, Max = 100,
                 Tooltip = "Auto: above this share the brightest pixels are ignored")
     float high_percentile = 90.0f;
 };
@@ -247,7 +248,8 @@ IG_CLASS(Component, Category = "Post Processing")
 struct TonemapComponent
 {
     IG_PROPERTY(Edit, Save,
-                Tooltip = "ACES: filmic contrast. PBR Neutral: true material colours. AgX: soft, natural highlights")
+                Tooltip = "ACES: filmic contrast. Neutral (Khronos PBR Neutral): true material colours. AgX: soft, "
+                          "natural highlights")
     Tonemapper tonemapper = Tonemapper::ACES;
 
     IG_PROPERTY(Edit, Save, DisplayName = "AgX Look", Tooltip = "A grade on top of AgX")
@@ -258,16 +260,19 @@ struct TonemapComponent
 IG_CLASS(Component, Category = "Post Processing")
 struct ColourGradingComponent
 {
-    IG_PROPERTY(Edit, Save, Min = -1, Max = 1, Tooltip = "White balance: negative is cooler, positive warmer")
+    IG_PROPERTY(Edit, Save, Category = "White balance", Min = -1, Max = 1,
+                Tooltip = "White balance: negative is cooler, positive warmer")
     float temperature = 0.0f;
 
-    IG_PROPERTY(Edit, Save, Min = -1, Max = 1, Tooltip = "White balance: negative is greener, positive more magenta")
+    IG_PROPERTY(Edit, Save, Category = "White balance", Min = -1, Max = 1,
+                Tooltip = "White balance: negative is greener, positive more magenta")
     float tint = 0.0f;
 
-    IG_PROPERTY(Edit, Save, Min = 0.5, Max = 2, Tooltip = "How far tones stand apart from middle grey")
+    IG_PROPERTY(Edit, Save, Category = "Tone", Min = 0.5, Max = 2,
+                Tooltip = "How far tones stand apart from middle grey")
     float contrast = 1.0f;
 
-    IG_PROPERTY(Edit, Save, Min = 0, Max = 2, Tooltip = "0 is black and white")
+    IG_PROPERTY(Edit, Save, Category = "Tone", Min = 0, Max = 2, Tooltip = "0 is black and white")
     float saturation = 1.0f;
 
     IG_PROPERTY(Edit, Save, Tooltip = "Added to the shadows")
@@ -279,11 +284,11 @@ struct ColourGradingComponent
     IG_PROPERTY(Edit, Save, Tooltip = "Scales the highlights")
     Math::Vec3f gain = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
-    IG_PROPERTY(Edit, Save, DisplayName = "Lookup Table", AssetType = ColourLut,
+    IG_PROPERTY(Edit, Save, DisplayName = "Lookup Table", Category = "Table", AssetType = ColourLut,
                 Tooltip = "A .cube grade, applied to the image after the tonemapper")
     AssetID lut;
 
-    IG_PROPERTY(Edit, Save, DisplayName = "Table Strength", Min = 0, Max = 1)
+    IG_PROPERTY(Edit, Save, DisplayName = "Table Strength", Category = "Table", Min = 0, Max = 1)
     float lut_strength = 1.0f;
 };
 
@@ -310,7 +315,7 @@ struct PointLightComponent
     IG_PROPERTY(Edit, Save, Colour)
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
-    IG_PROPERTY(Edit, Save, Min = 0)
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity (lm)", Min = 0)
     float intensity = Photometry::legacy_point_lumens(1.0f); // lumens
 
     IG_PROPERTY(Edit, Save, Min = 0)
@@ -326,7 +331,7 @@ struct SpotLightComponent
     IG_PROPERTY(Edit, Save, Colour)
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
-    IG_PROPERTY(Edit, Save, Min = 0)
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity (lm)", Min = 0)
     float intensity = Photometry::legacy_spot_lumens(1.0f); // lumens
 
     IG_PROPERTY(Edit, Save, Min = 0)
@@ -349,7 +354,7 @@ struct RectLightComponent
     IG_PROPERTY(Edit, Save, Colour)
     Math::Vec3f color = Math::Vec3f(1.0f, 1.0f, 1.0f);
 
-    IG_PROPERTY(Edit, Save, Min = 0)
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity (lm)", Min = 0)
     float intensity = Photometry::legacy_rect_lumens(1.0f); // lumens
 
     IG_PROPERTY(Edit, Save, Min = 0)

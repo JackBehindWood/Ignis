@@ -54,6 +54,38 @@ void draw_icon(ImDrawList* draw, Icon icon, ImVec2 centre, float r, ImU32 colour
                 draw->AddLine({x - r * 0.65f, y + dy * r}, {x + r * 0.65f, y + dy * r}, colour, width);
             }
             break;
+        case Icon::Exposure:
+            draw->AddCircleFilled(centre, r * 0.3f, colour);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = static_cast<float>(i) * IM_PI * 0.25f;
+                draw->AddLine({x + cosf(a) * r * 0.55f, y + sinf(a) * r * 0.55f},
+                              {x + cosf(a) * r * 0.85f, y + sinf(a) * r * 0.85f}, colour, width);
+            }
+            break;
+        case Icon::Bloom:
+            draw->AddCircleFilled(centre, r * 0.28f, colour);
+            draw->AddCircle(centre, r * 0.58f, (colour & 0x00ffffff) | 0x90000000, 0, width);
+            draw->AddCircle(centre, r * 0.88f, (colour & 0x00ffffff) | 0x48000000, 0, width);
+            break;
+        case Icon::Tonemap:
+            draw->AddBezierCubic({x - r * 0.75f, y + r * 0.65f}, {x, y + r * 0.6f}, {x - r * 0.1f, y - r * 0.65f},
+                                 {x + r * 0.75f, y - r * 0.65f}, colour, width);
+            break;
+        case Icon::Grading:
+            draw->AddCircleFilled({x, y - r * 0.4f}, r * 0.34f, IM_COL32(225, 90, 90, 255));
+            draw->AddCircleFilled({x - r * 0.42f, y + r * 0.32f}, r * 0.34f, IM_COL32(100, 190, 100, 255));
+            draw->AddCircleFilled({x + r * 0.42f, y + r * 0.32f}, r * 0.34f, IM_COL32(90, 140, 230, 255));
+            break;
+        case Icon::Vignette:
+            draw->AddRect({x - r * 0.8f, y - r * 0.65f}, {x + r * 0.8f, y + r * 0.65f}, colour, 2.0f, 0, width);
+            draw->AddEllipse(centre, {r * 0.5f, r * 0.38f}, colour, 0.0f, 0, width);
+            break;
+        case Icon::Shadow:
+            draw->AddCircleFilled({x - r * 0.2f, y - r * 0.2f}, r * 0.5f, colour);
+            draw->AddEllipseFilled({x + r * 0.25f, y + r * 0.55f}, {r * 0.55f, r * 0.2f},
+                                   (colour & 0x00ffffff) | 0x80000000);
+            break;
         case Icon::More:
             for (const float dx : {-0.5f, 0.0f, 0.5f})
             {
@@ -96,6 +128,11 @@ bool type_on_double_click(float* value, float before, bool changed)
 }
 
 } // namespace
+
+void DrawIcon(ImDrawList* draw, Icon icon, ImVec2 centre, float radius, ImU32 colour)
+{
+    draw_icon(draw, icon, centre, radius, colour);
+}
 
 bool SliderFloat(const char* label, float* value, float min, float max, const char* format)
 {
@@ -166,6 +203,50 @@ bool ResetButton(const char* id, const char* tooltip)
         ImGui::SetTooltip("%s", tooltip);
     }
     return clicked;
+}
+
+bool ColourDisc(const char* id, Ignis::Math::Vec2f& puck, float radius)
+{
+    const ImVec2 min = ImGui::GetCursorScreenPos();
+    const ImVec2 centre{min.x + radius, min.y + radius};
+    ImGui::InvisibleButton(id, {radius * 2.0f, radius * 2.0f});
+    bool        changed = false;
+    const float reach   = radius - 5.0f;
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+    {
+        puck    = {0.0f, 0.0f};
+        changed = true;
+    }
+    else if (ImGui::IsItemActive() &&
+             (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f)))
+    {
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        float        x     = (mouse.x - centre.x) / reach;
+        float        y     = (centre.y - mouse.y) / reach;
+        const float  far   = std::max(std::sqrt(x * x + y * y), 1.0f);
+        puck               = {x / far, y / far};
+        changed            = true;
+    }
+
+    ImDrawList*   draw       = ImGui::GetWindowDrawList();
+    constexpr int k_segments = 48;
+    draw->AddCircleFilled(centre, reach, IM_COL32(40, 40, 44, 255), k_segments);
+    for (int i = 0; i < k_segments; ++i)
+    {
+        const float a    = static_cast<float>(i) / k_segments * 2.0f * IM_PI;
+        const float b    = static_cast<float>(i + 1) / k_segments * 2.0f * IM_PI;
+        const float hue  = static_cast<float>(i) / k_segments;
+        const ImU32 tint = ImColor::HSV(hue, 0.6f, 0.85f);
+        // Screen y runs down, so the angle is mirrored.
+        draw->AddLine({centre.x + cosf(a) * reach, centre.y - sinf(a) * reach},
+                      {centre.x + cosf(b) * reach, centre.y - sinf(b) * reach}, tint, 4.0f);
+    }
+    draw->AddLine({centre.x - 4.0f, centre.y}, {centre.x + 4.0f, centre.y}, IM_COL32(255, 255, 255, 60));
+    draw->AddLine({centre.x, centre.y - 4.0f}, {centre.x, centre.y + 4.0f}, IM_COL32(255, 255, 255, 60));
+    const ImVec2 at{centre.x + puck.x * reach, centre.y - puck.y * reach};
+    draw->AddCircleFilled(at, 5.0f, IM_COL32_WHITE);
+    draw->AddCircle(at, 5.0f, IM_COL32(0, 0, 0, 160), 0, 1.5f);
+    return changed;
 }
 
 bool Pill(const char* label, bool active, ImU32 accent)

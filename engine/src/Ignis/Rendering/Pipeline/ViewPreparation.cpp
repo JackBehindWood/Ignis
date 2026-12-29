@@ -358,9 +358,28 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     // The sample count follows the shading path, which changes without the view changing size.
     view.resize(state.width, state.height);
 
-    GPUFrameData fd   = rs.frame_data;
-    fd.debug_mode     = view.scene_debug_mode();
-    state.post        = rs.post;
+    GPUFrameData fd = rs.frame_data;
+    fd.debug_mode   = view.scene_debug_mode();
+    state.post      = rs.post;
+    if (!view.post_effects)
+    {
+        PostSettings plain;
+        plain.exposure      = rs.post.exposure;
+        plain.auto_exposure = rs.post.auto_exposure;
+        plain.metering      = rs.post.metering;
+        plain.compensation  = rs.post.compensation;
+        plain.min_ev        = rs.post.min_ev;
+        plain.max_ev        = rs.post.max_ev;
+        plain.speed_up      = rs.post.speed_up;
+        plain.speed_down    = rs.post.speed_down;
+        plain.low_percent   = rs.post.low_percent;
+        plain.high_percent  = rs.post.high_percent;
+        plain.tonemapper    = rs.post.tonemapper;
+        plain.agx_look      = rs.post.agx_look;
+        plain.bloom         = false;
+        plain.lut_strength  = 0.0f;
+        state.post          = plain;
+    }
     state.colour_lut  = rs.colour_lut;
     state.frame_index = Renderer::get_frame_allocator().get_frame_index();
     if (state.scene_revision != rs.scene_revision)

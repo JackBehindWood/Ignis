@@ -72,8 +72,9 @@ RGTextureHandle add_temporal_pass(SceneView& view, const RenderScene& rs, RGBuil
     const RGHistoryTextureHandles history = builder.import_history("taa_color", state.color_history, color_desc);
     const RGHistoryTextureHandles depths  = builder.import_history("taa_depth", state.depth_history, depth_desc);
 
-    const uint32_t debug_view =
-        view.debug_mode >= k_first_temporal_debug_mode ? view.debug_mode - k_first_temporal_debug_mode + 1 : 0;
+    const uint32_t  debug_view = view.debug_mode >= k_first_temporal_debug_mode && !view.post_debug_mode()
+                                     ? view.debug_mode - k_first_temporal_debug_mode + 1
+                                     : 0;
     RGTextureHandle debug;
 
     builder.read_texture(color);

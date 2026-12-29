@@ -317,6 +317,33 @@ TEST_SUITE("Post")
         CHECK(broken.at(0.8f, 0.0f).x < 40.0f);
     }
 
+    TEST_CASE("the_post_debug_views_show_their_own_colours")
+    {
+        IgnisTests::init_renderer();
+        const auto frame = [](float size, float nits, bool bloom, uint32_t mode)
+        {
+            Scene  scene;
+            Entity quad = IgnisTests::add_shape(scene, PrimitiveShape::Plane, {0.0f, 0.0f, 0.0f}, {size, size, size});
+            auto&  material             = quad.get_component<MaterialComponent>();
+            material.emissive_colour    = {1.0f, 1.0f, 1.0f, 1.0f};
+            material.emissive_intensity = nits;
+            if (bloom)
+            {
+                scene.create_entity("post").add_component<BloomComponent>().intensity = 0.0f;
+            }
+            return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 128, mode);
+        };
+
+        const auto dim    = frame(40.0f, 180.0f, false, k_luminance_debug_mode);
+        const auto bright = frame(40.0f, 18000.0f, false, k_luminance_debug_mode);
+        CHECK(dim.at(0.0f, 0.0f).z > dim.at(0.0f, 0.0f).x + 50.0f);
+        CHECK(bright.at(0.0f, 0.0f).x > bright.at(0.0f, 0.0f).z + 50.0f);
+
+        // The spread light alone, even where the scene mixes none of it in: it reaches beyond the shape.
+        CHECK(frame(0.3f, 4.0e5f, true, k_bloom_debug_mode).at(0.35f, 0.0f).x > 20.0f);
+        CHECK(frame(0.3f, 4.0e5f, false, k_bloom_debug_mode).at(0.35f, 0.0f).x < 2.0f);
+    }
+
     TEST_CASE("each_tonemapper_matches_its_reference")
     {
         struct Operator
@@ -325,7 +352,7 @@ TEST_SUITE("Post")
             AgXLook    look;
         };
         const Operator operators[] = {{Tonemapper::ACES, AgXLook::None},
-                                      {Tonemapper::PBRNeutral, AgXLook::None},
+                                      {Tonemapper::Neutral, AgXLook::None},
                                       {Tonemapper::AgX, AgXLook::None},
                                       {Tonemapper::AgX, AgXLook::Punchy},
                                       {Tonemapper::AgX, AgXLook::Golden}};
@@ -349,9 +376,9 @@ TEST_SUITE("Post")
                 curve.agx_look              = op.look;
 
                 const auto image = IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
-                const Rgb  want  = op.tonemapper == Tonemapper::ACES         ? reference_aces(colour)
-                                   : op.tonemapper == Tonemapper::PBRNeutral ? reference_pbr_neutral(colour)
-                                                                             : reference_agx(colour, op.look);
+                const Rgb  want  = op.tonemapper == Tonemapper::ACES      ? reference_aces(colour)
+                                   : op.tonemapper == Tonemapper::Neutral ? reference_pbr_neutral(colour)
+                                                                          : reference_agx(colour, op.look);
                 const auto got   = image.at(0.0f, 0.0f);
                 INFO("operator " << int(op.tonemapper) << " look " << int(op.look) << " colour " << colour[0]);
                 CHECK(std::abs(got.x - 255.0f * srgb(want[0])) <= 1.5f);

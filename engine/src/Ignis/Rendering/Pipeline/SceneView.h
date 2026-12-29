@@ -8,6 +8,9 @@ class ShaderBinder;
 
 // Debug views from here on show the accumulation itself, so they keep it running: motion, then rejection.
 inline constexpr uint32_t k_first_temporal_debug_mode = 15;
+// Debug views of the post passes: the scene is drawn and accumulated as usual, and Develop shows something else.
+inline constexpr uint32_t k_bloom_debug_mode     = 17;
+inline constexpr uint32_t k_luminance_debug_mode = 18;
 
 // Everything that differs per view or lives across its frames. A view is rendered at most once per frame.
 class SceneView
@@ -50,6 +53,26 @@ public:
     // and previews expose the same every time.
     bool  auto_exposure = false;
     float delta_time    = 0.0f; // seconds since the last render, for how fast it follows
+    // Holds an adapting view's exposure where it is.
+    bool lock_exposure = false;
+    // Off leaves out bloom, grading and the vignette; exposure and tonemapper stay.
+    bool post_effects = true;
+
+    // What the meter last saw, a few frames old; not valid unless the view adapts.
+    const ExposureStats& exposure_stats() const
+    {
+        return m_state.exposure_stats;
+    }
+    // A debug view that draws its own colours in place of the image.
+    bool replaces_image() const
+    {
+        return debug_mode != 0 && post_debug_mode() == 0;
+    }
+    // 1 for bloom, 2 for luminance, 0 for neither.
+    uint32_t post_debug_mode() const
+    {
+        return debug_mode >= k_bloom_debug_mode ? debug_mode - k_bloom_debug_mode + 1 : 0;
+    }
 
     // The debug view the scene's own passes draw.
     uint32_t scene_debug_mode() const

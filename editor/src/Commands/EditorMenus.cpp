@@ -59,6 +59,8 @@ void register_editor_menus(MenuRegistry& menus)
     menus.add("MenuBar/View", "play", action_id("Play.Eject"));
     menus.add("MenuBar/View", "shading", action_id("View.Shading.ForwardPlus"));
     menus.add("MenuBar/View", "shading", action_id("View.Shading.Deferred"));
+    menus.add("MenuBar/View", "shading", action_id("View.PostEffects"));
+    menus.add("MenuBar/View", "shading", action_id("View.LockExposure"));
     for (const char* name : {"View.MSAA.Off", "View.MSAA.2x", "View.MSAA.4x", "View.TemporalAA"})
     {
         menus.add("MenuBar/View", "antialiasing", action_id(name));
@@ -80,7 +82,8 @@ void register_editor_menus(MenuRegistry& menus)
     view_modes("Material", 1, 6);
     view_modes("Lighting", 7, 12);
     view_modes("Lights", 13, 14);
-    view_modes("Temporal", 15, std::size(k_debug_view_names) - 1);
+    view_modes("Temporal", 15, 16);
+    view_modes("Post", 17, std::size(k_debug_view_names) - 1);
 
     for (const char* name : {"View.Camera.Top", "View.Camera.Bottom", "View.Camera.Front", "View.Camera.Back",
                              "View.Camera.Left", "View.Camera.Right"})

@@ -5,6 +5,7 @@
 #include "UI/Panels/Editing/ScriptSection.h"
 #include "UI/ImExt/ImExt.h"
 #include "UI/ImExt/Widgets.h"
+#include "UI/Panels/Editing/PostSections.h"
 #include "Commands/SceneCommands.h"
 #include "Editing/AssetAssignment.h"
 #include "Editing/ComponentList.h"
@@ -112,15 +113,58 @@ SectionDrawer section_drawer(const TypeInfo& type)
         {&Reflect::TypeOf<ScriptComponent>::get(), [](const Section& s)
          { InspectorUI::draw_script(s.view.filter, *static_cast<ScriptComponent*>(s.component), s.locked); }},
         {&Reflect::TypeOf<SkyComponent>::get(), draw_sky},
+        {&Reflect::TypeOf<ExposureComponent>::get(),
+         [](const Section& s)
+         {
+             InspectorUI::draw_exposure(s.view, s.type, *static_cast<ExposureComponent*>(s.component),
+                                        s.context.viewport.view.exposure_stats());
+         }},
+        {&Reflect::TypeOf<ColourGradingComponent>::get(), [](const Section& s)
+         { InspectorUI::draw_grading(s.view, s.type, *static_cast<ColourGradingComponent*>(s.component)); }},
     };
     const auto it = s_drawers.find(&type);
     return it == s_drawers.end() ? nullptr : it->second;
 }
 
+Optional<ImExt::Icon> post_icon(const TypeInfo& type)
+{
+    if (is_type<ExposureComponent>(type))
+    {
+        return ImExt::Icon::Exposure;
+    }
+    if (is_type<BloomComponent>(type))
+    {
+        return ImExt::Icon::Bloom;
+    }
+    if (is_type<TonemapComponent>(type))
+    {
+        return ImExt::Icon::Tonemap;
+    }
+    if (is_type<ColourGradingComponent>(type))
+    {
+        return ImExt::Icon::Grading;
+    }
+    if (is_type<VignetteComponent>(type))
+    {
+        return ImExt::Icon::Vignette;
+    }
+    if (is_type<ShadowSettingsComponent>(type))
+    {
+        return ImExt::Icon::Shadow;
+    }
+    return NullOpt;
+}
+
 // A coloured square with the type's asset icon, or its initial when it has none.
 void draw_component_icon(ImDrawList* draw, const TypeInfo& type, const String& title, ImVec2 min, float size)
 {
-    const ImVec2    max     = {min.x + size, min.y + size};
+    const ImVec2 max = {min.x + size, min.y + size};
+    if (const Optional<ImExt::Icon> drawn = post_icon(type))
+    {
+        ImExt::DrawIcon(draw, *drawn, {min.x + size * 0.5f, min.y + size * 0.5f}, size * 0.55f,
+                        ImGui::GetColorU32(ImGuiCol_Text));
+        return;
+    }
     const AssetKind kind    = is_type<MeshRendererComponent>(type) ? AssetKind::Mesh
                               : is_type<MaterialComponent>(type)   ? AssetKind::Material
                                                                    : AssetKind::Script;

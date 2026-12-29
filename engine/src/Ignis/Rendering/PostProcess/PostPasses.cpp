@@ -67,7 +67,8 @@ void add_post_passes(SceneView& view, const PostSettings& settings, RGBuilder& b
 {
     const ViewState&         state       = view.state();
     const GlobalEngineCache& cache       = Renderer::get_global_cache();
-    const bool               passthrough = view.debug_mode != 0;
+    const bool               passthrough = view.replaces_image();
+    const uint32_t           shown       = view.post_debug_mode();
     const bool               sharpen     = state.temporal;
     const float              dither      = view.dither ? 1.0f : 0.0f;
 
@@ -76,16 +77,16 @@ void add_post_passes(SceneView& view, const PostSettings& settings, RGBuilder& b
                 : target;
     const RGBufferHandle exposure = add_exposure_passes(view, builder, color);
     RGTextureHandle      bloom;
-    if (!passthrough && settings.bloom && settings.bloom_intensity > 0.0f)
+    if (!passthrough && settings.bloom && (settings.bloom_intensity > 0.0f || shown == 1))
     {
         bloom = add_bloom_passes(view, builder, color);
     }
     // A shader that names a texture needs one bound, used or not.
     const GRITexture2DPtr lut          = state.colour_lut ? state.colour_lut : cache.get_identity_lut();
-    const float           lut_strength = state.colour_lut && !passthrough ? settings.lut_strength : 0.0f;
+    const float           lut_strength = state.colour_lut && !passthrough && shown == 0 ? settings.lut_strength : 0.0f;
     const Math::Vec3f     cones        = white_balance_scale(settings.temperature, settings.tint);
     const PassParams      develop{settings.exposure,
-                                  dither,
+                                  shown == 2 ? 0.0f : dither,
                                   static_cast<float>(settings.tonemapper),
                                   static_cast<float>(settings.agx_look),
                                   state.adapting ? 1.0f : 0.0f,
@@ -107,7 +108,7 @@ void add_post_passes(SceneView& view, const PostSettings& settings, RGBuilder& b
                                   settings.gain.x,
                                   settings.gain.y,
                                   settings.gain.z,
-                                  0.0f};
+                                  static_cast<float>(shown)};
     add_image_pass(builder, "Develop", cache.get_develop_material(passthrough, sharpen), "g_hdr", color, developed,
                    develop, exposure, bloom.is_valid() ? bloom : color, lut);
     if (sharpen)

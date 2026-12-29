@@ -209,6 +209,43 @@ void draw_scalar(const char* label, const TypeInfo& type, void* value, const Pro
     }
 }
 
+// A button per value, side by side, when there are few and their names fit. False leaves the list to draw them.
+bool draw_segments(const TypeInfo& type, void* value)
+{
+    const float spacing = 2.0f;
+    const float count   = static_cast<float>(type.entries.size());
+    const float width   = (ImGui::GetContentRegionAvail().x - spacing * (count - 1.0f)) / count;
+    if (type.entries.size() > 3)
+    {
+        return false;
+    }
+    for (const Reflect::EnumEntry& entry : type.entries)
+    {
+        if (ImGui::CalcTextSize(entry.name).x + 8.0f > width)
+        {
+            return false;
+        }
+    }
+    const int64_t current = type.enumeration->get(value);
+    bool          first   = true;
+    for (const Reflect::EnumEntry& entry : type.entries)
+    {
+        if (!first)
+        {
+            ImGui::SameLine(0.0f, spacing);
+        }
+        first = false;
+        ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(entry.value == current ? ImGuiCol_ButtonActive
+                                                                                               : ImGuiCol_FrameBg));
+        if (ImGui::Button(entry.name, {width, 0.0f}))
+        {
+            type.enumeration->set(value, entry.value);
+        }
+        ImGui::PopStyleColor();
+    }
+    return true;
+}
+
 // Draws into the value column of the current row; arrays and structs add rows beneath it.
 void draw_value(const char* name, const TypeInfo& type, void* value, const PropertyMeta& meta);
 
@@ -245,6 +282,10 @@ void draw_value(const char* name, const TypeInfo& type, void* value, const Prope
     {
         case TypeKind::Enum:
         {
+            if (draw_segments(type, value))
+            {
+                break;
+            }
             const int64_t current = type.enumeration->get(value);
             const char*   preview = "?";
             for (const Reflect::EnumEntry& entry : type.entries)

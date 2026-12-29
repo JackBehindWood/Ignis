@@ -41,6 +41,7 @@ void CSMain()
         sum += inside * bin_ev100(i);
         taken += inside;
         below += count;
+        g_readback[1 + i / 4][i % 4] = count;
         g_histogram[i] = 0;
     }
 

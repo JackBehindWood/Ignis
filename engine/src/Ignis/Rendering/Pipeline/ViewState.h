@@ -43,6 +43,17 @@ struct ShadowDraw
 };
 
 // What the passes of one view share: its targets, its buffers and this frame's draw lists.
+// The meter's last histogram and what it decided, for showing.
+struct ExposureStats
+{
+    static constexpr uint32_t k_bins = 256; // Exposure.hlsl's
+
+    bool                 valid   = false;
+    float                ev100   = 0.0f; // the one in use, before compensation
+    float                metered = 0.0f;
+    Array<float, k_bins> histogram{};
+};
+
 struct ViewState
 {
     // Rewritten every frame, so each frame in flight has its own set; sized by the constants in RenderScene.h.
@@ -105,6 +116,7 @@ struct ViewState
     float           history_pre_exposure = 1.0f; // the one the temporal history holds
     Math::Vec3f     sky_scale            = {1.0f, 1.0f, 1.0f};
     PostSettings    post;
+    ExposureStats   exposure_stats;
     GRITexture2DPtr colour_lut;
     GRIBufferPtr    exposure;  // of an adapting view, carried from frame to frame
     GRIBufferPtr    histogram; // cleared by the pass that reads it

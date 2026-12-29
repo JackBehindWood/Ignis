@@ -13,14 +13,26 @@ enum class Icon : uint8_t
     NewFolder,
     Grid,
     List,
-    More
+    More,
+    Exposure,
+    Bloom,
+    Tonemap,
+    Grading,
+    Vignette,
+    Shadow
 };
+
+// The same drawing without the button, `radius` from the centre to the edge.
+void DrawIcon(ImDrawList* draw, Icon icon, ImVec2 centre, float radius, ImU32 colour);
 
 // A square button with a drawn icon. `active` keeps it lit, for one of a set of modes.
 bool IconButton(const char* id, Icon icon, const char* tooltip, bool active = false);
 
 // A rounded toggle or link with a coloured marker when `accent` is set.
 bool Pill(const char* label, bool active, ImU32 accent = 0);
+
+// A hue disc with a puck dragged within it; double-click puts it back in the middle. True when it moved.
+bool ColourDisc(const char* id, Ignis::Math::Vec2f& puck, float radius);
 
 enum class ButtonKind : uint8_t
 {

@@ -280,8 +280,19 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Light count",
                                                      "Light clusters",
                                                      "Velocity",
-                                                     "History rejection"};
+                                                     "History rejection",
+                                                     "Bloom only",
+                                                     "Luminance"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
+    add({.name    = "View.PostEffects",
+         .label   = "Post effects",
+         .run     = [c] { c->viewport.view.post_effects = !c->viewport.view.post_effects; },
+         .checked = [c] { return c->viewport.view.post_effects; }});
+    add({.name    = "View.LockExposure",
+         .label   = "Lock exposure",
+         .run     = [c] { c->viewport.view.lock_exposure = !c->viewport.view.lock_exposure; },
+         .checked = [c] { return c->viewport.view.lock_exposure; }});
+
     for (uint32_t i = 0; i < std::size(k_debug_labels); ++i)
     {
         add({.name    = k_debug_view_names[i],

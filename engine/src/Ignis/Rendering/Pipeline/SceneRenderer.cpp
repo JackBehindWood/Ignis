@@ -97,7 +97,7 @@ SceneRenderHandles SceneRenderer::render_post(SceneView& view, const SceneRender
         depth = builder.import_texture("scene_depth_resolved", state.resolved_depth_rt.get());
         add_farthest_depth_resolve(builder, scene.depth, depth);
         // Debug views hold display colours, which average evenly.
-        const float exposure = view.debug_mode != 0 ? 0.0f : std::exp2(state.post.exposure);
+        const float exposure = view.replaces_image() ? 0.0f : std::exp2(state.post.exposure);
         color                = add_colour_resolve(view, exposure, builder, scene.color);
     }
     const RGTextureHandle ldr = builder.import_texture("scene_ldr", state.ldr_rt.get());

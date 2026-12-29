@@ -20,7 +20,7 @@ struct DevelopParams
     float3 gamma;
     float  lut_strength;
     float3 gain;
-    float  _pad1;
+    float  shown; // a debug view: 1 the spread light alone, 2 luminance in false colour
 };
 #include "Output.hlsl"
 ConstantBuffer<DevelopParams> g_params : register(b0, space3);
@@ -34,18 +34,27 @@ float4 VSMain(uint vid : SV_VertexID) : SV_POSITION
     return float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
 }
 
+// Stops from middle grey: blue below, green at it, red above.
+float3 false_colour(float stops)
+{
+    float t = saturate(stops / 12.0 + 0.5);
+    return saturate(float3(2.0 * t - 0.8, 1.0 - abs(2.0 * t - 1.0) * 1.4, 1.2 - 2.0 * t)) +
+           (abs(stops) < 0.25 ? 0.35 : 0.0);
+}
+
 float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
 {
     float3 hdr = g_hdr.Load(int3(position.xy, 0)).rgb;
 #if IG_PASSTHROUGH
     float3 colour = saturate(hdr);
 #else
-    if (g_params.bloom > 0.0)
+    if (g_params.bloom > 0.0 || g_params.shown == 1.0)
     {
         uint width, height;
         g_hdr.GetDimensions(width, height);
         float2 uv = position.xy / float2(width, height);
-        hdr       = lerp(hdr, g_bloom.SampleLevel(g_post_sampler, uv, 0.0).rgb, g_params.bloom);
+        float3 spread = g_bloom.SampleLevel(g_post_sampler, uv, 0.0).rgb;
+        hdr           = g_params.shown == 1.0 ? spread : lerp(hdr, spread, g_params.bloom);
     }
     float  ev     = g_params.adapting != 0.0 ? g_exposure[0].y - g_params.pre_ev : g_params.exposure;
     uint width, height;
@@ -54,6 +63,15 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
     exposed        = grade(exposed, g_params.cone_scale, g_params.contrast, g_params.saturation, g_params.lift,
                            g_params.gamma, g_params.gain);
     float3 colour = tonemap(exposed, uint(g_params.tonemapper), uint(g_params.agx_look));
+    if (g_params.shown == 1.0)
+    {
+        colour = tonemap(hdr * exp2(ev), uint(g_params.tonemapper), uint(g_params.agx_look));
+    }
+    else if (g_params.shown == 2.0)
+    {
+        float luminance = dot(hdr * exp2(ev), float3(0.2126, 0.7152, 0.0722));
+        colour          = false_colour(log2(max(luminance, 1e-6) / 0.18));
+    }
 #endif
 #if IG_LINEAR_OUT
     return float4(colour, 1.0);

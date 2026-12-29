@@ -200,6 +200,26 @@ void rendering_popup(SceneEditorContext& context)
         EngineSettingsManager::get().apply(changed);
     }
     ImGui::EndDisabled();
+
+    ImGui::SeparatorText("Image");
+    bool effects = context.viewport.view.post_effects;
+    if (ImGui::Checkbox("Post effects", &effects))
+    {
+        actions.run(action_id("View.PostEffects"));
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("Bloom, colour grading and vignette, in this viewport");
+    }
+    bool locked = context.viewport.view.lock_exposure;
+    if (ImGui::Checkbox("Lock exposure", &locked))
+    {
+        actions.run(action_id("View.LockExposure"));
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("Holds auto exposure where it is");
+    }
 }
 
 void camera_popup(const SceneEditorContext& context)
