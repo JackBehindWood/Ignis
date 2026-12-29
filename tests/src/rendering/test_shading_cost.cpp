@@ -199,6 +199,8 @@ TEST_SUITE("ShadingCost")
             }
             measure((String(name) + " 1x+taa all low").c_str(), 100u, path, 1, true, false, false, 7,
                     ScreenQuality::Low);
+            measure((String(name) + " 1x+taa all ultra").c_str(), 100u, path, 1, true, false, false, 7,
+                    ScreenQuality::Ultra);
         }
         Renderer::get_global_cache().set_brdf_lut({});
         Renderer::set_shading_path(ShadingPath::ForwardPlus);
