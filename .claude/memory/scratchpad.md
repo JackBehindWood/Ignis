@@ -29,4 +29,4 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 - [x] 4 Cascade blend, fade, pull back
 - [x] 5 Rect shadows
 - [x] 6 Contact shadows
-- [ ] 7 Quality levels, editor UI, debug views, lab, parity, cost, validation, docs
+- [x] 7 Quality levels, editor UI, debug views, lab, parity, cost, validation, docs
