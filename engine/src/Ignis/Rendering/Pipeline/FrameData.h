@@ -32,7 +32,8 @@ struct GPUFrameData
     float         mip_bias                = 0.0f;               // for material textures
     Math::Vec3f   sky_scale               = {1.0f, 1.0f, 1.0f}; // the sky's maps to scene radiance, pre-exposed
     float         screen_direct_occlusion = 0.0f;               // how much screen occlusion darkens direct light
-    float         frame_pad[3]            = {};                 // the shader rounds the struct to 16 bytes
+    float         screen_gi               = 0.0f;               // bounced light is on
+    float         frame_pad[2]            = {};                 // the shader rounds the struct to 16 bytes
 };
 static_assert(offsetof(GPUFrameData, cascade_ends) == 112); // a float4 in FrameUniforms
 static_assert(offsetof(GPUFrameData, cluster_depth_plane) == 144);

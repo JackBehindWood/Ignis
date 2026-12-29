@@ -2,6 +2,7 @@
 // is 32 sectors, and every sample shuts those between its front and its assumed back. Traced at half resolution, a
 // different one of each pixel's four every frame, and brought back with a filter that follows depth and normal.
 #include "Octahedral.hlsl"
+#include "Reprojection.hlsl"
 
 struct AmbientParams
 {
@@ -16,7 +17,13 @@ struct AmbientParams
     float    intensity;
     uint     slices;
     uint     steps;
-    uint2    _pad;
+    uint     bounce;      // whether to gather light as well
+    float    most;        // the brightest a sample may be, in scene colour
+    float4x4 reprojection; // to where a sample was last frame
+    float4   previous_depth_plane;
+    float2   jitter_ndc;
+    float    bounce_intensity;
+    float    _pad;
 };
 
 ConstantBuffer<AmbientParams> g_params : register(b0, space8);
@@ -27,8 +34,34 @@ Texture2D<float4>   g_traced : register(t3, space9);
 RWTexture2D<float4> g_indirect : register(u4, space9); // bounced light, visibility
 RWTexture2D<float4> g_bent : register(u5, space9);     // bent normal; alpha 0 where there is no surface
 RWTexture2D<float>  g_view_depth : register(u6, space9);
+Texture2D<float4>   g_colour : register(t7, space9); // last frame's lit colour, with means
+Texture2D<float4>   g_velocity : register(t8, space9);
+RWTexture2D<float4> g_march_bounce : register(u9, space9);
+Texture2D<float4>   g_traced_bounce : register(t10, space9);
 
 static const float k_pi = 3.14159265;
+
+// What a surface at this pixel showed last frame; nothing where it was off screen.
+float3 light_from(int2 q, float depth, float3 position, float level)
+{
+    float2      ndc  = (float2(q) + 0.5) / float2(g_params.size) * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    Reprojected then = reproject(g_params.reprojection, g_params.previous_depth_plane, position, ndc,
+                                 g_params.jitter_ndc, g_velocity.Load(int3(q, 0)));
+    float2      uv   = (float2(q) + 0.5) / float2(g_params.size) - then.motion;
+    if (any(uv < 0.0) || any(uv >= 1.0))
+    {
+        return float3(0.0, 0.0, 0.0);
+    }
+    uint width, height, levels;
+    g_colour.GetDimensions(0, width, height, levels);
+    uint mip = min(uint(level), levels - 1);
+    uint2 size;
+    g_colour.GetDimensions(mip, size.x, size.y, levels);
+    float3 light = g_colour.Load(int3(min(uint2(uv * float2(size)), size - 1), mip)).rgb;
+    // Held down as a whole, so a firefly keeps its hue.
+    float brightest = max(light.r, max(light.g, light.b));
+    return light * min(1.0, g_params.most / max(brightest, 1e-6));
+}
 
 // Relative to the camera, along the world's axes.
 float3 position_of(float2 pixel, float depth)
@@ -108,7 +141,8 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
     float4 packed = g_normal.Load(int3(pixel, 0));
     if (depth == 0.0 || packed.a > 0.5)
     {
-        g_march[id.xy] = float4(0.0, 0.0, 0.0, 1.0);
+        g_march_bounce[id.xy] = float4(0.0, 0.0, 0.0, 0.0);
+        g_march[id.xy]        = float4(0.0, 0.0, 0.0, 1.0);
         return;
     }
 
@@ -123,13 +157,14 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
 
     float radius    = g_params.camera_forward.w;
     float radius_px = radius * g_params.camera_right.w / (g_params.camera_up.w != 0.0 ? 1.0 : z);
-    radius_px       = min(radius_px, 0.5 * float(max(g_params.size.x, g_params.size.y)));
+    radius_px       = min(radius_px, float(max(g_params.size.x, g_params.size.y)));
     float thickness = 0.5 + 0.01 * z;
 
     float2 noise    = noise_of(id.xy);
     float  visible  = 0.0;
     float  possible = 0.0;
     float3 bent     = float3(0.0, 0.0, 0.0);
+    float3 gathered = float3(0.0, 0.0, 0.0);
     for (uint slice = 0; slice < g_params.slices; ++slice)
     {
         float  phi = (float(slice) + noise.x) * k_pi / float(g_params.slices);
@@ -142,14 +177,27 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
         float  n     = atan2(dot(flat, ortho), dot(flat, V));
         float  ng    = atan2(dot(Ng, ortho), dot(Ng, V));
 
-        uint mask = 0;
+        // Each sector's share of the cosine weighted hemisphere; none below the surface depth shows.
+        float weights[32];
+        float all_weight = 0.0;
+        for (uint k = 0; k < 32; ++k)
+        {
+            float theta = n - 0.5 * k_pi + (float(k) + 0.5) * k_pi / 32.0;
+            weights[k]  = cos(theta - ng) <= 0.0 ? 0.0 : max(cos(theta - n), 0.0) * abs(sin(theta));
+            all_weight += weights[k];
+        }
+
+        uint   mask  = 0;
+        float3 lit   = float3(0.0, 0.0, 0.0);
         for (int side = -1; side <= 1; side += 2)
         {
+            float3 last       = float3(0.0, 0.0, 0.0); // the sample before on this side
+            float  last_front = -1.0;
             for (uint i = 0; i < g_params.steps; ++i)
             {
-                // Squared, so samples crowd the contact.
+                // Crowded towards the contact, without leaving far emitters to chance.
                 float t    = (float(i) + frac(noise.y + float(slice) * 0.618034)) / float(g_params.steps);
-                float away = 1.0 + t * t * max(radius_px - 1.0, 0.0);
+                float away = 1.0 + t * sqrt(t) * max(radius_px - 1.0, 0.0);
                 int2  q    = int2(floor(centre + dir * (float(side) * away)));
                 if (any(q < 0) || any(q >= int2(g_params.size)) || all(q == pixel))
                 {
@@ -170,33 +218,52 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
                 }
                 float  front = acos(clamp(dot(delta / distance, V), -1.0, 1.0));
                 float  back  = acos(clamp(dot(normalize(delta - V * thickness), V), -1.0, 1.0));
-                float2 ends  = float(side) * float2(front, back);
+                // Two samples close together are one surface, which also covers what lies between them.
+                bool   joined = last_front >= 0.0 && dot(delta - last, delta - last) < 4.0 * thickness * thickness;
+                float  from   = joined ? min(front, last_front) : front;
+                float  to     = joined ? max(back, last_front) : back;
+                last          = delta;
+                last_front    = front;
+                float2 ends   = float(side) * float2(from, to);
                 float2 u     = saturate((float2(min(ends.x, ends.y), max(ends.x, ends.y)) - n + 0.5 * k_pi) / k_pi);
                 // Dithered, so intervals thinner than a sector count as often as they are wide.
                 uint2  bits  = uint2(u * 32.0 + frac(noise.x + float(i) * 0.7548777 + float(side) * 0.25));
                 if (bits.y > bits.x)
                 {
                     uint count = bits.y - bits.x;
-                    mask |= (count >= 32 ? 0xffffffffu : (1u << count) - 1u) << bits.x;
+                    uint covers = (count >= 32 ? 0xffffffffu : (1u << count) - 1u) << bits.x;
+                    uint fresh = covers & ~mask;
+                    mask |= covers;
+                    // The sectors no nearer sample had are what this one sends light through, unless it faces away.
+                    if (g_params.bounce != 0 && fresh != 0
+                        && dot(oct_decode(g_normal.Load(int3(q, 0)).xy), delta) < 0.0)
+                    {
+                        float share = 0.0;
+                        for (uint rest = fresh; rest != 0; rest &= rest - 1)
+                        {
+                            share += weights[firstbitlow(rest)];
+                        }
+                        if (share > 0.0)
+                        {
+                            lit += share * light_from(q, d, P + delta, log2(max(away / 16.0, 1.0)));
+                        }
+                    }
                 }
             }
         }
 
-        // Each sector's share of the cosine weighted hemisphere; none below the surface depth shows.
         float  open_weight = 0.0;
-        float  all_weight  = 0.0;
         float3 open_dir    = float3(0.0, 0.0, 0.0);
         for (uint k = 0; k < 32; ++k)
         {
-            float theta = n - 0.5 * k_pi + (float(k) + 0.5) * k_pi / 32.0;
-            float weight = cos(theta - ng) <= 0.0 ? 0.0 : max(cos(theta - n), 0.0) * abs(sin(theta));
-            all_weight += weight;
             if ((mask & (1u << k)) == 0)
             {
-                open_weight += weight;
-                open_dir += weight * (V * cos(theta) + ortho * sin(theta));
+                float theta = n - 0.5 * k_pi + (float(k) + 0.5) * k_pi / 32.0;
+                open_weight += weights[k];
+                open_dir += weights[k] * (V * cos(theta) + ortho * sin(theta));
             }
         }
+        gathered += len * lit;
         visible += len * open_weight;
         possible += len * all_weight;
         bent += len * open_dir;
@@ -205,6 +272,8 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
     float  visibility = possible > 0.0 ? saturate(visible / possible) : 1.0;
     float3 open       = dot(bent, bent) > 1e-12 ? normalize(bent) : N;
     g_march[id.xy]    = float4(open, visibility);
+    // The sky's maps hold irradiance over pi; so does this.
+    g_march_bounce[id.xy] = float4(possible > 0.0 ? gathered / possible : float3(0.0, 0.0, 0.0), 1.0);
 }
 
 [numthreads(8, 8, 1)]
@@ -236,6 +305,7 @@ void CSAmbientUpsample(uint3 id : SV_DispatchThreadID)
     float2 f     = at - float2(first);
     float4 sum   = float4(0.0, 0.0, 0.0, 0.0);
     float  total = 0.0;
+    float3 bounce = float3(0.0, 0.0, 0.0);
     for (uint i = 0; i < 4; ++i)
     {
         int2 corner = int2(i & 1, i >> 1);
@@ -254,6 +324,7 @@ void CSAmbientUpsample(uint3 id : SV_DispatchThreadID)
         float  weight   = (bilinear.x * bilinear.y + 0.001) * exp(-off) * facing;
         float4 traced   = g_traced.Load(int3(half, 0));
         sum += weight * traced;
+        bounce += weight * g_traced_bounce.Load(int3(half, 0)).rgb;
         total += weight;
     }
 
@@ -263,8 +334,9 @@ void CSAmbientUpsample(uint3 id : SV_DispatchThreadID)
     {
         visibility = sum.a / total;
         open       = dot(sum.xyz, sum.xyz) > 1e-12 ? normalize(sum.xyz) : N;
+        bounce /= total;
     }
-    g_indirect[id.xy]   = float4(0.0, 0.0, 0.0, lerp(1.0, visibility, g_params.intensity));
+    g_indirect[id.xy]   = float4(bounce * g_params.bounce_intensity, lerp(1.0, visibility, g_params.intensity));
     g_bent[id.xy]       = float4(open * 0.5 + 0.5, 1.0);
     g_view_depth[id.xy] = z;
 }

@@ -82,6 +82,7 @@ TEST_SUITE("LabShot")
         if (!std::getenv("IG_SHOT_PLAIN"))
         {
             scene.create_entity("screen effects").add_component<AmbientOcclusionComponent>();
+            scene.create_entity("bounce").add_component<ScreenSpaceGIComponent>();
         }
 
         const Shot shots[] = {

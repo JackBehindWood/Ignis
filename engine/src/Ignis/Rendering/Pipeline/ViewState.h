@@ -59,13 +59,17 @@ struct ExposureStats
 struct DenoiserHistory
 {
     RGHistoryTexture signal;
-    RGHistoryTexture fast; // the last few frames' mean, which bounds the long one
+    RGHistoryTexture fast;   // the last few frames' mean, which bounds the long one
+    RGHistoryTexture bounce; // the bounced light, filtered beside the signal
+    RGHistoryTexture fast_bounce;
     RGHistoryTexture meta; // normal, view depth and frames gathered
 
     void invalidate()
     {
         signal.invalidate();
         fast.invalidate();
+        bounce.invalidate();
+        fast_bounce.invalidate();
         meta.invalidate();
     }
 };

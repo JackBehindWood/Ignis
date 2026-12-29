@@ -30,9 +30,16 @@ Texture2D<float4>   g_history : register(t6, space9);
 RWTexture2D<float4> g_out_signal : register(u7, space9);
 RWTexture2D<float4> g_out_fast : register(u8, space9);
 RWTexture2D<float4> g_out_meta : register(u9, space9);
+// The bounced light, carried through every step beside the signal.
+Texture2D<float4>   g_bounce : register(t10, space9);
+Texture2D<float4>   g_fast_bounce : register(t11, space9);
+Texture2D<float4>   g_history_bounce : register(t12, space9);
+RWTexture2D<float4> g_out_bounce : register(u13, space9);
+RWTexture2D<float4> g_out_fast_bounce : register(u14, space9);
 
 static const float k_max_frames   = 32.0;
 static const float k_fast_frames  = 4.0;
+static const float k_fast_bounce_frames = 2.0; // light switches, which occlusion does not
 static const float k_blur_radius  = 8.0; // traced texels, shared among the frames gathered
 static const float k_golden_angle = 2.39996323;
 
@@ -59,10 +66,13 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
     float  depth  = g_depth.Load(int3(pixel, 0));
     float4 packed = g_normal.Load(int3(pixel, 0));
     float4 sample_value = g_signal.Load(int3(id.xy, 0));
+    float4 sample_bounce = g_bounce.Load(int3(id.xy, 0));
     if (depth == 0.0 || packed.a > 0.5)
     {
         g_out_signal[id.xy] = sample_value;
         g_out_fast[id.xy]   = sample_value;
+        g_out_bounce[id.xy] = sample_bounce;
+        g_out_fast_bounce[id.xy] = sample_bounce;
         g_out_meta[id.xy]   = float4(0.0, 0.0, 0.0, 0.0);
         return;
     }
@@ -81,6 +91,8 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
     float4 fast    = float4(0.0, 0.0, 0.0, 0.0);
     float  frames  = 0.0;
     float  total   = 0.0;
+    float4 bounce  = float4(0.0, 0.0, 0.0, 0.0);
+    float4 fast_bounce = float4(0.0, 0.0, 0.0, 0.0);
     for (uint i = 0; i < 4 && g_params.history_valid != 0; ++i)
     {
         int2  corner = int2(i & 1, i >> 1);
@@ -98,6 +110,8 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
         }
         signal += weight * g_history.Load(int3(q, 0));
         fast += weight * g_fast.Load(int3(q, 0));
+        bounce += weight * g_history_bounce.Load(int3(q, 0));
+        fast_bounce += weight * g_fast_bounce.Load(int3(q, 0));
         frames += weight * meta.a;
         total += weight;
     }
@@ -105,6 +119,8 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
     float  gathered = 1.0;
     float4 result   = sample_value;
     float4 recent   = sample_value;
+    float4 bounced  = sample_bounce;
+    float4 lately   = sample_bounce;
     if (total > 0.01)
     {
         signal /= total;
@@ -112,9 +128,13 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
         gathered = min(frames / total + 1.0, k_max_frames);
         result   = lerp(signal, sample_value, 1.0 / gathered);
         recent   = lerp(fast, sample_value, max(1.0 / gathered, 1.0 / k_fast_frames));
+        bounced  = lerp(bounce / total, sample_bounce, 1.0 / gathered);
+        lately   = lerp(fast_bounce / total, sample_bounce, max(1.0 / gathered, 1.0 / k_fast_bounce_frames));
     }
     g_out_signal[id.xy] = result;
     g_out_fast[id.xy]   = recent;
+    g_out_bounce[id.xy] = bounced;
+    g_out_fast_bounce[id.xy] = lately;
     g_out_meta[id.xy]   = float4(packed.xy, dot(P, g_params.camera_forward.xyz), gathered);
 }
 
@@ -127,9 +147,11 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
     }
     float4 centre = g_signal.Load(int3(id.xy, 0));
     float4 meta   = g_meta.Load(int3(id.xy, 0));
+    float4 centre_bounce = g_bounce.Load(int3(id.xy, 0));
     if (meta.a == 0.0)
     {
         g_out_signal[id.xy] = centre;
+        g_out_bounce[id.xy] = centre_bounce;
         return;
     }
     int2   pixel = source_of(id.xy);
@@ -144,6 +166,7 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
                  * 6.2831853;
     float4 sum   = centre;
     float  total = 1.0;
+    float4 bounce_sum = centre_bounce;
     for (uint i = 0; i < taps; ++i)
     {
         float  angle = turn + float(i) * k_golden_angle;
@@ -163,9 +186,11 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
         float  off    = abs(dot(S - P, N)) / (0.01 * meta.z);
         float  weight = exp(-off) * pow(saturate(dot(oct_decode(other.xy), N)), 8.0);
         sum += weight * g_signal.Load(int3(q, 0));
+        bounce_sum += weight * g_bounce.Load(int3(q, 0));
         total += weight;
     }
     float4 result = sum / total;
+    float4 bounced = bounce_sum / total;
 
     // Held near what the last few frames show around here.
     if (meta.a > k_fast_frames)
@@ -173,6 +198,8 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
         float4 mean   = float4(0.0, 0.0, 0.0, 0.0);
         float4 square = float4(0.0, 0.0, 0.0, 0.0);
         float  count  = 0.0;
+        float4 bounce_mean   = float4(0.0, 0.0, 0.0, 0.0);
+        float4 bounce_square = float4(0.0, 0.0, 0.0, 0.0);
         for (int y = -2; y <= 2; ++y)
         {
             for (int x = -2; x <= 2; ++x)
@@ -185,12 +212,20 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
                 float4 value = g_fast.Load(int3(q, 0));
                 mean += value;
                 square += value * value;
+                value = g_fast_bounce.Load(int3(q, 0));
+                bounce_mean += value;
+                bounce_square += value * value;
                 count += 1.0;
             }
         }
         mean /= max(count, 1.0);
         float4 spread = 0.75 * sqrt(max(square / max(count, 1.0) - mean * mean, 0.0)) + 0.01;
         result        = clamp(result, mean - spread, mean + spread);
+        bounce_mean /= max(count, 1.0);
+        float4 range = 0.75 * sqrt(max(bounce_square / max(count, 1.0) - bounce_mean * bounce_mean, 0.0))
+                     + 0.01 * bounce_mean;
+        bounced = clamp(bounced, bounce_mean - range, bounce_mean + range);
     }
     g_out_signal[id.xy] = result;
+    g_out_bounce[id.xy] = bounced;
 }

@@ -123,4 +123,28 @@ inline Openness openness(const Ignis::Vector<Box>& boxes, const Surface& surface
     return {static_cast<float>(open) / static_cast<float>(rays), open ? Math::normalized(bent) : n};
 }
 
+// The share of a cosine weighted hemisphere in which `source` is the first thing seen, within `radius`.
+inline float share_of(const Ignis::Vector<Box>& boxes, const Box& source, const Surface& surface, float radius,
+                      uint32_t rays = 1024)
+{
+    using namespace Ignis;
+    const Math::Vec3f n = surface.normal;
+    const Math::Vec3f t = Math::normalized(
+        Math::cross(std::abs(n.y) < 0.9f ? Math::Vec3f{0.0f, 1.0f, 0.0f} : Math::Vec3f{1.0f, 0.0f, 0.0f}, n));
+    const Math::Vec3f b      = Math::cross(n, t);
+    const Math::Vec3f origin = surface.position + n * 0.001f;
+    const Vector<Box> alone{source};
+    uint32_t          hits = 0;
+    for (uint32_t i = 0; i < rays; ++i)
+    {
+        const float       u1 = (static_cast<float>(i) + 0.5f) / static_cast<float>(rays);
+        const float       u2 = std::fmod(static_cast<float>(i) * 0.61803398875f, 1.0f);
+        const float       r = std::sqrt(u1), phi = 6.28318530718f * u2;
+        const Math::Vec3f direction = t * (r * std::cos(phi)) + b * (r * std::sin(phi)) + n * std::sqrt(1.0f - u1);
+        const float       to_source = trace(alone, origin, direction).distance;
+        hits += to_source <= radius && to_source <= trace(boxes, origin, direction).distance;
+    }
+    return static_cast<float>(hits) / static_cast<float>(rays);
+}
+
 } // namespace IgnisTests

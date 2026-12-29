@@ -426,6 +426,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.pre_exposure            = state.pre_exposure;
     fd.sky_scale               = state.sky_scale;
     fd.screen_direct_occlusion = state.screen ? Math::clamp(rs.screen.ao_direct, 0.0f, 1.0f) : 0.0f;
+    fd.screen_gi               = state.screen && rs.screen.gi ? 1.0f : 0.0f;
     fd.sample_count            = state.samples;
 
     state.shadow_batches.clear();

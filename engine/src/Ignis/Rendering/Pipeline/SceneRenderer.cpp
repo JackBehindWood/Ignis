@@ -79,11 +79,11 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         motion = add_motion_pass(view, builder, screen.depth);
         add_depth_pyramid(view, builder, screen.depth);
         // Read before this frame's lit colour replaces the pre-exposure it was stored at.
-        const float scale = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
-        add_colour_pyramid(view, builder, lit.previous, scale);
-        if (rs.screen.ambient_occlusion)
+        const float           scale  = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
+        const RGTextureHandle colour = add_colour_pyramid(view, builder, lit.previous, scale);
+        if (rs.screen.ambient_occlusion || rs.screen.gi)
         {
-            inputs.lighting.screen = add_ambient_pass(view, rs, builder, screen, motion.velocity);
+            inputs.lighting.screen = add_ambient_pass(view, rs, builder, screen, motion.velocity, colour);
         }
     }
     if (deferred)

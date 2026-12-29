@@ -73,9 +73,9 @@ struct FrameUniforms
     float            mip_bias;
     float3           sky_scale;
     float            screen_direct_occlusion;
+    float            screen_gi;
     float            frame_pad0;
     float            frame_pad1;
-    float            frame_pad2;
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 

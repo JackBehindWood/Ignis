@@ -502,6 +502,13 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
               m_scene.screen.ao_radius         = c.radius;
               m_scene.screen.ao_direct         = c.direct_light;
           });
+    first(TypeTag<ScreenSpaceGIComponent>{},
+          [&](const ScreenSpaceGIComponent& c)
+          {
+              m_scene.screen.gi           = true;
+              m_scene.screen.gi_intensity = c.intensity;
+              m_scene.screen.gi_distance  = c.distance;
+          });
     first(TypeTag<ExposureComponent>{},
           [&](const ExposureComponent& c)
           {

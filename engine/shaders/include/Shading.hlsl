@@ -355,7 +355,10 @@ float3 shade_surface(SurfaceData s)
     float  specular_occlusion = s.occlusion;
     if (screen.found)
     {
-        diffuse_occlusion  = min(diffuse_occlusion, multi_bounce(screen.visibility, s.albedo));
+        // Bright creases fill themselves, which the bounced light already does when it is on.
+        float3 around      = g_frame.screen_gi != 0.0 ? screen.visibility.xxx
+                                                      : multi_bounce(screen.visibility, s.albedo);
+        diffuse_occlusion  = min(diffuse_occlusion, around);
         specular_occlusion = min(specular_occlusion,
                                  specular_visibility(screen, s.normal, reflect(-V, s.normal), s.roughness));
         float direct_occlusion = lerp(1.0, screen.visibility, g_frame.screen_direct_occlusion);
@@ -363,6 +366,8 @@ float3 shade_surface(SurfaceData s)
         direct.specular *= direct_occlusion;
     }
     diffuse_ibl *= diffuse_occlusion;
+    // Zero without the effect, and already this frame's pre-exposure.
+    diffuse_ibl += kD_ibl * s.albedo * screen.bounce * s.occlusion;
     specular *= specular_occlusion;
     float3 ambient = diffuse_ibl + specular;
 

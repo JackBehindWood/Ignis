@@ -323,6 +323,18 @@ struct AmbientOcclusionComponent
     float direct_light = 0.0f;
 };
 
+// One bounce of light between the surfaces on screen, so lit and glowing surfaces light what is near them.
+IG_CLASS(Component, Category = "Lighting")
+struct ScreenSpaceGIComponent
+{
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1)
+    float intensity = 1.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Distance (m)", Min = 0.25, Max = 50,
+                Tooltip = "How far light bounces. Ambient occlusion reaches as far while this is on")
+    float distance = 4.0f;
+};
+
 IG_CLASS(Component, Category = "Lighting")
 struct PointLightComponent
 {

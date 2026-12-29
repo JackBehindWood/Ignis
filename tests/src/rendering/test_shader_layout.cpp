@@ -92,9 +92,9 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPUFrameData, mip_bias),
             MEMBER(GPUFrameData, sky_scale),
             MEMBER(GPUFrameData, screen_direct_occlusion),
+            MEMBER(GPUFrameData, screen_gi),
             Member{"frame_pad0", offsetof(GPUFrameData, frame_pad)},
             Member{"frame_pad1", offsetof(GPUFrameData, frame_pad) + 4},
-            Member{"frame_pad2", offsetof(GPUFrameData, frame_pad) + 8},
         };
         CHECK(members_of(compiler, frame) == expected);
         CHECK(compiler.get_declared_struct_size(frame) == sizeof(GPUFrameData));

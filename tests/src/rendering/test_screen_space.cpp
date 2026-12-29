@@ -283,6 +283,58 @@ void converge(Viewer& viewer)
     viewer.view.screen_filter = false;
 }
 
+void add_bounce(Scene& scene)
+{
+    scene.create_entity("gi").add_component<ScreenSpaceGIComponent>();
+}
+
+// A cube that glows white and reflects nothing.
+Entity add_emitter(Scene& scene, const IgnisTests::Box& box)
+{
+    Entity entity             = IgnisTests::add_shape(scene, PrimitiveShape::Cube, box.centre, box.size);
+    auto&  material           = entity.get_component<MaterialComponent>();
+    material.albedo_colour    = {0.0f, 0.0f, 0.0f, 1.0f};
+    material.emissive_colour  = {1.0f, 1.0f, 1.0f, 1.0f};
+    material.roughness_factor = 1.0f;
+    return entity;
+}
+
+// Six faces of one value, standing in for the sky's maps.
+EnvironmentMaps uniform_environment()
+{
+    static constexpr auto k_white = []
+    {
+        Array<uint8_t, 6 * 4> texels{};
+        for (uint8_t& texel : texels)
+        {
+            texel = 255;
+        }
+        return texels;
+    }();
+    GRITexture2DDesc desc;
+    desc.width             = 1;
+    desc.height            = 1;
+    desc.format            = GRIPixelFormat::RGBA8Unorm;
+    desc.is_cubemap        = true;
+    desc.initial_data      = k_white.data();
+    desc.initial_data_size = sizeof(k_white);
+    const auto cube =
+        create_shared<RenderTexture2D>(RenderSystem::get_gri()->create_cubemap(desc), 1, 1, GRIPixelFormat::RGBA8Unorm);
+    return {cube, cube, cube};
+}
+
+// The bounced light as the last frame holds it, as a share of what a surface of the emitter's radiance sends.
+Vector<float> bounce_shares(SceneView& view, float nits)
+{
+    const Vector<float> indirect = halves_of(view.state().screen_indirect_rt.get(), 0);
+    Vector<float>       shares;
+    for (size_t i = 0; i < indirect.size(); i += 4)
+    {
+        shares.push_back(indirect[i] / (nits * view.state().pre_exposure));
+    }
+    return shares;
+}
+
 } // namespace
 
 TEST_SUITE("ScreenSpace")
@@ -601,5 +653,111 @@ TEST_SUITE("ScreenSpace")
         MESSAGE("still " << still.rmse << " moving " << moving.rmse << " after a cut " << cut.rmse);
         CHECK(moving.rmse < 0.07f); // between the measured 0.066 and the 0.072 of ignoring motion
         CHECK(moving.rmse < cut.rmse);
+    }
+
+    TEST_CASE("an_emitter_lights_the_floor_as_a_ray_traced_reference_says")
+    {
+        const Settings                settings(ShadingPath::ForwardPlus, 1);
+        const IgnisTests::Box         emitter{{0.0f, 0.6f, 0.8f}, {1.2f, 1.2f, 0.4f}};
+        const Vector<IgnisTests::Box> boxes{{{0.0f, -0.1f, 0.0f}, {8.0f, 0.2f, 8.0f}}, emitter};
+        Scene                         scene;
+        add_to(scene, {boxes[0]});
+        const Entity glowing = add_emitter(scene, emitter);
+        const float  nits    = glowing.get_component<MaterialComponent>().emissive_intensity;
+        add_bounce(scene);
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.4f, 2.6f, -3.2f}, {0.0f, 0.2f, 0.2f});
+        viewer.view.temporal_aa = false;
+        viewer.render(scene, 48);
+        const Vector<float> shares = bounce_shares(viewer.view, nits);
+
+        float    rmse = 0.0f, found = 0.0f, expected = 0.0f;
+        uint32_t count = 0;
+        for (uint32_t y = 2; y < k_size - 2; y += 3)
+        {
+            for (uint32_t x = 2; x < k_size - 2; x += 3)
+            {
+                const IgnisTests::Surface surface = IgnisTests::surface_at(boxes, viewer.camera, x, y, k_size);
+                // The floor in front, which sees the face the camera sees.
+                if (!surface.found || surface.normal.y < 0.5f || surface.position.y > 0.01f ||
+                    surface.position.z > 0.5f)
+                {
+                    continue;
+                }
+                const float share = IgnisTests::share_of(boxes, emitter, surface, 4.0f);
+                const float have  = shares[size_t(y) * k_size + x];
+                rmse += (have - share) * (have - share);
+                found += have;
+                expected += share;
+                ++count;
+            }
+        }
+        REQUIRE(count > 200);
+        rmse = std::sqrt(rmse / float(count));
+        MESSAGE("bounce rmse " << rmse << " mean " << found / float(count) << " against " << expected / float(count));
+        CHECK(expected > 0.02f * float(count));
+        CHECK(found == doctest::Approx(expected).epsilon(0.2));
+        CHECK(rmse < 0.025f);
+    }
+
+    TEST_CASE("a_closed_room_under_an_even_sky_is_never_brighter_than_the_sky_lights_it")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Renderer::get_global_cache().set_scene_environment(uniform_environment());
+        Scene scene;
+        add_to(scene, {{{0.0f, -0.1f, 0.0f}, {4.0f, 0.2f, 4.0f}},
+                       {{0.0f, 1.5f, 2.0f}, {4.0f, 3.0f, 0.2f}},
+                       {{-2.0f, 1.5f, 0.0f}, {0.2f, 3.0f, 4.0f}},
+                       {{2.0f, 1.5f, 0.0f}, {0.2f, 3.0f, 4.0f}},
+                       {{0.0f, 3.0f, 0.0f}, {4.0f, 0.2f, 4.0f}}});
+        for (const auto [entity, material] : scene.registry().view<MaterialComponent>().each())
+        {
+            material.albedo_colour = {0.6f, 0.6f, 0.6f, 1.0f};
+        }
+        auto& sky     = scene.create_entity("sky").add_component<SkyComponent>();
+        sky.type      = SkyType::HDRI;
+        sky.intensity = Photometry::k_legacy_scale;
+        Viewer viewer;
+        viewer.camera              = IgnisTests::look_from({0.0f, 1.5f, -5.0f}, {0.0f, 1.2f, 0.0f});
+        viewer.view.temporal_aa    = false;
+        const Vector<uint8_t> open = viewer.render(scene, 2);
+        add_bounce(scene);
+        const Vector<uint8_t> early    = viewer.render(scene, 60);
+        const Vector<uint8_t> late     = viewer.render(scene, 140);
+        uint32_t              brighter = 0, darker = 0;
+        float                 drift = 0.0f;
+        for (size_t i = 0; i < open.size(); i += 4)
+        {
+            brighter += late[i + 1] > open[i + 1] + 3;
+            darker += late[i + 1] + 8 < open[i + 1];
+            drift += float(late[i + 1]) - float(early[i + 1]);
+        }
+        drift /= float(open.size() / 4);
+        Renderer::get_global_cache().set_scene_environment({});
+        MESSAGE("brighter " << brighter << " darker " << darker << " drift " << drift);
+        CHECK(darker > k_size * k_size / 20);
+        CHECK(brighter < k_size * k_size / 200);
+        CHECK(std::abs(drift) < 0.5f);
+    }
+
+    TEST_CASE("an_emitter_switched_off_leaves_no_glow")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_to(scene, {{{0.0f, -0.1f, 0.0f}, {8.0f, 0.2f, 8.0f}}});
+        Entity      glowing = add_emitter(scene, {{0.0f, 0.6f, 0.8f}, {1.2f, 1.2f, 0.4f}});
+        const float nits    = glowing.get_component<MaterialComponent>().emissive_intensity;
+        add_bounce(scene);
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.4f, 2.6f, -3.2f}, {0.0f, 0.2f, 0.2f});
+        viewer.view.temporal_aa = false;
+        viewer.render(scene, 32);
+        const Vector<float> lit = bounce_shares(viewer.view, nits);
+        CHECK(*std::max_element(lit.begin(), lit.end()) > 0.05f);
+
+        glowing.get_component<MaterialComponent>().emissive_intensity = 0.0f;
+        viewer.render(scene, 8);
+        const Vector<float> after = bounce_shares(viewer.view, nits);
+        CHECK(*std::max_element(after.begin(), after.end()) < 0.01f);
     }
 }
