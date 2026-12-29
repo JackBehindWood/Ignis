@@ -472,7 +472,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         state.previous_view_projection = rs.camera.view_projection;
         state.previous_depth_plane     = depth_plane;
     }
-    if (state.temporal)
+    // Screen debug views are drawn over the resolved image, where nothing would take the jitter out.
+    if (state.temporal && !(state.screen && view.screen_debug_mode() != 0))
     {
         state.jitter       = jitter_ndc(state.jitter_frame++, state.width, state.height);
         fd.view_projection = offset_clip(rs.camera.view_projection, state.jitter);

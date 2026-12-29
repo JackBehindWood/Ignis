@@ -768,6 +768,57 @@ TEST_SUITE("ScreenSpace")
         CHECK(std::abs(drift) < 0.5f);
     }
 
+    TEST_CASE("bounce_from_a_small_emitter_holds_still")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_to(scene, {{{0.0f, -0.1f, 0.0f}, {8.0f, 0.2f, 8.0f}}, {{0.0f, 1.5f, 2.0f}, {8.0f, 3.0f, 0.2f}}});
+        const Entity glowing = add_emitter(scene, {{0.0f, 0.6f, 0.8f}, {0.15f, 0.15f, 0.15f}});
+        const float  nits    = glowing.get_component<MaterialComponent>().emissive_intensity;
+        add_bounce(scene);
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.4f, 2.6f, -3.2f}, {0.0f, 0.2f, 0.2f});
+        viewer.view.temporal_aa = false;
+        viewer.render(scene, 48);
+
+        constexpr int  k_frames = 64;
+        Vector<double> sum, square;
+        for (int frame = 0; frame < k_frames; ++frame)
+        {
+            viewer.render(scene);
+            const Vector<float> shares = bounce_shares(viewer.view, nits);
+            sum.resize(shares.size());
+            square.resize(shares.size());
+            for (size_t i = 0; i < shares.size(); ++i)
+            {
+                sum[i] += shares[i];
+                square[i] += double(shares[i]) * shares[i];
+            }
+        }
+        double total = 0.0, change = 0.0;
+        for (size_t i = 0; i < sum.size(); ++i)
+        {
+            const double mean = sum[i] / k_frames;
+            total += mean;
+            change += std::sqrt(std::max(square[i] / k_frames - mean * mean, 0.0));
+        }
+        MESSAGE("flicker " << change / total);
+        CHECK(change / total < 0.15); // 0.12 measured; a two frame clamp gives 0.19
+    }
+
+    TEST_CASE("screen_debug_views_are_not_jittered")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_to(scene, open_box());
+        add_ambient_occlusion(scene);
+        Viewer viewer;
+        viewer.view.temporal_aa        = true;
+        viewer.view.debug_mode         = k_last_screen_debug_mode; // normals and roughness, which hold no noise
+        const Vector<uint8_t> previous = viewer.render(scene, 4);
+        CHECK(viewer.render(scene) == previous);
+    }
+
     TEST_CASE("an_emitter_switched_off_leaves_no_glow")
     {
         const Settings settings(ShadingPath::ForwardPlus, 1);
@@ -784,7 +835,7 @@ TEST_SUITE("ScreenSpace")
         CHECK(*std::max_element(lit.begin(), lit.end()) > 0.05f);
 
         glowing.get_component<MaterialComponent>().emissive_intensity = 0.0f;
-        viewer.render(scene, 8);
+        viewer.render(scene, 20);
         const Vector<float> after = bounce_shares(viewer.view, nits);
         CHECK(*std::max_element(after.begin(), after.end()) < 0.01f);
     }

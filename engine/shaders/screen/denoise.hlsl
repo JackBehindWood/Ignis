@@ -40,7 +40,7 @@ RWTexture2D<float4> g_out_fast_bounce : register(u14, space9);
 
 static const float k_max_frames   = 32.0;
 static const float k_fast_frames  = 4.0;
-static const float k_fast_bounce_frames = 2.0; // light switches, which occlusion does not
+static const float k_fast_bounce_frames = 4.0; // fewer and most miss a small emitter, which pulls its light down
 static const float k_blur_radius  = 8.0; // traced texels, shared among the frames gathered
 static const float k_bounce_radius = 2.0;
 static const float k_golden_angle = 2.39996323;
