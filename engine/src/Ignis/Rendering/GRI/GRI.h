@@ -29,6 +29,13 @@ public:
     // GPU time per pass of the latest finished frame; empty when the device cannot sample it.
     virtual const Vector<GRIPassTiming>& get_pass_timings() const = 0;
 
+    // GPU time of the latest finished frame as a whole. Per pass times overlap and do not add up to it.
+    virtual float get_frame_milliseconds() const = 0;
+
+    // Submits and waits for every pass on its own, so that its time is its own. Far slower: for measuring. Takes
+    // effect from the next frame.
+    virtual void set_isolated_pass_timing(bool isolated) = 0;
+
     virtual GRITexture2DPtr create_texture2d(const GRITexture2DDesc& desc) = 0;
     virtual GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc)   = 0;
     virtual GRIViewportPtr  create_viewport(const GRIViewportDesc& desc)   = 0;

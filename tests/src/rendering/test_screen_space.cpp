@@ -44,6 +44,21 @@ struct Viewer
     }
 };
 
+// The names of the passes one more frame runs.
+Vector<String> passes_run(Viewer& viewer, Scene& scene)
+{
+    RenderSystem::get_gri()->set_isolated_pass_timing(true);
+    viewer.render(scene);
+    RenderSystem::get_gri()->wait_for_frames(0);
+    RenderSystem::get_gri()->set_isolated_pass_timing(false);
+    Vector<String> names;
+    for (const GRIPassTiming& timing : RenderSystem::get_gri()->get_pass_timings())
+    {
+        names.push_back(timing.name);
+    }
+    return names;
+}
+
 // Restores the renderer's settings, which every test shares.
 struct Settings
 {
@@ -514,6 +529,19 @@ TEST_SUITE("ScreenSpace")
                 REQUIRE(cut[i] == (i % 4 == 3 ? 1.0f : 0.0f));
             }
         }
+    }
+
+    TEST_CASE("isolated_pass_timing_times_each_pass_alone")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_boxes(scene);
+        add_ambient_occlusion(scene);
+        Viewer viewer;
+        viewer.render(scene, 2);
+        const Vector<String> names = passes_run(viewer, scene);
+        CHECK(std::count(names.begin(), names.end(), "AmbientMarch") == 1);
+        CHECK(RenderSystem::get_gri()->get_frame_milliseconds() > 0.0f);
     }
 
     TEST_CASE("a_flat_floor_is_fully_open_from_any_height")

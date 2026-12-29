@@ -8,6 +8,14 @@
 
 namespace Ignis
 {
+namespace
+{
+float gpu_milliseconds(const MTL::CommandBuffer& buffer)
+{
+    return static_cast<float>((buffer.GPUEndTime() - buffer.GPUStartTime()) * 1000.0);
+}
+} // namespace
+
 MetalCommandContext::MetalCommandContext(MetalDevice& device)
     : m_device(device),
       m_state_cache(device),
@@ -103,6 +111,15 @@ void MetalCommandContext::retire(Frame& frame)
     {
         m_free_samples.push_back(frame.samples);
     }
+    m_frame_milliseconds = gpu_milliseconds(*frame.buffer);
+    if (!frame.isolated.empty())
+    {
+        for (const GRIPassTiming& timing : frame.isolated)
+        {
+            m_frame_milliseconds += timing.milliseconds;
+        }
+        m_pass_timings = std::move(frame.isolated);
+    }
     frame.buffer->release();
 }
 
@@ -131,8 +148,10 @@ void MetalCommandContext::begin_frame()
     m_command_buffer = new MetalCommandBuffer(m_device.graphics_queue().get_queue()->commandBuffer());
 
     wait_for_frames(UINT32_MAX); // only collects what has already finished
+    m_isolate       = m_isolate_next;
+    m_group_depth   = 0;
     m_frame         = {};
-    m_frame.samples = acquire_samples();
+    m_frame.samples = m_isolate ? nullptr : acquire_samples();
 }
 
 void MetalCommandContext::end_frame()
@@ -179,9 +198,33 @@ void MetalCommandContext::wait_for_frames(uint32_t max_pending)
     m_in_flight.erase(m_in_flight.begin(), m_in_flight.begin() + static_cast<std::ptrdiff_t>(done));
 }
 
+void MetalCommandContext::submit_isolated_pass()
+{
+    MTL_AUTORELEASE_POOL;
+    end_render_encoder();
+    end_compute_encoder();
+    MTL::CommandBuffer* buffer = m_command_buffer->get_buffer();
+    buffer->retain();
+    buffer->commit();
+    buffer->waitUntilCompleted();
+    m_frame.isolated.push_back({m_group, gpu_milliseconds(*buffer)});
+    buffer->release();
+    delete m_command_buffer;
+    m_command_buffer = new MetalCommandBuffer(m_device.graphics_queue().get_queue()->commandBuffer());
+}
+
 void MetalCommandContext::push_debug_group(const char* name)
 {
     MTL_AUTORELEASE_POOL;
+    // Isolated passes have a buffer each, which names them without Metal's own groups.
+    if (m_isolate)
+    {
+        if (m_group_depth++ == 0)
+        {
+            m_group = name;
+        }
+        return;
+    }
     const NS::String* label = NS::String::string(name, NS::UTF8StringEncoding);
     if (m_compute_encoder)
     {
@@ -201,6 +244,14 @@ void MetalCommandContext::push_debug_group(const char* name)
 
 void MetalCommandContext::pop_debug_group()
 {
+    if (m_isolate)
+    {
+        if (--m_group_depth == 0)
+        {
+            submit_isolated_pass();
+        }
+        return;
+    }
     if (m_compute_encoder)
     {
         m_compute_encoder->get()->popDebugGroup();

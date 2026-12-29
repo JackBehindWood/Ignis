@@ -7,7 +7,8 @@
 
 using namespace Ignis;
 
-// GPU time of each shading path, printed rather than checked. Set IG_BENCH=1 to run it.
+// GPU time of each shading path, printed rather than checked. Set IG_BENCH=1 to run it, and IG_BENCH_PASSES=1 to
+// time each pass too.
 namespace
 {
 
@@ -87,6 +88,10 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
         Math::look_at(eye, {0.0f, 0.0f, -2.0f}, Math::Vec3f{0.0f, 1.0f, 0.0f}),
         Math::perspective_reversed(0.7854f, static_cast<float>(k_width) / k_height, 0.1f, 100.0f), eye);
 
+    // Per pass times only mean something with each pass on its own, which slows the frame itself.
+    const bool per_pass = std::getenv("IG_BENCH_PASSES") != nullptr;
+    RenderSystem::get_gri()->set_isolated_pass_timing(per_pass);
+
     UnorderedMap<String, Vector<float>> passes;
     Vector<float>                       totals;
     Vector<float>                       walls;
@@ -113,13 +118,16 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
         {
             continue;
         }
-        float total = 0.0f;
+        UnorderedMap<String, int> seen;
         for (const GRIPassTiming& timing : RenderSystem::get_gri()->get_pass_timings())
         {
-            passes[timing.name].push_back(timing.milliseconds);
-            total += timing.milliseconds;
+            if (per_pass)
+            {
+                const int n = ++seen[timing.name];
+                passes[n > 1 ? timing.name + " " + std::to_string(n) : timing.name].push_back(timing.milliseconds);
+            }
         }
-        totals.push_back(total);
+        totals.push_back(RenderSystem::get_gri()->get_frame_milliseconds());
         walls.push_back(wall);
     }
 
@@ -128,7 +136,9 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
         std::sort(values.begin(), values.end());
         return values[values.size() / 2];
     };
-    String line = String(label) + " lights=" + std::to_string(lights) + " frame=" + std::to_string(median(walls));
+    RenderSystem::get_gri()->set_isolated_pass_timing(false);
+    String line = String(label) + " lights=" + std::to_string(lights) + " frame=" + std::to_string(median(walls)) +
+                  " gpu=" + std::to_string(median(totals));
     for (auto& [name, values] : passes)
     {
         line += " | " + name + " " + std::to_string(median(values));
@@ -147,6 +157,16 @@ TEST_SUITE("ShadingCost")
             return;
         }
         IgnisTests::init_renderer();
+        // Only the editor bakes this table; without one nothing has environment or reflection specular.
+        static constexpr uint16_t k_one_zero[2] = {0x3C00, 0};
+        GRITexture2DDesc          lut;
+        lut.width             = 1;
+        lut.height            = 1;
+        lut.format            = GRIPixelFormat::RG16Float;
+        lut.initial_data      = k_one_zero;
+        lut.initial_data_size = sizeof(k_one_zero);
+        Renderer::get_global_cache().set_brdf_lut(create_shared<RenderTexture2D>(
+            RenderSystem::get_gri()->create_texture2d(lut), 1, 1, GRIPixelFormat::RG16Float));
         for (const uint32_t lights : {100u, 1000u})
         {
             for (const bool temporal : {false, true})
@@ -180,6 +200,7 @@ TEST_SUITE("ShadingCost")
             measure((String(name) + " 1x+taa all low").c_str(), 100u, path, 1, true, false, false, 7,
                     ScreenQuality::Low);
         }
+        Renderer::get_global_cache().set_brdf_lut({});
         Renderer::set_shading_path(ShadingPath::ForwardPlus);
         Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
     }

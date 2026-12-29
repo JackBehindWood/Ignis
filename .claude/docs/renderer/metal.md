@@ -39,7 +39,7 @@ begin_render_pass(GRIRenderPassInfo&) / end_render_pass()
 
 Compute and render passes share one graphics-queue command buffer per frame. `wait_for_frames(n)` blocks until at most `n` committed frames are unfinished.
 
-Camera depth is reversed (1 near, 0 far; `Math::perspective_reversed`, `k_far_depth`, default compare `GreaterEqual`); shadow maps are not. Each encoder is timed with a counter sample buffer, read by `GRI::get_pass_timings()`.
+Camera depth is reversed (1 near, 0 far; `Math::perspective_reversed`, `k_far_depth`, default compare `GreaterEqual`); shadow maps are not. Each encoder is timed with a counter sample buffer, read by `GRI::get_pass_timings()`; `get_frame_milliseconds()` is the whole command buffer. `set_isolated_pass_timing` gives every pass its own buffer and waits for it, for measuring.
 
 ## MetalShaderLibrary
 

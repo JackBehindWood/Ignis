@@ -28,6 +28,16 @@ public:
         return m_context.get_pass_timings();
     }
 
+    float get_frame_milliseconds() const override
+    {
+        return m_context.get_frame_milliseconds();
+    }
+
+    void set_isolated_pass_timing(bool isolated) override
+    {
+        m_context.set_isolated_pass_timing(isolated);
+    }
+
     GRITexture2DPtr create_texture2d(const GRITexture2DDesc& desc) override;
     GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc) override;
     void            generate_mips(GRITexture2D* tex) override;

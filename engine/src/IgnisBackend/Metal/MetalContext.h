@@ -33,6 +33,7 @@ private:
         MTL::CommandBuffer*       buffer  = nullptr; // retained
         MTL::CounterSampleBuffer* samples = nullptr; // two timestamps per encoder; null when unsupported
         Vector<String>            passes;
+        Vector<GRIPassTiming>     isolated; // passes already run on buffers of their own
     };
 
     static constexpr uint32_t k_max_timed_encoders = 64;
@@ -45,12 +46,17 @@ private:
     MTL::Timestamp                    m_gpu_epoch  = 0;
     String                            m_group;
     Vector<GRIPassTiming>             m_pass_timings;
+    float                             m_frame_milliseconds = 0.0f;
+    bool                              m_isolate_next       = false;
+    bool                              m_isolate            = false;
+    uint32_t                          m_group_depth        = 0;
 
     MTL::CounterSampleBuffer* acquire_samples();
     // Returns the index of the new encoder's first timestamp, or -1 when it is not timed.
     int32_t time_encoder();
     void    retire(Frame& frame);
     void    open_compute_encoder();
+    void    submit_isolated_pass();
 
     void end_render_encoder()
     {
@@ -84,6 +90,16 @@ public:
     const Vector<GRIPassTiming>& get_pass_timings() const
     {
         return m_pass_timings;
+    }
+
+    float get_frame_milliseconds() const
+    {
+        return m_frame_milliseconds;
+    }
+
+    void set_isolated_pass_timing(bool isolated)
+    {
+        m_isolate_next = isolated;
     }
 
     virtual void push_debug_group(const char* name) override;
