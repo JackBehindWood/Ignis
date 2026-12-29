@@ -18,7 +18,7 @@ inline constexpr uint32_t k_cluster_count          = k_cluster_columns * k_clust
 inline constexpr uint32_t k_cluster_stride         = 256; // the count, then the light indices
 inline constexpr uint32_t k_max_lights_per_cluster = k_cluster_stride - 1;
 inline constexpr uint32_t k_shadow_cascades        = 4;
-inline constexpr uint32_t k_max_local_shadows      = 32;
+inline constexpr uint32_t k_max_local_shadows      = 64;
 
 enum class LightType : uint32_t
 {

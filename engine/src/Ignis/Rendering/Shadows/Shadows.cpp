@@ -8,21 +8,20 @@ namespace Ignis
 namespace
 {
 
-constexpr float    k_split_lambda  = 0.75f; // between uniform (0) and logarithmic (1) splits
-constexpr uint32_t k_local_per_row = k_shadow_atlas / k_local_tile;
-constexpr float    k_local_near    = 0.05f;
+constexpr float k_split_lambda = 0.75f; // between uniform (0) and logarithmic (1) splits
+constexpr float k_local_near   = 0.05f;
 
 Math::Vec3f up_for(const Math::Vec3f& direction)
 {
     return Math::abs(direction.y) < 0.99f ? Math::Vec3f{0.0f, 1.0f, 0.0f} : Math::Vec3f{0.0f, 0.0f, 1.0f};
 }
 
-void store(GPUShadowView& gpu, const ShadowView& view, float texel_size, bool perspective)
+void store(GPUShadowView& gpu, const ShadowView& view, float texel_size, bool perspective, float fade)
 {
     constexpr float k_scale = 1.0f / k_shadow_atlas;
     gpu.view_projection     = view.view_projection;
     gpu.atlas_rect          = {view.x * k_scale, view.y * k_scale, view.size * k_scale, view.size * k_scale};
-    gpu.params              = {texel_size, perspective ? 1.0f : 0.0f, 0.0f, 0.0f};
+    gpu.params              = {texel_size, perspective ? 1.0f : 0.0f, fade, 0.0f};
 }
 
 // A fit that only depends on the slice's shape, snapped to texels, so shadows hold still as the camera moves.
@@ -50,6 +49,7 @@ ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, 
     texel_size = 2.0f * radius / k_cascade_tile;
     ShadowView result;
     result.view_projection = proj * view;
+    result.frustum         = Math::extract_frustum(result.view_projection);
     result.size            = k_cascade_tile;
     result.cascade         = true;
     return result;
@@ -58,9 +58,12 @@ ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, 
 } // namespace
 
 Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame,
-                                      Vector<GPULightData>& lights)
+                                      Vector<GPULightData>& lights, const Vector<uint64_t>& keys, ShadowAtlas& atlas,
+                                      float delta_time, Vector<GPUShadowView>& data)
 {
+    IG_CORE_ASSERT(keys.size() == lights.size(), "every light needs a key");
     Vector<ShadowView> views;
+    data.assign(k_shadow_cascades, GPUShadowView{});
 
     const Math::ViewBasis basis = Math::extract_view_basis(camera.view);
     frame.camera_forward        = basis.forward;
@@ -93,7 +96,7 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
             ShadowView view       = cascade_view(camera, light.direction, start, end, texel_size);
             view.x                = (c % 2) * k_cascade_tile;
             view.y                = (c / 2) * k_cascade_tile;
-            store(frame.shadow_views[c], view, texel_size, false);
+            store(data[c], view, texel_size, false, 1.0f);
             frame.cascade_ends[c] = end;
             views.push_back(view);
             start = end;
@@ -101,53 +104,60 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
         frame.num_cascades = k_shadow_cascades;
     }
 
-    uint32_t local = 0;
-    // Returns the index of the first of `count` consecutive tiles, or -1 when the atlas is full.
-    const auto add_local = [&](const Math::Vec3f& position, const Math::Vec3f* directions, uint32_t count,
-                               float half_angle, float far_z) -> int32_t
+    // Punctual lights come most important first, which is the order they are granted tiles in.
+    Vector<ShadowRequest> requests;
+    for (size_t i = 0; i < lights.size(); ++i)
     {
-        if (local + count > k_max_local_shadows)
+        const GPULightData& light = lights[i];
+        if (light.type != LightType::Directional && light.shadow_index >= 0)
         {
-            return -1;
+            requests.push_back({keys[i], light.type == LightType::Spot ? 1u : 6u, k_local_tile});
         }
-        const uint32_t first = k_shadow_cascades + local;
-        for (uint32_t i = 0; i < count; ++i, ++local)
-        {
-            const Math::Vec3f d = directions[i];
-            ShadowView        view;
-            view.view_projection = Math::perspective(2.0f * half_angle, 1.0f, k_local_near, Math::max(far_z, 1.0f)) *
-                                   Math::look_at(position, position + d, up_for(d));
-            view.x               = (local % k_local_per_row) * k_local_tile;
-            view.y               = (local / k_local_per_row) * k_local_tile;
-            view.size            = k_local_tile;
-            store(frame.shadow_views[k_shadow_cascades + local], view, 2.0f * std::tan(half_angle) / k_local_tile,
-                  true);
-            views.push_back(view);
-        }
-        return static_cast<int32_t>(first);
-    };
+    }
+    atlas.update(requests, delta_time);
 
     // The order the shader picks faces in: +X, -X, +Y, -Y, +Z, -Z.
     static const Math::Vec3f k_faces[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-    // A little over 45 degrees, so the filter has texels past a face's edge.
-    const float face_half_angle = std::atan(1.0f + 6.0f / k_local_tile);
 
-    // Punctual lights come most important first, so they take tiles in that order.
-    for (GPULightData& light : lights)
+    for (size_t i = 0; i < lights.size(); ++i)
     {
+        GPULightData& light = lights[i];
         if (light.type == LightType::Directional || light.shadow_index < 0)
         {
             continue;
         }
-        if (light.type == LightType::Spot)
+        const ShadowGrant* grant = atlas.find(keys[i]);
+        if (!grant)
         {
-            const float cos_outer  = -light.angle_offset / light.angle_scale;
-            const float half_angle = Math::min(std::acos(Math::clamp(cos_outer, -1.0f, 1.0f)), Math::radians(85.0f));
-            light.shadow_index     = add_local(light.position, &light.direction, 1, half_angle, light.radius);
+            light.shadow_index = -1;
+            continue;
         }
-        else
+
+        const bool spot = light.type == LightType::Spot;
+        // A little over 45 degrees, so the filter has texels past a face's edge.
+        float half_angle = std::atan(1.0f + 6.0f / grant->size);
+        if (spot)
         {
-            light.shadow_index = add_local(light.position, k_faces, 6, face_half_angle, light.radius);
+            const float cos_outer = -light.angle_offset / light.angle_scale;
+            half_angle            = Math::min(std::acos(Math::clamp(cos_outer, -1.0f, 1.0f)), Math::radians(85.0f));
+        }
+
+        light.shadow_index = static_cast<int32_t>(data.size());
+        for (uint32_t face = 0; face < grant->count; ++face)
+        {
+            const Math::Vec3f d = spot ? light.direction : k_faces[face];
+            ShadowView        view;
+            view.view_projection =
+                Math::perspective(2.0f * half_angle, 1.0f, k_local_near, Math::max(light.radius, 1.0f)) *
+                Math::look_at(light.position, light.position + d, up_for(d));
+            view.frustum = Math::extract_frustum(view.view_projection);
+            view.origin  = light.position;
+            view.range   = Math::max(light.radius, 1.0f);
+            view.x       = grant->x[face];
+            view.y       = grant->y[face];
+            view.size    = grant->size;
+            store(data.emplace_back(), view, 2.0f * std::tan(half_angle) / grant->size, true, grant->fade);
+            views.push_back(view);
         }
     }
     return views;
@@ -155,10 +165,13 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
 
 bool casts_into(const ShadowView& view, const Math::Vec3f& centre, float radius)
 {
-    const Math::Frustum frustum = Math::extract_frustum(view.view_projection);
     if (!view.cascade)
     {
-        return Math::frustum_contains_sphere(frustum, centre, radius);
+        const Math::Vec3f to    = centre - view.origin;
+        const float       reach = view.range + radius;
+        // The range first: it rejects most casters for all six faces of a point light. A cube face reaches further
+        // at its corners than the light does, where nothing is lit.
+        return Math::dot(to, to) <= reach * reach && Math::frustum_contains_sphere(view.frustum, centre, radius);
     }
     // Anything between the light and the box still shadows it, so the near plane does not cull.
     const Math::Vec4f  clip = view.view_projection * Math::Vec4f(centre, 1.0f);

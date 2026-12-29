@@ -11,7 +11,8 @@ class GRIBuffer;
 
 // The lights of one frame, directional ones first.
 FrameUniformAllocator::Allocation upload_lights(FrameUniformAllocator& allocator, const Vector<GPULightData>& lights);
-// Without cluster lists the shader reads none, and the lights stand in for them to fill the binding.
-void bind_lights(ShaderBinder& binder, const FrameUniformAllocator::Allocation& lights, GRIBuffer* clusters = nullptr);
+// Without cluster lists or shadow views the shader reads none, and the lights stand in to fill the bindings.
+void bind_lights(ShaderBinder& binder, const FrameUniformAllocator::Allocation& lights, GRIBuffer* clusters = nullptr,
+                 const FrameUniformAllocator::Allocation* shadow_views = nullptr);
 
 } // namespace Ignis

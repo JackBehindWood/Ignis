@@ -68,7 +68,6 @@ struct FrameUniforms
     uint             num_cascades;
     float4           cluster_depth_plane;
     float4           cluster_params;
-    ShadowView       shadow_views[36];
     float4x4         cluster_view_projection;
     float            mip_bias;
     float3           sky_scale;
@@ -117,6 +116,9 @@ StructuredBuffer<LightData> g_lights : register(t0, space8);
 
 // space9 — Each cluster's light count, then the indices into g_lights (see Lights.hlsl)
 StructuredBuffer<uint>      g_light_clusters : register(t0, space9);
+
+// space13 — Shadow views: the cascades first. params: texel size, perspective, how much of the shadow shows
+StructuredBuffer<ShadowView> g_shadow_views : register(t0, space13);
 
 // space27 — All-entity instance data (MSL buffer index = descriptor set = 27)
 struct GPUInstanceData

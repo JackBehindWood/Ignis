@@ -2,6 +2,8 @@
 
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/FrameData.h"
+#include "Ignis/Rendering/Shadows/ShadowAtlas.h"
+#include "Ignis/Math/Frustum.h"
 
 namespace Ignis
 {
@@ -13,15 +15,19 @@ inline constexpr uint32_t k_shadow_atlas = 4096;
 // One rendering of the casters from a light into a tile of an atlas.
 struct ShadowView
 {
-    Math::Mat4f view_projection;
-    uint32_t    x = 0, y = 0, size = 0;
-    bool        cascade = false; // drawn into the cascade atlas, with casters behind the near plane flattened onto it
+    Math::Mat4f   view_projection;
+    uint32_t      x = 0, y = 0, size = 0;
+    bool          cascade = false; // drawn into the cascade atlas, with casters behind the near plane flattened onto it
+    Math::Frustum frustum{};
+    Math::Vec3f   origin;       // of a local light
+    float         range = 0.0f; // of a local light
 };
 
-// Turns the lights that want shadows (shadow_index 0) into views, and writes their indices and matrices into the
-// frame data. Lights beyond the atlas lose their shadow.
+// Turns the lights that want shadows (shadow_index 0) into views, and writes their indices into the lights and
+// their matrices into `data`: the cascades first. `keys` names each light from frame to frame.
 Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame,
-                                      Vector<GPULightData>& lights);
+                                      Vector<GPULightData>& lights, const Vector<uint64_t>& keys, ShadowAtlas& atlas,
+                                      float delta_time, Vector<GPUShadowView>& data);
 
 // Whether a bounding sphere can cast into the view.
 bool casts_into(const ShadowView& view, const Math::Vec3f& centre, float radius);

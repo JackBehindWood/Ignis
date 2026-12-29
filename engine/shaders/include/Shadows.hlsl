@@ -64,7 +64,7 @@ float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L)
     {
         return 1.0;
     }
-    ShadowView view = g_frame.shadow_views[cascade];
+    ShadowView view = g_shadow_views[cascade];
     return sample_shadow_view(g_shadow_cascades, view, shadow_receiver(world_pos, N, L, view.params.x));
 }
 
@@ -74,9 +74,10 @@ float local_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 
     {
         return 1.0;
     }
-    ShadowView view = g_frame.shadow_views[shadow_index];
+    ShadowView view = g_shadow_views[shadow_index];
     float      size = view.params.x * length(world_pos - light_pos);
-    return sample_shadow_view(g_shadow_local, view, shadow_receiver(world_pos, N, L, size));
+    float      lit  = sample_shadow_view(g_shadow_local, view, shadow_receiver(world_pos, N, L, size));
+    return lerp(1.0, lit, view.params.z);
 }
 
 float point_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 N, float3 L)

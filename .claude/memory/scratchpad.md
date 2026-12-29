@@ -18,3 +18,15 @@ Each sub-step: tests first and seen to fail, `forge boundaries check`, `forge co
 - [x] 3 Sequence length matches history
 - [x] 4 Auto exposure rescale of denoiser histories (test seen to fail)
 - [x] 5 Screen tests, commit, rebuild, capture before/after
+
+## Step 13: shadows (design.md "step 13")
+Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tests, commit, compile again. 3 build jobs. Ask before GPU timing. Never commit Jack's editor changes.
+
+- [x] 0 Shadow benchmark rows + before numbers; shadow passes mip bias 0
+- [x] 1 View buffer, light keys, variable tiles, allocator, fade
+- [ ] 2 Caching, persistent atlases, D16 cascades
+- [ ] 3 PCSS, bias, source sizes (re-record goldens once)
+- [ ] 4 Cascade blend, fade, pull back
+- [ ] 5 Rect shadows
+- [ ] 6 Contact shadows
+- [ ] 7 Quality levels, editor UI, debug views, lab, parity, cost, validation, docs

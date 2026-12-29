@@ -22,6 +22,12 @@ namespace Ignis
 
 namespace
 {
+// Names an entity's light from frame to frame.
+uint64_t light_key(const Scene& scene, entt::entity e)
+{
+    const IDComponent* id = scene.registry().try_get<IDComponent>(e);
+    return id ? static_cast<uint64_t>(id->id) : static_cast<uint64_t>(e);
+}
 
 template <typename T>
 struct TypeTag
@@ -176,7 +182,8 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         const float distance  = (light.position - camera.position).length();
         const float coverage  = light.radius / Math::max(Math::max(distance, light.radius), 1e-4f);
         const float luminance = 0.2126f * light.color.x + 0.7152f * light.color.y + 0.0722f * light.color.z;
-        m_light_scratch.push_back({luminance * light.intensity * coverage * coverage, static_cast<uint32_t>(e), light});
+        m_light_scratch.push_back(
+            {luminance * light.intensity * coverage * coverage, static_cast<uint32_t>(e), light_key(scene, e), light});
     };
 
     for (auto [e, lc] : scene.registry().view<PointLightComponent>().each())
@@ -249,6 +256,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
     for (const RankedLight& ranked : m_light_scratch)
     {
         m_scene.lights.push_back(ranked.light);
+        m_scene.light_keys.push_back(ranked.key);
     }
 }
 
@@ -447,6 +455,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     fd.camera_world_pos = camera.position;
 
     m_scene.lights.clear();
+    m_scene.light_keys.clear();
 
     const auto add_directional = [&](entt::entity e)
     {
@@ -455,6 +464,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             return;
         }
         ++fd.num_directional_lights;
+        m_scene.light_keys.push_back(light_key(scene, e));
         const auto&   lc = scene.registry().get<DirectionalLightComponent>(e);
         GPULightData& gl = m_scene.lights.emplace_back();
         gl.type          = LightType::Directional;

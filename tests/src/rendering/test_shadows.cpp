@@ -2,6 +2,7 @@
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include "Ignis/Rendering/Shadows/Shadows.h"
+#include "Ignis/Rendering/Shadows/ShadowAtlas.h"
 #include "Ignis/Rendering/Pipeline/ViewState.h"
 
 using namespace Ignis;
@@ -61,22 +62,109 @@ TEST_SUITE("Shadows")
             light.angle_offset = -3.0f;
             return light;
         };
-        // In importance order: five points take 30 of the 32 tiles.
-        Vector<GPULightData> lights(5, wanting(LightType::Point));
+        // In importance order: ten points take 60 of the 64 views.
+        Vector<GPULightData> lights(10, wanting(LightType::Point));
         lights.push_back(wanting(LightType::Point));
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < 5; ++i)
         {
             lights.push_back(wanting(LightType::Spot));
         }
+        Vector<uint64_t> keys;
+        for (uint64_t i = 0; i < lights.size(); ++i)
+        {
+            keys.push_back(100 + i);
+        }
 
-        GPUFrameData frame{};
-        build_shadow_views(IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 60.0f, frame, lights);
+        GPUFrameData          frame{};
+        ShadowAtlas           atlas;
+        Vector<GPUShadowView> data;
+        build_shadow_views(IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 60.0f, frame, lights, keys, atlas, 0.0f, data);
 
-        CHECK(lights[4].shadow_index >= 0);
-        CHECK(lights[5].shadow_index == -1); // six tiles do not fit
-        CHECK(lights[6].shadow_index >= 0);  // one does
-        CHECK(lights[7].shadow_index >= 0);
-        CHECK(lights[8].shadow_index == -1);
+        CHECK(lights[9].shadow_index >= 0);
+        CHECK(lights[10].shadow_index == -1); // six views do not fit
+        CHECK(lights[14].shadow_index >= 0);  // one does
+        CHECK(lights[15].shadow_index == -1);
+        CHECK(data.size() == k_shadow_cascades + k_max_local_shadows);
+    }
+
+    TEST_CASE("the_atlas_keeps_tiles_in_place_without_overlap")
+    {
+        ShadowAtlas atlas;
+        const auto  overlap_free = [&](const Vector<ShadowRequest>& requests)
+        {
+            Vector<uint8_t> used(32 * 32, 0);
+            for (const ShadowRequest& request : requests)
+            {
+                const ShadowGrant* grant = atlas.find(request.key);
+                if (!grant)
+                {
+                    continue;
+                }
+                for (uint32_t i = 0; i < grant->count; ++i)
+                {
+                    const uint32_t cells = grant->size / 128;
+                    for (uint32_t y = 0; y < cells; ++y)
+                    {
+                        for (uint32_t x = 0; x < cells; ++x)
+                        {
+                            uint8_t& cell = used[(grant->y[i] / 128 + y) * 32 + grant->x[i] / 128 + x];
+                            if (cell++)
+                            {
+                                return false;
+                            }
+                        }
+                    }
+                }
+            }
+            return true;
+        };
+
+        Vector<ShadowRequest> requests = {{1, 6, 512}, {2, 1, 1024}, {3, 1, 128}, {4, 6, 256}};
+        atlas.update(requests, 0.0f);
+        REQUIRE(overlap_free(requests));
+        const ShadowGrant first = *atlas.find(1);
+
+        requests.insert(requests.begin(), {5, 1, 1024});
+        requests.erase(requests.begin() + 2); // key 2 leaves
+        atlas.update(requests, 0.0f);
+        CHECK(overlap_free(requests));
+        CHECK(atlas.find(2) == nullptr);
+        REQUIRE(atlas.find(5));
+        CHECK(atlas.find(1)->x == first.x);
+        CHECK(atlas.find(1)->y == first.y);
+
+        // Fragmented, then filled to the last cell: everything admitted still gets a place.
+        Vector<ShadowRequest> full;
+        for (uint64_t key = 10; key < 74; ++key)
+        {
+            full.push_back({key, 1, static_cast<uint32_t>(key % 2 ? 512 : 256)});
+        }
+        atlas.update(full, 0.0f);
+        full.insert(full.begin(), {99, 6, 1024});
+        atlas.update(full, 0.0f);
+        CHECK(atlas.find(99));
+        CHECK(overlap_free(full));
+    }
+
+    TEST_CASE("a_light_fades_instead_of_popping")
+    {
+        ShadowAtlas           atlas(4096, 1);
+        Vector<ShadowRequest> requests = {{1, 1, 512}, {2, 1, 512}};
+        atlas.update(requests, 0.1f);
+        CHECK(atlas.find(1)->fade == 1.0f); // nothing to fade from on the first sight of a light
+        CHECK(atlas.find(2) == nullptr);
+
+        std::swap(requests[0], requests[1]);
+        atlas.update(requests, 0.1f);
+        REQUIRE(atlas.find(1));
+        CHECK(atlas.find(1)->fade == doctest::Approx(0.6f));
+        CHECK(atlas.find(2) == nullptr); // waits for the view
+
+        atlas.update(requests, 0.1f);
+        atlas.update(requests, 0.1f);
+        CHECK(atlas.find(1) == nullptr);
+        REQUIRE(atlas.find(2));
+        CHECK(atlas.find(2)->fade == doctest::Approx(0.4f));
     }
 
     TEST_CASE("a_directional_light_is_blocked")

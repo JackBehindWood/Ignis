@@ -436,10 +436,14 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     {
         light.intensity *= state.pre_exposure;
     }
-    for (const ShadowView& shadow : build_shadow_views(rs.camera, rs.shadow_distance, fd, state.light_data))
+    Vector<GPUShadowView> shadow_data;
+    for (const ShadowView& shadow : build_shadow_views(rs.camera, rs.shadow_distance, fd, state.light_data,
+                                                       rs.light_keys, state.shadow_atlas, view.delta_time, shadow_data))
     {
         state.shadow_draws.push_back({shadow, {}, 0, 0});
     }
+    state.shadow_views = Renderer::get_frame_allocator().allocate(
+        shadow_data.data(), static_cast<uint32_t>(shadow_data.size() * sizeof(GPUShadowView)));
     prepare_light_clusters(state, rs.camera, fd, view.clustered_lights);
     fd.cluster_view_projection = rs.camera.view_projection;
     GPUFrameData overlay       = fd;

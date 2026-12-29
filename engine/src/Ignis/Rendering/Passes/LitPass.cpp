@@ -62,7 +62,8 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
 {
     bind_view_frame(view.state(), binder);
     Renderer::bind_ibl(binder, environment);
-    bind_lights(binder, view.state().lights, lighting.clusters.is_valid() ? resources.get(lighting.clusters) : nullptr);
+    bind_lights(binder, view.state().lights, lighting.clusters.is_valid() ? resources.get(lighting.clusters) : nullptr,
+                &view.state().shadow_views);
     if (GRITexture2D* atlas = resources.try_get(lighting.shadows.cascades))
     {
         binder.texture("g_shadow_cascades", atlas);

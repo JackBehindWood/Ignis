@@ -17,8 +17,11 @@ FrameUniformAllocator::Allocation upload_lights(FrameUniformAllocator& allocator
     return allocator.allocate(lights.data(), static_cast<uint32_t>(lights.size() * sizeof(GPULightData)));
 }
 
-void bind_lights(ShaderBinder& binder, const FrameUniformAllocator::Allocation& lights, GRIBuffer* clusters)
+void bind_lights(ShaderBinder& binder, const FrameUniformAllocator::Allocation& lights, GRIBuffer* clusters,
+                 const FrameUniformAllocator::Allocation* shadow_views)
 {
+    const FrameUniformAllocator::Allocation& views = shadow_views ? *shadow_views : lights;
+    binder.storage_buffer("g_shadow_views", views.buffer, views.offset);
     binder.storage_buffer("g_lights", lights.buffer, lights.offset);
     if (clusters)
     {

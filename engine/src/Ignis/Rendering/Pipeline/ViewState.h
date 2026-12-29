@@ -138,6 +138,8 @@ struct ViewState
     uint32_t                          debug_mode = 0;
     FrameUniformAllocator::Allocation lights{};
     Vector<GPULightData>              light_data; // this view's copy, with its shadow indices
+    ShadowAtlas                       shadow_atlas;
+    FrameUniformAllocator::Allocation shadow_views{}; // GPUShadowView, the cascades first
     bool                              clustered = false;
     FrameUniformAllocator::Allocation cluster_constants{};
 
