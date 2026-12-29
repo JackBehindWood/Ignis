@@ -23,7 +23,11 @@ struct Image
     {
         const uint32_t px = static_cast<uint32_t>((x * 0.5f + 0.5f) * (size - 1) + 0.5f);
         const uint32_t py = static_cast<uint32_t>((0.5f - y * 0.5f) * (size - 1) + 0.5f);
-        const uint8_t* p  = &bgra[(py * size + px) * 4];
+        REQUIRE(x >= -1.0f);
+        REQUIRE(x <= 1.0f);
+        REQUIRE(y >= -1.0f);
+        REQUIRE(y <= 1.0f);
+        const uint8_t* p = &bgra[(py * size + px) * 4];
         return {float(p[2]), float(p[1]), float(p[0])};
     }
 };

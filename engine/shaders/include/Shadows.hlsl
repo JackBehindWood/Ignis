@@ -7,7 +7,6 @@ Texture2D<float>       g_shadow_cascades : register(t3, space2);
 Texture2D<float>       g_shadow_local    : register(t4, space2);
 SamplerComparisonState g_shadow_sampler  : register(s2, space2);
 
-static const float k_shadow_atlas_texels = 4096.0;
 // How far behind the receiver, in metres, a sun blocker is still searched for at full width.
 static const float k_sun_search_distance = 30.0;
 
@@ -27,11 +26,18 @@ ShadowSample project_shadow(ShadowView view, float3 world_pos)
     return s;
 }
 
-// A tap's place in the atlas, kept inside the tile.
-float2 shadow_atlas_uv(ShadowView view, float2 uv)
+float shadow_atlas_texels(Texture2D<float> atlas)
 {
-    float2 low  = view.atlas_rect.xy + 0.5 / k_shadow_atlas_texels;
-    float2 high = view.atlas_rect.xy + view.atlas_rect.zw - 0.5 / k_shadow_atlas_texels;
+    float width, height;
+    atlas.GetDimensions(width, height);
+    return width;
+}
+
+// A tap's place in the atlas, kept inside the tile.
+float2 shadow_atlas_uv(ShadowView view, float2 uv, float atlas_texels)
+{
+    float2 low  = view.atlas_rect.xy + 0.5 / atlas_texels;
+    float2 high = view.atlas_rect.xy + view.atlas_rect.zw - 0.5 / atlas_texels;
     return clamp(view.atlas_rect.xy + uv * view.atlas_rect.zw, low, high);
 }
 
@@ -60,6 +66,14 @@ float2 receiver_gradient(ShadowView view, float3 world_pos, float3 N, ShadowSamp
     return float2(da.z * db.y - da.y * db.z, da.x * db.z - da.z * db.x) / det;
 }
 
+// The receiver plane's depth change to where a tap landed, in texels from the centre, which the tile's edge may have
+// moved.
+float tap_bias(ShadowView view, ShadowSample at, float2 uv, float2 gradient, float tile, float steepest)
+{
+    float2 offset = ((uv - view.atlas_rect.xy) / view.atlas_rect.zw - at.uv) * tile;
+    return clamp(dot(gradient, offset), -steepest * length(offset), steepest * length(offset));
+}
+
 // Evenly spread over a disc, turned by `phi`.
 float2 disc_tap(uint i, uint count, float phi)
 {
@@ -71,13 +85,14 @@ float2 disc_tap(uint i, uint count, float phi)
 // 3x3 comparisons, each already filtered by the sampler.
 float shadow_fixed_pcf(Texture2D<float> atlas, ShadowView view, ShadowSample at)
 {
-    float texel = 1.0 / (view.atlas_rect.z * k_shadow_atlas_texels);
+    float size  = shadow_atlas_texels(atlas);
+    float texel = 1.0 / (view.atlas_rect.z * size);
     float lit   = 0.0;
     for (int y = -1; y <= 1; ++y)
     {
         for (int x = -1; x <= 1; ++x)
         {
-            lit += atlas.SampleCmpLevelZero(g_shadow_sampler, shadow_atlas_uv(view, at.uv + float2(x, y) * texel),
+            lit += atlas.SampleCmpLevelZero(g_shadow_sampler, shadow_atlas_uv(view, at.uv + float2(x, y) * texel, size),
                                             at.depth);
         }
     }
@@ -100,12 +115,13 @@ float sample_shadow_view(Texture2D<float> atlas, ShadowView view, float3 world_p
     }
     bool perspective = view.params.y != 0.0;
     bool ultra       = g_frame.shadow_quality > 1u;
-    // A wide filter, the sun's or a rectangle's, needs more taps.
-    bool wide        = view.params.w > 24.0;
+    // A rectangle's wide filter needs more taps, and Ultra gives the sun's them too.
+    bool wide        = view.params.w > 24.0 && (perspective || ultra);
     uint searches    = wide ? (ultra ? 24u : 12u) : (ultra ? 16u : 8u);
     uint taps        = wide ? (ultra ? 48u : 16u) : (ultra ? 32u : 12u);
 
-    float tile      = view.atlas_rect.z * k_shadow_atlas_texels;
+    float atlas_texels = shadow_atlas_texels(atlas);
+    float tile         = view.atlas_rect.z * atlas_texels;
     float widest    = view.params.w;
     float source    = view.range.z;
     float receiver  = perspective ? shadow_view_depth(view, at.depth) : 0.0;
@@ -122,10 +138,9 @@ float sample_shadow_view(Texture2D<float> atlas, ShadowView view, float3 world_p
     float found   = 0.0;
     for (uint i = 0; i < searches; ++i)
     {
-        float2 offset = disc_tap(i, searches, phi) * search;
-        float  bias   = clamp(dot(gradient, offset), -steepest * length(offset), steepest * length(offset));
-        float2 uv     = shadow_atlas_uv(view, at.uv + offset / tile);
-        float  depth  = atlas.Load(int3(uv * k_shadow_atlas_texels, 0));
+        float2 uv    = shadow_atlas_uv(view, at.uv + disc_tap(i, searches, phi) * search / tile, atlas_texels);
+        float  bias  = tap_bias(view, at, uv, gradient, tile, steepest);
+        float  depth = atlas.Load(int3(uv * atlas_texels, 0));
         if (depth < at.depth + bias)
         {
             blocked += perspective ? shadow_view_depth(view, depth) : depth;
@@ -144,10 +159,9 @@ float sample_shadow_view(Texture2D<float> atlas, ShadowView view, float3 world_p
     float lit = 0.0;
     for (uint i = 0; i < taps; ++i)
     {
-        float2 offset = disc_tap(i, taps, phi) * radius;
-        float  bias   = clamp(dot(gradient, offset), -steepest * length(offset), steepest * length(offset));
-        lit += atlas.SampleCmpLevelZero(g_shadow_sampler, shadow_atlas_uv(view, at.uv + offset / tile),
-                                        at.depth + bias);
+        float2 uv = shadow_atlas_uv(view, at.uv + disc_tap(i, taps, phi) * radius / tile, atlas_texels);
+        lit += atlas.SampleCmpLevelZero(g_shadow_sampler, uv,
+                                        at.depth + tap_bias(view, at, uv, gradient, tile, steepest));
     }
     return lit / float(taps);
 }
@@ -182,7 +196,7 @@ bool near_cascade_edge(uint cascade, float3 world_pos)
 {
     ShadowView view   = g_shadow_views[cascade];
     float2     uv     = project_shadow(view, world_pos).uv;
-    float      margin = view.params.w / (view.atlas_rect.z * k_shadow_atlas_texels);
+    float      margin = view.params.w / (view.atlas_rect.z * shadow_atlas_texels(g_shadow_cascades));
     return any(uv < margin) || any(uv > 1.0 - margin);
 }
 

@@ -23,6 +23,9 @@ struct ContactParams
     uint32_t    size[2];
     uint32_t    steps;
     uint32_t    frame;
+    float       depth_terms[2];
+    uint32_t    half_size[2];
+    uint32_t    offset[2];
 };
 
 } // namespace
@@ -52,14 +55,25 @@ RGTextureHandle add_contact_shadow_pass(SceneView& view, const RenderScene& rs, 
             break;
         }
     }
-    params.size[0] = state.width;
-    params.size[1] = state.height;
-    params.steps   = view.shadow_quality == ShadowQuality::Ultra ? 24 : 12;
+    params.depth_terms[0] = rs.camera.projection.m[10];
+    params.depth_terms[1] = rs.camera.projection.m[14];
+    params.size[0]        = state.width;
+    params.size[1]        = state.height;
     // Restarts with the accumulation, which averages the noise out.
     params.frame = state.temporal ? state.jitter_frame : 0;
 
+    const uint32_t half_width  = (state.width + 1) / 2;
+    const uint32_t half_height = (state.height + 1) / 2;
+    params.half_size[0]        = half_width;
+    params.half_size[1]        = half_height;
+    // Each of a texel's four pixels in turn where frames accumulate, restarting with them.
+    static constexpr uint32_t k_offsets[4][2] = {{0, 0}, {1, 1}, {1, 0}, {0, 1}};
+    params.offset[0]                          = k_offsets[params.frame % 4][0];
+    params.offset[1]                          = k_offsets[params.frame % 4][1];
+    params.steps                              = view.shadow_quality == ShadowQuality::Ultra ? 24 : 12;
+
     const RGTextureHandle out =
-        builder.create_texture("contact_shadow", {state.width, state.height, GRIPixelFormat::RG16Float, 1, 1, true});
+        builder.create_texture("contact_shadow", {half_width, half_height, GRIPixelFormat::RG16Float, 1, 1, true});
     builder.read_storage_texture(depth);
     builder.write_storage_texture(out);
     builder.add_compute_pass("ContactShadows",
@@ -76,7 +90,7 @@ RGTextureHandle add_contact_shadow_pass(SceneView& view, const RenderScene& rs, 
                                  binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
                                  binder.storage_texture("g_depth", resources.get(depth));
                                  binder.storage_texture("g_contact", resources.get(out));
-                                 cmd.dispatch((params.size[0] + 7) / 8, (params.size[1] + 7) / 8, 1);
+                                 cmd.dispatch((params.half_size[0] + 7) / 8, (params.half_size[1] + 7) / 8, 1);
                              });
     return out;
 }

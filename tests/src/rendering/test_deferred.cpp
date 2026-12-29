@@ -534,6 +534,21 @@ TEST_SUITE("Deferred")
         add_area_light(area);
         check_parity({"area_light", &area});
 
+        // One shadow from each kind of light, at once.
+        Scene shadowed;
+        add_stage(shadowed);
+        add_ball(shadowed, {0.0f, 0.7f, 0.0f});
+        Entity point                                              = shadowed.create_entity("point");
+        point.add_component<TransformComponent>().position        = {-2.0f, 2.0f, -1.0f};
+        point.add_component<PointLightComponent>().source_radius  = 0.2f;
+        Entity spot                                               = shadowed.create_entity("spot");
+        spot.add_component<TransformComponent>().position         = {2.0f, 3.0f, -1.0f};
+        spot.add_component<SpotLightComponent>().outer_cone_angle = 45.0f;
+        IgnisTests::aim(spot, {-0.5f, -0.8f, 0.3f});
+        add_area_light(shadowed);
+        check_parity({"shadows", &shadowed});
+        check_parity({"shadow_visibility", &shadowed, Case{}.camera, k_shadow_debug_mode});
+
         Scene emissive;
         add_stage(emissive);
         add_emissive(emissive);

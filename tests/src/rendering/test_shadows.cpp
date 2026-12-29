@@ -599,7 +599,7 @@ TEST_SUITE("Shadows")
         }
         CHECK(visibility_at(image, camera, -0.75f) < 0.05f);
         CHECK(visibility_at(image, camera, 0.8f) > 0.97f);
-        CHECK(visibility_at(image, camera, 3.0f) > 0.97f);
+        CHECK(visibility_at(image, camera, 2.4f) > 0.97f);
 
         // A panel on a wall lights the floor beside it, and something standing there shades it.
         Scene wall;

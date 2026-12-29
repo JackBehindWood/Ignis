@@ -67,18 +67,24 @@ float contact_shadow(SurfaceData s)
     {
         return 1.0;
     }
-    // At a silhouette the pixel may describe what is behind: take a neighbour of this surface, or nothing.
-    float depth      = dot(g_frame.cluster_depth_plane.xyz, s.world_pos) + g_frame.cluster_depth_plane.w;
-    int2  offsets[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
-    for (uint i = 0; i < 5; ++i)
+    // Made at half size: the four texels around the pixel that are of this surface, by nearness. At a silhouette none
+    // may be, and then nothing is shown.
+    float depth = dot(g_frame.cluster_depth_plane.xyz, s.world_pos) + g_frame.cluster_depth_plane.w;
+    float2 at     = float2(s.pixel) * 0.5 - 0.25;
+    int2   first  = int2(floor(at));
+    float2 along  = at - float2(first);
+    float  sum    = 0.0;
+    float  weight = 0.0;
+    for (uint i = 0; i < 4; ++i)
     {
-        float2 found = g_contact.Load(int3(clamp(int2(s.pixel) + offsets[i], int2(0, 0), int2(size) - 1), 0));
-        if (abs(found.y - depth) < 0.02 * depth)
-        {
-            return found.x;
-        }
+        int2   corner = int2(i & 1, i >> 1);
+        float2 found  = g_contact.Load(int3(clamp(first + corner, int2(0, 0), int2(size) - 1), 0));
+        float2 near_  = lerp(1.0 - along, along, float2(corner));
+        float  w      = abs(found.y - depth) < 0.02 * depth ? near_.x * near_.y + 1e-3 : 0.0;
+        sum += found.x * w;
+        weight += w;
     }
-    return 1.0;
+    return weight > 0.0 ? sum / weight : 1.0;
 }
 
 float sun_shadow(SurfaceData s, int shadow_index, float3 L)
@@ -93,8 +99,11 @@ void shade_directional(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
     {
         LightData light    = g_lights[i];
         float3    L        = normalize(-light.direction);
-        float3    radiance = light.color * light.intensity
-                          * sun_shadow(s, light.shadow_index, L);
+        float3    radiance = light.color * light.intensity;
+        if (dot(s.normal, L) > 0.0)
+        {
+            radiance *= sun_shadow(s, light.shadow_index, L);
+        }
 
         shade_light(sum, s, radiance, V, L, F0);
     }
@@ -203,9 +212,14 @@ void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
         float3    to_light = light.position - s.world_pos;
         float     dist     = length(to_light);
         float3    L        = to_light / max(dist, 1e-4);
-        float     shadow   = punctual_shadow(light, s);
         float3 radiance = light.color * light.intensity * distance_attenuation(dist, light.radius)
-                          * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) * shadow;
+                          * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset);
+        // The maps are only read where the light arrives.
+        if (dot(s.normal, L) <= 0.0 || all(radiance <= 0.0))
+        {
+            continue;
+        }
+        radiance *= punctual_shadow(light, s);
 
         shade_light(sum, s, radiance, V, L, F0);
     }

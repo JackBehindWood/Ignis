@@ -45,13 +45,14 @@ void build_scene(Scene& scene, uint32_t lights)
 }
 
 // A shadowed sun (bit 0) and four point and four spot lights whose ranges overlap (bit 1). Bit 2 adds the same lights
-// without shadows, the baseline.
+// without shadows, the baseline. Bit 3 turns contact shadows off.
 void add_shadow_lights(Scene& scene, uint32_t shadows)
 {
     Entity sun = scene.create_entity("sun");
     auto&  day = sun.add_component<DirectionalLightComponent>();
     IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
-    day.cast_shadows = (shadows & 1) != 0;
+    day.cast_shadows                                                                         = (shadows & 1) != 0;
+    scene.create_entity("settings").add_component<ShadowSettingsComponent>().contact_shadows = (shadows & 8) == 0;
     for (int i = 0; i < 8; ++i)
     {
         Entity entity                                       = scene.create_entity("local");
@@ -260,8 +261,11 @@ TEST_SUITE("ShadingCost")
         }
         IgnisTests::init_renderer();
         set_test_brdf_lut();
-        constexpr Pair<const char*, uint32_t> k_loads[] = {
-            {"shadows off  ", 4}, {"sun          ", 1 | 4}, {"local        ", 2 | 4}, {"sun + local  ", 3 | 4}};
+        constexpr Pair<const char*, uint32_t> k_loads[] = {{"shadows off  ", 4},
+                                                           {"sun          ", 1 | 4},
+                                                           {"sun no contact", 1 | 4 | 8},
+                                                           {"local        ", 2 | 4},
+                                                           {"sun + local  ", 3 | 4}};
         for (const auto [path, name] :
              {Pair{ShadingPath::ForwardPlus, "forward+"}, Pair{ShadingPath::Deferred, "deferred"}})
         {
@@ -270,6 +274,9 @@ TEST_SUITE("ShadingCost")
                 const String label = String(name) + " 1x+taa " + load;
                 measure(label.c_str(), 100u, path, 1, true, false, false, 0, ScreenQuality::High, bits);
             }
+            // Every caster moving, so every tile is drawn again every frame.
+            measure((String(name) + " 1x+taa all redrawn").c_str(), 100u, path, 1, true, true, false, 0,
+                    ScreenQuality::High, 3 | 4);
         }
         Renderer::get_global_cache().set_brdf_lut({});
         Renderer::set_shading_path(ShadingPath::ForwardPlus);
