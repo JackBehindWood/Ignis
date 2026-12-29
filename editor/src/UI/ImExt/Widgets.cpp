@@ -221,8 +221,8 @@ bool ColourDisc(const char* id, Ignis::Math::Vec2f& puck, float radius)
              (ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f)))
     {
         const ImVec2 mouse = ImGui::GetIO().MousePos;
-        float        x     = (mouse.x - centre.x) / reach;
-        float        y     = (centre.y - mouse.y) / reach;
+        float        x     = (mouse.x - centre.x) / (reach - 9.0f);
+        float        y     = (centre.y - mouse.y) / (reach - 9.0f);
         const float  far   = std::max(std::sqrt(x * x + y * y), 1.0f);
         puck               = {x / far, y / far};
         changed            = true;
@@ -230,22 +230,25 @@ bool ColourDisc(const char* id, Ignis::Math::Vec2f& puck, float radius)
 
     ImDrawList*   draw       = ImGui::GetWindowDrawList();
     constexpr int k_segments = 48;
+    const float   thickness  = 9.0f;
     draw->AddCircleFilled(centre, reach, IM_COL32(40, 40, 44, 255), k_segments);
     for (int i = 0; i < k_segments; ++i)
     {
         const float a    = static_cast<float>(i) / k_segments * 2.0f * IM_PI;
         const float b    = static_cast<float>(i + 1) / k_segments * 2.0f * IM_PI;
-        const float hue  = static_cast<float>(i) / k_segments;
-        const ImU32 tint = ImColor::HSV(hue, 0.6f, 0.85f);
-        // Screen y runs down, so the angle is mirrored.
-        draw->AddLine({centre.x + cosf(a) * reach, centre.y - sinf(a) * reach},
-                      {centre.x + cosf(b) * reach, centre.y - sinf(b) * reach}, tint, 4.0f);
+        const ImU32 tint = ImColor::HSV(static_cast<float>(i) / k_segments, 0.6f, 0.85f);
+        // Screen y runs down, so the angle is mirrored. A little overlap hides the seams.
+        draw->PathArcTo(centre, reach, -b - 0.01f, -a, 4);
+        draw->PathStroke(tint, 0, thickness);
     }
-    draw->AddLine({centre.x - 4.0f, centre.y}, {centre.x + 4.0f, centre.y}, IM_COL32(255, 255, 255, 60));
-    draw->AddLine({centre.x, centre.y - 4.0f}, {centre.x, centre.y + 4.0f}, IM_COL32(255, 255, 255, 60));
-    const ImVec2 at{centre.x + puck.x * reach, centre.y - puck.y * reach};
-    draw->AddCircleFilled(at, 5.0f, IM_COL32_WHITE);
-    draw->AddCircle(at, 5.0f, IM_COL32(0, 0, 0, 160), 0, 1.5f);
+    draw->AddLine({centre.x - 5.0f, centre.y}, {centre.x + 5.0f, centre.y}, IM_COL32(255, 255, 255, 90));
+    draw->AddLine({centre.x, centre.y - 5.0f}, {centre.x, centre.y + 5.0f}, IM_COL32(255, 255, 255, 90));
+    // Within the ring, which it would otherwise hide.
+    const float  travel = reach - thickness;
+    const ImVec2 at{centre.x + puck.x * travel, centre.y - puck.y * travel};
+    draw->AddLine(centre, at, IM_COL32(255, 255, 255, 170), 2.0f);
+    draw->AddCircleFilled(at, 6.0f, IM_COL32_WHITE);
+    draw->AddCircle(at, 6.0f, IM_COL32(0, 0, 0, 200), 0, 2.0f);
     return changed;
 }
 

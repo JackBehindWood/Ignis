@@ -57,15 +57,64 @@ void draw_histogram(const ExposureComponent& exposure, const ExposureStats& stat
     ImGui::TextColored({0.94f, 0.75f, 0.27f, 1.0f}, "Using %.1f EV100", stats.ev100);
 }
 
+// The puck's tint as a colour, mid grey when there is none.
+ImVec4 tint_of(const Math::Vec2f& puck)
+{
+    const Math::Vec3f rgb = ColourWheel::join({0.5f, puck}, 0.4f);
+    return {Math::clamp(rgb.x, 0.0f, 1.0f), Math::clamp(rgb.y, 0.0f, 1.0f), Math::clamp(rgb.z, 0.0f, 1.0f), 1.0f};
+}
+
+// Laid out as ImGui's own picker: a large wheel, the numbers beside it, and what it was when opened.
+void colour_picker(const char* name, Math::Vec3f& value, const Math::Vec3f& opened_with, float neutral, float reach)
+{
+    ImGui::SeparatorText(name);
+    ColourWheel::Value wheel = ColourWheel::split(value, reach);
+    if (ImExt::ColourDisc("##large", wheel.puck, 100.0f))
+    {
+        value = ColourWheel::join(wheel, reach);
+    }
+    ImGui::SameLine();
+    ImGui::BeginGroup();
+    const auto field = [](const char* id, const char* format, float& number)
+    {
+        ImGui::SetNextItemWidth(130.0f);
+        return ImGui::DragFloat(id, &number, 0.002f, 0.0f, 0.0f, format);
+    };
+    field("##r", "R  %.3f", value.x);
+    field("##g", "G  %.3f", value.y);
+    field("##b", "B  %.3f", value.z);
+    float       level  = (value.x + value.y + value.z) / 3.0f;
+    const float before = level;
+    if (field("##all", "All  %.3f", level))
+    {
+        const float by = level - before;
+        value          = Math::Vec3f(value.x + by, value.y + by, value.z + by);
+    }
+    ImGui::Spacing();
+    if (ImGui::Button("Revert", {130.0f, 0.0f}))
+    {
+        value = opened_with;
+    }
+    if (ImGui::Button("Reset", {130.0f, 0.0f}))
+    {
+        value = Math::Vec3f(neutral, neutral, neutral);
+    }
+    ImGui::EndGroup();
+    ImGui::TextDisabled("Was %.3f  %.3f  %.3f", opened_with.x, opened_with.y, opened_with.z);
+    ImGui::TextDisabled("Double-click a number to type it");
+}
+
 void wheel_column(const char* name, const char* tooltip, Math::Vec3f& value, float neutral, float reach,
                   float level_span)
 {
+    // Only one picker can be open, so one remembered value serves all.
+    static Math::Vec3f s_opened_with;
+
     ImGui::TableNextColumn();
     ImGui::PushID(name);
     const float width = ImGui::GetContentRegionAvail().x;
     const float start = ImGui::GetCursorPosX();
-    const float text  = ImGui::CalcTextSize(name).x;
-    ImGui::SetCursorPosX(start + (width - text) * 0.5f);
+    ImGui::SetCursorPosX(start + (width - ImGui::CalcTextSize(name).x) * 0.5f);
     ImGui::TextUnformatted(name);
     if (ImGui::IsItemHovered())
     {
@@ -76,12 +125,29 @@ void wheel_column(const char* name, const char* tooltip, Math::Vec3f& value, flo
     const float        side  = std::min(width, 120.0f);
     ImGui::SetCursorPosX(start + (width - side) * 0.5f);
     bool changed = ImExt::ColourDisc("##disc", wheel.puck, side * 0.5f);
-    ImGui::SetNextItemWidth(width);
+
+    const float swatch = ImGui::GetFrameHeight();
+    if (ImGui::ColorButton("##swatch", tint_of(wheel.puck), ImGuiColorEditFlags_NoTooltip, {swatch, swatch}))
+    {
+        s_opened_with = value;
+        ImGui::OpenPopup("##picker");
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("R %.3f  G %.3f  B %.3f\nClick to edit", value.x, value.y, value.z);
+    }
+    ImGui::SameLine(0.0f, 4.0f);
+    ImGui::SetNextItemWidth(width - swatch - 4.0f);
     changed |= ImGui::DragFloat("##level", &wheel.level, level_span * 0.002f, neutral - level_span,
                                 neutral + level_span, "%.3f");
     if (changed)
     {
         value = ColourWheel::join(wheel, reach);
+    }
+    if (ImGui::BeginPopup("##picker"))
+    {
+        colour_picker(name, value, s_opened_with, neutral, reach);
+        ImGui::EndPopup();
     }
     if (value.x != neutral || value.y != neutral || value.z != neutral)
     {
