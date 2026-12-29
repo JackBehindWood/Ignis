@@ -9,7 +9,7 @@
 - [x] 5 auto exposure
 - [x] 6 bloom
 - [x] 7 grading, vignette, 3D textures, LUT asset
-- [ ] 7b split PostProcessComponent into Exposure, Bloom, Tonemap, ColourGrading, Vignette, ShadowSettings (asked for mid-step)
+- [x] 7b split PostProcessComponent into Exposure, Bloom, Tonemap, ColourGrading, Vignette, ShadowSettings (asked for mid-step)
 - [ ] 8 inspector, debug views, popup
 - [ ] 8b multi-workspace support
 - [ ] 8c Material Editor workspace

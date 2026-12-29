@@ -190,57 +190,17 @@ enum class MeteringMode : uint8_t
     Spot,
 };
 
-// How the scene's image is developed; without one the exposure is 0.
-IG_CLASS(Component, Category = "Scene")
-struct PostProcessComponent
+// How bright the image is taken to be; without one the EV100 is the default.
+IG_CLASS(Component, Category = "Post Processing")
+struct ExposureComponent
 {
+    IG_PROPERTY(Edit, Save, DisplayName = "Mode",
+                Tooltip = "Manual: the EV100 above. Auto: the camera follows the image")
+    ExposureMode mode = ExposureMode::Manual;
+
     IG_PROPERTY(Edit, Save, DisplayName = "Exposure (EV100)", Min = -6, Max = 22,
                 Tooltip = "The camera's exposure value: each step up halves the brightness. About 15 is a sunny day")
     float ev100 = Photometry::k_default_ev100;
-
-    IG_PROPERTY(Edit, Save, DisplayName = "Bloom", Tooltip = "Bright light spills around what it comes from")
-    bool bloom = true;
-
-    IG_PROPERTY(Edit, Save, DisplayName = "Bloom Intensity", Min = 0, Max = 1)
-    float bloom_intensity = 0.04f;
-
-    IG_PROPERTY(Edit, Save, DisplayName = "Bloom Scatter", Min = 0, Max = 0.95, Tooltip = "How far the light spreads")
-    float bloom_scatter = 0.7f;
-
-    IG_PROPERTY(Edit, Save, Min = -1, Max = 1, Tooltip = "White balance: negative is cooler, positive warmer")
-    float temperature = 0.0f;
-
-    IG_PROPERTY(Edit, Save, Min = -1, Max = 1, Tooltip = "White balance: negative is greener, positive more magenta")
-    float tint = 0.0f;
-
-    IG_PROPERTY(Edit, Save, Min = 0.5, Max = 2, Tooltip = "How far tones stand apart from middle grey")
-    float contrast = 1.0f;
-
-    IG_PROPERTY(Edit, Save, Min = 0, Max = 2, Tooltip = "0 is black and white")
-    float saturation = 1.0f;
-
-    IG_PROPERTY(Edit, Save, Tooltip = "Added to the shadows")
-    Math::Vec3f lift = Math::Vec3f(0.0f, 0.0f, 0.0f);
-
-    IG_PROPERTY(Edit, Save, Tooltip = "Bends the midtones: above 1 is brighter")
-    Math::Vec3f gamma = Math::Vec3f(1.0f, 1.0f, 1.0f);
-
-    IG_PROPERTY(Edit, Save, Tooltip = "Scales the highlights")
-    Math::Vec3f gain = Math::Vec3f(1.0f, 1.0f, 1.0f);
-
-    IG_PROPERTY(Edit, Save, Min = 0, Max = 1, Tooltip = "Darkens the corners")
-    float vignette = 0.0f;
-
-    IG_PROPERTY(Edit, Save, DisplayName = "Lookup Table", AssetType = ColourLut,
-                Tooltip = "A .cube grade, applied to the image after the tonemapper")
-    AssetID lut;
-
-    IG_PROPERTY(Edit, Save, DisplayName = "Table Strength", Min = 0, Max = 1)
-    float lut_strength = 1.0f;
-
-    IG_PROPERTY(Edit, Save, DisplayName = "Exposure Mode",
-                Tooltip = "Manual: the EV100 above. Auto: the camera follows the image")
-    ExposureMode exposure_mode = ExposureMode::Manual;
 
     IG_PROPERTY(Edit, Save, Min = -8, Max = 8, Tooltip = "Auto: stops brighter or darker than metered")
     float compensation = 0.0f;
@@ -269,16 +229,79 @@ struct PostProcessComponent
     IG_PROPERTY(Edit, Save, DisplayName = "High Percentile", Min = 1, Max = 100,
                 Tooltip = "Auto: above this share the brightest pixels are ignored")
     float high_percentile = 90.0f;
+};
 
+// Bright light spilling around what it comes from.
+IG_CLASS(Component, Category = "Post Processing")
+struct BloomComponent
+{
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1)
+    float intensity = 0.04f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Scatter", Min = 0, Max = 0.95, Tooltip = "How far the light spreads")
+    float scatter = 0.7f;
+};
+
+// The curve that brings the scene's light into the display's range; without one it is ACES.
+IG_CLASS(Component, Category = "Post Processing")
+struct TonemapComponent
+{
     IG_PROPERTY(Edit, Save,
                 Tooltip = "ACES: filmic contrast. PBR Neutral: true material colours. AgX: soft, natural highlights")
     Tonemapper tonemapper = Tonemapper::ACES;
 
     IG_PROPERTY(Edit, Save, DisplayName = "AgX Look", Tooltip = "A grade on top of AgX")
     AgXLook agx_look = AgXLook::None;
+};
 
-    IG_PROPERTY(Edit, Save, Min = 5, Max = 500, Tooltip = "How far from the camera the sun casts shadows")
-    float shadow_distance = 60.0f; // how far from the camera the sun casts shadows
+// A look put on the image, around the tonemapper.
+IG_CLASS(Component, Category = "Post Processing")
+struct ColourGradingComponent
+{
+    IG_PROPERTY(Edit, Save, Min = -1, Max = 1, Tooltip = "White balance: negative is cooler, positive warmer")
+    float temperature = 0.0f;
+
+    IG_PROPERTY(Edit, Save, Min = -1, Max = 1, Tooltip = "White balance: negative is greener, positive more magenta")
+    float tint = 0.0f;
+
+    IG_PROPERTY(Edit, Save, Min = 0.5, Max = 2, Tooltip = "How far tones stand apart from middle grey")
+    float contrast = 1.0f;
+
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 2, Tooltip = "0 is black and white")
+    float saturation = 1.0f;
+
+    IG_PROPERTY(Edit, Save, Tooltip = "Added to the shadows")
+    Math::Vec3f lift = Math::Vec3f(0.0f, 0.0f, 0.0f);
+
+    IG_PROPERTY(Edit, Save, Tooltip = "Bends the midtones: above 1 is brighter")
+    Math::Vec3f gamma = Math::Vec3f(1.0f, 1.0f, 1.0f);
+
+    IG_PROPERTY(Edit, Save, Tooltip = "Scales the highlights")
+    Math::Vec3f gain = Math::Vec3f(1.0f, 1.0f, 1.0f);
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Lookup Table", AssetType = ColourLut,
+                Tooltip = "A .cube grade, applied to the image after the tonemapper")
+    AssetID lut;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Table Strength", Min = 0, Max = 1)
+    float lut_strength = 1.0f;
+};
+
+// Darker corners.
+IG_CLASS(Component, Category = "Post Processing")
+struct VignetteComponent
+{
+    IG_PROPERTY(Edit, Save, DisplayName = "Strength", Min = 0, Max = 1, Tooltip = "Darkens the corners")
+    float strength = 0.3f;
+};
+
+// How the sun and the local lights cast shadows.
+IG_CLASS(Component, Category = "Lighting")
+struct ShadowSettingsComponent
+{
+    IG_PROPERTY(Edit, Save, DisplayName = "Distance", Min = 5, Max = 500,
+                Tooltip = "How far from the camera the sun casts shadows")
+    float distance = 60.0f; // how far from the camera the sun casts shadows
 };
 
 IG_CLASS(Component, Category = "Lighting")

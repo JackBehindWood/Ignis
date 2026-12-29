@@ -20,6 +20,17 @@
 namespace Ignis
 {
 
+namespace
+{
+
+template <typename T>
+struct TypeTag
+{
+    using Type = T;
+};
+
+} // namespace
+
 void register_scene_mesh(uint64_t key, const AssetMesh& mesh)
 {
     const MeshSlot slot = StaticGeometryBatcher::get().register_mesh(
@@ -41,9 +52,9 @@ void register_scene_mesh(uint64_t key, const AssetMesh& mesh)
 
 void SceneExtractor::prepare(Scene& scene)
 {
-    for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
+    for (auto [e, grading] : scene.registry().view<ColourGradingComponent>().each())
     {
-        prepare_lut(post.lut);
+        prepare_lut(grading.lut);
     }
     AssetManager& am = AssetManager::get();
 
@@ -471,36 +482,59 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     m_scene.post          = {};
     m_scene.colour_lut    = nullptr;
     m_scene.post.exposure = Photometry::exposure_from_ev100(Photometry::k_default_ev100);
-    for (auto [e, post] : scene.registry().view<PostProcessComponent>().each())
+    // Each part is the first of its kind in the scene; a part that is absent keeps the defaults.
+    const auto first = [&](auto tag, const auto& take)
     {
-        m_scene.post.exposure        = Photometry::exposure_from_ev100(post.ev100);
-        m_scene.post.bloom           = post.bloom;
-        m_scene.post.bloom_intensity = post.bloom_intensity;
-        m_scene.post.bloom_scatter   = post.bloom_scatter;
-        m_scene.post.temperature     = post.temperature;
-        m_scene.post.tint            = post.tint;
-        m_scene.post.contrast        = post.contrast;
-        m_scene.post.saturation      = post.saturation;
-        m_scene.post.lift            = post.lift;
-        m_scene.post.gamma           = post.gamma;
-        m_scene.post.gain            = post.gain;
-        m_scene.post.vignette        = post.vignette;
-        m_scene.post.lut_strength    = post.lut_strength;
-        m_scene.colour_lut           = post.lut && post.lut == m_lut_id ? m_lut : nullptr;
-        m_scene.post.auto_exposure   = post.exposure_mode == ExposureMode::Auto;
-        m_scene.post.metering        = static_cast<uint32_t>(post.metering);
-        m_scene.post.compensation    = post.compensation;
-        m_scene.post.min_ev          = post.min_ev100;
-        m_scene.post.max_ev          = post.max_ev100;
-        m_scene.post.speed_up        = post.speed_up;
-        m_scene.post.speed_down      = post.speed_down;
-        m_scene.post.low_percent     = post.low_percentile;
-        m_scene.post.high_percent    = post.high_percentile;
-        m_scene.post.tonemapper      = static_cast<uint32_t>(post.tonemapper);
-        m_scene.post.agx_look        = static_cast<uint32_t>(post.agx_look);
-        m_scene.shadow_distance      = post.shadow_distance;
-        break;
-    }
+        using Component = typename decltype(tag)::Type;
+        for (auto [e, component] : scene.registry().view<Component>().each())
+        {
+            take(component);
+            break;
+        }
+    };
+    first(TypeTag<ExposureComponent>{},
+          [&](const ExposureComponent& c)
+          {
+              m_scene.post.exposure      = Photometry::exposure_from_ev100(c.ev100);
+              m_scene.post.auto_exposure = c.mode == ExposureMode::Auto;
+              m_scene.post.metering      = static_cast<uint32_t>(c.metering);
+              m_scene.post.compensation  = c.compensation;
+              m_scene.post.min_ev        = c.min_ev100;
+              m_scene.post.max_ev        = c.max_ev100;
+              m_scene.post.speed_up      = c.speed_up;
+              m_scene.post.speed_down    = c.speed_down;
+              m_scene.post.low_percent   = c.low_percentile;
+              m_scene.post.high_percent  = c.high_percentile;
+          });
+    first(TypeTag<BloomComponent>{},
+          [&](const BloomComponent& c)
+          {
+              m_scene.post.bloom           = true;
+              m_scene.post.bloom_intensity = c.intensity;
+              m_scene.post.bloom_scatter   = c.scatter;
+          });
+    first(TypeTag<TonemapComponent>{},
+          [&](const TonemapComponent& c)
+          {
+              m_scene.post.tonemapper = static_cast<uint32_t>(c.tonemapper);
+              m_scene.post.agx_look   = static_cast<uint32_t>(c.agx_look);
+          });
+    first(TypeTag<ColourGradingComponent>{},
+          [&](const ColourGradingComponent& c)
+          {
+              m_scene.post.temperature  = c.temperature;
+              m_scene.post.tint         = c.tint;
+              m_scene.post.contrast     = c.contrast;
+              m_scene.post.saturation   = c.saturation;
+              m_scene.post.lift         = c.lift;
+              m_scene.post.gamma        = c.gamma;
+              m_scene.post.gain         = c.gain;
+              m_scene.post.lut_strength = c.lut_strength;
+              m_scene.colour_lut        = c.lut && c.lut == m_lut_id ? m_lut : nullptr;
+          });
+    first(TypeTag<VignetteComponent>{}, [&](const VignetteComponent& c) { m_scene.post.vignette = c.strength; });
+    first(TypeTag<ShadowSettingsComponent>{},
+          [&](const ShadowSettingsComponent& c) { m_scene.shadow_distance = c.distance; });
 
     const auto skies = scene.registry().view<SkyComponent>();
     m_scene.has_sky  = !skies.empty();

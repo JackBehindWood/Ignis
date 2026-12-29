@@ -182,18 +182,69 @@ void upgrade_from_version_1(YAML::Node components)
     scale("SpotLightComponent", "intensity", Photometry::legacy_spot_lumens);
     scale("RectLightComponent", "intensity", Photometry::legacy_rect_lumens);
     scale("MaterialComponent", "emissive_intensity", Photometry::legacy_nits);
+}
 
-    if (YAML::Node post = components["PostProcessComponent"])
+// One component held all of these once; each is its own now. `old` is a version 1 file, which had no bloom.
+void split_post_process(YAML::Node components, bool old)
+{
+    const YAML::Node post = components["PostProcessComponent"];
+    if (!post)
     {
-        float exposure = 0.0f;
-        if (const YAML::Node value = post["exposure"])
-        {
-            YAML::convert<float>::decode(value, exposure);
-        }
-        post.remove("exposure");
-        post["bloom"] = false;
-        post["ev100"] = Photometry::ev100_from_legacy_exposure(exposure);
+        return;
     }
+    const auto move = [&](const char* component, std::initializer_list<Pair<const char*, const char*>> fields)
+    {
+        for (const auto& [from, to] : fields)
+        {
+            if (post[from])
+            {
+                components[component][to] = YAML::Clone(post[from]);
+            }
+        }
+    };
+    float exposure = 0.0f;
+    if (const YAML::Node value = post["exposure"])
+    {
+        YAML::convert<float>::decode(value, exposure);
+    }
+    components["ExposureComponent"]["ev100"] = Photometry::ev100_from_legacy_exposure(exposure);
+    move("ExposureComponent", {{"ev100", "ev100"},
+                               {"exposure_mode", "mode"},
+                               {"compensation", "compensation"},
+                               {"metering", "metering"},
+                               {"min_ev100", "min_ev100"},
+                               {"max_ev100", "max_ev100"},
+                               {"speed_up", "speed_up"},
+                               {"speed_down", "speed_down"},
+                               {"low_percentile", "low_percentile"},
+                               {"high_percentile", "high_percentile"}});
+    move("TonemapComponent", {{"tonemapper", "tonemapper"}, {"agx_look", "agx_look"}});
+    move("ColourGradingComponent", {{"temperature", "temperature"},
+                                    {"tint", "tint"},
+                                    {"contrast", "contrast"},
+                                    {"saturation", "saturation"},
+                                    {"lift", "lift"},
+                                    {"gamma", "gamma"},
+                                    {"gain", "gain"},
+                                    {"lut", "lut"},
+                                    {"lut_strength", "lut_strength"}});
+    move("ShadowSettingsComponent", {{"shadow_distance", "distance"}});
+    bool bloom = !old;
+    if (const YAML::Node value = post["bloom"])
+    {
+        YAML::convert<bool>::decode(value, bloom);
+    }
+    if (bloom)
+    {
+        components["BloomComponent"] = YAML::Node(YAML::NodeType::Map);
+        move("BloomComponent", {{"bloom_intensity", "intensity"}, {"bloom_scatter", "scatter"}});
+    }
+    float vignette = 0.0f;
+    if (post["vignette"] && YAML::convert<float>::decode(post["vignette"], vignette) && vignette > 0.0f)
+    {
+        components["VignetteComponent"]["strength"] = vignette;
+    }
+    components.remove("PostProcessComponent");
 }
 
 void read_entity(Entity e, const YAML::Node& entity_node)
@@ -279,9 +330,13 @@ bool SceneSerializer::deserialize(Scene& scene, const Path& path)
     const bool old = !scene_node["version"] || scene_node["version"].as<int>(1) < k_scene_version;
     for (const auto& entity_node : entities_node)
     {
-        if (old && entity_node["components"])
+        if (const YAML::Node components = entity_node["components"])
         {
-            upgrade_from_version_1(entity_node["components"]);
+            if (old)
+            {
+                upgrade_from_version_1(components);
+            }
+            split_post_process(components, old);
         }
         Entity e = scene.create_entity_raw();
         read_entity(e, entity_node);

@@ -186,7 +186,7 @@ TEST_SUITE("Post")
     TEST_CASE("grading_does_what_its_controls_say")
     {
         IgnisTests::init_renderer();
-        const auto frame = [](auto&& configure)
+        const auto frame = [](auto&& configure, float vignette = 0.0f)
         {
             Scene  scene;
             Entity quad =
@@ -194,33 +194,36 @@ TEST_SUITE("Post")
             auto& material              = quad.get_component<MaterialComponent>();
             material.emissive_colour    = {0.8f, 0.5f, 0.3f, 1.0f};
             material.emissive_intensity = 6000.0f;
-            auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
-            post.bloom                  = false;
-            configure(post);
+            Entity post                 = scene.create_entity("post");
+            configure(post.add_component<ColourGradingComponent>());
+            post.add_component<VignetteComponent>().strength = vignette;
             return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
         };
-        const auto plain  = frame([](PostProcessComponent&) {});
+        const auto plain  = frame([](ColourGradingComponent&) {});
         const auto centre = plain.at(0.0f, 0.0f);
 
-        const auto grey = frame([](PostProcessComponent& p) { p.saturation = 0.0f; }).at(0.0f, 0.0f);
+        const auto grey = frame([](ColourGradingComponent& p) { p.saturation = 0.0f; }).at(0.0f, 0.0f);
         CHECK(std::abs(grey.x - grey.y) <= 1.0f);
         CHECK(std::abs(grey.y - grey.z) <= 1.0f);
 
-        const auto warm = frame([](PostProcessComponent& p) { p.temperature = 0.5f; }).at(0.0f, 0.0f);
-        const auto cool = frame([](PostProcessComponent& p) { p.temperature = -0.5f; }).at(0.0f, 0.0f);
+        const auto warm = frame([](ColourGradingComponent& p) { p.temperature = 0.5f; }).at(0.0f, 0.0f);
+        const auto cool = frame([](ColourGradingComponent& p) { p.temperature = -0.5f; }).at(0.0f, 0.0f);
         CHECK(warm.x - warm.z > centre.x - centre.z + 10.0f);
         CHECK(cool.x - cool.z < centre.x - centre.z - 10.0f);
 
-        const auto green = frame([](PostProcessComponent& p) { p.tint = -0.8f; }).at(0.0f, 0.0f);
+        const auto green = frame([](ColourGradingComponent& p) { p.tint = -0.8f; }).at(0.0f, 0.0f);
         CHECK(green.y - green.x > centre.y - centre.x + 5.0f);
 
-        CHECK(frame([](PostProcessComponent& p) { p.gain = {0.5f, 0.5f, 0.5f}; }).at(0.0f, 0.0f).x < centre.x - 20.0f);
-        CHECK(frame([](PostProcessComponent& p) { p.lift = {0.1f, 0.1f, 0.1f}; }).at(0.0f, 0.0f).z > centre.z + 10.0f);
-        CHECK(frame([](PostProcessComponent& p) { p.gamma = {2.0f, 2.0f, 2.0f}; }).at(0.0f, 0.0f).z > centre.z + 10.0f);
-        const auto punchy = frame([](PostProcessComponent& p) { p.contrast = 1.6f; }).at(0.0f, 0.0f);
+        CHECK(frame([](ColourGradingComponent& p) { p.gain = {0.5f, 0.5f, 0.5f}; }).at(0.0f, 0.0f).x <
+              centre.x - 20.0f);
+        CHECK(frame([](ColourGradingComponent& p) { p.lift = {0.1f, 0.1f, 0.1f}; }).at(0.0f, 0.0f).z >
+              centre.z + 10.0f);
+        CHECK(frame([](ColourGradingComponent& p) { p.gamma = {2.0f, 2.0f, 2.0f}; }).at(0.0f, 0.0f).z >
+              centre.z + 10.0f);
+        const auto punchy = frame([](ColourGradingComponent& p) { p.contrast = 1.6f; }).at(0.0f, 0.0f);
         CHECK(punchy.x - punchy.z > centre.x - centre.z + 10.0f);
 
-        const auto edged = frame([](PostProcessComponent& p) { p.vignette = 1.0f; });
+        const auto edged = frame([](ColourGradingComponent&) {}, 1.0f);
         CHECK(edged.at(0.0f, 0.0f).x == centre.x);
         CHECK(edged.at(0.9f, 0.9f).x < plain.at(0.9f, 0.9f).x - 30.0f);
     }
@@ -263,9 +266,7 @@ TEST_SUITE("Post")
             auto& material              = quad.get_component<MaterialComponent>();
             material.emissive_colour    = {0.8f, 0.5f, 0.3f, 1.0f};
             material.emissive_intensity = 6000.0f;
-            auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
-            post.bloom                  = false;
-            post.lut                    = table;
+            scene.create_entity("post").add_component<ColourGradingComponent>().lut = table;
             return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f})).at(0.0f, 0.0f);
         };
         const auto plain = frame(AssetID{0});
@@ -288,9 +289,10 @@ TEST_SUITE("Post")
             auto&  material             = quad.get_component<MaterialComponent>();
             material.emissive_colour    = {1.0f, 1.0f, 1.0f, 1.0f};
             material.emissive_intensity = nits;
-            auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
-            post.bloom                  = bloom;
-            post.bloom_intensity        = intensity;
+            if (bloom)
+            {
+                scene.create_entity("post").add_component<BloomComponent>().intensity = intensity;
+            }
             return IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 128);
         };
 
@@ -342,10 +344,9 @@ TEST_SUITE("Post")
                 material.emissive_colour = {srgb(colour[0] / scale), srgb(colour[1] / scale), srgb(colour[2] / scale),
                                             1.0f};
                 material.emissive_intensity = Photometry::legacy_nits(scale);
-                auto& post                  = scene.create_entity("post").add_component<PostProcessComponent>();
-                post.bloom                  = false;
-                post.tonemapper             = op.tonemapper;
-                post.agx_look               = op.look;
+                auto& curve                 = scene.create_entity("post").add_component<TonemapComponent>();
+                curve.tonemapper            = op.tonemapper;
+                curve.agx_look              = op.look;
 
                 const auto image = IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -5.0f}));
                 const Rgb  want  = op.tonemapper == Tonemapper::ACES         ? reference_aces(colour)

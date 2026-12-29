@@ -23,8 +23,8 @@ struct Field
         plane = IgnisTests::add_shape(scene, PrimitiveShape::Plane, {0.0f, 0.0f, 0.0f}, {40.0f, 40.0f, 40.0f});
         plane.get_component<MaterialComponent>().emissive_colour = {1.0f, 1.0f, 1.0f, 1.0f};
         post                                                     = scene.create_entity("post");
-        auto& settings                                           = post.add_component<PostProcessComponent>();
-        settings.exposure_mode                                   = ExposureMode::Auto;
+        auto& settings                                           = post.add_component<ExposureComponent>();
+        settings.mode                                            = ExposureMode::Auto;
         settings.min_ev100                                       = -6.0f;
         settings.max_ev100                                       = 22.0f;
         view.resize(64, 64);
@@ -110,7 +110,7 @@ TEST_SUITE("Exposure")
     {
         Field field;
         field.nits(100.0f);
-        auto&       settings  = field.post.get_component<PostProcessComponent>();
+        auto&       settings  = field.post.get_component<ExposureComponent>();
         const float at        = field.render(3);
         settings.compensation = 1.0f;
         CHECK(field.render(6) > at + 20.0f);
@@ -125,11 +125,11 @@ TEST_SUITE("Exposure")
     {
         Field field;
         field.nits(4000.0f);
-        const float adapted                                            = field.render(6);
-        field.view.auto_exposure                                       = false;
-        const float manual                                             = field.render(6);
-        field.post.get_component<PostProcessComponent>().exposure_mode = ExposureMode::Manual;
-        field.view.auto_exposure                                       = true;
+        const float adapted                                = field.render(6);
+        field.view.auto_exposure                           = false;
+        const float manual                                 = field.render(6);
+        field.post.get_component<ExposureComponent>().mode = ExposureMode::Manual;
+        field.view.auto_exposure                           = true;
         CHECK(field.render(6) == manual);
         CHECK(std::abs(adapted - manual) > 20.0f);
     }

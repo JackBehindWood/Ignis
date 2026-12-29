@@ -42,22 +42,9 @@ scene:
           position: [0, 0, 0]
           rotation: [0, 0, 0, 1]
           scale: [1, 1, 1]
-        PostProcessComponent:
+        ExposureComponent:
+          mode: 0
           ev100: 13.024678
-          bloom: true
-          bloom_intensity: 0.04
-          bloom_scatter: 0.7
-          temperature: 0
-          tint: 0
-          contrast: 1
-          saturation: 1
-          lift: [0, 0, 0]
-          gamma: [1, 1, 1]
-          gain: [1, 1, 1]
-          vignette: 0
-          lut: 0
-          lut_strength: 1
-          exposure_mode: 0
           compensation: 0
           metering: 1
           min_ev100: 4
@@ -66,9 +53,24 @@ scene:
           speed_down: 1
           low_percentile: 75
           high_percentile: 90
+        BloomComponent:
+          intensity: 0.04
+          scatter: 0.7
+        TonemapComponent:
           tonemapper: 0
           agx_look: 0
-          shadow_distance: 60
+        ColourGradingComponent:
+          temperature: 0
+          tint: 0
+          contrast: 1
+          saturation: 1
+          lift: [0, 0, 0]
+          gamma: [1, 1, 1]
+          gain: [1, 1, 1]
+          lut: 0
+          lut_strength: 1
+        ShadowSettingsComponent:
+          distance: 60
         IDComponent:
           id: 7002000000000000003
         NameComponent:

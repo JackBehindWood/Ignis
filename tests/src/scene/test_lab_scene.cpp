@@ -50,7 +50,7 @@ TEST_SUITE("LabScene")
         CHECK(count_of<RectLightComponent>(scene) == 1);
         CHECK(count_of<CameraComponent>(scene) == 1);
         CHECK(count_of<SkyComponent>(scene) == 1);
-        CHECK(count_of<PostProcessComponent>(scene) == 1);
+        CHECK(count_of<ExposureComponent>(scene) == 1);
 
         // Saving it again changes nothing, so no field is missing or unknown.
         const Path out = IgnisTests::make_temp_dir("lab_scene") / "out.igscene";

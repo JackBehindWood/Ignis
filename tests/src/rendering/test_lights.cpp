@@ -211,9 +211,8 @@ TEST_SUITE("Lights")
             auto&  sun   = light.add_component<DirectionalLightComponent>();
             IgnisTests::aim(light, {0.0f, 0.0f, 1.0f});
             sun.intensity = Photometry::legacy_lux(intensity);
-            auto& post    = scene.create_entity("post").add_component<PostProcessComponent>();
-            post.ev100    = Photometry::ev100_from_legacy_exposure(exposure);
-            post.bloom    = false;
+            scene.create_entity("post").add_component<ExposureComponent>().ev100 =
+                Photometry::ev100_from_legacy_exposure(exposure);
             return view(scene).at(0.0f, 0.0f).x;
         };
         CHECK(shade(1.0f, 1.0f) == doctest::Approx(shade(2.0f, 0.0f)).epsilon(0.01));

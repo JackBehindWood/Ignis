@@ -53,22 +53,9 @@ scene:
           mie_anisotropy: 0.8
           ozone_scale: 1
           sun_disc_angle: 0.545
-        PostProcessComponent:
+        ExposureComponent:
+          mode: 1
           ev100: 14.524678
-          bloom: false
-          bloom_intensity: 0.1
-          bloom_scatter: 0.5
-          temperature: 0.25
-          tint: -0.25
-          contrast: 1.25
-          saturation: 0.75
-          lift: [0.125, 0, 0]
-          gamma: [1, 1.25, 1]
-          gain: [1, 1, 0.75]
-          vignette: 0.5
-          lut: 23
-          lut_strength: 0.5
-          exposure_mode: 1
           compensation: 1.5
           metering: 2
           min_ev100: 6
@@ -77,9 +64,26 @@ scene:
           speed_down: 2
           low_percentile: 40
           high_percentile: 95
+        BloomComponent:
+          intensity: 0.1
+          scatter: 0.5
+        TonemapComponent:
           tonemapper: 2
           agx_look: 2
-          shadow_distance: 90
+        ColourGradingComponent:
+          temperature: 0.25
+          tint: -0.25
+          contrast: 1.25
+          saturation: 0.75
+          lift: [0.125, 0, 0]
+          gamma: [1, 1.25, 1]
+          gain: [1, 1, 0.75]
+          lut: 23
+          lut_strength: 0.5
+        VignetteComponent:
+          strength: 0.5
+        ShadowSettingsComponent:
+          distance: 90
         PointLightComponent:
           color: [0.2, 0.4, 0.6]
           intensity: 1005309.7
