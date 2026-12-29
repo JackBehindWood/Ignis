@@ -1895,7 +1895,7 @@ scene:
           ao_tex: 0
           emissive_tex: 0
         IDComponent:
-          id: 7001000000000000201
+          id: 7001000000000000311
         NameComponent:
           name: Open Box Back
     - components:
@@ -1924,7 +1924,7 @@ scene:
           ao_tex: 0
           emissive_tex: 0
         IDComponent:
-          id: 7001000000000000202
+          id: 7001000000000000312
         NameComponent:
           name: Open Box Left
     - components:
@@ -1953,7 +1953,7 @@ scene:
           ao_tex: 0
           emissive_tex: 0
         IDComponent:
-          id: 7001000000000000203
+          id: 7001000000000000313
         NameComponent:
           name: Open Box Right
     - components:

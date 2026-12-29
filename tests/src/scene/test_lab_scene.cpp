@@ -58,6 +58,15 @@ TEST_SUITE("LabScene")
         CHECK(without_carriage_returns(BinaryReader(out).read_all_text()) ==
               without_carriage_returns(BinaryReader(file).read_all_text()));
 
+        // Entities that share an id share a material.
+        Vector<uint64_t> ids;
+        for (const auto [entity, id] : scene.registry().view<const IDComponent>().each())
+        {
+            ids.push_back(static_cast<uint64_t>(id.id));
+        }
+        std::sort(ids.begin(), ids.end());
+        CHECK(std::adjacent_find(ids.begin(), ids.end()) == ids.end());
+
         // Every asset it names is in the project.
         const String registry = BinaryReader(project / "AssetRegistry.yaml").read_all_text();
         for (const auto [entity, material] : scene.registry().view<const MaterialComponent>().each())
