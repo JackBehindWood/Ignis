@@ -126,4 +126,4 @@ RenderSystem::submit()  // temporary — TODO remove
 
 ## Added state
 `sample_count` on texture and pipeline descs; `set_viewport`, `set_depth_bias(constant, slope, clamp)` and `set_front_face(ccw)` (overrides the pipeline's winding, so call it after binding).
-Colour formats include `RGB10A2Unorm` and `R8Unorm`, used by the G-buffer.
+Colour formats include `RGB10A2Unorm` and `R8Unorm`, used by the G-buffer, and `R32Float`, used by the depth pyramid.
