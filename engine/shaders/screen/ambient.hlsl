@@ -1,6 +1,8 @@
 // Ambient occlusion by horizon search with a visibility bitmask (Therrien 2023): each slice around the view direction
 // is 32 sectors, and every sample shuts those between its front and its assumed back. Traced at half resolution, a
 // different one of each pixel's four every frame, and brought back with a filter that follows depth and normal.
+// Occlusion counts sectors of equal angle, which give the bent normal too. Bounced light counts a second set of equal
+// cosine weight, so that what a sample sends is a count of bits: an array of weights made this pass several times dearer.
 #include "Octahedral.hlsl"
 #include "Reprojection.hlsl"
 #include "ScreenNoise.hlsl"
@@ -103,6 +105,25 @@ float3 geometric_normal(int2 pixel, float3 P, float3 V)
     return dot(n, V) < 0.0 ? -n : n;
 }
 
+// The cosine weighted area of a slice from the view direction to the angle `h`, signed as `h`; `n` is the normal's.
+float slice_arc(float h, float n)
+{
+    float area = 0.25 * (cos(n) + 2.0 * h * sin(n) - cos(2.0 * h - n));
+    return h < 0.0 ? -area : area;
+}
+
+// The sectors from u.x to u.y of 0 to 1. Dithered, so intervals thinner than one count as often as they are wide.
+uint sectors(float2 u, float dither)
+{
+    uint2 bits = uint2(u * 32.0 + dither);
+    if (bits.y <= bits.x)
+    {
+        return 0;
+    }
+    uint count = bits.y - bits.x;
+    return (count >= 32 ? 0xffffffffu : (1u << count) - 1u) << bits.x;
+}
+
 [numthreads(8, 8, 1)]
 void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
 {
@@ -151,18 +172,15 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
         float  n     = atan2(dot(flat, ortho), dot(flat, V));
         float  ng    = atan2(dot(Ng, ortho), dot(Ng, V));
 
-        // Each sector's share of the cosine weighted hemisphere; none below the surface depth shows.
-        float weights[32];
-        float all_weight = 0.0;
-        for (uint k = 0; k < 32; ++k)
-        {
-            float theta = n - 0.5 * k_pi + (float(k) + 0.5) * k_pi / 32.0;
-            weights[k]  = cos(theta - ng) <= 0.0 ? 0.0 : max(cos(theta - n), 0.0) * abs(sin(theta));
-            all_weight += weights[k];
-        }
+        // Nothing below the surface depth shows counts for bounced light.
+        float low      = max(n, ng) - 0.5 * k_pi;
+        float high     = min(n, ng) + 0.5 * k_pi;
+        float from_low = slice_arc(low, n);
+        float span     = max(slice_arc(high, n) - from_low, 1e-5);
 
-        uint   mask  = 0;
-        float3 lit   = float3(0.0, 0.0, 0.0);
+        uint   covered = 0;                    // sectors of equal angle that are shut
+        uint   sent    = 0;                    // sectors of equal weight that have had their light
+        float3 lit     = float3(0.0, 0.0, 0.0); // by the number of sectors it came through
         for (int side = -1; side <= 1; side += 2)
         {
             float3 last       = float3(0.0, 0.0, 0.0); // the sample before on this side
@@ -198,46 +216,46 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
                 float  to     = joined ? max(back, last_front) : back;
                 last          = delta;
                 last_front    = front;
-                float2 ends   = float(side) * float2(from, to);
-                float2 u     = saturate((float2(min(ends.x, ends.y), max(ends.x, ends.y)) - n + 0.5 * k_pi) / k_pi);
-                // Dithered, so intervals thinner than a sector count as often as they are wide.
-                uint2  bits  = uint2(u * 32.0 + frac(noise.x + float(i) * 0.7548777 + float(side) * 0.25));
-                if (bits.y > bits.x)
+                float2 turned = float(side) * float2(from, to);
+                float2 ends   = float2(min(turned.x, turned.y), max(turned.x, turned.y));
+                float  dither = frac(noise.x + float(i) * 0.7548777 + float(side) * 0.25);
+                covered |= sectors(saturate((ends - n + 0.5 * k_pi) / k_pi), dither);
+                if (g_params.bounce == 0)
                 {
-                    uint count = bits.y - bits.x;
-                    uint covers = (count >= 32 ? 0xffffffffu : (1u << count) - 1u) << bits.x;
-                    uint fresh = covers & ~mask;
-                    mask |= covers;
-                    // The sectors no nearer sample had are what this one sends light through, unless it faces away.
-                    if (g_params.bounce != 0 && fresh != 0
-                        && dot(oct_decode(g_normal.Load(int3(q, 0)).xy), delta) < 0.0)
-                    {
-                        float share = 0.0;
-                        for (uint rest = fresh; rest != 0; rest &= rest - 1)
-                        {
-                            share += weights[firstbitlow(rest)];
-                        }
-                        if (share > 0.0)
-                        {
-                            lit += share * light_from(q, d, P + delta, log2(max(away / 16.0, 1.0)));
-                        }
-                    }
+                    continue;
+                }
+                float2 within = clamp(ends, low, high);
+                float2 area   = float2(slice_arc(within.x, n), slice_arc(within.y, n)) - from_low;
+                uint   mine   = sectors(saturate(area / span), dither);
+                uint   fresh  = mine & ~sent;
+                sent |= mine;
+                // The sectors no nearer sample had are what this one sends light through, unless it faces away.
+                if (fresh != 0 && dot(oct_decode(g_normal.Load(int3(q, 0)).xy), delta) < 0.0)
+                {
+                    lit += float(countbits(fresh)) * light_from(q, d, P + delta, log2(max(away / 16.0, 1.0)));
                 }
             }
         }
 
+        // Each angle sector's share of the cosine weighted hemisphere, turned from one to the next.
+        float  all_weight  = 0.0;
         float  open_weight = 0.0;
         float3 open_dir    = float3(0.0, 0.0, 0.0);
+        float  first       = n - 0.5 * k_pi + 0.5 * k_pi / 32.0;
+        float2 way         = float2(cos(first), sin(first));
+        float2 turn        = float2(cos(k_pi / 32.0), sin(k_pi / 32.0));
+        float2 normal_way  = float2(cos(n), sin(n));
+        float2 ground_way  = float2(cos(ng), sin(ng));
         for (uint k = 0; k < 32; ++k)
         {
-            if ((mask & (1u << k)) == 0)
-            {
-                float theta = n - 0.5 * k_pi + (float(k) + 0.5) * k_pi / 32.0;
-                open_weight += weights[k];
-                open_dir += weights[k] * (V * cos(theta) + ortho * sin(theta));
-            }
+            float weight = dot(way, ground_way) <= 0.0 ? 0.0 : max(dot(way, normal_way), 0.0) * abs(way.y);
+            float open   = float((~covered >> k) & 1u);
+            all_weight += weight;
+            open_weight += open * weight;
+            open_dir += open * weight * (V * way.x + ortho * way.y);
+            way = float2(way.x * turn.x - way.y * turn.y, way.x * turn.y + way.y * turn.x);
         }
-        gathered += len * lit;
+        gathered += len * lit * all_weight / 32.0;
         visible += len * open_weight;
         possible += len * all_weight;
         bent += len * open_dir;
