@@ -466,6 +466,48 @@ TEST_SUITE("Deferred")
         CHECK(view.state().samples == Renderer::get_scene_samples());
     }
 
+    TEST_CASE("the_post_stack_is_the_same_in_both_paths")
+    {
+        IgnisTests::init_renderer();
+        const Lighting lighting;
+        Scene          scene;
+        add_stage(scene);
+        add_emissive(scene);
+        Entity post                                       = scene.create_entity("post");
+        post.add_component<BloomComponent>().intensity    = 0.2f;
+        post.add_component<VignetteComponent>().strength  = 0.5f;
+        post.add_component<ColourGradingComponent>().tint = 0.3f;
+        post.add_component<ExposureComponent>().mode      = ExposureMode::Auto;
+        check_parity({"post_stack", &scene});
+
+        // An adapting view meters what either path drew.
+        const auto adapted = [&](ShadingPath path)
+        {
+            Renderer::set_shading_path(path);
+            SceneExtractor extractor;
+            SceneRenderer  renderer;
+            SceneView      view;
+            view.resize(k_size, k_size);
+            view.auto_exposure = true;
+            extractor.prepare(scene);
+            for (int i = 0; i < 6; ++i)
+            {
+                Renderer::begin_frame(nullptr);
+                RGBuilder builder;
+                renderer.render_post(
+                    view, renderer.render_scene(view, extractor.extract(scene, Case{}.camera), builder), builder);
+                builder.execute(RenderSystem::get_command_list());
+                Renderer::end_frame();
+            }
+            CHECK(view.exposure_stats().valid);
+            return view.exposure_stats().metered;
+        };
+        const float forward  = adapted(ShadingPath::ForwardPlus);
+        const float deferred = adapted(ShadingPath::Deferred);
+        Renderer::set_shading_path(ShadingPath::ForwardPlus);
+        CHECK(std::abs(forward - deferred) < 0.1f);
+    }
+
     TEST_CASE("both_paths_light_every_kind_of_surface_the_same")
     {
         IgnisTests::init_renderer();

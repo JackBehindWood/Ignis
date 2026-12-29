@@ -43,19 +43,30 @@ void build_scene(Scene& scene, uint32_t lights)
     }
 }
 
-void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samples, bool temporal, bool moving = false)
+void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samples, bool temporal, bool moving = false,
+             bool post = false)
 {
     Renderer::set_msaa_samples(samples);
     Renderer::set_shading_path(path);
     Scene scene;
     build_scene(scene, lights);
+    if (post)
+    {
+        Entity entity = scene.create_entity("post");
+        entity.add_component<BloomComponent>();
+        entity.add_component<VignetteComponent>();
+        entity.add_component<ColourGradingComponent>().contrast = 1.1f;
+        entity.add_component<ExposureComponent>().mode          = ExposureMode::Auto;
+    }
 
     SceneExtractor extractor;
     SceneRenderer  renderer;
     SceneView      view;
     extractor.prepare(scene);
     view.resize(k_width, k_height);
-    view.temporal_aa = temporal;
+    view.temporal_aa   = temporal;
+    view.auto_exposure = post;
+    view.delta_time    = 1.0f / 60.0f;
     const Math::Vec3f eye{0.0f, 12.0f, -22.0f};
     const CameraData  camera = CameraData::from_matrices(
         Math::look_at(eye, {0.0f, 0.0f, -2.0f}, Math::Vec3f{0.0f, 1.0f, 0.0f}),
@@ -130,6 +141,14 @@ TEST_SUITE("ShadingCost")
                 measure((String("forward+ 4x") + suffix).c_str(), lights, ShadingPath::ForwardPlus, 4, temporal);
                 measure((String("deferred   ") + suffix).c_str(), lights, ShadingPath::Deferred, 4, temporal);
             }
+        }
+        for (const bool temporal : {false, true})
+        {
+            const char* suffix = temporal ? "+taa" : "    ";
+            measure((String("forward+ 4x post") + suffix).c_str(), 100u, ShadingPath::ForwardPlus, 4, temporal, false,
+                    true);
+            measure((String("deferred    post") + suffix).c_str(), 100u, ShadingPath::Deferred, 4, temporal, false,
+                    true);
         }
         measure("forward+ 4x+taa moving", 100u, ShadingPath::ForwardPlus, 4, true, true);
         measure("deferred+taa moving   ", 100u, ShadingPath::Deferred, 4, true, true);
