@@ -79,11 +79,10 @@ TEST_SUITE("LabShot")
                                      wrap(baked.irradiance_cube, k_irradiance_size),
                                      wrap(baked.prefilter_cube, k_prefilter_size)});
 
-        if (!std::getenv("IG_SHOT_PLAIN"))
+        if (std::getenv("IG_SHOT_PLAIN"))
         {
-            scene.create_entity("screen effects").add_component<AmbientOcclusionComponent>();
-            scene.create_entity("bounce").add_component<ScreenSpaceGIComponent>();
-            scene.create_entity("reflections").add_component<ScreenSpaceReflectionsComponent>();
+            scene.registry()
+                .clear<AmbientOcclusionComponent, ScreenSpaceGIComponent, ScreenSpaceReflectionsComponent>();
         }
 
         const Shot shots[] = {

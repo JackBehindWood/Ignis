@@ -5,6 +5,27 @@ scene:
           position: [0, 0, 0]
           rotation: [0, 0, 0, 1]
           scale: [1, 1, 1]
+        AmbientOcclusionComponent:
+          intensity: 1
+          radius: 1
+          direct_light: 0
+        ScreenSpaceGIComponent:
+          intensity: 1
+          distance: 4
+        ScreenSpaceReflectionsComponent:
+          intensity: 1
+          max_roughness: 0.6
+          distance: 30
+          thickness: 0.2
+        IDComponent:
+          id: 7003000000000000001
+        NameComponent:
+          name: Screen Effects
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
         SkyComponent:
           type: 1
           environment: environments/test_sunset.hdr
