@@ -39,6 +39,8 @@ RWTexture2D<float4> g_out_bounce : register(u13, space9);
 RWTexture2D<float4> g_out_fast_bounce : register(u14, space9);
 
 static const float k_max_frames   = 32.0;
+// A bright thing that few rays hit needs longer, and what changes is bounded by the fast history.
+static const float k_max_reflection_frames = 128.0;
 static const float k_fast_frames  = 4.0;
 static const float k_fast_bounce_frames = 4.0; // fewer and most miss a small emitter, which pulls its light down
 static const float k_blur_radius  = 8.0; // traced texels, shared among the frames gathered
@@ -168,7 +170,7 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
     {
         signal /= total;
         fast /= total;
-        gathered = min(frames / total + 1.0, k_max_frames);
+        gathered = min(frames / total + 1.0, g_params.kind == 1 ? k_max_reflection_frames : k_max_frames);
         result   = lerp(signal, sample_value, 1.0 / gathered);
         recent   = lerp(fast, sample_value, max(1.0 / gathered, 1.0 / k_fast_frames));
         bounced  = lerp(bounce / total, sample_bounce, 1.0 / gathered);

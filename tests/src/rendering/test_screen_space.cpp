@@ -846,6 +846,51 @@ TEST_SUITE("ScreenSpace")
         CHECK(viewer.render(scene) == previous);
     }
 
+    TEST_CASE("rough_reflections_of_a_small_emitter_hold_still")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        Entity floor = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+        floor.get_component<MaterialComponent>().metallic_factor  = 1.0f;
+        floor.get_component<MaterialComponent>().roughness_factor = 0.5f;
+        add_emitter(scene, {{0.0f, 0.6f, 1.5f}, {0.4f, 0.4f, 0.4f}});
+        add_reflections(scene);
+        flat_brdf();
+        add_even_sky(scene);
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.4f, 2.6f, -3.2f}, {0.0f, 0.2f, 0.2f});
+        viewer.view.temporal_aa = false;
+        viewer.render(scene, 160);
+
+        constexpr int  k_frames = 64;
+        Vector<double> sum, square;
+        for (int frame = 0; frame < k_frames; ++frame)
+        {
+            viewer.render(scene);
+            const Vector<float> now = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+            sum.resize(now.size());
+            square.resize(now.size());
+            for (size_t i = 0; i < now.size(); ++i)
+            {
+                sum[i] += now[i];
+                square[i] += double(now[i]) * now[i];
+            }
+        }
+        double total = 0.0, change = 0.0;
+        for (size_t i = 0; i < sum.size(); ++i)
+        {
+            // Colour only: alpha is the confidence.
+            if (i % 4 != 3)
+            {
+                const double mean = sum[i] / k_frames;
+                total += mean;
+                change += std::sqrt(std::max(square[i] / k_frames - mean * mean, 0.0));
+            }
+        }
+        MESSAGE("flicker " << change / total);
+        CHECK(change / total < 0.2);
+    }
+
     TEST_CASE("an_emitter_switched_off_leaves_no_glow")
     {
         const Settings settings(ShadingPath::ForwardPlus, 1);
