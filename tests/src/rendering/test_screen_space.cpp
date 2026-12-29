@@ -997,6 +997,16 @@ TEST_SUITE("ScreenSpace")
                 filled += shown[i] + shown[i + 1] + shown[i + 2] > 0;
             }
             CHECK(filled > shown.size() / 4 / 50);
+            // Light shown at the image's exposure, not blown out.
+            if (viewer.view.screen_debug_mode() == 3)
+            {
+                uint32_t white = 0;
+                for (size_t i = 0; i < shown.size(); i += 4)
+                {
+                    white += shown[i] + shown[i + 1] + shown[i + 2] > 740;
+                }
+                CHECK(white < shown.size() / 4 / 4);
+            }
             CHECK(shown != plain);
         }
         viewer.view.debug_mode      = 0;
