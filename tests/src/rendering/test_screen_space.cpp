@@ -806,6 +806,33 @@ TEST_SUITE("ScreenSpace")
         CHECK(change / total < 0.15); // 0.12 measured; a two frame clamp gives 0.19
     }
 
+    TEST_CASE("screen_debug_views_keep_their_history_under_temporal_aa")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_to(scene, open_box());
+        add_emitter(scene, {{0.0f, 0.4f, 0.4f}, {0.4f, 0.4f, 0.4f}});
+        add_bounce(scene);
+        Viewer viewer;
+        viewer.view.temporal_aa = true;
+        // Bounce light reads the last frame, and the history length counts them.
+        for (const uint32_t mode : {k_first_screen_debug_mode + 2, k_first_screen_debug_mode + 5})
+        {
+            INFO("mode " << mode);
+            viewer.view.debug_mode      = mode;
+            const Vector<uint8_t> shown = viewer.render(scene, 40);
+            uint32_t              found = 0;
+            for (size_t i = 0; i < shown.size(); i += 4)
+            {
+                // Lit for the bounce; full, which is green without red, for the history.
+                found += mode == k_first_screen_debug_mode + 2 ? shown[i] + shown[i + 1] + shown[i + 2] > 30
+                                                               : shown[i + 1] > 200 && shown[i + 2] < 80;
+            }
+            MESSAGE("found " << found);
+            CHECK(found > k_size * k_size / 10);
+        }
+    }
+
     TEST_CASE("screen_debug_views_are_not_jittered")
     {
         const Settings settings(ShadingPath::ForwardPlus, 1);

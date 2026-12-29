@@ -473,10 +473,15 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         state.previous_depth_plane     = depth_plane;
     }
     // Screen debug views are drawn over the resolved image, where nothing would take the jitter out.
-    if (state.temporal && !(state.screen && view.screen_debug_mode() != 0))
+    if (state.temporal)
     {
-        state.jitter       = jitter_ndc(state.jitter_frame++, state.width, state.height);
-        fd.view_projection = offset_clip(rs.camera.view_projection, state.jitter);
+        // Counted either way: a count of zero starts every history over.
+        const Math::Vec2f jitter = jitter_ndc(state.jitter_frame++, state.width, state.height);
+        if (!state.screen || view.screen_debug_mode() == 0)
+        {
+            state.jitter       = jitter;
+            fd.view_projection = offset_clip(rs.camera.view_projection, state.jitter);
+        }
     }
     // Jittered frames resolve finer texture detail than one does.
     fd.mip_bias         = state.temporal ? k_temporal_mip_bias : 0.0f;
