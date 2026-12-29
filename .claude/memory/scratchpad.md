@@ -9,7 +9,7 @@ Each sub-step: tests first and seen to fail, `forge boundaries check`, `forge co
 - [x] 5 Denoiser
 - [x] 6 GI bounce (Look)
 - [x] 7 Reflections (Look)
-- [ ] 8 Components, inspector, menus, debug views, screenshot
+- [x] 8 Components, inspector, menus, debug views, screenshot
 - [ ] 9 Tuning, parity, cost, Metal validation, docs, hand check
 
 ## Steadying the denoiser (approved plan, 2026-12-29)

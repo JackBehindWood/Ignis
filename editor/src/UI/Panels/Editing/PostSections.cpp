@@ -204,7 +204,7 @@ void draw_occlusion(const PropertyView& view, const Reflect::TypeInfo& type, Amb
     ImGui::EndDisabled();
     if (bounce)
     {
-        ImGui::TextDisabled("Screen Space GI's distance covers both");
+        ImGui::TextDisabled("Radius follows the GI distance");
     }
     if (advanced_fold(view))
     {

@@ -325,7 +325,7 @@ struct AmbientOcclusionComponent
 };
 
 // One bounce of light between the surfaces on screen, so lit and glowing surfaces light what is near them.
-IG_CLASS(Component, Category = "Lighting")
+IG_CLASS(Component, Category = "Lighting", DisplayName = "Screen Space GI")
 struct ScreenSpaceGIComponent
 {
     IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1,
@@ -345,15 +345,15 @@ struct ScreenSpaceReflectionsComponent
                 Tooltip = "How much reflections take the place of the sky")
     float intensity = 1.0f;
 
-    IG_PROPERTY(Edit, Save, DisplayName = "Max Roughness", Min = 0.05, Max = 1,
+    IG_PROPERTY(Edit, Save, DisplayName = "Max Rough.", Min = 0.05, Max = 1,
                 Tooltip = "Rougher surfaces reflect the sky alone")
     float max_roughness = 0.6f;
 
     IG_PROPERTY(Edit, Save, DisplayName = "Distance (m)", Min = 0.5, Max = 500)
     float distance = 30.0f;
 
-    IG_PROPERTY(Edit, Save, DisplayName = "Thickness (m)", Min = 0.01, Max = 5,
-                Tooltip = "How deep surfaces are taken to be, which the screen cannot show")
+    IG_PROPERTY(Edit, Save, DisplayName = "Thickness", Min = 0.01, Max = 5,
+                Tooltip = "How deep surfaces are taken to be in metres, which the screen cannot show")
     float thickness = 0.2f;
 };
 
