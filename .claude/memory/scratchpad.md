@@ -1,0 +1,13 @@
+## Step 12: GTAO, SSR, screen-space GI (design.md "step 12")
+Each sub-step: tests first and seen to fail, `forge boundaries check`, `forge compile`, `forge test`, commit. Do not commit Jack's editor changes or settings files.
+
+- [x] 0 Baseline: suite repeatedly (flaky Energy / MSAA golden), lab additions, "before" screenshot
+- [x] 1 History flag and noise index, debug view ranges (Motion move goes with 2, shared reprojection with 5)
+- [ ] 2 Normal pre-pass, deferred forward pre-pass, screen inputs, MSAA resolve
+- [ ] 3 R32Float, depth pyramid, colour history and mips
+- [ ] 4 CPU reference, AO with bent normal, shade_surface hookup (Look)
+- [ ] 5 Denoiser
+- [ ] 6 GI bounce (Look)
+- [ ] 7 Reflections (Look)
+- [ ] 8 Components, inspector, menus, debug views, screenshot
+- [ ] 9 Tuning, parity, cost, Metal validation, docs, hand check
