@@ -493,6 +493,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         GPUFrameData light_frame    = fd;
         light_frame.view_projection = draw.view.view_projection;
         light_frame.sample_count    = 1;
+        light_frame.mip_bias        = 0.0f;
         draw.frame                  = Renderer::get_frame_allocator().allocate(&light_frame, sizeof(light_frame));
     }
 

@@ -2,6 +2,7 @@
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include "Ignis/Rendering/Shadows/Shadows.h"
+#include "Ignis/Rendering/Pipeline/ViewState.h"
 
 using namespace Ignis;
 
@@ -120,5 +121,39 @@ TEST_SUITE("Shadows")
                 light.radius                                        = 20.0f;
                 light.cast_shadows                                  = casts;
             });
+    }
+
+    TEST_CASE("shadow_maps_sample_materials_without_the_temporal_bias")
+    {
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube);
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.0f, -1.0f, 0.0f});
+
+        SceneExtractor extractor;
+        SceneRenderer  renderer;
+        SceneView      view;
+        extractor.prepare(scene);
+        view.resize(k_size, k_size);
+        view.temporal_aa = true;
+
+        Renderer::begin_frame(nullptr);
+        RGBuilder builder;
+        renderer.render_scene(view, extractor.extract(scene, IgnisTests::look_from({0.0f, 4.0f, -6.0f})), builder);
+
+        const auto mip_bias = [](const FrameUniformAllocator::Allocation& at)
+        {
+            const auto* bytes = static_cast<const uint8_t*>(at.buffer->get_mapped_data());
+            return reinterpret_cast<const GPUFrameData*>(bytes + at.offset)->mip_bias;
+        };
+        CHECK(mip_bias(view.state().frame) < 0.0f);
+        REQUIRE_FALSE(view.state().shadow_draws.empty());
+        for (const ShadowDraw& draw : view.state().shadow_draws)
+        {
+            CHECK(mip_bias(draw.frame) == 0.0f);
+        }
+        builder.execute(RenderSystem::get_command_list());
+        Renderer::end_frame();
     }
 }

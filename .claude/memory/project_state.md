@@ -56,6 +56,8 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 - Initial scene system and scene renderer
 
 ## Upcoming
+- Multithreading, after Renderer V2: dedicated render thread, possibly a separate editor/GUI thread; own design
+- Virtual shadow maps: after step 16 (GPU driven culling), own design (`design.md` "step 13")
 - PBR: status and known limits in `design.md` (PBR completion)
 - IHT 2.0: Windows/Linux script libraries untested (Windows needs a host import library); `forge compile <target>` in pyforge not done, the editor builds the whole workspace
 - With the IHT rework: pyforge dependency entries gain source lists, excludes, C/C++ standard and per-platform files, replacing `engine/vendor/premake/{glfw,imgui}.lua` and the SPIRV-Cross callback in `premake5.lua`
