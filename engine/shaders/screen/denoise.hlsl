@@ -75,7 +75,31 @@ struct History
     float4 fast_bounce;
     float  frames;
     float  total; // the weight found; the values above are still to be divided by it
+    bool   borrowed;
 };
+
+// Adds what the last frame's texel holds, if it shows the same surface.
+void take(inout History past, int2 q, float weight, float expected, float3 N)
+{
+    if (weight <= 0.0 || any(q < 0) || any(q >= int2(g_params.half_size)))
+    {
+        return;
+    }
+    float4 meta = g_meta.Load(int3(q, 0));
+    if (meta.a == 0.0 || abs(meta.z - expected) > 0.05 * expected || dot(oct_decode(meta.xy), N) < 0.8)
+    {
+        return;
+    }
+    past.signal += weight * g_history.Load(int3(q, 0));
+    past.fast += weight * g_fast.Load(int3(q, 0));
+    if (g_params.second != 0)
+    {
+        past.bounce += weight * g_history_bounce.Load(int3(q, 0));
+        past.fast_bounce += weight * g_fast_bounce.Load(int3(q, 0));
+    }
+    past.frames += weight * meta.a;
+    past.total += weight;
+}
 
 // The last frame's four texels around `at` that show the same surface.
 History gather(float2 at, float expected, float3 N)
@@ -86,26 +110,18 @@ History gather(float2 at, float expected, float3 N)
     for (uint i = 0; i < 4 && g_params.history_valid != 0; ++i)
     {
         int2  corner = int2(i & 1, i >> 1);
-        int2  q      = first + corner;
         float weight = (corner.x != 0 ? f.x : 1.0 - f.x) * (corner.y != 0 ? f.y : 1.0 - f.y);
-        if (weight <= 0.0 || any(q < 0) || any(q >= int2(g_params.half_size)))
+        take(past, first + corner, weight, expected, N);
+    }
+    // At an edge the traced pixel was on the other surface last frame; this one is then in a block nearby.
+    if (past.total <= 0.01 && g_params.history_valid != 0)
+    {
+        past = (History)0;
+        for (int i = 0; i < 9; ++i)
         {
-            continue;
+            take(past, int2(floor(at + 0.5)) + int2(i % 3, i / 3) - 1, 1.0, expected, N);
         }
-        float4 meta = g_meta.Load(int3(q, 0));
-        if (meta.a == 0.0 || abs(meta.z - expected) > 0.05 * expected || dot(oct_decode(meta.xy), N) < 0.8)
-        {
-            continue;
-        }
-        past.signal += weight * g_history.Load(int3(q, 0));
-        past.fast += weight * g_fast.Load(int3(q, 0));
-        if (g_params.second != 0)
-        {
-            past.bounce += weight * g_history_bounce.Load(int3(q, 0));
-            past.fast_bounce += weight * g_fast_bounce.Load(int3(q, 0));
-        }
-        past.frames += weight * meta.a;
-        past.total += weight;
+        past.borrowed = true;
     }
     // Only light is stored pre-exposed: the reflections' colour, and the bounce beside the occlusion.
     if (g_params.kind == 1)
@@ -175,6 +191,12 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
         {
             past = other;
         }
+    }
+    // Borrowed bounce light loses some of what the restarts put in; it starts again as before.
+    if (past.borrowed && g_params.kind == 0)
+    {
+        past.bounce      = sample_bounce * past.total;
+        past.fast_bounce = sample_bounce * past.total;
     }
     float4 signal      = past.signal;
     float4 fast        = past.fast;

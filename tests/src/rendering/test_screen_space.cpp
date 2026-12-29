@@ -1039,6 +1039,33 @@ TEST_SUITE("ScreenSpace")
         Renderer::get_global_cache().set_brdf_lut({});
     }
 
+    // The traced pixel moves through its block, so at an edge it changes surface from frame to frame.
+    TEST_CASE("history_survives_the_traced_pixel_crossing_edges")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_boxes(scene);
+        add_ambient_occlusion(scene);
+        Viewer viewer;
+        viewer.view.debug_mode = k_first_screen_debug_mode + 5; // history length: red when just started
+        viewer.render(scene, 64);
+
+        uint32_t shown = 0, young = 0;
+        for (int frame = 0; frame < 8; ++frame)
+        {
+            const Vector<uint8_t> image = viewer.render(scene);
+            for (size_t i = 0; i < image.size(); i += 4)
+            {
+                const uint8_t red = std::max(image[i], image[i + 2]), green = image[i + 1];
+                shown += red != 0 || green != 0;
+                young += red > 2 * green;
+            }
+        }
+        MESSAGE("young " << young << " of " << shown);
+        CHECK(shown > 8 * k_size * k_size / 4);
+        CHECK(young < shown / 1000);
+    }
+
     // One table for every denoiser setting, printed rather than checked. Set IG_SCORECARD=1 to run it.
     TEST_CASE("denoiser_scorecard")
     {
