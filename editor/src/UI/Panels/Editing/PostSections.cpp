@@ -172,7 +172,68 @@ void wheel_column(const char* name, const char* tooltip, Math::Vec3f& value, flo
     ImGui::PopID();
 }
 
+void property_rows(const PropertyView& view, const Reflect::TypeInfo& type, void* object, PropertyPredicate keep)
+{
+    if (begin_property_table())
+    {
+        draw_property_rows(view, type, object, keep);
+        end_property_table();
+    }
+}
+
+// Folded away until asked for, or until a search might be looking inside it.
+bool advanced_fold(const PropertyView& view)
+{
+    if (!view.filter.query.empty())
+    {
+        ImGui::SetNextItemOpen(true);
+    }
+    return ImGui::TreeNodeEx("Advanced", ImGuiTreeNodeFlags_SpanAvailWidth);
+}
+
 } // namespace
+
+void draw_occlusion(const PropertyView& view, const Reflect::TypeInfo& type, AmbientOcclusionComponent& occlusion,
+                    bool bounce)
+{
+    property_rows(view, type, &occlusion, [](const Reflect::Property& property, const void*)
+                  { return std::string_view(property.name) == "intensity"; });
+    ImGui::BeginDisabled(bounce);
+    property_rows(view, type, &occlusion, [](const Reflect::Property& property, const void*)
+                  { return std::string_view(property.name) == "radius"; });
+    ImGui::EndDisabled();
+    if (bounce)
+    {
+        ImGui::TextDisabled("Screen Space GI's distance covers both");
+    }
+    if (advanced_fold(view))
+    {
+        property_rows(view, type, &occlusion, [](const Reflect::Property& property, const void*)
+                      { return std::string_view(property.name) == "direct_light"; });
+        ImGui::TreePop();
+    }
+}
+
+void draw_reflections(const PropertyView& view, const Reflect::TypeInfo& type,
+                      ScreenSpaceReflectionsComponent& reflections)
+{
+    property_rows(view, type, &reflections,
+                  [](const Reflect::Property& property, const void*)
+                  {
+                      const std::string_view name = property.name;
+                      return name == "intensity" || name == "max_roughness";
+                  });
+    if (advanced_fold(view))
+    {
+        property_rows(view, type, &reflections,
+                      [](const Reflect::Property& property, const void*)
+                      {
+                          const std::string_view name = property.name;
+                          return name == "distance" || name == "thickness";
+                      });
+        ImGui::TreePop();
+    }
+}
 
 void draw_exposure(const PropertyView& view, const Reflect::TypeInfo& type, ExposureComponent& exposure,
                    const ExposureStats& stats)

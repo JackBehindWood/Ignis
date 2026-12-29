@@ -23,7 +23,7 @@ struct ReflectParams
     float    thickness;
     float    most; // the brightest a hit may be, in scene colour
     float    pixel_scale; // pixels one unit covers at view depth 1
-    float    _pad;
+    uint     scale; // full pixels to a traced one, each way
 };
 
 ConstantBuffer<ReflectParams> g_params : register(b0, space8);
@@ -48,7 +48,7 @@ static const uint  k_iterations    = 96;
 
 int2 source_of(uint2 half_pixel)
 {
-    return int2(min(half_pixel * 2 + g_params.offset, g_params.size - 1));
+    return int2(min(half_pixel * g_params.scale + g_params.offset, g_params.size - 1));
 }
 
 float3 position_of(float2 pixel, float depth)
@@ -343,7 +343,7 @@ void CSReflectUpsample(uint3 id : SV_DispatchThreadID)
         return;
     }
 
-    float2 at    = float2(pixel - int2(g_params.offset)) * 0.5;
+    float2 at    = float2(pixel - int2(g_params.offset)) / float(g_params.scale);
     int2   first = int2(floor(at));
     float2 f     = at - float2(first);
     float4 sum   = float4(0.0, 0.0, 0.0, 0.0);

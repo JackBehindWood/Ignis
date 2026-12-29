@@ -113,6 +113,17 @@ SectionDrawer section_drawer(const TypeInfo& type)
         {&Reflect::TypeOf<ScriptComponent>::get(), [](const Section& s)
          { InspectorUI::draw_script(s.view.filter, *static_cast<ScriptComponent*>(s.component), s.locked); }},
         {&Reflect::TypeOf<SkyComponent>::get(), draw_sky},
+        {&Reflect::TypeOf<AmbientOcclusionComponent>::get(),
+         [](const Section& s)
+         {
+             const bool bounce = !s.context.scene->registry().view<ScreenSpaceGIComponent>().empty();
+             InspectorUI::draw_occlusion(s.view, s.type, *static_cast<AmbientOcclusionComponent*>(s.component), bounce);
+         }},
+        {&Reflect::TypeOf<ScreenSpaceReflectionsComponent>::get(),
+         [](const Section& s)
+         {
+             InspectorUI::draw_reflections(s.view, s.type, *static_cast<ScreenSpaceReflectionsComponent*>(s.component));
+         }},
         {&Reflect::TypeOf<ExposureComponent>::get(),
          [](const Section& s)
          {
@@ -151,6 +162,18 @@ Optional<ImExt::Icon> post_icon(const TypeInfo& type)
     if (is_type<ShadowSettingsComponent>(type))
     {
         return ImExt::Icon::Shadow;
+    }
+    if (is_type<AmbientOcclusionComponent>(type))
+    {
+        return ImExt::Icon::Occlusion;
+    }
+    if (is_type<ScreenSpaceGIComponent>(type))
+    {
+        return ImExt::Icon::Bounce;
+    }
+    if (is_type<ScreenSpaceReflectionsComponent>(type))
+    {
+        return ImExt::Icon::Reflection;
     }
     return NullOpt;
 }

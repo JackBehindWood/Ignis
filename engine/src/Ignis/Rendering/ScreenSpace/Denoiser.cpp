@@ -26,7 +26,7 @@ struct DenoiseParams
     uint32_t    frame;
     uint32_t    history_valid;
     uint32_t    kind;
-    uint32_t    _pad;
+    uint32_t    scale;
 };
 
 void bind_params(ShaderBinder& binder, const DenoiseParams& params)
@@ -55,8 +55,10 @@ DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBui
     params.jitter_ndc[1]             = state.jitter.y;
     params.size[0]                   = state.width;
     params.size[1]                   = state.height;
-    params.half_size[0]              = (state.width + 1) / 2;
-    params.half_size[1]              = (state.height + 1) / 2;
+    const ScreenGrid grid            = screen_grid(view);
+    params.half_size[0]              = grid.size[0];
+    params.half_size[1]              = grid.size[1];
+    params.scale                     = grid.scale;
     params.offset[0]                 = offset[0];
     params.offset[1]                 = offset[1];
     params.frame                     = state.noise_frame;
@@ -145,7 +147,7 @@ DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBui
                                  bind("g_out_bounce", bounce.current);
                                  cmd.dispatch((params.half_size[0] + 7) / 8, (params.half_size[1] + 7) / 8, 1);
                              });
-    return {open.current, bounce.current};
+    return {open.current, bounce.current, meta.current};
 }
 
 } // namespace Ignis

@@ -282,12 +282,23 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Velocity",
                                                      "History rejection",
                                                      "Bloom only",
-                                                     "Luminance"};
+                                                     "Luminance",
+                                                     "Occlusion traced",
+                                                     "Bent normal",
+                                                     "Bounce light",
+                                                     "Reflections",
+                                                     "Reflection confidence",
+                                                     "History length",
+                                                     "Normals and roughness"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     add({.name    = "View.PostEffects",
          .label   = "Post effects",
          .run     = [c] { c->viewport.view.post_effects = !c->viewport.view.post_effects; },
          .checked = [c] { return c->viewport.view.post_effects; }});
+    add({.name    = "View.ScreenEffects",
+         .label   = "Screen effects",
+         .run     = [c] { c->viewport.view.screen_effects = !c->viewport.view.screen_effects; },
+         .checked = [c] { return c->viewport.view.screen_effects; }});
     add({.name    = "View.LockExposure",
          .label   = "Lock exposure",
          .run     = [c] { c->viewport.view.lock_exposure = !c->viewport.view.lock_exposure; },
@@ -317,6 +328,23 @@ void register_editor_actions(SceneEditorContext& context)
     };
     shading("View.Shading.ForwardPlus", "Forward+", ShadingPath::ForwardPlus);
     shading("View.Shading.Deferred", "Deferred", ShadingPath::Deferred);
+
+    const auto quality = [&](const char* name, const char* label, ScreenQuality level)
+    {
+        add({.name  = name,
+             .label = label,
+             .run =
+                 [level]
+             {
+                 EngineSettings settings           = EngineSettingsManager::get().settings();
+                 settings.rendering.screen_quality = level;
+                 EngineSettingsManager::get().apply(settings);
+             },
+             .checked = [level] { return EngineSettingsManager::get().settings().rendering.screen_quality == level; }});
+    };
+    quality("View.ScreenQuality.Low", "Screen effects: low", ScreenQuality::Low);
+    quality("View.ScreenQuality.High", "Screen effects: high", ScreenQuality::High);
+    quality("View.ScreenQuality.Ultra", "Screen effects: ultra", ScreenQuality::Ultra);
 
     const auto msaa = [&](const char* name, const char* label, uint32_t samples)
     {

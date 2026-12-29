@@ -13,6 +13,7 @@ struct ScreenLightingHandles
     RGTextureHandle bent;     // bent normal
     RGTextureHandle view_depth;
     RGTextureHandle specular; // reflected light by how sure it is, and how sure
+    RGTextureHandle meta;     // what the denoiser keeps of a traced pixel, for its debug view
 };
 class ShaderBinder;
 class GRICommandList;

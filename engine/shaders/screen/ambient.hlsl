@@ -24,7 +24,7 @@ struct AmbientParams
     float4   previous_depth_plane;
     float2   jitter_ndc;
     float    bounce_intensity;
-    float    _pad;
+    uint     scale; // full pixels to a traced one, each way
 };
 
 ConstantBuffer<AmbientParams> g_params : register(b0, space8);
@@ -110,7 +110,7 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
     {
         return;
     }
-    int2  pixel = int2(min(id.xy * 2 + g_params.offset, g_params.size - 1));
+    int2  pixel = int2(min(id.xy * g_params.scale + g_params.offset, g_params.size - 1));
     float depth = g_depth.Load(int3(pixel, 0));
     float4 packed = g_normal.Load(int3(pixel, 0));
     if (depth == 0.0 || packed.a > 0.5)
@@ -274,7 +274,7 @@ void CSAmbientUpsample(uint3 id : SV_DispatchThreadID)
     float  z      = view_depth_of(P);
 
     // The four traced pixels around this one.
-    float2 at    = float2(pixel - int2(g_params.offset)) * 0.5;
+    float2 at    = float2(pixel - int2(g_params.offset)) / float(g_params.scale);
     int2   first = int2(floor(at));
     float2 f     = at - float2(first);
     float4 sum   = float4(0.0, 0.0, 0.0, 0.0);
@@ -284,7 +284,7 @@ void CSAmbientUpsample(uint3 id : SV_DispatchThreadID)
     {
         int2 corner = int2(i & 1, i >> 1);
         int2 half   = clamp(first + corner, int2(0, 0), int2(g_params.half_size) - 1);
-        int2 source = int2(min(uint2(half) * 2 + g_params.offset, g_params.size - 1));
+        int2 source = int2(min(uint2(half) * g_params.scale + g_params.offset, g_params.size - 1));
         float  d     = g_depth.Load(int3(source, 0));
         float4 other = g_normal.Load(int3(source, 0));
         if (d == 0.0 || other.a > 0.5)

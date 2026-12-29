@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Ignis/Rendering/Pipeline/ViewState.h"
+#include "Ignis/Settings/EngineSettings.h"
 
 namespace Ignis
 {
@@ -11,6 +12,9 @@ inline constexpr uint32_t k_first_temporal_debug_mode = 15;
 // Debug views of the post passes: the scene is drawn and accumulated as usual, and Develop shows something else.
 inline constexpr uint32_t k_bloom_debug_mode     = 17;
 inline constexpr uint32_t k_luminance_debug_mode = 18;
+// Debug views of the screen effects' results, drawn over a normally lit and accumulated frame.
+inline constexpr uint32_t k_first_screen_debug_mode = 19; // occlusion, bent normal, bounce, reflections,
+inline constexpr uint32_t k_last_screen_debug_mode  = 25; // confidence, history length, normals and roughness
 
 // Everything that differs per view or lives across its frames. A view is rendered at most once per frame.
 class SceneView
@@ -41,7 +45,8 @@ public:
     // Off shades every light for every surface: the same image, slower.
     bool clustered_lights = true;
     // Off leaves out the scene's screen space effects.
-    bool screen_effects = true;
+    bool          screen_effects = true;
+    ScreenQuality screen_quality = ScreenQuality::High;
     // Zero takes the quality setting's; tests ask for enough to converge.
     uint32_t screen_slices = 0;
     uint32_t screen_steps  = 0;
@@ -78,6 +83,14 @@ public:
     {
         return debug_mode >= k_bloom_debug_mode && debug_mode <= k_luminance_debug_mode
                    ? debug_mode - k_bloom_debug_mode + 1
+                   : 0;
+    }
+
+    // 1 to 7, in the order above, or 0.
+    uint32_t screen_debug_mode() const
+    {
+        return debug_mode >= k_first_screen_debug_mode && debug_mode <= k_last_screen_debug_mode
+                   ? debug_mode - k_first_screen_debug_mode + 1
                    : 0;
     }
 

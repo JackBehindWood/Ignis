@@ -8,10 +8,11 @@ TEST_CASE("render settings: the choices survive a save and a load")
 {
     const Path     file = Filesystem::temp_directory_path() / "ignis_test_render_settings.yaml";
     RenderSettings written;
-    written.msaa_samples = 2;
-    written.shading_path = ShadingPath::Deferred;
-    written.temporal_aa  = false;
-    written.sharpness    = 0.25f;
+    written.msaa_samples   = 2;
+    written.shading_path   = ShadingPath::Deferred;
+    written.temporal_aa    = false;
+    written.sharpness      = 0.25f;
+    written.screen_quality = ScreenQuality::Ultra;
     YamlWriter writer;
     write_render_settings(writer, written);
     REQUIRE(writer.write(file));
@@ -23,4 +24,5 @@ TEST_CASE("render settings: the choices survive a save and a load")
     CHECK(read.shading_path == ShadingPath::Deferred);
     CHECK_FALSE(read.temporal_aa);
     CHECK(read.sharpness == doctest::Approx(0.25f));
+    CHECK(read.screen_quality == ScreenQuality::Ultra);
 }

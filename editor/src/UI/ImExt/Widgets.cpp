@@ -86,6 +86,29 @@ void draw_icon(ImDrawList* draw, Icon icon, ImVec2 centre, float r, ImU32 colour
             draw->AddEllipseFilled({x + r * 0.25f, y + r * 0.55f}, {r * 0.55f, r * 0.2f},
                                    (colour & 0x00ffffff) | 0x80000000);
             break;
+        case Icon::Occlusion:
+            draw->AddLine({x - r * 0.7f, y - r * 0.7f}, {x - r * 0.7f, y + r * 0.7f}, colour, width);
+            draw->AddLine({x - r * 0.7f, y + r * 0.7f}, {x + r * 0.7f, y + r * 0.7f}, colour, width);
+            draw->AddTriangleFilled({x - r * 0.7f, y - r * 0.1f}, {x - r * 0.7f, y + r * 0.7f},
+                                    {x + r * 0.1f, y + r * 0.7f}, colour);
+            break;
+        case Icon::Bounce:
+        {
+            draw->AddLine({x - r * 0.8f, y + r * 0.7f}, {x + r * 0.8f, y + r * 0.7f}, colour, width);
+            draw->AddCircleFilled({x - r * 0.55f, y - r * 0.5f}, r * 0.25f, colour);
+            draw->AddLine({x - r * 0.45f, y - r * 0.3f}, {x, y + r * 0.6f}, colour, width);
+            draw->AddLine({x, y + r * 0.6f}, {x + r * 0.55f, y - r * 0.4f}, colour, width);
+            draw->AddTriangleFilled({x + r * 0.75f, y - r * 0.75f}, {x + r * 0.25f, y - r * 0.4f},
+                                    {x + r * 0.75f, y - r * 0.2f}, colour);
+            break;
+        }
+        case Icon::Reflection:
+            draw->AddTriangleFilled({x, y - r * 0.8f}, {x - r * 0.55f, y - r * 0.1f}, {x + r * 0.55f, y - r * 0.1f},
+                                    colour);
+            draw->AddLine({x - r * 0.8f, y + r * 0.05f}, {x + r * 0.8f, y + r * 0.05f}, colour, width);
+            draw->AddTriangle({x, y + r * 0.85f}, {x - r * 0.55f, y + r * 0.2f}, {x + r * 0.55f, y + r * 0.2f}, colour,
+                              1.0f);
+            break;
         case Icon::More:
             for (const float dx : {-0.5f, 0.0f, 0.5f})
             {

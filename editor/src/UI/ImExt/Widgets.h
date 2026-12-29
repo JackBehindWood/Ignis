@@ -19,7 +19,10 @@ enum class Icon : uint8_t
     Tonemap,
     Grading,
     Vignette,
-    Shadow
+    Shadow,
+    Occlusion,
+    Bounce,
+    Reflection
 };
 
 // The same drawing without the button, `radius` from the centre to the edge.

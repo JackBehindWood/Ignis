@@ -17,7 +17,7 @@ struct DenoiseParams
     uint     frame;
     uint     history_valid;
     uint     kind; // 0 occlusion and bounce, 1 reflections with the ray length beside them
-    uint     _pad;
+    uint     scale; // full pixels to a traced one, each way
 };
 
 ConstantBuffer<DenoiseParams> g_params : register(b0, space8);
@@ -47,7 +47,7 @@ static const float k_golden_angle = 2.39996323;
 
 int2 source_of(uint2 half_pixel)
 {
-    return int2(min(half_pixel * 2 + g_params.offset, g_params.size - 1));
+    return int2(min(half_pixel * g_params.scale + g_params.offset, g_params.size - 1));
 }
 
 float3 position_of(int2 pixel, float depth)
@@ -126,7 +126,7 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
                                  g_velocity.Load(int3(pixel, 0)));
 
     // A history texel stands for its whole block, so a still surface reads exactly its own.
-    History past = gather(float2(id.xy) - then.motion * float2(g_params.size) * 0.5, then.expected, N);
+    History past = gather(float2(id.xy) - then.motion * float2(g_params.size) / float(g_params.scale), then.expected, N);
     if (g_params.kind == 1 && g_params.history_valid != 0 && sample_bounce.x > 0.0)
     {
         // A reflection moves as the point it shows would, behind the surface. Whichever history agrees better wins.
@@ -134,7 +134,7 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
         float3 virtual_point = P - V * sample_bounce.x;
         float4 before  = mul(g_params.reprojection, float4(virtual_point, 1.0));
         float2 motion  = (ndc - g_params.jitter_ndc - before.xy / before.w) * float2(0.5, -0.5);
-        History other  = gather(float2(id.xy) - motion * float2(g_params.size) * 0.5, then.expected, N);
+        History other  = gather(float2(id.xy) - motion * float2(g_params.size) / float(g_params.scale), then.expected, N);
         float4 around  = float4(0.0, 0.0, 0.0, 0.0);
         for (int y = -1; y <= 1; ++y)
         {

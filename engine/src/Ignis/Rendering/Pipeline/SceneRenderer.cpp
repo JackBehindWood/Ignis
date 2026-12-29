@@ -12,6 +12,7 @@
 #include "Ignis/Rendering/ScreenSpace/AmbientPass.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
 #include "Ignis/Rendering/ScreenSpace/ReflectionPass.h"
+#include "Ignis/Rendering/ScreenSpace/ScreenDebug.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
@@ -128,6 +129,10 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         const RGTextureHandle output = add_temporal_pass(view, rs, builder, flat_color, flat_depth, motion, lit);
         handles                      = {output, flat_depth, inputs.draws, inputs.gpu_visible};
     }
+    if (view.screen_debug_mode() != 0 && state.screen)
+    {
+        handles.color = add_screen_debug_pass(view, builder, screen, inputs.lighting.screen);
+    }
     if (state.temporal || state.screen)
     {
         state.previous_view_projection = rs.camera.view_projection;
@@ -143,13 +148,18 @@ SceneRenderHandles SceneRenderer::render_post(SceneView& view, const SceneRender
     RGTextureHandle color = scene.color;
     RGTextureHandle depth = scene.depth;
     // An accumulated frame is already single sampled. Any other is resolved here, before it is developed.
+    // A screen debug view's colours are single sampled already.
+    const bool debug_colours = view.screen_debug_mode() != 0 && state.screen;
     if (!state.temporal && state.samples > 1)
     {
         depth = builder.import_texture("scene_depth_resolved", state.resolved_depth_rt.get());
         add_farthest_depth_resolve(builder, scene.depth, depth);
         // Debug views hold display colours, which average evenly.
         const float exposure = view.replaces_image() ? 0.0f : std::exp2(state.post.exposure);
-        color                = add_colour_resolve(view, exposure, builder, scene.color);
+        if (!debug_colours)
+        {
+            color = add_colour_resolve(view, exposure, builder, scene.color);
+        }
     }
     const RGTextureHandle ldr = builder.import_texture("scene_ldr", state.ldr_rt.get());
     add_post_passes(view, state.post, builder, color, ldr);

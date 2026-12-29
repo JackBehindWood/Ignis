@@ -13,4 +13,10 @@ void draw_exposure(const PropertyView& view, const Reflect::TypeInfo& type, Expo
 // A wheel each for lift, gamma and gain above the rest of the grade.
 void draw_grading(const PropertyView& view, const Reflect::TypeInfo& type, ColourGradingComponent& grading);
 
+// `bounce`: the scene has bounced light, whose distance takes the radius's place.
+void draw_occlusion(const PropertyView& view, const Reflect::TypeInfo& type, AmbientOcclusionComponent& occlusion,
+                    bool bounce);
+void draw_reflections(const PropertyView& view, const Reflect::TypeInfo& type,
+                      ScreenSpaceReflectionsComponent& reflections);
+
 } // namespace Ignis::InspectorUI

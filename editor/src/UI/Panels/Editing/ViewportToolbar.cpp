@@ -201,6 +201,20 @@ void rendering_popup(SceneEditorContext& context)
     }
     ImGui::EndDisabled();
 
+    ImGui::SeparatorText("Screen effects");
+    segmented(actions, {{"Low##screen", "View.ScreenQuality.Low"},
+                        {"High##screen", "View.ScreenQuality.High"},
+                        {"Ultra##screen", "View.ScreenQuality.Ultra"}});
+    bool screen = context.viewport.view.screen_effects;
+    if (ImGui::Checkbox("In this viewport", &screen))
+    {
+        actions.run(action_id("View.ScreenEffects"));
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("Occlusion, bounce light and reflections, where the scene asks for them");
+    }
+
     ImGui::SeparatorText("Image");
     bool effects = context.viewport.view.post_effects;
     if (ImGui::Checkbox("Post effects", &effects))

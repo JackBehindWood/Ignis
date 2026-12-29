@@ -925,4 +925,87 @@ TEST_SUITE("ScreenSpace")
         REQUIRE(hits > 100);
         CHECK(darkened > hits * 9 / 10);
     }
+
+    TEST_CASE("every_quality_level_traces_the_mirror_and_the_bounce")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        for (const ScreenQuality quality : {ScreenQuality::Low, ScreenQuality::High, ScreenQuality::Ultra})
+        {
+            INFO("quality " << int(quality));
+            Scene  scene;
+            Entity mirror =
+                IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+            mirror.get_component<MaterialComponent>().metallic_factor  = 1.0f;
+            mirror.get_component<MaterialComponent>().roughness_factor = 0.0f;
+            const Entity glowing = add_emitter(scene, {{0.0f, 0.9f, 1.5f}, {1.6f, 1.0f, 0.4f}});
+            const float  nits    = glowing.get_component<MaterialComponent>().emissive_intensity;
+            add_reflections(scene);
+            add_bounce(scene);
+            Viewer viewer;
+            viewer.camera              = IgnisTests::look_from({0.3f, 2.4f, -3.4f}, {0.0f, 0.0f, 0.0f});
+            viewer.view.temporal_aa    = false;
+            viewer.view.screen_quality = quality;
+            viewer.render(scene, 16);
+
+            const Vector<float> specular = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+            const float         white    = nits * viewer.view.state().pre_exposure;
+            uint32_t            bright   = 0;
+            for (size_t i = 0; i < specular.size(); i += 4)
+            {
+                bright += specular[i] > 0.8f * white;
+            }
+            float bounced = 0.0f;
+            for (const float share : bounce_shares(viewer.view, nits))
+            {
+                bounced += share;
+            }
+            MESSAGE("bright " << bright << " bounced " << bounced);
+            CHECK(bright > 400);
+            CHECK(bounced > 10.0f);
+        }
+    }
+
+    TEST_CASE("every_screen_debug_view_draws_and_leaves_the_frame_as_it_was")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 4);
+        Scene          scene;
+        add_to(scene, open_box());
+        add_emitter(scene, {{0.0f, 0.4f, 0.4f}, {0.4f, 0.4f, 0.4f}});
+        add_ambient_occlusion(scene);
+        add_bounce(scene);
+        add_reflections(scene);
+        for (const auto [entity, material] : scene.registry().view<MaterialComponent>().each())
+        {
+            material.roughness_factor = 0.3f;
+        }
+        Viewer viewer;
+        viewer.view.temporal_aa     = false;
+        const Vector<uint8_t> plain = viewer.render(scene, 8);
+        // The same frames again with no debug view among them, to compare with at the end.
+        const uint32_t modes = k_last_screen_debug_mode - k_first_screen_debug_mode + 1;
+        Viewer         control;
+        control.view.temporal_aa       = false;
+        const Vector<uint8_t> expected = control.render(scene, 8 + 2 * modes + 2);
+        for (uint32_t mode = k_first_screen_debug_mode; mode <= k_last_screen_debug_mode; ++mode)
+        {
+            INFO("mode " << mode);
+            viewer.view.debug_mode       = mode;
+            const Vector<uint8_t> shown  = viewer.render(scene, 2);
+            uint32_t              filled = 0;
+            for (size_t i = 0; i < shown.size(); i += 4)
+            {
+                filled += shown[i] + shown[i + 1] + shown[i + 2] > 0;
+            }
+            CHECK(filled > shown.size() / 4 / 50);
+            CHECK(shown != plain);
+        }
+        viewer.view.debug_mode      = 0;
+        const Vector<uint8_t> after = viewer.render(scene, 2);
+        uint32_t              moved = 0;
+        for (size_t i = 0; i < after.size(); ++i)
+        {
+            moved += std::abs(int(after[i]) - int(expected[i])) > 2;
+        }
+        CHECK(moved < after.size() / 200);
+    }
 }

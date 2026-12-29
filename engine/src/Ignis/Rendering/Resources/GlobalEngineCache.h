@@ -300,6 +300,15 @@ public:
         return m_reflections;
     }
 
+    void set_screen_debug_pipeline(SharedPtr<ComputePipelineEntry> pipeline)
+    {
+        m_screen_debug = std::move(pipeline);
+    }
+    SharedPtr<ComputePipelineEntry> get_screen_debug_pipeline() const
+    {
+        return m_screen_debug;
+    }
+
     void set_cull_pipeline(SharedPtr<ComputePipelineEntry> entry)
     {
         UniqueLock lock(m_mutex);
@@ -413,6 +422,7 @@ public:
         m_ambient     = {};
         m_denoise     = {};
         m_reflections = {};
+        m_screen_debug.reset();
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
@@ -452,6 +462,7 @@ private:
     AmbientPipelines                                       m_ambient;
     DenoisePipelines                                       m_denoise;
     ReflectionPipelines                                    m_reflections;
+    SharedPtr<ComputePipelineEntry>                        m_screen_debug;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_colour_resolve;

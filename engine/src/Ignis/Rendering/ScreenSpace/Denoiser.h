@@ -13,6 +13,7 @@ struct DenoisedSignals
 {
     RGTextureHandle open;
     RGTextureHandle bounce;
+    RGTextureHandle meta; // of a filtered result: normal, view depth and frames gathered
 };
 
 // What the signals are, which decides how history is found and how far they are blurred.

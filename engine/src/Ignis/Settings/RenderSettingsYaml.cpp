@@ -6,8 +6,9 @@ namespace Ignis
 
 namespace
 {
-constexpr const char* k_map      = "rendering";
-constexpr const char* k_deferred = "deferred";
+constexpr const char* k_map         = "rendering";
+constexpr const char* k_deferred    = "deferred";
+constexpr const char* k_qualities[] = {"low", "high", "ultra"};
 } // namespace
 
 void read_render_settings(const YamlReader& reader, RenderSettings& out)
@@ -19,6 +20,14 @@ void read_render_settings(const YamlReader& reader, RenderSettings& out)
                                                                                           : ShadingPath::ForwardPlus;
     out.temporal_aa  = reader.get_nested<bool>(k_map, "temporal_aa", out.temporal_aa);
     out.sharpness    = reader.get_nested<float>(k_map, "sharpness", out.sharpness);
+    const String quality = reader.get_nested<String>(k_map, "screen_quality", "");
+    for (uint8_t i = 0; i < 3; ++i)
+    {
+        if (quality == k_qualities[i])
+        {
+            out.screen_quality = static_cast<ScreenQuality>(i);
+        }
+    }
 }
 
 void write_render_settings(YamlWriter& writer, const RenderSettings& settings)
@@ -30,6 +39,7 @@ void write_render_settings(YamlWriter& writer, const RenderSettings& settings)
         .set("shading_path", String(settings.shading_path == ShadingPath::Deferred ? k_deferred : "forward_plus"))
         .set("temporal_aa", settings.temporal_aa)
         .set("sharpness", settings.sharpness)
+        .set("screen_quality", String(k_qualities[static_cast<uint8_t>(settings.screen_quality)]))
         .end_map();
 }
 

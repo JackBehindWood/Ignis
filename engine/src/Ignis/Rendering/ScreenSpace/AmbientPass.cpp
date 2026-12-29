@@ -16,10 +16,7 @@ namespace Ignis
 namespace
 {
 
-constexpr uint32_t k_slices    = 2;
-constexpr uint32_t k_steps     = 8;
-constexpr uint32_t k_gi_steps  = 12;     // light from far off needs more of them than occlusion does
-constexpr float    k_brightest = 200.0f; // exposed, well past white; only fireflies reach it
+constexpr float k_brightest = 200.0f; // exposed, well past white; only fireflies reach it
 
 struct AmbientParams
 {
@@ -40,7 +37,7 @@ struct AmbientParams
     Math::Vec4f previous_depth_plane;
     float       jitter_ndc[2];
     float       bounce_intensity;
-    float       _pad;
+    uint32_t    scale;
 };
 
 void bind_params(ShaderBinder& binder, const AmbientParams& params)
@@ -69,13 +66,13 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
                              Math::max(rs.screen.gi ? rs.screen.gi_distance : rs.screen.ao_radius, 0.01f)};
     params.size[0]        = width;
     params.size[1]        = height;
-    params.half_size[0]   = (width + 1) / 2;
-    params.half_size[1]   = (height + 1) / 2;
-    // Each of a half pixel's four in turn, diagonals first.
-    constexpr uint32_t k_offsets[4][2] = {{0, 0}, {1, 1}, {1, 0}, {0, 1}};
-    params.offset[0]                   = k_offsets[state.noise_frame % 4][0];
-    params.offset[1]                   = k_offsets[state.noise_frame % 4][1];
-    params.frame                       = state.noise_frame;
+    const ScreenGrid grid = screen_grid(view);
+    params.half_size[0]   = grid.size[0];
+    params.half_size[1]   = grid.size[1];
+    params.offset[0]      = grid.offset[0];
+    params.offset[1]      = grid.offset[1];
+    params.scale          = grid.scale;
+    params.frame          = state.noise_frame;
     // With bounced light, what a surface blocks of the sky is what it sends back, so it all has to be blocked.
     params.intensity        = rs.screen.ambient_occlusion ? Math::clamp(rs.screen.ao_intensity, 0.0f, 1.0f) : 1.0f;
     params.bounce           = rs.screen.gi ? 1 : 0;
@@ -86,8 +83,9 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
     params.previous_depth_plane      = last.previous_depth_plane;
     params.jitter_ndc[0]             = state.jitter.x;
     params.jitter_ndc[1]             = state.jitter.y;
-    params.slices                    = view.screen_slices ? view.screen_slices : k_slices;
-    params.steps                     = view.screen_steps ? view.screen_steps : (rs.screen.gi ? k_gi_steps : k_steps);
+    const ScreenSampling sampling    = screen_sampling(view);
+    params.slices                    = sampling.slices;
+    params.steps                     = rs.screen.gi ? sampling.gi_steps : sampling.steps;
 
     const RGTextureDesc   march_desc{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
     const DenoisedSignals march{builder.create_texture("ambient_march", march_desc),
@@ -130,6 +128,8 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
         view.screen_filter ? add_denoise_passes(view, rs, builder, march, inputs, velocity, state.ambient_history,
                                                 params.offset, DenoiseKind::Ambient)
                            : march;
+
+    out.meta = filtered.meta;
 
     for (const RGTextureHandle texture : {inputs.depth, inputs.normal, filtered.open, filtered.bounce})
     {

@@ -428,6 +428,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     s_global_cache.set_reflection_pipelines({compute("screen/reflect.hlsl", "CSReflectTrace"),
                                              compute("screen/reflect.hlsl", "CSReflectResolve"),
                                              compute("screen/reflect.hlsl", "CSReflectUpsample")});
+    s_global_cache.set_screen_debug_pipeline(compute("screen/debug.hlsl", "CSScreenDebug"));
 
     ShaderCompilerOptions cull_opts;
     cull_opts.stages[0] = {GRIShaderStage::Compute};

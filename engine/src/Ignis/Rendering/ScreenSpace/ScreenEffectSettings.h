@@ -4,6 +4,15 @@ namespace Ignis
 {
 
 // The scene's screen space effects. Plain values, so settings from several sources can be blended.
+// How finely the effects trace.
+struct ScreenSampling
+{
+    uint32_t scale;    // full pixels to a traced one, each way
+    uint32_t slices;   // of the occlusion march
+    uint32_t steps;    // a slice, and with bounce light
+    uint32_t gi_steps; // more reach further and miss less of what is small
+};
+
 struct ScreenEffectSettings
 {
     bool  ambient_occlusion = false;

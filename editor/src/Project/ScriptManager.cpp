@@ -240,9 +240,13 @@ void ScriptManager::build()
     std::ranges::transform(profile, profile.begin(), [](unsigned char c) { return std::tolower(c); });
     // Configure every time: a first script or a new .cpp changes the targets. Then make only the script library:
     // `forge compile` builds the whole workspace, this editor included.
-    const String target  = "Scripts_" + m_project_root.filename().string();
-    const String command = "cd \"" + String(IG_REPO_DIR) + "\" && forge -p " + profile +
-                           " configure && make -C build -j8 config=" + profile + " " + target;
+    const String target = "Scripts_" + m_project_root.filename().string();
+    // As many jobs as `forge compile` would use here.
+    const String jobs    = "cd \"" + String(IG_REPO_DIR) +
+                           "\" && j=$(forge config get --local build.jobs 2>/dev/null || forge config get build.jobs "
+                           "2>/dev/null); [ \"${j:-0}\" -gt 0 ] 2>/dev/null || j=8; ";
+    const String command = jobs + "cd \"" + String(IG_REPO_DIR) + "\" && forge -p " + profile +
+                           " configure && make -C build -j$j config=" + profile + " " + target;
 
     m_naming     = false;
     m_sources    = find_sources();

@@ -311,7 +311,8 @@ struct ShadowSettingsComponent
 IG_CLASS(Component, Category = "Lighting")
 struct AmbientOcclusionComponent
 {
-    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1)
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1,
+                Tooltip = "How much creases are darkened; 1 is what the light would do")
     float intensity = 1.0f;
 
     IG_PROPERTY(Edit, Save, DisplayName = "Radius (m)", Min = 0.05, Max = 10,
@@ -327,7 +328,8 @@ struct AmbientOcclusionComponent
 IG_CLASS(Component, Category = "Lighting")
 struct ScreenSpaceGIComponent
 {
-    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1)
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1,
+                Tooltip = "How much light surfaces send each other")
     float intensity = 1.0f;
 
     IG_PROPERTY(Edit, Save, DisplayName = "Distance (m)", Min = 0.25, Max = 50,
@@ -339,7 +341,8 @@ struct ScreenSpaceGIComponent
 IG_CLASS(Component, Category = "Lighting")
 struct ScreenSpaceReflectionsComponent
 {
-    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1)
+    IG_PROPERTY(Edit, Save, DisplayName = "Intensity", Min = 0, Max = 1,
+                Tooltip = "How much reflections take the place of the sky")
     float intensity = 1.0f;
 
     IG_PROPERTY(Edit, Save, DisplayName = "Max Roughness", Min = 0.05, Max = 1,
