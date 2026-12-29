@@ -995,6 +995,50 @@ TEST_SUITE("ScreenSpace")
         CHECK(change / total < 0.1); // 0.05 measured; with no blur left after 32 frames 0.14
     }
 
+    // Sharing rays among neighbours must not change what is found on average, however many of them miss.
+    TEST_CASE("neighbour_reuse_keeps_the_brightness_of_rough_reflections")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        for (const float rough : {0.2f, 0.3f, 0.5f})
+        {
+            Scene  scene;
+            Entity floor =
+                IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+            floor.get_component<MaterialComponent>().metallic_factor  = 1.0f;
+            floor.get_component<MaterialComponent>().roughness_factor = rough;
+            add_emitter(scene, {{0.0f, 0.6f, 1.5f}, {0.4f, 0.4f, 0.4f}});
+            add_reflections(scene);
+            flat_brdf();
+            add_even_sky(scene);
+            const auto mean = [&](bool reuse)
+            {
+                Viewer viewer;
+                viewer.camera             = IgnisTests::look_from({0.4f, 2.6f, -3.2f}, {0.0f, 0.2f, 0.2f});
+                viewer.view.temporal_aa   = false;
+                viewer.view.screen_filter = false;
+                viewer.view.screen_reuse  = reuse;
+                viewer.render(scene, 2);
+                double total = 0.0;
+                for (int frame = 0; frame < 128; ++frame)
+                {
+                    viewer.render(scene);
+                    const Vector<float> now = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+                    for (size_t i = 0; i < now.size(); ++i)
+                    {
+                        total += i % 4 != 3 ? now[i] : 0.0f;
+                    }
+                }
+                return total;
+            };
+            const double own    = mean(false);
+            const double shared = mean(true);
+            MESSAGE("rough " << rough << ": shared over own " << shared / own);
+            CHECK(shared / own == doctest::Approx(1.0).epsilon(0.1));
+        }
+        Renderer::get_global_cache().set_scene_environment({});
+        Renderer::get_global_cache().set_brdf_lut({});
+    }
+
     // One table for every denoiser setting, printed rather than checked. Set IG_SCORECARD=1 to run it.
     TEST_CASE("denoiser_scorecard")
     {

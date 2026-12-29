@@ -25,6 +25,7 @@ struct ReflectParams
     float    pixel_scale; // pixels one unit covers at view depth 1
     uint     scale; // full pixels to a traced one, each way
     uint     iterations;
+    uint     reuse; // whether neighbours share their rays
 };
 
 ConstantBuffer<ReflectParams> g_params : register(b0, space8);
@@ -34,7 +35,8 @@ Texture2D<float>    g_pyramid : register(t2, space9);
 Texture2D<float4>   g_colour : register(t3, space9);
 Texture2D<float4>   g_velocity : register(t4, space9);
 RWTexture2D<float4> g_ray : register(u5, space9); // what it found, by how sure it is, and how sure
-RWTexture2D<float4> g_hit : register(u6, space9); // where, from the camera, and the sample's density
+// Where a hit is, from the camera. w: 1 for a hit, -1 for a miss, 0 where no ray was traced.
+RWTexture2D<float4> g_hit : register(u6, space9);
 Texture2D<float4>   g_rays : register(t7, space9);
 Texture2D<float4>   g_hits : register(t8, space9);
 RWTexture2D<float4> g_resolved : register(u9, space9);
@@ -142,13 +144,13 @@ bool march(float3 origin, float3 end, out float2 hit)
     return false;
 }
 
-float3 sample_half_vector(float2 u, float3 wi, float alpha, out float k)
+float3 sample_half_vector(float2 u, float3 wi, float alpha)
 {
     float3 standard = normalize(float3(wi.xy * alpha, wi.z));
     float  phi      = 6.2831853 * u.x;
     float  s        = 1.0 + length(wi.xy);
     float  a2       = alpha * alpha;
-    k               = (1.0 - a2) * s * s / (s * s + a2 * wi.z * wi.z);
+    float  k        = (1.0 - a2) * s * s / (s * s + a2 * wi.z * wi.z);
     float  b        = k * standard.z;
     float  z        = (1.0 - u.y) * (1.0 + b) - b;
     float  across   = sqrt(saturate(1.0 - z * z));
@@ -184,20 +186,19 @@ void CSReflectTrace(uint3 id : SV_DispatchThreadID)
 
     float2 noise = noise_of(id.xy, g_params.frame);
     float3 R     = reflect(-V, N);
-    float  pdf   = 1.0;
     for (uint attempt = 0; attempt < 3; ++attempt)
     {
-        float  k;
-        float3 m = sample_half_vector(frac(noise + float(attempt) * float2(0.5698403, 0.7548777)), wi, alpha, k);
+        float3 m = sample_half_vector(frac(noise + float(attempt) * float2(0.5698403, 0.7548777)), wi, alpha);
         float3 H = T * m.x + B * m.y + N * m.z;
         float3 L = reflect(-V, H);
         if (dot(L, N) > 0.0)
         {
-            R   = L;
-            pdf = D_GGX(m.z, alpha * alpha) / (2.0 * (k * wi.z + length(float3(alpha * wi.xy, wi.z))));
+            R = L;
             break;
         }
     }
+
+    g_hit[id.xy] = float4(0.0, 0.0, 0.0, -1.0);
 
     float z = dot(P, g_params.camera_forward.xyz);
     float3 start = P + N * (0.001 * z);
@@ -250,7 +251,7 @@ void CSReflectTrace(uint3 id : SV_DispatchThreadID)
     float  confidence = smoothstep(0.0, 0.05, min(inside.x, inside.y))
                        * (1.0 - smoothstep(0.8 * g_params.distance, g_params.distance, length_of_ray));
     g_ray[id.xy] = float4(colour * confidence, confidence);
-    g_hit[id.xy] = float4(H, pdf);
+    g_hit[id.xy] = float4(H, 1.0);
 }
 
 [numthreads(8, 8, 1)]
@@ -270,18 +271,18 @@ void CSReflectResolve(uint3 id : SV_DispatchThreadID)
     g_length[id.xy]   = float4(reach, 0.0, 0.0, 0.0);
     g_resolved[id.xy] = own;
     float roughness = max(packed.z, k_min_roughness);
-    if (depth == 0.0 || packed.a > 0.5 || packed.z >= g_params.max_roughness || roughness < k_mirror)
+    if (depth == 0.0 || packed.a > 0.5 || packed.z >= g_params.max_roughness || roughness < k_mirror || g_params.reuse == 0)
     {
         return;
     }
 
-    float3 N     = oct_decode(packed.xy);
-    float3 V     = view_of(P);
-    float  a2    = roughness * roughness * roughness * roughness;
-    float  NdotV = max(dot(N, V), 1e-4);
+    float3 N  = oct_decode(packed.xy);
+    float  a2 = roughness * roughness * roughness * roughness;
+    float  z  = dot(P, g_params.camera_forward.xyz);
     static const int2 k_neighbours[5] = { int2(0, 0), int2(2, 1), int2(-1, 2), int2(-2, -1), int2(1, -2) };
     float4 sum   = float4(0.0, 0.0, 0.0, 0.0);
     float  total = 0.0;
+    float  found = 0.0; // the weight of the rays that hit something
     float  far   = 0.0;
     for (uint i = 0; i < 5; ++i)
     {
@@ -290,31 +291,30 @@ void CSReflectResolve(uint3 id : SV_DispatchThreadID)
         {
             continue;
         }
-        float4 ray = g_rays.Load(int3(q, 0));
         float4 hit = g_hits.Load(int3(q, 0));
-        // A miss says nothing about which way it went, so only the pixel's own counts as one.
-        if (ray.a <= 0.0)
+        if (hit.w == 0.0)
         {
-            if (i == 0)
-            {
-                total += 1.0;
-            }
             continue;
         }
-        float3 L     = normalize(hit.xyz - P);
-        float3 H     = normalize(V + L);
-        float  NdotL = saturate(dot(N, L));
-        float  weight = D_GGX(saturate(dot(N, H)), a2) * V_SmithGGXCorrelated(NdotV, NdotL, a2) * NdotL
-                       / max(hit.w, 1e-4);
-        weight = min(weight, 4.0);
+        // By the surface alone: a weight that saw the ray would count hits and misses unlike.
+        int2   source = source_of(uint2(q));
+        float4 other  = g_normal.Load(int3(source, 0));
+        float3 there  = position_of(float2(source) + 0.5, g_depth.Load(int3(source, 0)));
+        float  lobe   = D_GGX(saturate(dot(N, oct_decode(other.xy))), a2) / D_GGX(1.0, a2);
+        float  weight = lobe * exp(-abs(dot(there - P, N)) / (0.01 * z) - abs(other.z - packed.z) * 20.0);
+        float4 ray    = g_rays.Load(int3(q, 0));
         sum += weight * ray;
-        far += weight * length(hit.xyz - P);
         total += weight;
+        if (ray.a > 0.0)
+        {
+            far += weight * length(hit.xyz - P);
+            found += weight;
+        }
     }
     if (total > 1e-6)
     {
         g_resolved[id.xy] = sum / total;
-        g_length[id.xy]   = float4(far / total, 0.0, 0.0, 0.0);
+        g_length[id.xy]   = float4(found > 1e-6 ? far / found : 0.0, 0.0, 0.0, 0.0);
     }
 }
 

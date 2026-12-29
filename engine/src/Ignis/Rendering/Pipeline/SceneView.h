@@ -52,6 +52,7 @@ public:
     uint32_t screen_steps      = 0;
     uint32_t screen_iterations = 0;    // of a reflection ray's search
     bool     screen_filter     = true; // over frames and space; off to measure the method alone
+    bool     screen_reuse      = true; // of neighbours' reflection rays; off to measure a pixel's own
     // Jitters the camera and accumulates over frames. Off in the debug views.
     bool temporal_aa = false;
     // Of the accumulated image, 0 to 1.
