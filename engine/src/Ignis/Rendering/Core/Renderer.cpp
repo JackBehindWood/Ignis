@@ -449,6 +449,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
                                              compute("screen/reflect.hlsl", "CSReflectResolve"),
                                              compute("screen/reflect.hlsl", "CSReflectUpsample")});
     s_global_cache.set_contact_pipeline(compute("shadows/contact.hlsl"));
+    s_global_cache.set_atlas_debug_pipeline(compute("shadows/atlas_debug.hlsl"));
     s_global_cache.set_screen_debug_pipeline(compute("screen/debug.hlsl", "CSScreenDebug"));
 
     ShaderCompilerOptions cull_opts;

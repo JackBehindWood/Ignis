@@ -76,11 +76,14 @@ ShadowAtlases add_shadow_passes(SceneView& view, RGBuilder& builder, const DrawH
     ShadowAtlases atlases;
     for (const bool cascade : {true, false})
     {
-        bool used  = false;
-        bool dirty = false;
+        bool     used  = false;
+        uint32_t size  = k_shadow_atlas;
+        bool     dirty = false;
         for (const ShadowDraw& draw : state.shadow_draws)
         {
-            used  = used || draw.view.cascade == cascade;
+            used = used || draw.view.cascade == cascade;
+            // Two cascades each way.
+            size  = cascade && draw.view.cascade ? 2 * draw.view.size : size;
             dirty = dirty || (draw.view.cascade == cascade && !draw.cached);
         }
         if (!used)
@@ -88,11 +91,11 @@ ShadowAtlases add_shadow_passes(SceneView& view, RGBuilder& builder, const DrawH
             continue;
         }
         GRITexture2DPtr& target = cascade ? state.shadow_cascade_rt : state.shadow_local_rt;
-        if (!target)
+        if (!target || target->get_width() != size)
         {
             GRITexture2DDesc desc;
-            desc.width  = k_shadow_atlas;
-            desc.height = k_shadow_atlas;
+            desc.width  = size;
+            desc.height = size;
             desc.format = cascade ? GRIPixelFormat::Depth16Unorm : GRIPixelFormat::Depth32Float;
             target      = RenderSystem::get_gri()->create_texture2d(desc);
         }

@@ -289,7 +289,9 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Reflections",
                                                      "Reflection confidence",
                                                      "History length",
-                                                     "Normals and roughness"};
+                                                     "Normals and roughness",
+                                                     "Shadow visibility",
+                                                     "Shadow atlas"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     add({.name    = "View.PostEffects",
          .label   = "Post effects",
@@ -345,6 +347,23 @@ void register_editor_actions(SceneEditorContext& context)
     quality("View.ScreenQuality.Low", "Screen effects: low", ScreenQuality::Low);
     quality("View.ScreenQuality.High", "Screen effects: high", ScreenQuality::High);
     quality("View.ScreenQuality.Ultra", "Screen effects: ultra", ScreenQuality::Ultra);
+
+    const auto shadows = [&](const char* name, const char* label, ShadowQuality level)
+    {
+        add({.name  = name,
+             .label = label,
+             .run =
+                 [level]
+             {
+                 EngineSettings settings           = EngineSettingsManager::get().settings();
+                 settings.rendering.shadow_quality = level;
+                 EngineSettingsManager::get().apply(settings);
+             },
+             .checked = [level] { return EngineSettingsManager::get().settings().rendering.shadow_quality == level; }});
+    };
+    shadows("View.ShadowQuality.Low", "Shadows: low", ShadowQuality::Low);
+    shadows("View.ShadowQuality.High", "Shadows: high", ShadowQuality::High);
+    shadows("View.ShadowQuality.Ultra", "Shadows: ultra", ShadowQuality::Ultra);
 
     const auto msaa = [&](const char* name, const char* label, uint32_t samples)
     {

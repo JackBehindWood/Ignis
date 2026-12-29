@@ -40,13 +40,14 @@ Math::Vec3f up_for(const Math::Vec3f& direction)
     return Math::abs(direction.y) < 0.99f ? Math::Vec3f{0.0f, 1.0f, 0.0f} : Math::Vec3f{0.0f, 0.0f, 1.0f};
 }
 
-void store(GPUShadowView& gpu, const ShadowView& view, const Math::Vec4f& params, const Math::Vec4f& range)
+void store(GPUShadowView& gpu, const ShadowView& view, const Math::Vec4f& params, const Math::Vec4f& range,
+           uint32_t atlas)
 {
-    constexpr float k_scale = 1.0f / k_shadow_atlas;
-    gpu.view_projection     = view.view_projection;
-    gpu.atlas_rect          = {view.x * k_scale, view.y * k_scale, view.size * k_scale, view.size * k_scale};
-    gpu.params              = params;
-    gpu.range               = range;
+    const float k_scale = 1.0f / atlas;
+    gpu.view_projection = view.view_projection;
+    gpu.atlas_rect      = {view.x * k_scale, view.y * k_scale, view.size * k_scale, view.size * k_scale};
+    gpu.params          = params;
+    gpu.range           = range;
 }
 
 // Which cube faces a one sided light can light through: bit per face. The widest margin any face takes.
@@ -72,7 +73,7 @@ Math::Vec3f rect_facing(const GPULightData& light)
 
 // A fit that only depends on the slice's shape, snapped to texels, so shadows hold still as the camera moves.
 ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, float near_z, float far_z,
-                        float& texel_size)
+                        uint32_t tile, float& texel_size)
 {
     const Math::ViewBasis basis = Math::extract_view_basis(camera.view);
     const float           tan_x = 1.0f / camera.projection.m[0];
@@ -89,15 +90,15 @@ ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, 
     Math::Mat4f proj = Math::ortho(-radius, radius, -radius, radius, 0.0f, 4.0f * radius + k_sun_pull_back);
 
     const Math::Vec4f origin = (proj * view) * Math::Vec4f(0.0f, 0.0f, 0.0f, 1.0f);
-    const float       half   = k_cascade_tile * 0.5f;
+    const float       half   = tile * 0.5f;
     proj.m[12] += (std::round(origin.x * half) - origin.x * half) / half;
     proj.m[13] += (std::round(origin.y * half) - origin.y * half) / half;
 
-    texel_size = 2.0f * radius / k_cascade_tile;
+    texel_size = 2.0f * radius / tile;
     ShadowView result;
     result.view_projection = proj * view;
     result.frustum         = Math::extract_frustum(result.view_projection);
-    result.size            = k_cascade_tile;
+    result.size            = tile;
     result.cascade         = true;
     return result;
 }
@@ -107,7 +108,7 @@ ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, 
 Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame,
                                       Vector<GPULightData>& lights, const Vector<ShadowSource>& sources,
                                       ShadowAtlas& atlas, uint32_t screen_height, float delta_time,
-                                      Vector<GPUShadowView>& data)
+                                      Vector<GPUShadowView>& data, uint32_t cascade_tile)
 {
     IG_CORE_ASSERT(sources.size() == lights.size(), "every light needs a shadow source");
     Vector<ShadowView> views;
@@ -141,11 +142,11 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
             const float end     = uniform + (log - uniform) * k_split_lambda;
 
             float      texel_size = 0.0f;
-            ShadowView view       = cascade_view(camera, light.direction, start, end, texel_size);
-            view.x                = (c % 2) * k_cascade_tile;
-            view.y                = (c / 2) * k_cascade_tile;
+            ShadowView view       = cascade_view(camera, light.direction, start, end, cascade_tile, texel_size);
+            view.x                = (c % 2) * cascade_tile;
+            view.y                = (c / 2) * cascade_tile;
             store(data[c], view, {texel_size, 0.0f, 1.0f, k_sun_filter},
-                  {0.0f, 1.0f, sources[i].size, texel_size * k_cascade_tile * 2.0f + k_sun_pull_back});
+                  {0.0f, 1.0f, sources[i].size, texel_size * cascade_tile * 2.0f + k_sun_pull_back}, 2 * cascade_tile);
             frame.cascade_ends[c] = end;
             views.push_back(view);
             start = end;
@@ -246,7 +247,8 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
             view.size = grant->size;
             store(data.emplace_back(), view,
                   {2.0f * std::tan(half_angle) / grant->size, 1.0f, grant->fade, spot ? k_spot_filter : margin},
-                  {k_local_near, view.range, sources[i].size, 0.0f});
+                  {k_local_near, view.range, sources[i].size, 0.0f}, k_shadow_atlas);
+            view.fade = grant->fade;
             views.push_back(view);
         }
     }

@@ -5,6 +5,7 @@
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Passes/ContactShadowPass.h"
 #include "Ignis/Rendering/Passes/CullPass.h"
+#include "Ignis/Rendering/Passes/ShadowAtlasDebugPass.h"
 #include "Ignis/Rendering/Passes/DepthPrePass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
@@ -149,6 +150,10 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     {
         handles.color = add_screen_debug_pass(view, builder, screen, inputs.lighting.screen);
     }
+    if (view.debug_mode == k_atlas_debug_mode)
+    {
+        handles.color = add_shadow_atlas_debug_pass(view, builder, inputs.lighting.shadows);
+    }
     if (state.temporal || state.screen)
     {
         state.previous_view_projection = rs.camera.view_projection;
@@ -165,7 +170,7 @@ SceneRenderHandles SceneRenderer::render_post(SceneView& view, const SceneRender
     RGTextureHandle depth = scene.depth;
     // An accumulated frame is already single sampled. Any other is resolved here, before it is developed.
     // A screen debug view's colours are single sampled already.
-    const bool debug_colours = view.screen_debug_mode() != 0 && state.screen;
+    const bool debug_colours = (view.screen_debug_mode() != 0 && state.screen) || view.debug_mode == k_atlas_debug_mode;
     if (!state.temporal && state.samples > 1)
     {
         depth = builder.import_texture("scene_depth_resolved", state.resolved_depth_rt.get());

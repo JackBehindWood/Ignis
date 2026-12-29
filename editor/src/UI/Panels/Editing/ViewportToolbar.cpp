@@ -201,6 +201,11 @@ void rendering_popup(SceneEditorContext& context)
     }
     ImGui::EndDisabled();
 
+    ImGui::SeparatorText("Shadows");
+    segmented(actions, {{"Low##shadow", "View.ShadowQuality.Low"},
+                        {"High##shadow", "View.ShadowQuality.High"},
+                        {"Ultra##shadow", "View.ShadowQuality.Ultra"}});
+
     ImGui::SeparatorText("Screen effects");
     segmented(actions, {{"Low##screen", "View.ScreenQuality.Low"},
                         {"High##screen", "View.ScreenQuality.High"},

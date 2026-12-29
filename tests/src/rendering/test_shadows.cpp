@@ -381,6 +381,55 @@ TEST_SUITE("Shadows")
         Renderer::set_shading_path(ShadingPath::ForwardPlus);
     }
 
+    TEST_CASE("the_atlas_view_shows_which_tiles_were_drawn_and_which_reused")
+    {
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.2f});
+        const CameraData camera = IgnisTests::look_from({0.0f, 4.0f, -6.0f});
+
+        SceneExtractor extractor;
+        SceneRenderer  renderer;
+        SceneView      view;
+        extractor.prepare(scene);
+        view.resize(k_size, k_size);
+        view.debug_mode     = k_atlas_debug_mode;
+        const auto outlined = [&](bool orange)
+        {
+            IgnisTests::Image image;
+            image.size = k_size;
+            RenderSystem::get_gri()->read_texture_sync(view.get_output(), 0, 0, image.bgra);
+            uint32_t found = 0;
+            for (size_t i = 0; i < image.bgra.size(); i += 4)
+            {
+                const uint8_t g = image.bgra[i + 1], r = image.bgra[i + 2];
+                found += orange ? r > 200 && g > 100 : g > 150 && r < 150;
+            }
+            return found;
+        };
+        const auto draw = [&]
+        {
+            Renderer::begin_frame(nullptr);
+            RGBuilder builder;
+            renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+            builder.execute(RenderSystem::get_command_list());
+            Renderer::end_frame();
+        };
+        draw();
+        CHECK(view.shadow_tiles().first == 4);
+        CHECK(outlined(true) > 20);
+        draw();
+        CHECK(view.shadow_tiles().second == 4);
+        CHECK(outlined(true) == 0);
+        CHECK(outlined(false) > 20);
+
+        view.shadow_quality = ShadowQuality::Low;
+        draw();
+        CHECK(view.shadow_tiles().first == 4); // smaller cascades, drawn afresh
+    }
+
     TEST_CASE("contact_shadows_fill_what_the_maps_miss_beside_a_caster")
     {
         constexpr uint32_t k_big = 512;

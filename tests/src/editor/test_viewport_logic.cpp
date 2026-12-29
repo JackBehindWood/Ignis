@@ -135,13 +135,13 @@ TEST_CASE("viewport: each light has its own outline")
     CHECK(entity_shapes(entity).empty());
 
     entity.add_component<PointLightComponent>();
-    CHECK(entity_shapes(entity).size() == 3 * 48);
+    CHECK(entity_shapes(entity).size() == 6 * 48);
     entity.remove_component<PointLightComponent>();
 
     entity.add_component<SpotLightComponent>();
     const auto spot = entity_shapes(entity);
-    CHECK(spot.size() == 2 * 48 + 4 + 1);
-    CHECK(std::ranges::count_if(spot, &ShapeSegment::inner) == 48 + 1);
+    CHECK(spot.size() == 3 * 48 + 4 + 1);
+    CHECK(std::ranges::count_if(spot, &ShapeSegment::inner) == 2 * 48 + 1);
     entity.remove_component<SpotLightComponent>();
 
     entity.add_component<DirectionalLightComponent>();

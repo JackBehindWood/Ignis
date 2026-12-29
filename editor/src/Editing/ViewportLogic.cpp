@@ -198,6 +198,11 @@ Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspe
         circle(origin, {1, 0, 0}, {0, 1, 0}, r, false);
         circle(origin, {1, 0, 0}, {0, 0, 1}, r, false);
         circle(origin, {0, 1, 0}, {0, 0, 1}, r, false);
+        // The size of what gives off the light, which softens its shadows.
+        const float source = entity.get_component<PointLightComponent>().source_radius;
+        circle(origin, {1, 0, 0}, {0, 1, 0}, source, true);
+        circle(origin, {1, 0, 0}, {0, 0, 1}, source, true);
+        circle(origin, {0, 1, 0}, {0, 0, 1}, source, true);
     }
     if (entity.has_component<RectLightComponent>())
     {
@@ -231,6 +236,7 @@ Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspe
         cone(spot.outer_cone_angle, false);
         cone(spot.inner_cone_angle, true);
         lines.push_back({origin, origin + d * spot.radius, true});
+        circle(origin, cone_side(transform, 0), cone_side(transform, 2), spot.source_radius, true);
     }
     if (entity.has_component<DirectionalLightComponent>())
     {

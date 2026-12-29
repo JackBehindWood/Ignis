@@ -47,6 +47,8 @@ void GpuTimingsPanel::draw()
         m_frozen = !m_frozen;
     }
     graph("Frame", m_frame);
+    const auto [drawn, reused] = m_context.viewport.view.shadow_tiles();
+    ImGui::TextDisabled("Shadow tiles: %u drawn, %u reused", drawn, reused);
     ImGui::TextDisabled("Passes overlap on Apple GPUs: their times do not add up.");
     if (m_timings.empty())
     {

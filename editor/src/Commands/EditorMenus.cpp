@@ -66,6 +66,10 @@ void register_editor_menus(MenuRegistry& menus)
     {
         menus.add("MenuBar/View", "screen effects", action_id(name));
     }
+    for (const char* name : {"View.ShadowQuality.Low", "View.ShadowQuality.High", "View.ShadowQuality.Ultra"})
+    {
+        menus.add("MenuBar/View", "shadows", action_id(name));
+    }
     for (const char* name : {"View.MSAA.Off", "View.MSAA.2x", "View.MSAA.4x", "View.TemporalAA"})
     {
         menus.add("MenuBar/View", "antialiasing", action_id(name));
@@ -90,6 +94,7 @@ void register_editor_menus(MenuRegistry& menus)
     view_modes("Temporal", 15, 16);
     view_modes("Post", 17, 18);
     view_modes("Screen space", 19, 25);
+    view_modes("Shadows", 26, 27);
 
     for (const char* name : {"View.Camera.Top", "View.Camera.Bottom", "View.Camera.Front", "View.Camera.Back",
                              "View.Camera.Left", "View.Camera.Right"})

@@ -92,7 +92,7 @@ void EditorLayer::attach()
     m_panel_registry.add<MaterialEditorPanel>(m_context);
     m_panel_registry.add<IBLStudioPanel>(m_context);
     m_panel_registry.add<ShaderCachePanel>();
-    m_panel_registry.add<GpuTimingsPanel>();
+    m_panel_registry.add<GpuTimingsPanel>(m_context);
     m_panel_registry.add<ShortcutsPanel>(m_context);
     m_panel_registry.add<CommandPalettePanel>(m_context);
     m_panel_registry.add<ProjectSettingsPanel>();
@@ -128,6 +128,7 @@ void EditorLayer::update(Timestep ts)
     m_viewport.view.temporal_aa    = rendering.temporal_aa;
     m_viewport.view.sharpness      = rendering.sharpness;
     m_viewport.view.screen_quality = rendering.screen_quality;
+    m_viewport.view.shadow_quality = rendering.shadow_quality;
     m_viewport.view.dither         = true;
     m_viewport.view.auto_exposure  = true;
     m_viewport.view.delta_time     = ts;

@@ -11,13 +11,8 @@ class ShaderBinder;
 inline constexpr uint32_t k_first_temporal_debug_mode = 15;
 // A view of the scene again, after those of the passes that follow it.
 inline constexpr uint32_t k_shadow_debug_mode = 26;
+inline constexpr uint32_t k_atlas_debug_mode  = 27; // the shadow atlases
 
-enum class ShadowQuality : uint32_t
-{
-    Low,
-    High,
-    Ultra
-};
 // Debug views of the post passes: the scene is drawn and accumulated as usual, and Develop shows something else.
 inline constexpr uint32_t k_bloom_debug_mode     = 17;
 inline constexpr uint32_t k_luminance_debug_mode = 18;
@@ -84,6 +79,16 @@ public:
     const ExposureStats& exposure_stats() const
     {
         return m_state.exposure_stats;
+    }
+    // Shadow map tiles drawn and reused by the last frame.
+    Pair<uint32_t, uint32_t> shadow_tiles() const
+    {
+        uint32_t cached = 0;
+        for (const ShadowDraw& draw : m_state.shadow_draws)
+        {
+            cached += draw.cached;
+        }
+        return {static_cast<uint32_t>(m_state.shadow_draws.size()) - cached, cached};
     }
     // A debug view that draws its own colours in place of the image.
     bool replaces_image() const
