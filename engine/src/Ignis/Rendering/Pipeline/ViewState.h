@@ -62,7 +62,8 @@ struct DenoiserHistory
     RGHistoryTexture fast;   // the last few frames' mean, which bounds the long one
     RGHistoryTexture bounce; // the bounced light, filtered beside the signal
     RGHistoryTexture fast_bounce;
-    RGHistoryTexture meta; // normal, view depth and frames gathered
+    RGHistoryTexture meta;                // normal, view depth and frames gathered
+    float            pre_exposure = 1.0f; // the one the light in them was stored at
 
     void invalidate()
     {

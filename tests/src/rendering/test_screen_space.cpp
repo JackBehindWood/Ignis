@@ -363,6 +363,44 @@ void add_even_sky(Scene& scene)
     sky.intensity = Photometry::k_legacy_scale;
 }
 
+// How much a signal changes from frame to frame on a still view, and how bright it is.
+struct Steadiness
+{
+    double noise = 0.0;
+    double mean  = 0.0;
+};
+
+Steadiness steadiness_of(Viewer& viewer, Scene& scene, const std::function<Vector<float>()>& read, size_t channels)
+{
+    constexpr int  k_frames = 64;
+    Vector<double> sum, square;
+    for (int frame = 0; frame < k_frames; ++frame)
+    {
+        viewer.render(scene);
+        const Vector<float> now = read();
+        sum.resize(now.size());
+        square.resize(now.size());
+        for (size_t i = 0; i < now.size(); ++i)
+        {
+            sum[i] += now[i];
+            square[i] += double(now[i]) * now[i];
+        }
+    }
+    double total = 0.0, change = 0.0;
+    size_t count = 0;
+    for (size_t i = 0; i < sum.size(); ++i)
+    {
+        if (i % channels != 3)
+        {
+            const double mean = sum[i] / k_frames;
+            total += mean;
+            change += std::sqrt(std::max(square[i] / k_frames - mean * mean, 0.0));
+            ++count;
+        }
+    }
+    return {change / total, total / double(count)};
+}
+
 } // namespace
 
 TEST_SUITE("ScreenSpace")
@@ -803,7 +841,7 @@ TEST_SUITE("ScreenSpace")
             change += std::sqrt(std::max(square[i] / k_frames - mean * mean, 0.0));
         }
         MESSAGE("flicker " << change / total);
-        CHECK(change / total < 0.15); // 0.12 measured; a two frame clamp gives 0.19
+        CHECK(change / total < 0.105); // 0.09 measured; a narrow four frame clamp gives 0.12
     }
 
     TEST_CASE("screen_debug_views_keep_their_history_under_temporal_aa")
@@ -888,7 +926,173 @@ TEST_SUITE("ScreenSpace")
             }
         }
         MESSAGE("flicker " << change / total);
-        CHECK(change / total < 0.2);
+        CHECK(change / total < 0.1); // 0.05 measured; with no blur left after 32 frames 0.14
+    }
+
+    // One table for every denoiser setting, printed rather than checked. Set IG_SCORECARD=1 to run it.
+    TEST_CASE("denoiser_scorecard")
+    {
+        if (!std::getenv("IG_SCORECARD"))
+        {
+            return;
+        }
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        const auto     still = [](Viewer& viewer)
+        {
+            viewer.camera           = IgnisTests::look_from({0.4f, 2.6f, -3.2f}, {0.0f, 0.2f, 0.2f});
+            viewer.view.temporal_aa = false;
+        };
+        for (const float rough : {0.1f, 0.2f, 0.3f, 0.5f})
+        {
+            Scene  scene;
+            Entity floor =
+                IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+            floor.get_component<MaterialComponent>().metallic_factor  = 1.0f;
+            floor.get_component<MaterialComponent>().roughness_factor = rough;
+            Entity glowing = add_emitter(scene, {{0.0f, 0.6f, 1.5f}, {0.4f, 0.4f, 0.4f}});
+            add_reflections(scene);
+            flat_brdf();
+            add_even_sky(scene);
+            Viewer viewer;
+            still(viewer);
+            viewer.render(scene, 160);
+            const auto       read  = [&] { return halves_of(viewer.view.state().screen_specular_rt.get(), 0); };
+            const Steadiness found = steadiness_of(viewer, scene, read, 4);
+
+            // Switched off, against a view that never saw it lit.
+            const Vector<float> before                                    = read();
+            glowing.get_component<MaterialComponent>().emissive_intensity = 0.0f;
+            Viewer fresh;
+            still(fresh);
+            fresh.render(scene, 160);
+            const Vector<float> settled = halves_of(fresh.view.state().screen_specular_rt.get(), 0);
+            const auto          away    = [&](const Vector<float>& now)
+            {
+                double sum = 0.0;
+                for (size_t k = 0; k < now.size(); ++k)
+                {
+                    sum += k % 4 != 3 ? std::abs(now[k] - settled[k]) : 0.0f;
+                }
+                return sum;
+            };
+            const double start = away(before);
+            int          gone  = 1;
+            for (; gone < 200; ++gone)
+            {
+                viewer.render(scene);
+                if (away(read()) < 0.1 * start)
+                {
+                    break;
+                }
+            }
+            printf("SCORE reflect %.1f noise %.3f mean %.5f off %d\n", rough, found.noise, found.mean, gone);
+        }
+        for (const float size : {0.15f, 0.3f, 1.2f})
+        {
+            Scene scene;
+            add_to(scene, {{{0.0f, -0.1f, 0.0f}, {8.0f, 0.2f, 8.0f}}, {{0.0f, 1.5f, 2.0f}, {8.0f, 3.0f, 0.2f}}});
+            Entity      glowing = add_emitter(scene, {{0.0f, 0.6f, 0.8f}, {size, size, size}});
+            const float nits    = glowing.get_component<MaterialComponent>().emissive_intensity;
+            add_bounce(scene);
+            Viewer viewer;
+            still(viewer);
+            viewer.render(scene, 96);
+            const auto       read  = [&] { return bounce_shares(viewer.view, nits); };
+            const Steadiness found = steadiness_of(viewer, scene, read, 1000000);
+
+            // Moved, against where it ends up.
+            const Vector<float> before = read();
+            glowing.get_component<TransformComponent>().position.x += 1.5f;
+            Viewer fresh;
+            still(fresh);
+            fresh.render(scene, 128);
+            const Vector<float> settled = bounce_shares(fresh.view, nits);
+            const auto          away    = [&](const Vector<float>& now)
+            {
+                double sum = 0.0;
+                for (size_t i = 0; i < now.size(); ++i)
+                {
+                    sum += std::abs(now[i] - settled[i]);
+                }
+                return sum;
+            };
+            const double start = away(before);
+            int          moved = 1;
+            for (; moved < 200; ++moved)
+            {
+                viewer.render(scene);
+                if (away(read()) < 0.2 * start)
+                {
+                    break;
+                }
+            }
+            viewer.render(scene, 96);
+            const float lit = [&]
+            {
+                const Vector<float> now = read();
+                return *std::max_element(now.begin(), now.end());
+            }();
+            glowing.get_component<MaterialComponent>().emissive_intensity = 0.0f;
+            int gone                                                      = 1;
+            for (; gone < 200; ++gone)
+            {
+                viewer.render(scene);
+                const Vector<float> now = read();
+                if (*std::max_element(now.begin(), now.end()) < 0.03f * lit)
+                {
+                    break;
+                }
+            }
+            printf("SCORE bounce %.2f noise %.3f mean %.6f moved %d off %d\n", size, found.noise, found.mean, moved,
+                   gone);
+        }
+    }
+
+    TEST_CASE("an_exposure_step_does_not_disturb_the_denoised_history")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_to(scene, {{{0.0f, -0.1f, 0.0f}, {8.0f, 0.2f, 8.0f}}});
+        const Entity glowing = add_emitter(scene, {{0.0f, 0.6f, 0.8f}, {1.2f, 1.2f, 0.4f}});
+        const float  nits    = glowing.get_component<MaterialComponent>().emissive_intensity;
+        add_bounce(scene);
+        add_reflections(scene);
+        for (const auto [entity, material] : scene.registry().view<MaterialComponent>().each())
+        {
+            material.roughness_factor = 0.3f;
+        }
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.4f, 2.6f, -3.2f}, {0.0f, 0.2f, 0.2f});
+        viewer.view.temporal_aa = false;
+        // Totals, in scene units: the stored values divided by what they were stored at.
+        const auto bounce = [&]
+        {
+            const Vector<float> shares = bounce_shares(viewer.view, nits);
+            double              total  = 0.0;
+            for (const float share : shares)
+            {
+                total += share;
+            }
+            return total;
+        };
+        const auto mirrored = [&]
+        {
+            const Vector<float> found = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+            double              total = 0.0;
+            for (size_t i = 0; i < found.size(); i += 4)
+            {
+                total += found[i];
+            }
+            return total / viewer.view.state().pre_exposure;
+        };
+        viewer.render(scene, 48);
+        const double lit = bounce(), shown = mirrored();
+        REQUIRE(lit > 0.0);
+        REQUIRE(shown > 0.0);
+        viewer.view.pre_exposure_shift = 2;
+        viewer.render(scene);
+        CHECK(bounce() == doctest::Approx(lit).epsilon(0.1));
+        CHECK(mirrored() == doctest::Approx(shown).epsilon(0.1));
     }
 
     TEST_CASE("an_emitter_switched_off_leaves_no_glow")
@@ -907,7 +1111,7 @@ TEST_SUITE("ScreenSpace")
         CHECK(*std::max_element(lit.begin(), lit.end()) > 0.05f);
 
         glowing.get_component<MaterialComponent>().emissive_intensity = 0.0f;
-        viewer.render(scene, 20);
+        viewer.render(scene, 30);
         const Vector<float> after = bounce_shares(viewer.view, nits);
         CHECK(*std::max_element(after.begin(), after.end()) < 0.01f);
     }

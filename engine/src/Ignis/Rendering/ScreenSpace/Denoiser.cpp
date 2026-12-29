@@ -27,6 +27,7 @@ struct DenoiseParams
     uint32_t    history_valid;
     uint32_t    kind;
     uint32_t    scale;
+    float       history_scale;
 };
 
 void bind_params(ShaderBinder& binder, const DenoiseParams& params)
@@ -75,6 +76,8 @@ DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBui
                                               builder.create_texture("denoise_bounce", desc)};
     params.history_valid = open.previous_valid && fast.previous_valid && bounce.previous_valid &&
                            fast_bounce.previous_valid && meta.previous_valid;
+    params.history_scale = params.history_valid ? state.pre_exposure / history.pre_exposure : 1.0f;
+    history.pre_exposure = state.pre_exposure;
 
     for (const RGTextureHandle texture :
          {inputs.depth, inputs.normal, velocity, traced.open, traced.bounce, open.previous, fast.previous,

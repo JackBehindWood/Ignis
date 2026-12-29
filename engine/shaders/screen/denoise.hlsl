@@ -18,6 +18,7 @@ struct DenoiseParams
     uint     history_valid;
     uint     kind; // 0 occlusion and bounce, 1 reflections with the ray length beside them
     uint     scale; // full pixels to a traced one, each way
+    float    history_scale; // the pre-exposure now over the one the history was stored at
 };
 
 ConstantBuffer<DenoiseParams> g_params : register(b0, space8);
@@ -38,13 +39,19 @@ Texture2D<float4>   g_history_bounce : register(t12, space9);
 RWTexture2D<float4> g_out_bounce : register(u13, space9);
 RWTexture2D<float4> g_out_fast_bounce : register(u14, space9);
 
-static const float k_max_frames   = 32.0;
-// A bright thing that few rays hit needs longer, and what changes is bounded by the fast history.
-static const float k_max_reflection_frames = 128.0;
-static const float k_fast_frames  = 4.0;
-static const float k_fast_bounce_frames = 4.0; // fewer and most miss a small emitter, which pulls its light down
-static const float k_blur_radius  = 8.0; // traced texels, shared among the frames gathered
-static const float k_bounce_radius = 2.0;
+static const float k_max_frames = 32.0;
+// A bright thing that few rays hit needs longer. No longer than the noise takes to repeat.
+static const float k_max_reflection_frames = 64.0;
+// The fast history and the width of the box it holds the long one in, near NVIDIA NRD's defaults. Fewer frames or
+// a narrower box mostly miss a small emitter and pull its light down.
+static const float k_fast_frames        = 6.0;
+static const float k_history_sigma      = 2.0;
+static const float k_occlusion_frames   = 4.0; // occlusion is dense, and follows what moves with less
+static const float k_occlusion_sigma    = 0.75;
+static const float k_bounce_sigma       = 1.5; // tighter, so a switched off emitter is gone sooner
+static const float k_blur_radius        = 8.0; // traced texels, shared among the frames gathered
+static const float k_bounce_radius      = 2.0;
+static const float k_reflection_radius  = 2.0; // what a rough surface keeps however many frames it has
 static const float k_golden_angle = 2.39996323;
 
 int2 source_of(uint2 half_pixel)
@@ -95,6 +102,17 @@ History gather(float2 at, float expected, float3 N)
         past.fast_bounce += weight * g_fast_bounce.Load(int3(q, 0));
         past.frames += weight * meta.a;
         past.total += weight;
+    }
+    // Only light is stored pre-exposed: the reflections' colour, and the bounce beside the occlusion.
+    if (g_params.kind == 1)
+    {
+        past.signal.rgb *= g_params.history_scale;
+        past.fast.rgb *= g_params.history_scale;
+    }
+    else
+    {
+        past.bounce.rgb *= g_params.history_scale;
+        past.fast_bounce.rgb *= g_params.history_scale;
     }
     return past;
 }
@@ -172,9 +190,10 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
         fast /= total;
         gathered = min(frames / total + 1.0, g_params.kind == 1 ? k_max_reflection_frames : k_max_frames);
         result   = lerp(signal, sample_value, 1.0 / gathered);
-        recent   = lerp(fast, sample_value, max(1.0 / gathered, 1.0 / k_fast_frames));
+        float window = g_params.kind == 1 ? k_fast_frames : k_occlusion_frames;
+        recent       = lerp(fast, sample_value, max(1.0 / gathered, 1.0 / window));
         bounced  = lerp(bounce / total, sample_bounce, 1.0 / gathered);
-        lately   = lerp(fast_bounce / total, sample_bounce, max(1.0 / gathered, 1.0 / k_fast_bounce_frames));
+        lately   = lerp(fast_bounce / total, sample_bounce, max(1.0 / gathered, 1.0 / k_fast_frames));
     }
     g_out_signal[id.xy] = result;
     g_out_fast[id.xy]   = recent;
@@ -226,6 +245,7 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
     // A mirror's reflection must not be blurred, a rough surface's hides it.
     if (g_params.kind == 1)
     {
+        radius = max(radius, k_reflection_radius);
         radius *= saturate((g_normal.Load(int3(pixel, 0)).z - 0.05) / 0.3);
     }
     // Bounce light comes from few rays that hit something bright, and is smooth where it is right, so it never
@@ -268,7 +288,7 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
     float4 bounced = bounce_sum / bounce_total;
 
     // Held near what the last few frames show around here.
-    if (meta.a > k_fast_frames)
+    if (meta.a > k_occlusion_frames)
     {
         float4 mean   = float4(0.0, 0.0, 0.0, 0.0);
         float4 square = float4(0.0, 0.0, 0.0, 0.0);
@@ -294,10 +314,11 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
             }
         }
         mean /= max(count, 1.0);
-        float4 spread = 0.75 * sqrt(max(square / max(count, 1.0) - mean * mean, 0.0)) + 0.01;
+        float  width  = g_params.kind == 1 ? k_history_sigma : k_occlusion_sigma;
+        float4 spread = width * sqrt(max(square / max(count, 1.0) - mean * mean, 0.0)) + 0.01;
         result        = clamp(result, mean - spread, mean + spread);
         bounce_mean /= max(count, 1.0);
-        float4 range = 0.75 * sqrt(max(bounce_square / max(count, 1.0) - bounce_mean * bounce_mean, 0.0))
+        float4 range = k_bounce_sigma * sqrt(max(bounce_square / max(count, 1.0) - bounce_mean * bounce_mean, 0.0))
                      + 0.01 * bounce_mean;
         bounced = clamp(bounced, bounce_mean - range, bounce_mean + range);
     }
