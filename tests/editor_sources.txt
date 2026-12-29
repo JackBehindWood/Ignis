@@ -60,3 +60,5 @@ Commands/AlignWithView.*
 Editing/StartupScene.*
 Editing/CameraBookmarks.*
 Editing/Screenshot.*
+Editing/MaterialPreview.*
+Editing/WorkspaceRouting.h

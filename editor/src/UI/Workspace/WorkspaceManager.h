@@ -24,8 +24,9 @@ public:
     // Deferred — transition executes at the top of the next draw_imgui() call.
     void activate(WorkspaceId id);
 
-    // Dispatches to the active workspace's update(), which ticks all panels.
     void update(Timestep ts);
+    // Inside the frame, for the panels that are seen.
+    void render();
 
     // IImGuiDrawable
     void draw_imgui() override;
@@ -36,18 +37,25 @@ private:
     void draw_workspace_tab_bar();
     void apply_theme(ThemeId id);
     void do_activate(WorkspaceId id);
+    // Docked panels belong to the workspaces that list them; the others can be opened anywhere.
+    bool        shows(const WorkspaceDefinition& def, const IPanel& panel) const;
+    IWorkspace* find(WorkspaceId id) const;
+    ImGuiID     dockspace_of(WorkspaceId id) const;
 
     PanelRegistry&  m_registry;
     DockManager     m_dock;
     PanelStates&    m_panels;
     ShortcutRouter& m_shortcuts;
 
-    UnorderedMap<WorkspaceId, UniquePtr<IWorkspace>> m_workspaces;
-    UnorderedMap<ThemeId, ThemeApplyFn>              m_themes;
+    // In the order their tabs are drawn.
+    Vector<UniquePtr<IWorkspace>> m_workspaces;
+    // One instance of each, whichever workspaces show it.
+    Vector<UniquePtr<IPanel>>           m_panel_instances;
+    UnorderedMap<ThemeId, ThemeApplyFn> m_themes;
 
     WorkspaceId m_active_id    = 0;
     WorkspaceId m_pending_id   = 0;
-    bool        m_layout_dirty = true;
+    bool        m_layout_dirty = false;
 };
 
 } // namespace Ignis

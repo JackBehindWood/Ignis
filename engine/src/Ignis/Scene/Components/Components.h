@@ -247,9 +247,7 @@ struct BloomComponent
 IG_CLASS(Component, Category = "Post Processing")
 struct TonemapComponent
 {
-    IG_PROPERTY(Edit, Save,
-                Tooltip = "ACES: filmic contrast. Neutral (Khronos PBR Neutral): true material colours. AgX: soft, "
-                          "natural highlights")
+    IG_PROPERTY(Edit, Save, Tooltip = "ACES: filmic. Neutral: Khronos PBR, true colours. AgX: soft highlights")
     Tonemapper tonemapper = Tonemapper::ACES;
 
     IG_PROPERTY(Edit, Save, DisplayName = "AgX Look", Tooltip = "A grade on top of AgX")

@@ -36,6 +36,9 @@
 #include "UI/Panels/Tools/ShaderCachePanel.h"
 #include "UI/Panels/Tools/GpuTimingsPanel.h"
 #include "UI/Panels/Assets/MaterialEditorPanel.h"
+#include "UI/Panels/Assets/MaterialListPanel.h"
+#include "UI/Panels/Assets/MaterialPreviewPanel.h"
+#include "UI/Workspace/MaterialEditorWorkspace.h"
 #endif
 
 namespace Ignis
@@ -93,8 +96,13 @@ void EditorLayer::attach()
     m_panel_registry.add<ShortcutsPanel>(m_context);
     m_panel_registry.add<CommandPalettePanel>(m_context);
     m_panel_registry.add<ProjectSettingsPanel>();
+    m_panel_registry.add<MaterialListPanel>(m_context);
+    m_panel_registry.add<MaterialPreviewPanel>(m_context);
 
-    m_workspace_manager.register_workspace(create_unique<SceneEditorWorkspace>(m_context, m_panel_registry));
+    auto scene_editor = create_unique<SceneEditorWorkspace>(m_context, m_panel_registry);
+    auto materials    = create_unique<MaterialEditorWorkspace>(*scene_editor);
+    m_workspace_manager.register_workspace(std::move(scene_editor));
+    m_workspace_manager.register_workspace(std::move(materials));
 
     m_workspace_manager.activate(1);
 
@@ -215,8 +223,17 @@ void EditorLayer::render()
     m_viewport.clean     = m_context.clean_view || capture;
 
     Renderer::begin_frame(Application::get().get_window().get_viewport());
-    render_editor_view(m_scene_renderer, m_overlay, m_viewport, m_play.scene(), selected, materials, m_builder);
-    m_builder.execute(RenderSystem::get_command_list());
+#ifdef ENGINE_IMGUI
+    // A hidden viewport is not drawn, unless a screenshot wants it.
+    if (capture || m_panels.is_visible(ViewportPanel::k_info.id))
+#endif
+    {
+        render_editor_view(m_scene_renderer, m_overlay, m_viewport, m_play.scene(), selected, materials, m_builder);
+        m_builder.execute(RenderSystem::get_command_list());
+    }
+#ifdef ENGINE_IMGUI
+    m_workspace_manager.render();
+#endif
     Renderer::end_frame();
 
     if (capture)

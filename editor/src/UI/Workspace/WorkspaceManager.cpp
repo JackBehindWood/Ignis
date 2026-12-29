@@ -2,6 +2,7 @@
 
 #ifdef ENGINE_IMGUI
 #include "WorkspaceManager.h"
+#include "Editing/WorkspaceRouting.h"
 
 namespace Ignis
 {
@@ -19,8 +20,38 @@ WorkspaceManager::WorkspaceManager(PanelRegistry& registry, PanelStates& panels,
 
 void WorkspaceManager::register_workspace(UniquePtr<IWorkspace> ws)
 {
-    WorkspaceId id = ws->definition().id;
-    m_workspaces.insert({id, std::move(ws)});
+    if (m_panel_instances.empty())
+    {
+        for (const PanelDescriptor& desc : m_registry.all())
+        {
+            m_panel_instances.push_back(m_registry.create(desc.info.id));
+        }
+    }
+    m_workspaces.push_back(std::move(ws));
+}
+
+IWorkspace* WorkspaceManager::find(WorkspaceId id) const
+{
+    for (const auto& workspace : m_workspaces)
+    {
+        if (workspace->definition().id == id)
+        {
+            return workspace.get();
+        }
+    }
+    return nullptr;
+}
+
+bool WorkspaceManager::shows(const WorkspaceDefinition& def, const IPanel& panel) const
+{
+    return panel.is_closeable() ||
+           std::find(def.allowed_panels.begin(), def.allowed_panels.end(), panel.get_id()) != def.allowed_panels.end();
+}
+
+ImGuiID WorkspaceManager::dockspace_of(WorkspaceId id) const
+{
+    // The first keeps the name saved layouts know.
+    return id == 1 ? ImGui::GetID("##MainDockspace") : ImGui::GetID(("##Dockspace" + std::to_string(id)).c_str());
 }
 
 void WorkspaceManager::register_theme(ThemeId id, ThemeApplyFn fn)
@@ -35,10 +66,24 @@ void WorkspaceManager::activate(WorkspaceId id)
 
 void WorkspaceManager::update(Timestep ts)
 {
-    auto it = m_workspaces.find(m_active_id);
-    if (it != m_workspaces.end())
+    const IWorkspace* active = find(m_active_id);
+    for (const auto& panel : m_panel_instances)
     {
-        it->second->update(ts);
+        if (active && shows(active->definition(), *panel))
+        {
+            panel->update(ts.get_seconds());
+        }
+    }
+}
+
+void WorkspaceManager::render()
+{
+    for (const auto& panel : m_panel_instances)
+    {
+        if (m_panels.is_visible(panel->get_id()))
+        {
+            panel->render();
+        }
     }
 }
 
@@ -51,20 +96,20 @@ void WorkspaceManager::draw_imgui()
         do_activate(m_pending_id);
     }
 
-    auto ws_it = m_workspaces.find(m_active_id);
-    if (ws_it == m_workspaces.end())
+    IWorkspace* active = find(m_active_id);
+    if (!active)
     {
         return;
     }
 
-    IWorkspace&                active_ws  = *ws_it->second;
+    IWorkspace&                active_ws  = *active;
     const WorkspaceDefinition& active_def = active_ws.definition();
 
     const ImGuiViewport* vp        = ImGui::GetMainViewport();
     ImVec2               host_pos  = vp->Pos;
     ImVec2               host_size = vp->Size;
 
-    const bool show_tabs = m_workspaces.size() > (MIN_WORKSPACES_FOR_TABS - 1);
+    const bool show_tabs = m_workspaces.size() >= MIN_WORKSPACES_FOR_TABS;
 
     if (show_tabs)
     {
@@ -122,8 +167,21 @@ void WorkspaceManager::draw_imgui()
         ImGui::EndMenuBar();
     }
 
-    ImGuiID ds_id =
-        ImGui::DockSpace(ImGui::GetID("##MainDockspace"), {0.0f, 0.0f}, ImGuiDockNodeFlags_PassthruCentralNode);
+    // A dockspace that is not submitted loses its windows.
+    for (const auto& workspace : m_workspaces)
+    {
+        const WorkspaceId id = workspace->definition().id;
+        if (id != m_active_id && ImGui::DockBuilderGetNode(dockspace_of(id)))
+        {
+            ImGui::DockSpace(dockspace_of(id), {0.0f, 0.0f}, ImGuiDockNodeFlags_KeepAliveOnly);
+        }
+    }
+
+    // Asked before DockSpace(), which makes an empty node. Every default layout is split.
+    const ImGuiID        ds_id = dockspace_of(m_active_id);
+    const ImGuiDockNode* saved = ImGui::DockBuilderGetNode(ds_id);
+    m_layout_dirty |= !saved || !saved->IsSplitNode();
+    ImGui::DockSpace(ds_id, {0.0f, 0.0f}, ImGuiDockNodeFlags_PassthruCentralNode);
 
     if (m_panels.take_layout_reset())
     {
@@ -133,24 +191,34 @@ void WorkspaceManager::draw_imgui()
 
     if (const Optional<PanelId> focus = m_panels.take_focus())
     {
-        if (const PanelDescriptor* desc = m_registry.find(*focus))
+        Vector<WorkspacePanels> listed;
+        for (const auto& workspace : m_workspaces)
+        {
+            listed.push_back({workspace->definition().id, workspace->definition().allowed_panels});
+        }
+        const WorkspaceId wanted = workspace_showing(listed, m_active_id, *focus);
+        if (wanted != m_active_id)
+        {
+            activate(wanted);
+        }
+        else if (const PanelDescriptor* desc = m_registry.find(*focus))
         {
             // Brings a panel that is behind another tab to the front.
-            ImGui::SetWindowFocus(desc->info.title);
+            ImGui::SetWindowFocus(panel_window_name(desc->info.title, m_active_id).c_str());
         }
     }
 
     if (m_layout_dirty)
     {
-        m_dock.compile_layout(ds_id, active_def.default_layout, host_size);
+        m_dock.compile_layout(ds_id, m_active_id, active_def.default_layout, host_size);
         m_layout_dirty = false;
     }
 
     // TODO: style the panel title bars! Also find a way to have them stand more out from the menu bar when they are
     // docked at the top, as currently they blend together a bit too much.
-    for (const auto& panel : active_ws.get_active_panels())
+    for (const auto& panel : m_panel_instances)
     {
-        if (!m_panels.is_open(panel->get_id()))
+        if (!shows(active_def, *panel) || !m_panels.is_open(panel->get_id()))
         {
             continue;
         }
@@ -167,7 +235,8 @@ void WorkspaceManager::draw_imgui()
         }
 
         panel->push_window_style();
-        m_panels.set_visible(panel->get_id(), ImGui::Begin(panel->get_title(), p_open, panel->get_window_flags()));
+        m_panels.set_visible(panel->get_id(), ImGui::Begin(panel_window_name(panel->get_title(), m_active_id).c_str(),
+                                                           p_open, panel->get_window_flags()));
         panel->draw();
         ImGui::End();
         panel->pop_window_style();
@@ -183,20 +252,18 @@ void WorkspaceManager::draw_imgui()
 
 bool WorkspaceManager::has_pending_resize()
 {
-    auto it = m_workspaces.find(m_active_id);
-    if (it == m_workspaces.end())
-    {
-        return false;
-    }
-    return it->second->has_pending_resize();
+    return std::any_of(m_panel_instances.begin(), m_panel_instances.end(),
+                       [](const auto& panel) { return panel->has_pending_resize(); });
 }
 
 void WorkspaceManager::flush_resize()
 {
-    auto it = m_workspaces.find(m_active_id);
-    if (it != m_workspaces.end())
+    for (const auto& panel : m_panel_instances)
     {
-        it->second->flush_resize();
+        if (panel->has_pending_resize())
+        {
+            panel->flush_resize();
+        }
     }
 }
 
@@ -213,11 +280,14 @@ void WorkspaceManager::draw_workspace_tab_bar()
 
     if (ImGui::BeginTabBar("##WorkspaceTabs", tab_flags))
     {
-        for (auto& [ws_id, ws] : m_workspaces)
+        for (const auto& ws : m_workspaces)
         {
-            if (ImGui::BeginTabItem(ws->definition().name))
+            const WorkspaceId ws_id = ws->definition().id;
+            // A switch asked for in code has to move the selection, or the old tab asks for itself again.
+            const bool wanted = ws_id == m_pending_id && m_pending_id != m_active_id;
+            if (ImGui::BeginTabItem(ws->definition().name, nullptr, wanted ? ImGuiTabItemFlags_SetSelected : 0))
             {
-                if (ws_id != m_active_id)
+                if (ws_id != m_active_id && m_pending_id == m_active_id)
                 {
                     activate(ws_id);
                 }
@@ -242,18 +312,15 @@ void WorkspaceManager::apply_theme(ThemeId id)
 
 void WorkspaceManager::do_activate(WorkspaceId id)
 {
-    auto it = m_workspaces.find(id);
-    if (it == m_workspaces.end())
+    const IWorkspace* workspace = find(id);
+    if (!workspace)
     {
         return;
     }
 
-    apply_theme(it->second->definition().theme_id);
-
-    m_active_id    = id;
-    m_layout_dirty = true;
-
-    m_panels.reset(it->second->definition().allowed_panels);
+    apply_theme(workspace->definition().theme_id);
+    m_active_id = id;
+    m_panels.reset(workspace->definition().allowed_panels);
 }
 
 } // namespace Ignis

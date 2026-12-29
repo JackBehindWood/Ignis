@@ -2,6 +2,7 @@
 
 #ifdef ENGINE_IMGUI
 #include "DockManager.h"
+#include "Editing/WorkspaceRouting.h"
 
 namespace Ignis
 {
@@ -11,9 +12,10 @@ DockManager::DockManager(const PanelRegistry& registry)
 {
 }
 
-void DockManager::compile_layout(ImGuiID dockspace_id, const LayoutNode& root, ImVec2 size)
+void DockManager::compile_layout(ImGuiID dockspace_id, uint32_t workspace, const LayoutNode& root, ImVec2 size)
 {
     m_dockspace_id = dockspace_id;
+    m_workspace    = workspace;
 
     ImGui::DockBuilderRemoveNode(dockspace_id);
     ImGui::DockBuilderAddNode(dockspace_id, ImGuiDockNodeFlags_DockSpace);
@@ -33,7 +35,7 @@ void DockManager::compile_node(ImGuiID node_id, const LayoutNode& node)
             const PanelDescriptor* desc = m_registry.find(pid);
             if (desc)
             {
-                ImGui::DockBuilderDockWindow(desc->info.title, node_id);
+                ImGui::DockBuilderDockWindow(panel_window_name(desc->info.title, m_workspace).c_str(), node_id);
             }
         }
 

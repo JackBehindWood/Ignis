@@ -11,7 +11,7 @@
 - [x] 7 grading, vignette, 3D textures, LUT asset
 - [x] 7b split PostProcessComponent into Exposure, Bloom, Tonemap, ColourGrading, Vignette, ShadowSettings (asked for mid-step)
 - [ ] 8 (code committed; colour wheel screenshot pending, screen was locked) inspector, debug views, popup
-- [ ] 8b multi-workspace support
-- [ ] 8c Material Editor workspace
+- [x] 8b multi-workspace support
+- [ ] 8c (code committed; screenshot pending) Material Editor workspace
 - [ ] 8d GPU timings upgrade
 - [ ] 9 tuning, parity, Metal validation, GPU times, docs, next-session prompt

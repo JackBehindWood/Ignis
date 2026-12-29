@@ -23,16 +23,11 @@ static constexpr WorkspaceId k_workspace_id = 1;
 SceneEditorWorkspace::SceneEditorWorkspace(SceneEditorContext& context, PanelRegistry& registry)
     : m_data(context)
 {
-    m_def = make_definition(registry);
-
+    m_def      = make_definition();
     m_registry = &registry;
-    for (const PanelDescriptor& desc : registry.all())
-    {
-        m_panels.push_back(registry.create(desc.info.id));
-    }
 }
 
-WorkspaceDefinition SceneEditorWorkspace::make_definition(PanelRegistry&)
+WorkspaceDefinition SceneEditorWorkspace::make_definition()
 {
     WorkspaceDefinition def;
     def.id                      = k_workspace_id;
@@ -179,29 +174,6 @@ void SceneEditorWorkspace::draw_menu_bar()
         ImGui::EndMenu();
     }
 #endif
-}
-
-bool SceneEditorWorkspace::has_pending_resize() const
-{
-    for (const auto& p : m_panels)
-    {
-        if (p->has_pending_resize())
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-void SceneEditorWorkspace::flush_resize()
-{
-    for (auto& p : m_panels)
-    {
-        if (p->has_pending_resize())
-        {
-            p->flush_resize();
-        }
-    }
 }
 
 } // namespace Ignis

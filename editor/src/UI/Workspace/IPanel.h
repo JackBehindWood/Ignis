@@ -28,12 +28,17 @@ public:
         return m_info.kind == PanelKind::Popup;
     }
 
-    // Called once per frame before draw(), driven by WorkspaceBase::update().
+    // Called once per frame before draw(), while the active workspace shows the panel.
     virtual void update(float ts)
     {
     }
 
     virtual void draw() = 0;
+
+    // GPU work for what draw() shows, recorded inside the frame.
+    virtual void render()
+    {
+    }
 
     virtual bool has_pending_resize() const
     {

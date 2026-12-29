@@ -15,7 +15,7 @@ public:
     // Rebuilds the full DockBuilder tree from a declarative LayoutNode.
     // Must be called on layout-dirty frames only, after ImGui::DockSpace()
     // and before any panel Begin() calls for that frame.
-    void compile_layout(ImGuiID dockspace_id, const LayoutNode& root, ImVec2 size);
+    void compile_layout(ImGuiID dockspace_id, uint32_t workspace, const LayoutNode& root, ImVec2 size);
 
     ImGuiID dockspace_id() const
     {
@@ -28,6 +28,7 @@ private:
 
     const PanelRegistry& m_registry;
     ImGuiID              m_dockspace_id = 0;
+    uint32_t             m_workspace    = 1;
 };
 
 } // namespace Ignis

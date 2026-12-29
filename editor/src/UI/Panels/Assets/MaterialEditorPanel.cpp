@@ -13,6 +13,7 @@
 #include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Asset/MaterialSource.h>
 #include <Ignis/Scene/MaterialResolver.h>
+#include <Ignis/Reflection/Engine.gen.h>
 
 namespace Ignis
 {
@@ -204,39 +205,75 @@ void MaterialEditorPanel::draw()
             ImGui::TextUnformatted(entity.get_component<NameComponent>().name.c_str());
         }
     }
-    ImGui::Separator();
     ImGui::Spacing();
 
-    bool dirty = false;
+    const Reflect::TypeInfo& material_type = Reflect::TypeOf<MaterialComponent>::get();
+    Optional<String>         before        = component ? snapshot_component(entity, material_type) : Optional<String>{};
 
-    ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.6f);
-    dirty |= ImGui::ColorEdit4("Albedo Colour", desc.albedo_colour.data, ImGuiColorEditFlags_AlphaBar);
-    dirty |= ImGui::ColorEdit4("Emissive Colour", desc.emissive_colour.data, ImGuiColorEditFlags_AlphaBar);
-    dirty |= ImExt::SliderFloat("Roughness", &desc.roughness_factor, 0.0f, 1.0f);
-    dirty |= ImExt::SliderFloat("Metallic", &desc.metallic_factor, 0.0f, 1.0f);
-    dirty |= ImGui::DragFloat("Emissive (nits)", &desc.emissive_intensity, 100.0f, 0.0f, 1000000.0f, "%.0f");
+    bool       dirty   = false;
+    const auto section = [](const char* title, ImExt::Icon icon)
+    {
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        const bool   open = ImGui::CollapsingHeader(("      " + String(title)).c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+        const float  size = ImGui::GetFontSize();
+        ImExt::DrawIcon(ImGui::GetWindowDrawList(), icon,
+                        {start.x + ImGui::GetTreeNodeToLabelSpacing() + size * 0.5f,
+                         start.y + ImGui::GetStyle().FramePadding.y + size * 0.5f},
+                        size * 0.55f, ImGui::GetColorU32(ImGuiCol_Text));
+        return open;
+    };
+    const auto row = [](const char* label)
+    {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(label);
+        ImGui::SameLine(ImGui::GetContentRegionMax().x * 0.36f);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+    };
 
-    // Blending and culling are pipeline state, which only a .mat stores.
-    int mode = static_cast<int>(desc.alpha_mode);
-    if (ImGui::Combo("Alpha Mode", &mode, asset ? "Opaque\0Mask\0Blend\0" : "Opaque\0Mask\0"))
+    if (section("Surface", ImExt::Icon::Grading))
     {
-        desc.alpha_mode   = static_cast<AlphaMode>(mode);
-        desc.alpha_cutoff = desc.alpha_cutoff > 0.0f ? desc.alpha_cutoff : 0.5f;
-        dirty             = true;
+        row("Albedo");
+        dirty |= ImGui::ColorEdit4("##albedo", desc.albedo_colour.data, ImGuiColorEditFlags_AlphaBar);
+        row("Roughness");
+        dirty |= ImExt::SliderFloat("##roughness", &desc.roughness_factor, 0.0f, 1.0f);
+        row("Metallic");
+        dirty |= ImExt::SliderFloat("##metallic", &desc.metallic_factor, 0.0f, 1.0f);
     }
-    if (desc.alpha_mode == AlphaMode::Mask)
+    if (section("Emissive", ImExt::Icon::Bloom))
     {
-        dirty |= ImExt::SliderFloat("Alpha Cutoff", &desc.alpha_cutoff, 0.01f, 1.0f);
+        row("Colour");
+        dirty |= ImGui::ColorEdit4("##emissive", desc.emissive_colour.data, ImGuiColorEditFlags_AlphaBar);
+        row("Nits");
+        dirty |= ImGui::DragFloat("##nits", &desc.emissive_intensity, 0.01f, 1.0f, 1000000.0f, "%.0f",
+                                  ImGuiSliderFlags_Logarithmic);
     }
-    if (asset)
+    if (section("Blending", ImExt::Icon::Vignette))
     {
-        dirty |= ImGui::Checkbox("Two Sided", &desc.two_sided);
+        // Blending and culling are pipeline state, which only a .mat stores.
+        int mode = static_cast<int>(desc.alpha_mode);
+        row("Alpha Mode");
+        if (ImGui::Combo("##alpha_mode", &mode, asset ? "Opaque\0Mask\0Blend\0" : "Opaque\0Mask\0"))
+        {
+            desc.alpha_mode   = static_cast<AlphaMode>(mode);
+            desc.alpha_cutoff = desc.alpha_cutoff > 0.0f ? desc.alpha_cutoff : 0.5f;
+            dirty             = true;
+        }
+        if (desc.alpha_mode == AlphaMode::Mask)
+        {
+            row("Alpha Cutoff");
+            dirty |= ImExt::SliderFloat("##cutoff", &desc.alpha_cutoff, 0.01f, 1.0f);
+        }
+        if (asset)
+        {
+            row("Two Sided");
+            dirty |= ImGui::Checkbox("##two_sided", &desc.two_sided);
+        }
     }
-    ImGui::PopItemWidth();
 
     ImGui::Spacing();
 
-    if (ImGui::BeginTable("##tex_slots", 3, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingFixedFit))
+    if (section("Textures", ImExt::Icon::Grid) &&
+        ImGui::BeginTable("##tex_slots", 3, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingFixedFit))
     {
         ImGui::TableSetupColumn("##thumb", ImGuiTableColumnFlags_WidthFixed, 52.0f);
         ImGui::TableSetupColumn("##name", ImGuiTableColumnFlags_WidthStretch);
@@ -280,15 +317,24 @@ void MaterialEditorPanel::draw()
         if (dirty)
         {
             asset->set_desc(desc);
+            m_unsaved[static_cast<uint64_t>(asset_id)] = true;
         }
-        if (ImGui::Button("Save"))
+        const bool unsaved = m_unsaved.contains(static_cast<uint64_t>(asset_id));
+        ImGui::Spacing();
+        ImGui::BeginDisabled(!unsaved);
+        if (ImGui::Button(unsaved ? "Save *" : "Saved", {-FLT_MIN, 0.0f}))
         {
             const Path source = EditorAssetManager::get().try_get_source_path(asset_id);
-            if (!write_material_source(source, desc))
+            if (write_material_source(source, desc))
+            {
+                m_unsaved.erase(static_cast<uint64_t>(asset_id));
+            }
+            else
             {
                 IG_ERROR("Material Editor: could not save '{}'", source.string());
             }
         }
+        ImGui::EndDisabled();
     }
     else if (dirty)
     {
@@ -304,6 +350,16 @@ void MaterialEditorPanel::draw()
         component->metallic_tex       = desc.metallic_tex;
         component->ao_tex             = desc.ao_tex;
         component->emissive_tex       = desc.emissive_tex;
+    }
+
+    if (component)
+    {
+        m_edits.track(entity, material_type, std::move(before));
+        // A drag is one step of history, recorded when it ends.
+        if (!ImGui::IsAnyItemActive() && !ImExt::SliderAwaitingDoubleClick())
+        {
+            m_edits.flush(*m_context.scene, m_context.dispatcher);
+        }
     }
 
     if (mat)

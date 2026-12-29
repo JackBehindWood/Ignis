@@ -7,7 +7,7 @@
 namespace Ignis
 {
 
-class SceneEditorWorkspace : public WorkspaceBase
+class SceneEditorWorkspace : public IWorkspace
 {
 public:
     SceneEditorWorkspace(SceneEditorContext& context, PanelRegistry& registry);
@@ -19,11 +19,8 @@ public:
     void draw_menu_bar() override;
     void draw_compile_screen();
 
-    bool has_pending_resize() const override;
-    void flush_resize() override;
-
 private:
-    static WorkspaceDefinition make_definition(PanelRegistry& registry);
+    static WorkspaceDefinition make_definition();
 
     const PanelRegistry* m_registry = nullptr;
     WorkspaceDefinition  m_def;
