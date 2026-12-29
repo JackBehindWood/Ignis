@@ -238,7 +238,9 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.angle_scale  = v.x;
         gl.angle_offset = v.y;
         gl.edge_z       = v.z;
-        add(e, gl, 0.0f);
+        gl.shadow_index = lc.cast_shadows ? 0 : -1;
+        // The disc of the same area.
+        add(e, gl, Math::sqrt(4.0f * half_x * half_z / std::numbers::pi_v<float>));
     }
 
     std::stable_sort(m_light_scratch.begin(), m_light_scratch.end(), [](const RankedLight& a, const RankedLight& b)

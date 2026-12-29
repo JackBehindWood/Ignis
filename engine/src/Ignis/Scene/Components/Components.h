@@ -420,6 +420,9 @@ struct RectLightComponent
 
     IG_PROPERTY(Edit, Save, Min = 0)
     float radius = 10.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
+    bool cast_shadows = true;
 };
 
 } // namespace Ignis

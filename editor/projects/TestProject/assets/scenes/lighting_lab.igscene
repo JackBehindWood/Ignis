@@ -866,6 +866,7 @@ scene:
           color: [1, 0.9, 0.8]
           intensity: 188495.56
           radius: 8
+          cast_shadows: true
         IDComponent:
           id: 7001000000000000201
         NameComponent:

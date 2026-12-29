@@ -142,6 +142,17 @@ LightData punctual_light(LightList list, uint i)
     return g_lights[index];
 }
 
+// A rectangle is seen from its centre, and the filter widens with its size.
+float punctual_shadow(LightData light, SurfaceData s)
+{
+    float3 L = normalize(light.position - s.world_pos);
+    if (light.type == LIGHT_SPOT)
+    {
+        return local_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L, s.pixel);
+    }
+    return point_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L, s.pixel);
+}
+
 void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
 {
     LightList list = punctual_lights(s.world_pos);
@@ -150,21 +161,20 @@ void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
         LightData light = punctual_light(list, i);
         if (light.type == LIGHT_RECT)
         {
-            shade_rect(sum, s, light, V, F0);
+            Lighting area = (Lighting)0;
+            shade_rect(area, s, light, V, F0);
+            if (any(area.diffuse + area.specular > 0.0))
+            {
+                float seen = punctual_shadow(light, s);
+                sum.diffuse += area.diffuse * seen;
+                sum.specular += area.specular * seen;
+            }
             continue;
         }
         float3    to_light = light.position - s.world_pos;
         float     dist     = length(to_light);
         float3    L        = to_light / max(dist, 1e-4);
-        float     shadow;
-        if (light.type == LIGHT_SPOT)
-        {
-            shadow = local_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L, s.pixel);
-        }
-        else
-        {
-            shadow = point_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L, s.pixel);
-        }
+        float     shadow   = punctual_shadow(light, s);
         float3 radiance = light.color * light.intensity * distance_attenuation(dist, light.radius)
                           * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) * shadow;
 
@@ -320,6 +330,27 @@ float3 multi_bounce(float visibility, float3 albedo)
     return max(visibility.xxx, ((visibility * a + b) * visibility + c) * visibility);
 }
 
+// The share of the sun that arrives, times that of every shadowed light in reach. Shown linear.
+float shadow_visibility(SurfaceData s)
+{
+    float lit = 1.0;
+    for (uint i = 0; i < g_frame.num_directional_lights; ++i)
+    {
+        LightData light = g_lights[i];
+        if (light.shadow_index >= 0)
+        {
+            lit = directional_shadow(light.shadow_index, s.world_pos, s.normal, normalize(-light.direction), s.pixel);
+        }
+    }
+    LightList list = punctual_lights(s.world_pos);
+    for (uint i = 0; i < list.count; ++i)
+    {
+        LightData light = punctual_light(list, i);
+        lit *= punctual_shadow(light, s);
+    }
+    return lit;
+}
+
 // The lit colour of a surface: linear HDR, or a display colour for the lighting debug views and encoded targets.
 float3 shade_surface(SurfaceData s)
 {
@@ -331,19 +362,9 @@ float3 shade_surface(SurfaceData s)
     {
         return light_cluster_colour(s);
     }
-    if (g_frame.debug_mode == DEBUG_MODE_SUN_SHADOW)
+    if (g_frame.debug_mode == DEBUG_MODE_SHADOW)
     {
-        // Linear, so that what is seen is the share of the sun that arrives.
-        float lit = 1.0;
-        for (uint i = 0; i < g_frame.num_directional_lights; ++i)
-        {
-            LightData light = g_lights[i];
-            if (light.shadow_index >= 0)
-            {
-                lit = directional_shadow(light.shadow_index, s.world_pos, s.normal, normalize(-light.direction), s.pixel);
-            }
-        }
-        return lit.xxx;
+        return shadow_visibility(s).xxx;
     }
     bool lighting_only = g_frame.debug_mode == DEBUG_MODE_LIGHTING_ONLY;
     if (lighting_only)

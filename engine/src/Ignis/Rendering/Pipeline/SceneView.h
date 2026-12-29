@@ -10,7 +10,7 @@ class ShaderBinder;
 // Debug views from here on show the accumulation itself, so they keep it running: motion, then rejection.
 inline constexpr uint32_t k_first_temporal_debug_mode = 15;
 // A view of the scene again, after those of the passes that follow it.
-inline constexpr uint32_t k_sun_shadow_debug_mode = 26;
+inline constexpr uint32_t k_shadow_debug_mode = 26;
 
 enum class ShadowQuality : uint32_t
 {
@@ -109,7 +109,7 @@ public:
     // The debug view the scene's own passes draw.
     uint32_t scene_debug_mode() const
     {
-        return debug_mode >= k_first_temporal_debug_mode && debug_mode != k_sun_shadow_debug_mode ? 0 : debug_mode;
+        return debug_mode >= k_first_temporal_debug_mode && debug_mode != k_shadow_debug_mode ? 0 : debug_mode;
     }
 
 private:

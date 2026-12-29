@@ -21,6 +21,7 @@ struct ShadowView
     Math::Frustum frustum{};
     Math::Vec3f   origin;       // of a local light
     float         range = 0.0f; // of a local light
+    Math::Vec3f   facing;       // of a one sided light: what lies wholly behind casts nothing
 };
 
 // Turns the lights that want shadows (shadow_index 0) into views, and writes their indices into the lights and

@@ -99,10 +99,11 @@ float sample_shadow_view(Texture2D<float> atlas, ShadowView view, float3 world_p
         return shadow_fixed_pcf(atlas, view, at);
     }
     bool perspective = view.params.y != 0.0;
-    bool sun         = !perspective;
     bool ultra       = g_frame.shadow_quality > 1u;
-    uint searches    = sun ? (ultra ? 24u : 12u) : (ultra ? 16u : 8u);
-    uint taps        = sun ? (ultra ? 48u : 16u) : (ultra ? 32u : 12u);
+    // A wide filter, the sun's or a rectangle's, needs more taps.
+    bool wide        = view.params.w > 24.0;
+    uint searches    = wide ? (ultra ? 24u : 12u) : (ultra ? 16u : 8u);
+    uint taps        = wide ? (ultra ? 48u : 16u) : (ultra ? 32u : 12u);
 
     float tile      = view.atlas_rect.z * k_shadow_atlas_texels;
     float widest    = view.params.w;

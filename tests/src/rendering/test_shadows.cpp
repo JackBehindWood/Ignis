@@ -347,7 +347,7 @@ TEST_SUITE("Shadows")
                 light.source_angle = k_angle;
 
                 const CameraData camera = IgnisTests::look_from({5.0f, 8.0f, 0.0f});
-                const auto       image  = IgnisTests::render(scene, camera, k_big, k_sun_shadow_debug_mode);
+                const auto       image  = IgnisTests::render(scene, camera, k_big, k_shadow_debug_mode);
                 const auto       lit    = [&](float x)
                 {
                     const Math::Vec4f clip = camera.view_projection * Math::Vec4f(x, 0.0f, 0.0f, 1.0f);
@@ -394,7 +394,7 @@ TEST_SUITE("Shadows")
             CAPTURE(degrees);
             const float r = Math::radians(degrees);
             IgnisTests::aim(sun, {Math::cos(r), -Math::sin(r), 0.0f});
-            const auto image = IgnisTests::render(scene, camera, k_size, k_sun_shadow_debug_mode);
+            const auto image = IgnisTests::render(scene, camera, k_size, k_shadow_debug_mode);
             float      worst = 255.0f;
             for (float x = -0.4f; x <= 0.4f; x += 0.02f)
             {
@@ -431,7 +431,7 @@ TEST_SUITE("Shadows")
             return sum / (21.0f * 255.0f);
         };
 
-        const auto image = IgnisTests::render(scene, camera, k_big, k_sun_shadow_debug_mode);
+        const auto image = IgnisTests::render(scene, camera, k_big, k_shadow_debug_mode);
         float      last  = lit(image, 0.0f, 3.0f);
         for (float z = 3.5f; z <= 10.0f; z += 0.5f)
         {
@@ -444,7 +444,7 @@ TEST_SUITE("Shadows")
 
         // A millimetre of camera leaves the shadow where it was.
         CameraData nudged = IgnisTests::look_from({1.001f, 3.0f, 0.001f}, {1.001f, 0.0f, 6.001f});
-        const auto moved  = IgnisTests::render(scene, nudged, k_big, k_sun_shadow_debug_mode);
+        const auto moved  = IgnisTests::render(scene, nudged, k_big, k_shadow_debug_mode);
         uint32_t   apart  = 0;
         for (size_t i = 0; i < image.bgra.size(); i += 4)
         {
@@ -453,11 +453,70 @@ TEST_SUITE("Shadows")
         CHECK(apart < k_big * k_big / 200);
 
         scene.create_entity("settings").add_component<ShadowSettingsComponent>().distance = 10.0f;
-        const auto near_end = IgnisTests::render(scene, camera, k_big, k_sun_shadow_debug_mode);
+        const auto near_end = IgnisTests::render(scene, camera, k_big, k_shadow_debug_mode);
         // View depths of about 5, 9.5 and 11.
         CHECK(lit(near_end, -0.4f, 4.1f) < 0.02f);
         CHECK(lit(near_end, -0.4f, 9.1f) > 0.2f);
         CHECK(lit(near_end, -0.4f, 9.1f) < 0.8f);
         CHECK(lit(near_end, -0.4f, 10.8f) > 0.98f);
+    }
+
+    TEST_CASE("a_rectangle_light_casts_a_shadow_as_soft_as_its_size")
+    {
+        constexpr uint32_t k_big         = 512;
+        const auto         visibility_at = [](const IgnisTests::Image& image, const CameraData& camera, float x)
+        {
+            float sum = 0.0f;
+            for (int i = -10; i <= 10; ++i)
+            {
+                const Math::Vec4f clip = camera.view_projection * Math::Vec4f(x, 0.0f, i * 0.01f, 1.0f);
+                sum += image.at(clip.x / clip.w, clip.y / clip.w).x;
+            }
+            return sum / (21.0f * 255.0f);
+        };
+        const auto add_rect = [](Scene& scene, Math::Vec3f position, Math::Vec3f direction)
+        {
+            Entity entity = scene.create_entity("rect");
+            auto&  at     = entity.add_component<TransformComponent>();
+            at.position   = position;
+            auto& light   = entity.add_component<RectLightComponent>();
+            IgnisTests::aim(entity, direction);
+            light.radius = 20.0f;
+        };
+        const auto floor_of = [](Scene& scene)
+        { IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {20.0f, 0.2f, 20.0f}); };
+
+        // A metre square three metres up, and a plate half way that covers x < 0: the share of the square a floor
+        // point sees is x + 0.5.
+        Scene scene;
+        floor_of(scene);
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {-2.0f, 1.5f, 0.0f}, {4.0f, 0.02f, 6.0f});
+        add_rect(scene, {0.0f, 3.0f, 0.0f}, {0.0f, -1.0f, 0.0f});
+        // Something behind the light, as an emissive panel would be.
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 3.03f, 0.0f}, {2.0f, 0.02f, 2.0f});
+
+        const CameraData camera = IgnisTests::look_from({4.0f, 6.0f, 0.0f});
+        const auto       image  = IgnisTests::render(scene, camera, k_big, k_shadow_debug_mode);
+        for (const float x : {-0.25f, 0.0f, 0.25f})
+        {
+            CAPTURE(x);
+            CHECK(visibility_at(image, camera, x) == doctest::Approx(x + 0.5f).epsilon(0.3));
+        }
+        CHECK(visibility_at(image, camera, -0.75f) < 0.05f);
+        CHECK(visibility_at(image, camera, 0.8f) > 0.97f);
+        CHECK(visibility_at(image, camera, 3.0f) > 0.97f);
+
+        // A panel on a wall lights the floor beside it, and something standing there shades it.
+        Scene wall;
+        floor_of(wall);
+        add_rect(wall, {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f});
+        const CameraData above = IgnisTests::look_from({1.0f, 5.0f, -1.0f}, {1.0f, 0.0f, 0.0f});
+        const auto       open  = IgnisTests::render(wall, above, k_big, k_shadow_debug_mode);
+        CHECK(visibility_at(open, above, 0.2f) > 0.97f);
+        CHECK(visibility_at(open, above, 1.3f) > 0.97f);
+        IgnisTests::add_shape(wall, PrimitiveShape::Cube, {0.6f, 0.3f, 0.0f}, {0.1f, 0.6f, 3.0f});
+        const auto shaded = IgnisTests::render(wall, above, k_big, k_shadow_debug_mode);
+        CHECK(visibility_at(shaded, above, 0.2f) > 0.9f);
+        CHECK(visibility_at(shaded, above, 1.1f) < 0.4f);
     }
 }

@@ -147,7 +147,7 @@ TEST_SUITE("AreaLights")
         REQUIRE(rs.lights.size() == 1);
         const GPULightData& gpu = rs.lights[0];
         CHECK(gpu.type == LightType::Rect);
-        CHECK(gpu.shadow_index == -1);
+        CHECK(gpu.shadow_index == 0);
         CHECK(gpu.direction.x == doctest::Approx(2.0f));
         CHECK(gpu.edge_z == doctest::Approx(0.025f));
     }
