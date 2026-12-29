@@ -85,6 +85,8 @@ scene:
           strength: 0.5
         ShadowSettingsComponent:
           distance: 90
+          contact_shadows: true
+          contact_length: 0.2
         PointLightComponent:
           color: [0.2, 0.4, 0.6]
           intensity: 1005309.7

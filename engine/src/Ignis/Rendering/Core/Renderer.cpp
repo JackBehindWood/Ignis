@@ -448,6 +448,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     s_global_cache.set_reflection_pipelines({compute("screen/reflect.hlsl", "CSReflectTrace"),
                                              compute("screen/reflect.hlsl", "CSReflectResolve"),
                                              compute("screen/reflect.hlsl", "CSReflectUpsample")});
+    s_global_cache.set_contact_pipeline(compute("shadows/contact.hlsl"));
     s_global_cache.set_screen_debug_pipeline(compute("screen/debug.hlsl", "CSScreenDebug"));
 
     ShaderCompilerOptions cull_opts;
@@ -521,6 +522,7 @@ void Renderer::bind_no_screen_lighting(ShaderBinder& binder)
     binder.texture("g_screen_bent", s_black_texture.get());
     binder.texture("g_screen_specular", s_black_texture.get());
     binder.texture("g_screen_depth", s_black_texture.get());
+    binder.texture("g_contact", s_black_texture.get());
 }
 
 void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment)

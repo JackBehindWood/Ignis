@@ -268,6 +268,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
 {
     m_scene.instance_data.clear();
     m_scene.shadow_distance = 60.0f;
+    m_scene.contact_length  = ShadowSettingsComponent{}.contact_length;
     m_scene.cull_proxies.clear();
     m_vis_scratch.clear();
     m_worlds.clear();
@@ -574,7 +575,11 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
           });
     first(TypeTag<VignetteComponent>{}, [&](const VignetteComponent& c) { m_scene.post.vignette = c.strength; });
     first(TypeTag<ShadowSettingsComponent>{},
-          [&](const ShadowSettingsComponent& c) { m_scene.shadow_distance = c.distance; });
+          [&](const ShadowSettingsComponent& c)
+          {
+              m_scene.shadow_distance = c.distance;
+              m_scene.contact_length  = c.contact_shadows ? Math::clamp(c.contact_length, 0.0f, 0.3f) : 0.0f;
+          });
 
     const auto skies = scene.registry().view<SkyComponent>();
     m_scene.has_sky  = !skies.empty();

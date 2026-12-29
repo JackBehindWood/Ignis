@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Passes/ContactShadowPass.h"
 #include "Ignis/Rendering/Passes/CullPass.h"
 #include "Ignis/Rendering/Passes/DepthPrePass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
@@ -98,6 +99,16 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
             add_reflection_pass(view, rs, builder, screen, motion.velocity, closest, colour, inputs.lighting.screen);
         }
     }
+    // Single sampled, for what reads depth as one value a pixel; made when first needed.
+    RGTextureHandle flat_depth = state.screen ? screen.depth : state.samples == 1 ? depth : RGTextureHandle{};
+    if (state.contact)
+    {
+        if (!flat_depth.is_valid())
+        {
+            flat_depth = add_depth_resolve(view, builder, depth);
+        }
+        inputs.lighting.contact = add_contact_shadow_pass(view, rs, builder, flat_depth);
+    }
     if (deferred)
     {
         m_deferred.add_lighting(view, rs, builder, inputs, geometry);
@@ -119,10 +130,9 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     if (state.temporal)
     {
         RGTextureHandle flat_color = color;
-        RGTextureHandle flat_depth = state.screen ? screen.depth : depth;
         if (state.samples > 1)
         {
-            if (!state.screen)
+            if (!flat_depth.is_valid())
             {
                 flat_depth = add_depth_resolve(view, builder, depth);
             }

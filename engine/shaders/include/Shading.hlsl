@@ -58,6 +58,35 @@ void shade_light(inout Lighting sum, SurfaceData s, float3 radiance, float3 V, f
     sum.specular += D * Vis * F * NdotL * radiance;
 }
 
+// How much of the sun the march on screen lets through; all of it where none was made for this surface.
+float contact_shadow(SurfaceData s)
+{
+    uint2 size;
+    g_contact.GetDimensions(size.x, size.y);
+    if (size.x <= 1)
+    {
+        return 1.0;
+    }
+    // At a silhouette the pixel may describe what is behind: take a neighbour of this surface, or nothing.
+    float depth      = dot(g_frame.cluster_depth_plane.xyz, s.world_pos) + g_frame.cluster_depth_plane.w;
+    int2  offsets[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
+    for (uint i = 0; i < 5; ++i)
+    {
+        float2 found = g_contact.Load(int3(clamp(int2(s.pixel) + offsets[i], int2(0, 0), int2(size) - 1), 0));
+        if (abs(found.y - depth) < 0.02 * depth)
+        {
+            return found.x;
+        }
+    }
+    return 1.0;
+}
+
+float sun_shadow(SurfaceData s, int shadow_index, float3 L)
+{
+    float lit = directional_shadow(shadow_index, s.world_pos, s.normal, L, s.pixel);
+    return lit > 0.0 ? min(lit, contact_shadow(s)) : lit;
+}
+
 void shade_directional(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
 {
     for (uint i = 0; i < g_frame.num_directional_lights; ++i)
@@ -65,7 +94,7 @@ void shade_directional(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
         LightData light    = g_lights[i];
         float3    L        = normalize(-light.direction);
         float3    radiance = light.color * light.intensity
-                          * directional_shadow(light.shadow_index, s.world_pos, s.normal, L, s.pixel);
+                          * sun_shadow(s, light.shadow_index, L);
 
         shade_light(sum, s, radiance, V, L, F0);
     }
@@ -339,7 +368,7 @@ float shadow_visibility(SurfaceData s)
         LightData light = g_lights[i];
         if (light.shadow_index >= 0)
         {
-            lit = directional_shadow(light.shadow_index, s.world_pos, s.normal, normalize(-light.direction), s.pixel);
+            lit = sun_shadow(s, light.shadow_index, normalize(-light.direction));
         }
     }
     LightList list = punctual_lights(s.world_pos);

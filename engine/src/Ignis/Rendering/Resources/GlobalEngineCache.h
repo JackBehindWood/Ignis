@@ -289,6 +289,14 @@ public:
     {
         m_ambient = std::move(pipelines);
     }
+    void set_contact_pipeline(SharedPtr<ComputePipelineEntry> pipeline)
+    {
+        m_contact_pipeline = std::move(pipeline);
+    }
+    const SharedPtr<ComputePipelineEntry>& get_contact_pipeline() const
+    {
+        return m_contact_pipeline;
+    }
     const AmbientPipelines& get_ambient_pipelines() const
     {
         return m_ambient;
@@ -430,10 +438,11 @@ public:
         m_prepass_ps[0].reset();
         m_prepass_ps[1].reset();
         m_screen_inputs.reset();
-        m_pyramids    = {};
-        m_ambient     = {};
-        m_denoise     = {};
-        m_reflections = {};
+        m_pyramids         = {};
+        m_ambient          = {};
+        m_contact_pipeline = nullptr;
+        m_denoise          = {};
+        m_reflections      = {};
         m_screen_debug.reset();
         m_error_vs.reset();
         m_error_ps.reset();
@@ -472,6 +481,7 @@ private:
     SharedPtr<Material>                                    m_screen_inputs;
     PyramidPipelines                                       m_pyramids;
     AmbientPipelines                                       m_ambient;
+    SharedPtr<ComputePipelineEntry>                        m_contact_pipeline;
     DenoisePipelines                                       m_denoise;
     ReflectionPipelines                                    m_reflections;
     SharedPtr<ComputePipelineEntry>                        m_screen_debug;

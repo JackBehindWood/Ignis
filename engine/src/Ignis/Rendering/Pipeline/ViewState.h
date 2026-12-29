@@ -123,13 +123,14 @@ struct ViewState
     SharedPtr<GRITexture2D> overlay_depth_rt; // unjittered, for what draws over an accumulated frame
     GRITexture2DPtr         velocity_rt;      // uv motion, the previous view depth, written
     GRITexture2DPtr         reactive_rt;
-    bool                    screen = false; // this frame runs screen space effects
-    ScreenEffectSettings    screen_settings;
-    GRITexture2DPtr         screen_normal_rt; // normal and roughness as the G-buffer packs them
-    GRITexture2DPtr         screen_depth_rt;  // one sample of a multisampled depth
-    DenoiserHistory         ambient_history;
-    DenoiserHistory         reflection_history;
-    GRITexture2DPtr         screen_specular_rt;
+    bool                    screen = false;
+    bool                 contact = false; // whether contact shadows are traced // this frame runs screen space effects
+    ScreenEffectSettings screen_settings;
+    GRITexture2DPtr      screen_normal_rt; // normal and roughness as the G-buffer packs them
+    GRITexture2DPtr      screen_depth_rt;  // one sample of a multisampled depth
+    DenoiserHistory      ambient_history;
+    DenoiserHistory      reflection_history;
+    GRITexture2DPtr      screen_specular_rt;
 
     GRITexture2DPtr screen_indirect_rt;
     GRITexture2DPtr screen_bent_rt;

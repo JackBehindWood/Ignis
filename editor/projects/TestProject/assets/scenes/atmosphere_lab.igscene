@@ -71,6 +71,8 @@ scene:
           lut_strength: 1
         ShadowSettingsComponent:
           distance: 60
+          contact_shadows: true
+          contact_length: 0.2
         AmbientOcclusionComponent:
           intensity: 1
           radius: 1

@@ -16,6 +16,7 @@ struct LightingHandles
     AtmosphereHandles     atmosphere; // when the scene has one
     RGBufferHandle        clusters;   // the light lists, when the view uses them
     ScreenLightingHandles screen;
+    RGTextureHandle       contact; // the sun's contact shadows, when they are traced
 };
 
 // Declares that the next pass reads them.

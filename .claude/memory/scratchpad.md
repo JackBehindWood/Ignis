@@ -28,5 +28,5 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 - [x] 3 PCSS, bias, source sizes (re-record goldens once)
 - [x] 4 Cascade blend, fade, pull back
 - [x] 5 Rect shadows
-- [ ] 6 Contact shadows
+- [x] 6 Contact shadows
 - [ ] 7 Quality levels, editor UI, debug views, lab, parity, cost, validation, docs

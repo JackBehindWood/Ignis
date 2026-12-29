@@ -310,6 +310,14 @@ struct ShadowSettingsComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Distance", Min = 5, Max = 500,
                 Tooltip = "How far from the camera the sun casts shadows")
     float distance = 60.0f; // how far from the camera the sun casts shadows
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Contact Shadows",
+                Tooltip = "Traces the screen toward the sun for the small shadows the maps miss")
+    bool contact_shadows = true;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Contact Length", Min = 0.01, Max = 0.3,
+                Tooltip = "How far toward the sun contact shadows look, in metres")
+    float contact_length = 0.2f;
 };
 
 // Darkens the sky's light where nearby surfaces block it.

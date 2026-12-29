@@ -19,8 +19,8 @@ void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
         }
     }
     const AtmosphereHandles& air = lighting.atmosphere;
-    for (const RGTextureHandle texture : {lighting.shadows.cascades, lighting.shadows.local, air.sky_view,
-                                          air.transmittance, air.radiance, air.irradiance, air.prefilter})
+    for (const RGTextureHandle texture : {lighting.contact, lighting.shadows.cascades, lighting.shadows.local,
+                                          air.sky_view, air.transmittance, air.radiance, air.irradiance, air.prefilter})
     {
         if (texture.is_valid())
         {
@@ -73,6 +73,10 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
         binder.texture("g_shadow_local", atlas);
     }
     bind_screen_lighting(binder, resources, lighting.screen);
+    if (GRITexture2D* contact = resources.try_get(lighting.contact))
+    {
+        binder.texture("g_contact", contact);
+    }
 }
 
 namespace

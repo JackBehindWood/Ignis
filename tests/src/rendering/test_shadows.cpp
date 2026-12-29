@@ -381,6 +381,52 @@ TEST_SUITE("Shadows")
         Renderer::set_shading_path(ShadingPath::ForwardPlus);
     }
 
+    TEST_CASE("contact_shadows_fill_what_the_maps_miss_beside_a_caster")
+    {
+        constexpr uint32_t k_big = 512;
+        for (const ShadingPath path : {ShadingPath::ForwardPlus, ShadingPath::Deferred})
+        {
+            Renderer::set_shading_path(path);
+            for (const uint32_t samples : {1u, 4u})
+            {
+                CAPTURE(samples);
+                Renderer::set_msaa_samples(samples);
+                Scene scene;
+                IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {20.0f, 0.2f, 20.0f});
+                IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.15f, 0.0f}, {0.6f, 0.3f, 0.6f});
+                Entity sun = scene.create_entity("sun");
+                sun.add_component<DirectionalLightComponent>();
+                IgnisTests::aim(sun, {1.0f, -1.0f, 0.0f});
+                // The maps end before the box, which leaves only what is traced on screen.
+                auto& settings    = scene.create_entity("settings").add_component<ShadowSettingsComponent>();
+                settings.distance = 5.0f;
+
+                const CameraData camera = IgnisTests::look_from({0.0f, 5.0f, -7.0f});
+                const auto       at     = [&](const IgnisTests::Image& image, float x, float z)
+                {
+                    const Math::Vec4f clip = camera.view_projection * Math::Vec4f(x, 0.0f, z, 1.0f);
+                    return image.at(clip.x / clip.w, clip.y / clip.w).x;
+                };
+                const auto with          = IgnisTests::render(scene, camera, k_big, k_shadow_debug_mode);
+                settings.contact_shadows = false;
+                const auto without       = IgnisTests::render(scene, camera, k_big, k_shadow_debug_mode);
+
+                // Past the box's shaded side, within the trace's reach of it.
+                CHECK(at(without, 0.4f, -0.2f) > 250.0f);
+                CHECK(at(with, 0.4f, -0.2f) < 60.0f);
+                // Open floor, and the floor against the box's lit side, on both sides of its silhouette.
+                CHECK(at(with, 1.5f, 0.0f) > 250.0f);
+                for (float x = -0.31f; x > -0.4f; x -= 0.01f)
+                {
+                    CAPTURE(x);
+                    CHECK(at(with, x, 0.0f) > 250.0f);
+                }
+            }
+        }
+        Renderer::set_shading_path(ShadingPath::ForwardPlus);
+        Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
+    }
+
     TEST_CASE("a_floor_at_a_grazing_sun_does_not_shadow_itself")
     {
         Scene scene;
