@@ -9,6 +9,10 @@ namespace Ignis::InspectorUI
 namespace
 {
 
+// The number under a small wheel and the fourth one in its picker.
+constexpr const char* k_brightness_help =
+    "Moves red, green and blue together: stronger or weaker without changing the tint";
+
 // Where an EV100 falls among the bins, which are even steps of log2 nits from -10 to 22; see Exposure.hlsl.
 float histogram_position(float ev100)
 {
@@ -85,10 +89,14 @@ void colour_picker(const char* name, Math::Vec3f& value, const Math::Vec3f& open
     field("##b", "B  %.3f", value.z);
     float       level  = (value.x + value.y + value.z) / 3.0f;
     const float before = level;
-    if (field("##all", "All  %.3f", level))
+    if (field("##all", "Brightness  %.3f", level))
     {
         const float by = level - before;
         value          = Math::Vec3f(value.x + by, value.y + by, value.z + by);
+    }
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("%s", k_brightness_help);
     }
     ImGui::Spacing();
     if (ImGui::Button("Revert", {130.0f, 0.0f}))
@@ -140,6 +148,10 @@ void wheel_column(const char* name, const char* tooltip, Math::Vec3f& value, flo
     ImGui::SetNextItemWidth(width - swatch - 4.0f);
     changed |= ImGui::DragFloat("##level", &wheel.level, level_span * 0.002f, neutral - level_span,
                                 neutral + level_span, "%.3f");
+    if (ImGui::IsItemHovered())
+    {
+        ImGui::SetTooltip("Brightness\n%s", k_brightness_help);
+    }
     if (changed)
     {
         value = ColourWheel::join(wheel, reach);
