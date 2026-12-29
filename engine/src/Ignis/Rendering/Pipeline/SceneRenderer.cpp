@@ -83,7 +83,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         add_colour_pyramid(view, builder, lit.previous, scale);
         if (rs.screen.ambient_occlusion)
         {
-            inputs.lighting.screen = add_ambient_pass(view, rs, builder, screen);
+            inputs.lighting.screen = add_ambient_pass(view, rs, builder, screen, motion.velocity);
         }
     }
     if (deferred)

@@ -1,0 +1,196 @@
+// The filter for signals traced sparsely: each frame's samples are accumulated where their surface was, clamped to a
+// short history so changes are not trailed, and blurred by less the longer they have gathered. The blurred result is
+// next frame's history (recurrent blur, as NVIDIA ReBLUR).
+#include "Octahedral.hlsl"
+#include "Reprojection.hlsl"
+
+struct DenoiseParams
+{
+    float4x4 inverse_view_projection; // jittered, of the camera at the origin
+    float4x4 reprojection;            // from a position relative to the camera to last frame's clip space
+    float4   previous_depth_plane;    // of that position
+    float4   camera_forward;
+    float2   jitter_ndc;
+    uint2    size;
+    uint2    half_size;
+    uint2    offset; // of the full pixel a half one traced
+    uint     frame;
+    uint     history_valid;
+    uint2    _pad;
+};
+
+ConstantBuffer<DenoiseParams> g_params : register(b0, space8);
+Texture2D<float>    g_depth : register(t0, space9);
+Texture2D<float4>   g_normal : register(t1, space9);
+Texture2D<float4>   g_velocity : register(t2, space9);
+Texture2D<float4>   g_signal : register(t3, space9);       // this frame's samples, or the accumulated ones
+Texture2D<float4>   g_fast : register(t4, space9);         // the last few frames' mean
+Texture2D<float4>   g_meta : register(t5, space9);         // packed normal, view depth, frames gathered
+Texture2D<float4>   g_history : register(t6, space9);
+RWTexture2D<float4> g_out_signal : register(u7, space9);
+RWTexture2D<float4> g_out_fast : register(u8, space9);
+RWTexture2D<float4> g_out_meta : register(u9, space9);
+
+static const float k_max_frames   = 32.0;
+static const float k_fast_frames  = 4.0;
+static const float k_blur_radius  = 8.0; // traced texels, shared among the frames gathered
+static const float k_golden_angle = 2.39996323;
+
+int2 source_of(uint2 half_pixel)
+{
+    return int2(min(half_pixel * 2 + g_params.offset, g_params.size - 1));
+}
+
+float3 position_of(int2 pixel, float depth)
+{
+    float2 ndc    = (float2(pixel) + 0.5) / float2(g_params.size) * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    float4 offset = mul(g_params.inverse_view_projection, float4(ndc, depth, 1.0));
+    return offset.xyz / offset.w;
+}
+
+[numthreads(8, 8, 1)]
+void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= g_params.half_size))
+    {
+        return;
+    }
+    int2   pixel  = source_of(id.xy);
+    float  depth  = g_depth.Load(int3(pixel, 0));
+    float4 packed = g_normal.Load(int3(pixel, 0));
+    float4 sample_value = g_signal.Load(int3(id.xy, 0));
+    if (depth == 0.0 || packed.a > 0.5)
+    {
+        g_out_signal[id.xy] = sample_value;
+        g_out_fast[id.xy]   = sample_value;
+        g_out_meta[id.xy]   = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
+
+    float3 P    = position_of(pixel, depth);
+    float3 N    = oct_decode(packed.xy);
+    float2 ndc  = (float2(pixel) + 0.5) / float2(g_params.size) * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    Reprojected then = reproject(g_params.reprojection, g_params.previous_depth_plane, P, ndc, g_params.jitter_ndc,
+                                 g_velocity.Load(int3(pixel, 0)));
+
+    // A history texel stands for its whole block, so a still surface reads exactly its own.
+    float2 at      = float2(id.xy) - then.motion * float2(g_params.size) * 0.5;
+    int2   first   = int2(floor(at));
+    float2 f       = at - float2(first);
+    float4 signal  = float4(0.0, 0.0, 0.0, 0.0);
+    float4 fast    = float4(0.0, 0.0, 0.0, 0.0);
+    float  frames  = 0.0;
+    float  total   = 0.0;
+    for (uint i = 0; i < 4 && g_params.history_valid != 0; ++i)
+    {
+        int2  corner = int2(i & 1, i >> 1);
+        int2  q      = first + corner;
+        float weight = (corner.x != 0 ? f.x : 1.0 - f.x) * (corner.y != 0 ? f.y : 1.0 - f.y);
+        if (weight <= 0.0 || any(q < 0) || any(q >= int2(g_params.half_size)))
+        {
+            continue;
+        }
+        float4 meta = g_meta.Load(int3(q, 0));
+        if (meta.a == 0.0 || abs(meta.z - then.expected) > 0.05 * then.expected
+            || dot(oct_decode(meta.xy), N) < 0.8)
+        {
+            continue;
+        }
+        signal += weight * g_history.Load(int3(q, 0));
+        fast += weight * g_fast.Load(int3(q, 0));
+        frames += weight * meta.a;
+        total += weight;
+    }
+
+    float  gathered = 1.0;
+    float4 result   = sample_value;
+    float4 recent   = sample_value;
+    if (total > 0.01)
+    {
+        signal /= total;
+        fast /= total;
+        gathered = min(frames / total + 1.0, k_max_frames);
+        result   = lerp(signal, sample_value, 1.0 / gathered);
+        recent   = lerp(fast, sample_value, max(1.0 / gathered, 1.0 / k_fast_frames));
+    }
+    g_out_signal[id.xy] = result;
+    g_out_fast[id.xy]   = recent;
+    g_out_meta[id.xy]   = float4(packed.xy, dot(P, g_params.camera_forward.xyz), gathered);
+}
+
+[numthreads(8, 8, 1)]
+void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= g_params.half_size))
+    {
+        return;
+    }
+    float4 centre = g_signal.Load(int3(id.xy, 0));
+    float4 meta   = g_meta.Load(int3(id.xy, 0));
+    if (meta.a == 0.0)
+    {
+        g_out_signal[id.xy] = centre;
+        return;
+    }
+    int2   pixel = source_of(id.xy);
+    float3 P     = position_of(pixel, g_depth.Load(int3(pixel, 0)));
+    float3 N     = oct_decode(meta.xy);
+
+    // New pixels, with little behind them, borrow widely and from more places.
+    float radius = k_blur_radius / (1.0 + meta.a);
+    uint  taps   = meta.a < 4.0 ? 16 : 8;
+    float turn   = frac(52.9829189 * frac(dot(float2(id.xy) + float(g_params.frame % 64) * 5.588238,
+                                               float2(0.06711056, 0.00583715))))
+                 * 6.2831853;
+    float4 sum   = centre;
+    float  total = 1.0;
+    for (uint i = 0; i < taps; ++i)
+    {
+        float  angle = turn + float(i) * k_golden_angle;
+        float  away  = sqrt((float(i) + 0.5) / float(taps)) * radius;
+        int2   q     = int2(floor(float2(id.xy) + 0.5 + float2(cos(angle), sin(angle)) * away));
+        if (any(q < 0) || any(q >= int2(g_params.half_size)) || all(q == int2(id.xy)))
+        {
+            continue;
+        }
+        float4 other = g_meta.Load(int3(q, 0));
+        if (other.a == 0.0)
+        {
+            continue;
+        }
+        int2   source = source_of(uint2(q));
+        float3 S      = position_of(source, g_depth.Load(int3(source, 0)));
+        float  off    = abs(dot(S - P, N)) / (0.01 * meta.z);
+        float  weight = exp(-off) * pow(saturate(dot(oct_decode(other.xy), N)), 8.0);
+        sum += weight * g_signal.Load(int3(q, 0));
+        total += weight;
+    }
+    float4 result = sum / total;
+
+    // Held near what the last few frames show around here.
+    if (meta.a > k_fast_frames)
+    {
+        float4 mean   = float4(0.0, 0.0, 0.0, 0.0);
+        float4 square = float4(0.0, 0.0, 0.0, 0.0);
+        float  count  = 0.0;
+        for (int y = -2; y <= 2; ++y)
+        {
+            for (int x = -2; x <= 2; ++x)
+            {
+                int2 q = clamp(int2(id.xy) + int2(x, y), int2(0, 0), int2(g_params.half_size) - 1);
+                if (g_meta.Load(int3(q, 0)).a == 0.0)
+                {
+                    continue;
+                }
+                float4 value = g_fast.Load(int3(q, 0));
+                mean += value;
+                square += value * value;
+                count += 1.0;
+            }
+        }
+        mean /= max(count, 1.0);
+        float4 spread = 0.75 * sqrt(max(square / max(count, 1.0) - mean * mean, 0.0)) + 0.01;
+        result        = clamp(result, mean - spread, mean + spread);
+    }
+    g_out_signal[id.xy] = result;
+}

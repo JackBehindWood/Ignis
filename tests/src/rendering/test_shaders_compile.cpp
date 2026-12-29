@@ -14,12 +14,18 @@ TEST_SUITE("ShaderSources")
         const Path engine(IG_ENGINE_SHADERS_DIR);
         const Path editor = engine / ".." / ".." / "editor" / "resources" / "shaders";
 
-        const std::pair<const char*, GRIShaderStage> entry_points[] = {
-            {"VSMain", GRIShaderStage::Vertex},          {"PSMain", GRIShaderStage::Pixel},
-            {"CSMain", GRIShaderStage::Compute},         {"CSPrefilter", GRIShaderStage::Compute},
-            {"CSDepthBase", GRIShaderStage::Compute},    {"CSDepthDown", GRIShaderStage::Compute},
-            {"CSColourBase", GRIShaderStage::Compute},   {"CSColourDown", GRIShaderStage::Compute},
-            {"CSAmbientMarch", GRIShaderStage::Compute}, {"CSAmbientUpsample", GRIShaderStage::Compute}};
+        const std::pair<const char*, GRIShaderStage> entry_points[] = {{"VSMain", GRIShaderStage::Vertex},
+                                                                       {"PSMain", GRIShaderStage::Pixel},
+                                                                       {"CSMain", GRIShaderStage::Compute},
+                                                                       {"CSPrefilter", GRIShaderStage::Compute},
+                                                                       {"CSDepthBase", GRIShaderStage::Compute},
+                                                                       {"CSDepthDown", GRIShaderStage::Compute},
+                                                                       {"CSColourBase", GRIShaderStage::Compute},
+                                                                       {"CSColourDown", GRIShaderStage::Compute},
+                                                                       {"CSAmbientMarch", GRIShaderStage::Compute},
+                                                                       {"CSAmbientUpsample", GRIShaderStage::Compute},
+                                                                       {"CSDenoiseTemporal", GRIShaderStage::Compute},
+                                                                       {"CSDenoiseSpatial", GRIShaderStage::Compute}};
 
         HlslSpirvCompiler hlsl;
         hlsl.set_include_dirs({engine / "include"});

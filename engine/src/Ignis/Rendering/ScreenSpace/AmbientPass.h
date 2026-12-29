@@ -9,6 +9,6 @@ struct RenderScene;
 
 // How open each surface is to the light around it, for the lit passes to read.
 ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                                       const ScreenInputs& inputs);
+                                       const ScreenInputs& inputs, RGTextureHandle velocity);
 
 } // namespace Ignis

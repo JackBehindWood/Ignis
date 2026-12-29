@@ -19,4 +19,10 @@ struct AmbientPipelines
     SharedPtr<ComputePipelineEntry> upsample;
 };
 
+struct DenoisePipelines
+{
+    SharedPtr<ComputePipelineEntry> temporal;
+    SharedPtr<ComputePipelineEntry> spatial;
+};
+
 } // namespace Ignis

@@ -280,6 +280,7 @@ void converge(Viewer& viewer)
     viewer.view.temporal_aa   = false;
     viewer.view.screen_slices = 64;
     viewer.view.screen_steps  = 32;
+    viewer.view.screen_filter = false;
 }
 
 } // namespace
@@ -501,5 +502,104 @@ TEST_SUITE("ScreenSpace")
             CHECK(darker > k_size * k_size / 40);
             CHECK(lighter < k_size * k_size / 100);
         }
+    }
+
+    TEST_CASE("accumulated_occlusion_is_closer_to_the_reference_than_one_frame")
+    {
+        const Settings                settings(ShadingPath::ForwardPlus, 1);
+        const Vector<IgnisTests::Box> boxes = open_box();
+        Scene                         scene;
+        add_to(scene, boxes);
+        add_ambient_occlusion(scene);
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.3f, 3.2f, -3.6f}, {0.0f, 0.3f, 0.2f});
+        viewer.view.temporal_aa = false;
+        viewer.render(scene);
+        const Error first = error_of(found_by(viewer.view), boxes, viewer.camera);
+        viewer.render(scene, 47);
+        const Found before = found_by(viewer.view);
+        const Error many   = error_of(before, boxes, viewer.camera);
+        viewer.render(scene);
+        const Found after = found_by(viewer.view);
+        float       boil  = 0.0f;
+        for (size_t i = 0; i < after.visibility.size(); ++i)
+        {
+            boil += std::abs(after.visibility[i] - before.visibility[i]);
+        }
+        boil /= float(after.visibility.size());
+        MESSAGE("first " << first.rmse << " after 48 " << many.rmse << " bent " << many.bent << " boil " << boil);
+        CHECK(many.rmse < first.rmse);
+        CHECK(many.rmse < 0.06f);
+        CHECK(boil < 0.01f);
+    }
+
+    TEST_CASE("a_moved_occluder_is_not_trailed_and_a_cut_starts_afresh")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_to(scene, {{{0.0f, -0.1f, 0.0f}, {8.0f, 0.2f, 8.0f}}});
+        Entity box = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {-1.0f, 0.5f, 0.0f});
+        add_ambient_occlusion(scene);
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.0f, 4.0f, -4.0f}, {0.0f, 0.0f, 0.0f});
+        viewer.view.temporal_aa = false;
+        viewer.render(scene, 32);
+
+        box.get_component<TransformComponent>().position = {1.0f, 0.5f, 0.0f};
+        viewer.render(scene, 8);
+        const Found moved = found_by(viewer.view);
+        // The same frames of noise, without the old position ever seen.
+        Viewer still;
+        still.camera           = viewer.camera;
+        still.view.temporal_aa = false;
+        still.render(scene, 40);
+        const Found settled = found_by(still.view);
+        float       worst = 0.0f, mean = 0.0f;
+        uint32_t    off = 0;
+        for (size_t i = 0; i < moved.visibility.size(); ++i)
+        {
+            const float change = std::abs(moved.visibility[i] - settled.visibility[i]);
+            mean += change;
+            worst = std::max(worst, change);
+            off += change > 0.15f;
+        }
+        mean /= float(moved.visibility.size());
+        MESSAGE("after moving: mean " << mean << " worst " << worst << " off " << off);
+        CHECK(mean < 0.015f);
+        CHECK(off < k_size * k_size / 100);
+
+        viewer.view.reset_history();
+        viewer.render(scene);
+        Viewer first;
+        first.camera           = viewer.camera;
+        first.view.temporal_aa = false;
+        first.render(scene);
+        CHECK(found_by(viewer.view).visibility == found_by(first.view).visibility);
+    }
+
+    TEST_CASE("history_follows_the_camera")
+    {
+        const Settings                settings(ShadingPath::ForwardPlus, 1);
+        const Vector<IgnisTests::Box> boxes = open_box();
+        Scene                         scene;
+        add_to(scene, boxes);
+        add_ambient_occlusion(scene);
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.3f, 3.2f, -3.6f}, {0.0f, 0.3f, 0.2f});
+        viewer.view.temporal_aa = false;
+        viewer.render(scene, 32);
+        const Error still = error_of(found_by(viewer.view), boxes, viewer.camera);
+        for (uint32_t step = 1; step <= 8; ++step)
+        {
+            viewer.camera = IgnisTests::look_from({0.3f + 0.05f * float(step), 3.2f, -3.6f}, {0.0f, 0.3f, 0.2f});
+            viewer.render(scene);
+        }
+        const Error moving = error_of(found_by(viewer.view), boxes, viewer.camera);
+        viewer.view.reset_history();
+        viewer.render(scene);
+        const Error cut = error_of(found_by(viewer.view), boxes, viewer.camera);
+        MESSAGE("still " << still.rmse << " moving " << moving.rmse << " after a cut " << cut.rmse);
+        CHECK(moving.rmse < 0.07f); // between the measured 0.066 and the 0.072 of ignoring motion
+        CHECK(moving.rmse < cut.rmse);
     }
 }

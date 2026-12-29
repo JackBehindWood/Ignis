@@ -1,5 +1,6 @@
 // Temporal anti-aliasing: each frame's jittered samples are accumulated where their surface was last frame.
 #pragma pack_matrix(column_major)
+#include "Reprojection.hlsl"
 
 struct TemporalParams
 {
@@ -154,16 +155,21 @@ Output PSMain(float4 position : SV_POSITION)
     float4 offset      = mul(g_temporal.inverse_view_projection, float4(nearest_ndc, closest, 1.0));
     float3 relative    = offset.xyz / offset.w;
     bool   sky         = closest == 0.0;
-    float4 previous    = sky ? mul(g_temporal.previous_view_projection, float4(normalize(relative), 0.0))
-                             : mul(g_temporal.reprojection, float4(relative, 1.0));
-    float2 motion      = (nearest_ndc - g_temporal.jitter_ndc - previous.xy / previous.w) * float2(0.5, -0.5);
-    float  expected    = sky ? k_far : dot(g_temporal.previous_depth_plane, float4(relative, 1.0));
-    float  view_depth  = sky ? k_far : dot(g_temporal.depth_plane, float4(relative, 1.0));
-    float4 moved       = g_velocity.Load(int3(nearest, 0));
-    if (moved.a > 0.5)
+    float2      motion;
+    float       expected   = k_far;
+    float       view_depth = sky ? k_far : dot(g_temporal.depth_plane, float4(relative, 1.0));
+    float4      moved      = g_velocity.Load(int3(nearest, 0));
+    if (sky && moved.a <= 0.5)
     {
-        motion   = moved.xy;
-        expected = moved.z;
+        float4 previous = mul(g_temporal.previous_view_projection, float4(normalize(relative), 0.0));
+        motion          = (nearest_ndc - g_temporal.jitter_ndc - previous.xy / previous.w) * float2(0.5, -0.5);
+    }
+    else
+    {
+        Reprojected then = reproject(g_temporal.reprojection, g_temporal.previous_depth_plane, relative, nearest_ndc,
+                                     g_temporal.jitter_ndc, moved);
+        motion           = then.motion;
+        expected         = then.expected;
     }
 
     float2 history_uv = uv - motion;

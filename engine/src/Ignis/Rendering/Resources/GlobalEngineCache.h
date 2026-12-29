@@ -282,6 +282,15 @@ public:
         return m_ambient;
     }
 
+    void set_denoise_pipelines(DenoisePipelines pipelines)
+    {
+        m_denoise = std::move(pipelines);
+    }
+    const DenoisePipelines& get_denoise_pipelines() const
+    {
+        return m_denoise;
+    }
+
     void set_cull_pipeline(SharedPtr<ComputePipelineEntry> entry)
     {
         UniqueLock lock(m_mutex);
@@ -393,6 +402,7 @@ public:
         m_screen_inputs.reset();
         m_pyramids = {};
         m_ambient  = {};
+        m_denoise  = {};
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
@@ -430,6 +440,7 @@ private:
     SharedPtr<Material>                                    m_screen_inputs;
     PyramidPipelines                                       m_pyramids;
     AmbientPipelines                                       m_ambient;
+    DenoisePipelines                                       m_denoise;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_colour_resolve;

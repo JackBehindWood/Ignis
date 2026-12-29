@@ -5,6 +5,7 @@
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
+#include "Ignis/Rendering/ScreenSpace/Denoiser.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
 namespace Ignis
@@ -55,7 +56,7 @@ void bind_params(ShaderBinder& binder, const AmbientParams& params)
 } // namespace
 
 ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                                       const ScreenInputs& inputs)
+                                       const ScreenInputs& inputs, RGTextureHandle velocity)
 {
     ViewState&             state    = view.state();
     const uint32_t         width    = state.width;
@@ -112,15 +113,19 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
             cmd.dispatch((params.half_size[0] + 7) / 8, (params.half_size[1] + 7) / 8, 1);
         });
 
+    const RGTextureHandle filtered = view.screen_filter ? add_denoise_passes(view, rs, builder, march, inputs, velocity,
+                                                                             state.ambient_history, params.offset)
+                                                        : march;
+
     builder.read_storage_texture(inputs.depth);
     builder.read_storage_texture(inputs.normal);
-    builder.read_storage_texture(march);
+    builder.read_storage_texture(filtered);
     builder.write_storage_texture(out.indirect);
     builder.write_storage_texture(out.bent);
     builder.write_storage_texture(out.view_depth);
     builder.add_compute_pass(
         "AmbientUpsample",
-        [params, inputs, march, out, upsample = pipeline.upsample](const RGResources& resources, GRICommandList& cmd)
+        [params, inputs, filtered, out, upsample = pipeline.upsample](const RGResources& resources, GRICommandList& cmd)
         {
             if (!upsample)
             {
@@ -130,7 +135,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
             bind_params(binder, params);
             binder.storage_texture("g_depth", resources.get(inputs.depth));
             binder.storage_texture("g_normal", resources.get(inputs.normal));
-            binder.storage_texture("g_traced", resources.get(march));
+            binder.storage_texture("g_traced", resources.get(filtered));
             binder.storage_texture("g_indirect", resources.get(out.indirect));
             binder.storage_texture("g_bent", resources.get(out.bent));
             binder.storage_texture("g_view_depth", resources.get(out.view_depth));

@@ -6,7 +6,7 @@ Each sub-step: tests first and seen to fail, `forge boundaries check`, `forge co
 - [x] 2 Normal pre-pass, deferred forward pre-pass, screen inputs, MSAA resolve
 - [x] 3 R32Float, depth pyramid, colour history and mips
 - [x] 4 CPU reference, AO with bent normal, shade_surface hookup (Look)
-- [ ] 5 Denoiser
+- [x] 5 Denoiser
 - [ ] 6 GI bounce (Look)
 - [ ] 7 Reflections (Look)
 - [ ] 8 Components, inspector, menus, debug views, screenshot

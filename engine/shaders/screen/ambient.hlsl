@@ -124,7 +124,7 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
     float radius    = g_params.camera_forward.w;
     float radius_px = radius * g_params.camera_right.w / (g_params.camera_up.w != 0.0 ? 1.0 : z);
     radius_px       = min(radius_px, 0.5 * float(max(g_params.size.x, g_params.size.y)));
-    float thickness = 0.25 + 0.01 * z;
+    float thickness = 0.5 + 0.01 * z;
 
     float2 noise    = noise_of(id.xy);
     float  visible  = 0.0;
@@ -172,7 +172,8 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
                 float  back  = acos(clamp(dot(normalize(delta - V * thickness), V), -1.0, 1.0));
                 float2 ends  = float(side) * float2(front, back);
                 float2 u     = saturate((float2(min(ends.x, ends.y), max(ends.x, ends.y)) - n + 0.5 * k_pi) / k_pi);
-                uint2  bits  = uint2(u * 32.0 + 0.5);
+                // Dithered, so intervals thinner than a sector count as often as they are wide.
+                uint2  bits  = uint2(u * 32.0 + frac(noise.x + float(i) * 0.7548777 + float(side) * 0.25));
                 if (bits.y > bits.x)
                 {
                     uint count = bits.y - bits.x;

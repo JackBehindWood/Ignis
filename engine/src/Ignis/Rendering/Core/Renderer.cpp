@@ -423,6 +423,8 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
          compute("screen/pyramid.hlsl", "CSColourBase"), compute("screen/pyramid.hlsl", "CSColourDown")});
     s_global_cache.set_ambient_pipelines(
         {compute("screen/ambient.hlsl", "CSAmbientMarch"), compute("screen/ambient.hlsl", "CSAmbientUpsample")});
+    s_global_cache.set_denoise_pipelines(
+        {compute("screen/denoise.hlsl", "CSDenoiseTemporal"), compute("screen/denoise.hlsl", "CSDenoiseSpatial")});
 
     ShaderCompilerOptions cull_opts;
     cull_opts.stages[0] = {GRIShaderStage::Compute};

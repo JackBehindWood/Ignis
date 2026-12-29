@@ -55,6 +55,21 @@ struct ExposureStats
     Array<float, k_bins> histogram{};
 };
 
+// What a denoised signal keeps between frames, at the resolution it was traced.
+struct DenoiserHistory
+{
+    RGHistoryTexture signal;
+    RGHistoryTexture fast; // the last few frames' mean, which bounds the long one
+    RGHistoryTexture meta; // normal, view depth and frames gathered
+
+    void invalidate()
+    {
+        signal.invalidate();
+        fast.invalidate();
+        meta.invalidate();
+    }
+};
+
 struct ViewState
 {
     // Rewritten every frame, so each frame in flight has its own set; sized by the constants in RenderScene.h.
@@ -103,11 +118,13 @@ struct ViewState
     ScreenEffectSettings    screen_settings;
     GRITexture2DPtr         screen_normal_rt; // normal and roughness as the G-buffer packs them
     GRITexture2DPtr         screen_depth_rt;  // one sample of a multisampled depth
-    GRITexture2DPtr         screen_indirect_rt;
-    GRITexture2DPtr         screen_bent_rt;
-    GRITexture2DPtr         screen_view_depth_rt;
-    GRITexture2DPtr         depth_pyramid_rt;  // closest depth of each area
-    GRITexture2DPtr         colour_pyramid_rt; // last frame's lit colour and its means
+    DenoiserHistory         ambient_history;
+
+    GRITexture2DPtr screen_indirect_rt;
+    GRITexture2DPtr screen_bent_rt;
+    GRITexture2DPtr screen_view_depth_rt;
+    GRITexture2DPtr depth_pyramid_rt;  // closest depth of each area
+    GRITexture2DPtr colour_pyramid_rt; // last frame's lit colour and its means
 
     RGHistoryTexture                  color_history; // linear colour, frames accumulated
     RGHistoryTexture                  depth_history; // view depth
