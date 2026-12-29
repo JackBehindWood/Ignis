@@ -42,6 +42,7 @@ static const float k_max_frames   = 32.0;
 static const float k_fast_frames  = 4.0;
 static const float k_fast_bounce_frames = 2.0; // light switches, which occlusion does not
 static const float k_blur_radius  = 8.0; // traced texels, shared among the frames gathered
+static const float k_bounce_radius = 2.0;
 static const float k_golden_angle = 2.39996323;
 
 int2 source_of(uint2 half_pixel)
@@ -180,6 +181,24 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
     g_out_meta[id.xy]   = float4(packed.xy, dot(P, g_params.camera_forward.xyz), gathered);
 }
 
+// How far a traced texel counts as the same surface as `P`.
+float shared_surface(int2 q, float3 P, float3 N, float view_depth)
+{
+    if (any(q < 0) || any(q >= int2(g_params.half_size)))
+    {
+        return 0.0;
+    }
+    float4 meta = g_meta.Load(int3(q, 0));
+    if (meta.a == 0.0)
+    {
+        return 0.0;
+    }
+    int2   source = source_of(uint2(q));
+    float3 S      = position_of(source, g_depth.Load(int3(source, 0)));
+    float  off    = abs(dot(S - P, N)) / (0.01 * view_depth);
+    return exp(-off) * pow(saturate(dot(oct_decode(meta.xy), N)), 8.0);
+}
+
 [numthreads(8, 8, 1)]
 void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
 {
@@ -207,37 +226,44 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
     {
         radius *= saturate((g_normal.Load(int3(pixel, 0)).z - 0.05) / 0.3);
     }
-    uint  taps   = meta.a < 4.0 ? 16 : 8;
-    float turn   = frac(52.9829189 * frac(dot(float2(id.xy) + float(g_params.frame % 64) * 5.588238,
-                                               float2(0.06711056, 0.00583715))))
+    // Bounce light comes from few rays that hit something bright, and is smooth where it is right, so it never
+    // narrows to nothing. A reflection's ray length follows the reflection.
+    float bounce_radius = g_params.kind == 1 ? radius : max(radius, k_bounce_radius);
+    uint  taps          = meta.a < 4.0 || g_params.kind == 0 ? 16 : 8;
+    float turn          = frac(52.9829189 * frac(dot(float2(id.xy) + float(g_params.frame % 64) * 5.588238,
+                                                      float2(0.06711056, 0.00583715))))
                  * 6.2831853;
-    float4 sum   = centre;
-    float  total = 1.0;
-    float4 bounce_sum = centre_bounce;
+    float4 sum          = centre;
+    float  total        = 1.0;
+    float4 bounce_sum   = centre_bounce;
+    float  bounce_total = 1.0;
     for (uint i = 0; i < taps; ++i)
     {
         float  angle = turn + float(i) * k_golden_angle;
-        float  away  = sqrt((float(i) + 0.5) / float(taps)) * radius;
-        int2   q     = int2(floor(float2(id.xy) + 0.5 + float2(cos(angle), sin(angle)) * away));
-        if (any(q < 0) || any(q >= int2(g_params.half_size)) || all(q == int2(id.xy)))
+        float2 along = float2(cos(angle), sin(angle)) * sqrt((float(i) + 0.5) / float(taps));
+        int2   q     = int2(floor(float2(id.xy) + 0.5 + along * radius));
+        if (any(q != int2(id.xy)))
         {
-            continue;
+            float weight = shared_surface(q, P, N, meta.z);
+            if (weight > 0.0)
+            {
+                sum += weight * g_signal.Load(int3(q, 0));
+                total += weight;
+            }
         }
-        float4 other = g_meta.Load(int3(q, 0));
-        if (other.a == 0.0)
+        q = int2(floor(float2(id.xy) + 0.5 + along * bounce_radius));
+        if (any(q != int2(id.xy)))
         {
-            continue;
+            float weight = shared_surface(q, P, N, meta.z);
+            if (weight > 0.0)
+            {
+                bounce_sum += weight * g_bounce.Load(int3(q, 0));
+                bounce_total += weight;
+            }
         }
-        int2   source = source_of(uint2(q));
-        float3 S      = position_of(source, g_depth.Load(int3(source, 0)));
-        float  off    = abs(dot(S - P, N)) / (0.01 * meta.z);
-        float  weight = exp(-off) * pow(saturate(dot(oct_decode(other.xy), N)), 8.0);
-        sum += weight * g_signal.Load(int3(q, 0));
-        bounce_sum += weight * g_bounce.Load(int3(q, 0));
-        total += weight;
     }
     float4 result = sum / total;
-    float4 bounced = bounce_sum / total;
+    float4 bounced = bounce_sum / bounce_total;
 
     // Held near what the last few frames show around here.
     if (meta.a > k_fast_frames)
