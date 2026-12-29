@@ -170,6 +170,21 @@ uint shadow_cascade(float3 world_pos)
     return g_frame.num_cascades;
 }
 
+float cascade_shadow(uint cascade, float3 world_pos, float3 N, float3 L, uint2 pixel)
+{
+    ShadowView view = g_shadow_views[cascade];
+    return sample_shadow_view(g_shadow_cascades, view, shadow_receiver(world_pos, N, L, view.params.x), N, pixel);
+}
+
+// Whether the widest filter around a position would leave the cascade's tile.
+bool near_cascade_edge(uint cascade, float3 world_pos)
+{
+    ShadowView view   = g_shadow_views[cascade];
+    float2     uv     = project_shadow(view, world_pos).uv;
+    float      margin = view.params.w / (view.atlas_rect.z * k_shadow_atlas_texels);
+    return any(uv < margin) || any(uv > 1.0 - margin);
+}
+
 float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L, uint2 pixel)
 {
     if (shadow_index < 0)
@@ -181,8 +196,29 @@ float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L,
     {
         return 1.0;
     }
-    ShadowView view = g_shadow_views[cascade];
-    return sample_shadow_view(g_shadow_cascades, view, shadow_receiver(world_pos, N, L, view.params.x), N, pixel);
+    uint last = g_frame.num_cascades - 1u;
+    if (cascade < last && near_cascade_edge(cascade, world_pos))
+    {
+        ++cascade;
+    }
+    float depth = dot(world_pos - g_frame.camera_world_pos, g_frame.camera_forward);
+    float lit   = cascade_shadow(cascade, world_pos, N, L, pixel);
+
+    float end   = g_frame.cascade_ends[cascade];
+    float start = cascade > 0u ? g_frame.cascade_ends[cascade - 1u] : 0.0;
+    // The last tenth of a cascade crosses into the next, and the last tenth of the distance out of shadow.
+    float band  = (cascade < last ? end - start : end) * 0.1;
+    float cross = saturate((depth - end) / max(band, 1e-4) + 1.0);
+    if (cross > 0.0)
+    {
+        float next = 1.0;
+        if (cascade < last)
+        {
+            next = cascade_shadow(cascade + 1u, world_pos, N, L, pixel);
+        }
+        lit = lerp(lit, next, cross);
+    }
+    return lit;
 }
 
 float local_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 N, float3 L, uint2 pixel)

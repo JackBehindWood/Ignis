@@ -10,6 +10,8 @@ namespace
 
 constexpr float k_split_lambda = 0.75f; // between uniform (0) and logarithmic (1) splits
 constexpr float k_local_near   = 0.05f;
+// How far towards the sun a cascade's eye stands beyond its fit, so casters there keep their true distance.
+constexpr float k_sun_pull_back = 100.0f;
 // The widest the soft filter gets, in texels. A point light's faces overlap by its margin.
 constexpr float k_sun_filter   = 32.0f;
 constexpr float k_spot_filter  = 24.0f;
@@ -58,8 +60,9 @@ ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, 
     const float radius   = Math::sqrt((far_z - centre_z) * (far_z - centre_z) + far_z * far_z * k);
 
     const Math::Vec3f centre = camera.position + basis.forward * centre_z;
-    const Math::Mat4f view   = Math::look_at(centre - direction * (2.0f * radius), centre, up_for(direction));
-    Math::Mat4f       proj   = Math::ortho(-radius, radius, -radius, radius, 0.0f, 4.0f * radius);
+    const Math::Mat4f view =
+        Math::look_at(centre - direction * (2.0f * radius + k_sun_pull_back), centre, up_for(direction));
+    Math::Mat4f proj = Math::ortho(-radius, radius, -radius, radius, 0.0f, 4.0f * radius + k_sun_pull_back);
 
     const Math::Vec4f origin = (proj * view) * Math::Vec4f(0.0f, 0.0f, 0.0f, 1.0f);
     const float       half   = k_cascade_tile * 0.5f;
@@ -118,7 +121,7 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
             view.x                = (c % 2) * k_cascade_tile;
             view.y                = (c / 2) * k_cascade_tile;
             store(data[c], view, {texel_size, 0.0f, 1.0f, k_sun_filter},
-                  {0.0f, 1.0f, sources[i].size, texel_size * k_cascade_tile * 2.0f});
+                  {0.0f, 1.0f, sources[i].size, texel_size * k_cascade_tile * 2.0f + k_sun_pull_back});
             frame.cascade_ends[c] = end;
             views.push_back(view);
             start = end;

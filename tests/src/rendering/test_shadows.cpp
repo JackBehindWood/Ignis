@@ -284,10 +284,12 @@ TEST_SUITE("Shadows")
         };
         const auto check = [&](const char* change)
         {
-            INFO(change);
+            INFO(std::string(change));
             const Vector<uint8_t> carried = draw();
             CHECK(redrawn() > 0);
             CHECK(carried == IgnisTests::render(scene, camera, k_size).bgra);
+            // A material still compiling can arrive a frame late.
+            draw();
             CHECK(draw() == carried);
             CHECK(redrawn() == 0);
         };
@@ -403,5 +405,59 @@ TEST_SUITE("Shadows")
             }
             CHECK(worst > 250.0f);
         }
+    }
+
+    TEST_CASE("a_sun_shadow_runs_unbroken_across_the_cascades_and_fades_at_its_end")
+    {
+        constexpr uint32_t k_big = 512;
+        Scene              scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 10.0f}, {20.0f, 0.2f, 60.0f});
+        // Covers x < 0 along the whole view, which crosses the first two splits.
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {-4.0f, 2.0f, 10.0f}, {8.0f, 0.02f, 60.0f});
+        Entity sun   = scene.create_entity("sun");
+        auto&  light = sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.0f, -1.0f, 0.0f});
+        light.source_angle = 4.0f;
+
+        const CameraData camera = IgnisTests::look_from({1.0f, 3.0f, 0.0f}, {1.0f, 0.0f, 6.0f});
+        const auto       lit    = [&](const IgnisTests::Image& image, float x, float z)
+        {
+            float sum = 0.0f;
+            for (int i = -10; i <= 10; ++i)
+            {
+                const Math::Vec4f clip = camera.view_projection * Math::Vec4f(x, 0.0f, z + i * 0.02f, 1.0f);
+                sum += image.at(clip.x / clip.w, clip.y / clip.w).x;
+            }
+            return sum / (21.0f * 255.0f);
+        };
+
+        const auto image = IgnisTests::render(scene, camera, k_big, k_sun_shadow_debug_mode);
+        float      last  = lit(image, 0.0f, 3.0f);
+        for (float z = 3.5f; z <= 10.0f; z += 0.5f)
+        {
+            CAPTURE(z);
+            const float middle = lit(image, 0.0f, z);
+            CHECK(middle == doctest::Approx(0.5f).epsilon(0.3));
+            CHECK(Math::abs(middle - last) < 0.15f);
+            last = middle;
+        }
+
+        // A millimetre of camera leaves the shadow where it was.
+        CameraData nudged = IgnisTests::look_from({1.001f, 3.0f, 0.001f}, {1.001f, 0.0f, 6.001f});
+        const auto moved  = IgnisTests::render(scene, nudged, k_big, k_sun_shadow_debug_mode);
+        uint32_t   apart  = 0;
+        for (size_t i = 0; i < image.bgra.size(); i += 4)
+        {
+            apart += std::abs(image.bgra[i] - moved.bgra[i]) > 64;
+        }
+        CHECK(apart < k_big * k_big / 200);
+
+        scene.create_entity("settings").add_component<ShadowSettingsComponent>().distance = 10.0f;
+        const auto near_end = IgnisTests::render(scene, camera, k_big, k_sun_shadow_debug_mode);
+        // View depths of about 5, 9.5 and 11.
+        CHECK(lit(near_end, -0.4f, 4.1f) < 0.02f);
+        CHECK(lit(near_end, -0.4f, 9.1f) > 0.2f);
+        CHECK(lit(near_end, -0.4f, 9.1f) < 0.8f);
+        CHECK(lit(near_end, -0.4f, 10.8f) > 0.98f);
     }
 }
