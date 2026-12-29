@@ -88,6 +88,7 @@ enum class GRIPixelFormat
     R8Unorm,
     R16Float,
     R32Float,
+    Depth16Unorm,
 };
 
 constexpr uint32_t bytes_per_texel(GRIPixelFormat format)

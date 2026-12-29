@@ -27,6 +27,11 @@ public:
         return m_texture;
     }
     // Registers on first use; the slot is kept for the texture's lifetime.
+    // Changes whenever a bindless slot is taken or given back, so what was drawn from one can tell.
+    static uint32_t get_bindless_revision()
+    {
+        return s_bindless_revision;
+    }
     uint32_t get_bindless_index();
 
     uint32_t get_width() const
@@ -43,10 +48,11 @@ public:
     }
 
 private:
-    GRITexture2DPtr m_texture;
-    uint32_t        m_width;
-    uint32_t        m_height;
-    GRIPixelFormat  m_format;
+    inline static uint32_t s_bindless_revision = 0;
+    GRITexture2DPtr        m_texture;
+    uint32_t               m_width;
+    uint32_t               m_height;
+    GRIPixelFormat         m_format;
 
     static constexpr uint32_t k_unregistered   = UINT32_MAX;
     uint32_t                  m_bindless_index = k_unregistered;

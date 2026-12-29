@@ -47,13 +47,15 @@ public:
     {
         return m_depth_pipeline.get();
     }
-    const PipelineEntry* get_shadow_entry() const
+    // The sun's cascades keep 16 bit depth, so they have their own pipeline.
+    const PipelineEntry* get_shadow_entry(bool cascade = false) const
     {
-        return m_shadow_pipeline.get();
+        return cascade ? m_cascade_pipeline.get() : m_shadow_pipeline.get();
     }
-    void set_shadow_pipeline(SharedPtr<PipelineEntry> shadow)
+    void set_shadow_pipelines(SharedPtr<PipelineEntry> local, SharedPtr<PipelineEntry> cascade)
     {
-        m_shadow_pipeline = std::move(shadow);
+        m_shadow_pipeline  = std::move(local);
+        m_cascade_pipeline = std::move(cascade);
     }
     // Writes the G-buffer; null for materials the deferred path draws forward.
     const PipelineEntry* get_gbuffer_entry() const
@@ -129,6 +131,7 @@ private:
     SharedPtr<PipelineEntry>    m_pipeline;
     SharedPtr<PipelineEntry>    m_depth_pipeline;
     SharedPtr<PipelineEntry>    m_shadow_pipeline;
+    SharedPtr<PipelineEntry>    m_cascade_pipeline;
     SharedPtr<PipelineEntry>    m_gbuffer_pipeline;
     SharedPtr<PipelineEntry>    m_prepass_pipeline;
     const GRIVertexDeclaration* m_vertex_decl = nullptr; // borrowed from VertexDeclarationRegistry

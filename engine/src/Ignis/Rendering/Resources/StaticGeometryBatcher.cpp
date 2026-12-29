@@ -11,6 +11,7 @@ static constexpr uint32_t k_vertex_stride = sizeof(MeshVertex);
 MeshSlot StaticGeometryBatcher::register_mesh(uint64_t key, const void* vertex_data, uint32_t vertex_byte_size,
                                               const uint32_t* index_data, uint32_t index_count)
 {
+    ++m_revision;
     if (const auto it = m_slots.find(key); it != m_slots.end())
     {
         const Entry& old = it->second;

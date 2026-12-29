@@ -167,6 +167,26 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
                                           ShaderCache::get().get_or_compile(motion, GRIShaderStage::Pixel, opts));
     }
 
+    {
+        const Path              clear = engine_shaders_root / "post" / "shadow_clear.hlsl";
+        SharedPtr<RenderShader> vs    = ShaderCache::get().get_or_compile(clear, GRIShaderStage::Vertex, {});
+        for (const bool cascade : {false, true})
+        {
+            GRIDepthStencilDesc ds;
+            ds.depth_func = GRICompareFunc::Always;
+            GRIRasterDesc raster;
+            raster.cull_mode            = GRICullMode::None;
+            const GRIPixelFormat format = cascade ? GRIPixelFormat::Depth16Unorm : GRIPixelFormat::Depth32Float;
+            if (vs)
+            {
+                s_global_cache.set_shadow_clear_material(
+                    cascade,
+                    s_material_factory.get_or_create(
+                        vs, nullptr, "", RenderTargetLayout::single(GRIPixelFormat::Unknown, format), ds, raster, {}));
+            }
+        }
+    }
+
     for (uint32_t farthest = 0; farthest < 2 && samples > 1; ++farthest)
     {
         ShaderCompilerOptions opts;

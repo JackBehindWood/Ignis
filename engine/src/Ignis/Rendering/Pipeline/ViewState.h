@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Shadows/Shadows.h"
+#include "Ignis/Rendering/Shadows/ShadowCache.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/PostProcess/PostSettings.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
@@ -41,6 +42,9 @@ struct ShadowDraw
     FrameUniformAllocator::Allocation frame;
     uint32_t                          first_batch = 0;
     uint32_t                          batch_count = 0;
+    bool                              cached      = false; // the tile already holds what this would draw
+    bool                              cacheable   = true;
+    uint64_t                          hash        = 0;
 };
 
 // What the passes of one view share: its targets, its buffers and this frame's draw lists.
@@ -139,6 +143,9 @@ struct ViewState
     FrameUniformAllocator::Allocation lights{};
     Vector<GPULightData>              light_data; // this view's copy, with its shadow indices
     ShadowAtlas                       shadow_atlas;
+    ShadowCache                       shadow_cache;
+    GRITexture2DPtr                   shadow_cascade_rt; // both kept from frame to frame, for their cached tiles
+    GRITexture2DPtr                   shadow_local_rt;
     FrameUniformAllocator::Allocation shadow_views{}; // GPUShadowView, the cascades first
     bool                              clustered = false;
     FrameUniformAllocator::Allocation cluster_constants{};

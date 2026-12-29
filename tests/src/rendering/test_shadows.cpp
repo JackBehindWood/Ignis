@@ -244,4 +244,83 @@ TEST_SUITE("Shadows")
         builder.execute(RenderSystem::get_command_list());
         Renderer::end_frame();
     }
+
+    TEST_CASE("a_cached_shadow_frame_equals_a_fresh_one_after_each_change")
+    {
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+        Entity box = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 1.0f, 0.0f}, {0.8f, 0.2f, 0.8f});
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>().intensity = Photometry::legacy_lux(1.0f);
+        IgnisTests::aim(sun, {0.2f, -1.0f, 0.1f});
+        Entity lamp                                       = scene.create_entity("point");
+        lamp.add_component<TransformComponent>().position = {1.0f, 3.0f, 0.0f};
+        auto& light                                       = lamp.add_component<PointLightComponent>();
+        light.radius                                      = 20.0f;
+        light.intensity                                   = Photometry::legacy_point_lumens(10.0f);
+
+        const CameraData camera = IgnisTests::look_from({0.0f, 4.0f, -6.0f});
+        SceneExtractor   extractor;
+        SceneRenderer    renderer;
+        SceneView        view;
+        view.resize(k_size, k_size);
+        const auto draw = [&]
+        {
+            extractor.prepare(scene);
+            Renderer::begin_frame(nullptr);
+            RGBuilder builder;
+            renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+            builder.execute(RenderSystem::get_command_list());
+            Renderer::end_frame();
+            Vector<uint8_t> bgra;
+            RenderSystem::get_gri()->read_texture_sync(view.get_output(), 0, 0, bgra);
+            return bgra;
+        };
+        const auto redrawn = [&]
+        {
+            const auto& draws = view.state().shadow_draws;
+            return std::count_if(draws.begin(), draws.end(), [](const ShadowDraw& d) { return !d.cached; });
+        };
+        const auto check = [&](const char* change)
+        {
+            INFO(change);
+            const Vector<uint8_t> carried = draw();
+            CHECK(redrawn() > 0);
+            CHECK(carried == IgnisTests::render(scene, camera, k_size).bgra);
+            CHECK(draw() == carried);
+            CHECK(redrawn() == 0);
+        };
+
+        check("first frame");
+        box.get_component<TransformComponent>().position.x += 0.7f;
+        check("a caster moves");
+        Entity second = IgnisTests::add_shape(scene, PrimitiveShape::Sphere, {-1.5f, 1.0f, 0.0f});
+        check("a caster appears");
+        scene.destroy_entity(second);
+        check("a caster leaves");
+        lamp.get_component<TransformComponent>().position.x -= 0.5f;
+        check("a light moves");
+        auto& material        = box.get_component<MaterialComponent>();
+        material.alpha_cutoff = 0.5f;
+        check("a material becomes masked");
+        material.alpha_cutoff = 1.5f;
+        check("its cutoff cuts it away");
+
+        const PrimitiveGeometry sphere = make_primitive(PrimitiveShape::Sphere);
+        const uint64_t          key    = box.get_component<MeshRendererComponent>().mesh_id;
+        const auto              reload = [&](const PrimitiveGeometry& geometry)
+        {
+            const MeshSlot slot = StaticGeometryBatcher::get().register_mesh(
+                key, geometry.vertices.data(),
+                static_cast<uint32_t>(geometry.vertices.size() * sizeof(PrimitiveVertex)), geometry.indices.data(),
+                static_cast<uint32_t>(geometry.indices.size()));
+            Renderer::get_resource_cache().register_mesh(key,
+                                                         RenderMesh::create_batched({}, geometry.bounds_radius, slot));
+            StaticGeometryBatcher::get().flush_to_gpu();
+        };
+        material.alpha_cutoff = 0.5f;
+        reload(sphere);
+        check("a mesh reloads");
+        reload(make_primitive(PrimitiveShape::Cube));
+    }
 }

@@ -32,6 +32,8 @@ static MTL::PixelFormat to_metal_pixel_format(GRIPixelFormat fmt)
             return MTL::PixelFormatR16Float;
         case GRIPixelFormat::R32Float:
             return MTL::PixelFormatR32Float;
+        case GRIPixelFormat::Depth16Unorm:
+            return MTL::PixelFormatDepth16Unorm;
         default:
             return MTL::PixelFormatBGRA8Unorm;
     }
@@ -54,6 +56,7 @@ static uint32_t bytes_per_pixel(GRIPixelFormat fmt)
         case GRIPixelFormat::R8Unorm:
             return 1;
         case GRIPixelFormat::R16Float:
+        case GRIPixelFormat::Depth16Unorm:
             return 2;
         default:
             return 4;
@@ -78,6 +81,7 @@ static uint32_t bytes_per_pixel_mtl(MTL::PixelFormat fmt)
         case MTL::PixelFormatR8Unorm:
             return 1;
         case MTL::PixelFormatR16Float:
+        case MTL::PixelFormatDepth16Unorm:
             return 2;
         case MTL::PixelFormatR32Float:
             return 4;
@@ -88,7 +92,7 @@ static uint32_t bytes_per_pixel_mtl(MTL::PixelFormat fmt)
 
 static bool is_depth_format(GRIPixelFormat fmt)
 {
-    return fmt == GRIPixelFormat::Depth32Float;
+    return fmt == GRIPixelFormat::Depth32Float || fmt == GRIPixelFormat::Depth16Unorm;
 }
 
 MetalTexture2D::MetalTexture2D(MetalDevice* device, const GRITexture2DDesc& desc)

@@ -89,7 +89,8 @@ SharedPtr<PipelineEntry> MaterialFactory::get_entry(const CacheKey& key, const S
 
 SharedPtr<PipelineEntry> MaterialFactory::get_depth_entry(const CacheKey&                forward_key,
                                                           const SharedPtr<RenderShader>& vs,
-                                                          const SharedPtr<RenderShader>& ps, GRICompareFunc compare)
+                                                          const SharedPtr<RenderShader>& ps, GRICompareFunc compare,
+                                                          GRIPixelFormat format)
 {
     GRIDepthStencilDesc ds;
     ds.depth_test  = true;
@@ -97,7 +98,7 @@ SharedPtr<PipelineEntry> MaterialFactory::get_depth_entry(const CacheKey&       
     ds.depth_func  = compare;
 
     const RenderTargetLayout depth_only =
-        RenderTargetLayout::single(GRIPixelFormat::Unknown, GRIPixelFormat::Depth32Float, forward_key.targets.samples);
+        RenderTargetLayout::single(GRIPixelFormat::Unknown, format, forward_key.targets.samples);
     CacheKey depth_key{forward_key.vs,     ps.get(),      forward_key.layout, depth_only, ds,
                        forward_key.raster, GRIBlendDesc{}};
     return get_entry(depth_key, vs, ps);
@@ -253,7 +254,9 @@ MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<Render
     {
         CacheKey shadow_key        = key;
         shadow_key.targets.samples = 1;
-        material->set_shadow_pipeline(get_depth_entry(shadow_key, vs, depth_ps, GRICompareFunc::LessEqual));
+        material->set_shadow_pipelines(
+            get_depth_entry(shadow_key, vs, depth_ps, GRICompareFunc::LessEqual),
+            get_depth_entry(shadow_key, vs, depth_ps, GRICompareFunc::LessEqual, GRIPixelFormat::Depth16Unorm));
     }
     return material;
 }

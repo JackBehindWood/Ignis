@@ -204,6 +204,18 @@ public:
         UniqueLock lock(m_mutex);
         m_motion_shaders[variant] = {std::move(vs), std::move(ps)};
     }
+    // Clears one atlas tile; the cascades' depth format differs from the local lights'.
+    SharedPtr<Material> get_shadow_clear_material(bool cascade) const
+    {
+        SharedLock lock(m_mutex);
+        return m_shadow_clear[cascade];
+    }
+    void set_shadow_clear_material(bool cascade, SharedPtr<Material> material)
+    {
+        UniqueLock lock(m_mutex);
+        m_shadow_clear[cascade] = std::move(material);
+    }
+
     SharedPtr<Material> get_depth_resolve_material(bool farthest) const
     {
         SharedLock lock(m_mutex);
@@ -465,6 +477,7 @@ private:
     SharedPtr<ComputePipelineEntry>                        m_screen_debug;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve[2];
+    SharedPtr<Material>                                    m_shadow_clear[2];
     SharedPtr<Material>                                    m_colour_resolve;
     SharedPtr<Material>                                    m_temporal[3];
     SharedPtr<RenderShader>                                m_error_vs;

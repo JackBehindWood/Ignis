@@ -12,7 +12,7 @@ struct ShadowAtlases
     RGTextureHandle local;
 };
 
-// One pass per atlas that has a shadow view in it.
+// One pass per atlas with a tile to redraw; the handles name the atlases any view is in.
 ShadowAtlases add_shadow_passes(SceneView& view, RGBuilder& builder, const DrawHandles& draws);
 
 } // namespace Ignis

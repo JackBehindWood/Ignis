@@ -117,7 +117,8 @@ private:
                                                 const SharedPtr<RenderShader>& ps);
     SharedPtr<PipelineEntry>          get_depth_entry(const CacheKey& forward_key, const SharedPtr<RenderShader>& vs,
                                                       const SharedPtr<RenderShader>& ps = nullptr,
-                                                      GRICompareFunc                 compare = GRICompareFunc::GreaterEqual);
+                                                      GRICompareFunc                 compare = GRICompareFunc::GreaterEqual,
+                                                      GRIPixelFormat                 format = GRIPixelFormat::Depth32Float);
 
     UnorderedMap<CacheKey, SharedPtr<PipelineEntry>, CacheKeyHash>     m_pso_cache;
     UnorderedMap<CacheKey, SharedPtr<Material>, CacheKeyHash>          m_mat_cache;

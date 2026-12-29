@@ -1,4 +1,7 @@
 #include "igpch.h"
+#include "Ignis/Rendering/Resources/GlobalEngineCache.h"
+#include "Ignis/Rendering/Resources/RenderTexture2D.h"
+#include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
 #include "ViewPreparation.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
@@ -95,12 +98,51 @@ void upload_view_lights(ViewState& state)
     state.lights = {buffer.get(), 0};
 }
 
+// Whether a material's caster looks the same from the same light every time: a custom vertex shader may read
+// anything in the frame.
+bool casts_steadily(const Material& material)
+{
+    const GlobalEngineCache& engine = Renderer::get_global_cache();
+    const RenderShader*      vs     = material.get_shadow_entry()->vs.get();
+    return vs == engine.get_pbr_vs().get() || vs == engine.get_error_vs().get();
+}
+
+// Everything a tile's depth comes from.
+uint64_t shadow_hash(const ViewState& state, const RenderScene& rs, const ShadowDraw& draw,
+                     const Vector<Pair<const DrawProxy*, const Material*>>& casters)
+{
+    ShadowHash hash;
+    hash.add(draw.view.view_projection);
+    hash.add(Renderer::get_pipeline_generation());
+    hash.add(rs.scene_revision);
+    hash.add(StaticGeometryBatcher::get().get_revision());
+    hash.add(RenderTexture2D::get_bindless_revision());
+    for (const auto& [proxy, material] : casters)
+    {
+        hash.add(rs.instance_data[proxy->entity_index].world_matrix);
+        hash.add(proxy->slot.first_index);
+        hash.add(proxy->slot.index_count);
+        hash.add(proxy->slot.base_vertex);
+        hash.add(proxy->buffer_id);
+        hash.add(proxy->mirrored);
+        hash.add(material->get_shadow_entry(draw.view.cascade)->pso.get());
+        if (material->is_masked())
+        {
+            hash.add(material->get_pbr_params());
+        }
+    }
+    return hash.value();
+}
+
 void build_shadow_commands(ViewState& state, const RenderScene& rs, Vector<uint32_t>& visible_indices)
 {
-    RenderResourceCache& cache = Renderer::get_resource_cache();
+    RenderResourceCache&                            cache = Renderer::get_resource_cache();
+    Vector<Pair<const DrawProxy*, const Material*>> casters;
     for (ShadowDraw& draw : state.shadow_draws)
     {
         draw.first_batch = static_cast<uint32_t>(state.shadow_batches.size());
+        casters.clear();
+        draw.cacheable = true;
         for (const DrawProxy& proxy : rs.caster_proxies)
         {
             const CullProxy& bounds = rs.cull_proxies[proxy.entity_index];
@@ -108,38 +150,51 @@ void build_shadow_commands(ViewState& state, const RenderScene& rs, Vector<uint3
             {
                 continue;
             }
-            if (visible_indices.size() >= k_max_view_instances || state.shadow_batches.size() >= k_max_view_batches / 2)
-            {
-                IG_CORE_WARN("SceneRenderer: too many shadow casters, some shadows are missing");
-                break;
-            }
-            SharedPtr<Material> mat = cache.find_material(proxy.mat_key);
+            const SharedPtr<Material> mat = cache.find_material(proxy.mat_key);
             if (!mat || !mat->get_shadow_entry())
             {
                 continue;
             }
+            draw.cacheable = draw.cacheable && casts_steadily(*mat);
+            casters.push_back({&proxy, mat.get()});
+        }
 
+        draw.hash   = shadow_hash(state, rs, draw, casters);
+        draw.cached = draw.cacheable && state.shadow_cache.holds(draw.view, draw.hash);
+        if (draw.cached)
+        {
+            continue;
+        }
+
+        for (const auto& [proxy, mat] : casters)
+        {
+            if (visible_indices.size() >= k_max_view_instances || state.shadow_batches.size() >= k_max_view_batches / 2)
+            {
+                IG_CORE_WARN("SceneRenderer: too many shadow casters, some shadows are missing");
+                draw.cacheable = false;
+                break;
+            }
             const bool merge = state.shadow_batches.size() > draw.first_batch &&
-                               state.shadow_batches.back().pso_id == proxy.depth_pso_id &&
-                               state.shadow_batches.back().buffer_id == proxy.buffer_id &&
-                               state.shadow_batches.back().args.first_index == proxy.slot.first_index &&
-                               state.shadow_batches.back().mirrored == proxy.mirrored;
+                               state.shadow_batches.back().pso_id == proxy->depth_pso_id &&
+                               state.shadow_batches.back().buffer_id == proxy->buffer_id &&
+                               state.shadow_batches.back().args.first_index == proxy->slot.first_index &&
+                               state.shadow_batches.back().mirrored == proxy->mirrored;
             if (!merge)
             {
                 DrawBatch batch{};
-                batch.args.index_count   = proxy.slot.index_count;
-                batch.args.first_index   = proxy.slot.first_index;
-                batch.args.base_vertex   = proxy.slot.base_vertex;
+                batch.args.index_count   = proxy->slot.index_count;
+                batch.args.first_index   = proxy->slot.first_index;
+                batch.args.base_vertex   = proxy->slot.base_vertex;
                 batch.args.base_instance = static_cast<uint32_t>(visible_indices.size());
-                batch.pipeline           = mat->get_shadow_entry();
-                batch.material           = mat->is_masked() ? mat.get() : nullptr;
-                batch.buffer_id          = proxy.buffer_id;
-                batch.mirrored           = proxy.mirrored;
-                batch.pso_id             = proxy.depth_pso_id;
+                batch.pipeline           = mat->get_shadow_entry(draw.view.cascade);
+                batch.material           = mat->is_masked() ? mat : nullptr;
+                batch.buffer_id          = proxy->buffer_id;
+                batch.mirrored           = proxy->mirrored;
+                batch.pso_id             = proxy->depth_pso_id;
                 state.shadow_batches.push_back(batch);
             }
             state.shadow_batches.back().args.instance_count++;
-            visible_indices.push_back(proxy.entity_index);
+            visible_indices.push_back(proxy->entity_index);
         }
         draw.batch_count = static_cast<uint32_t>(state.shadow_batches.size()) - draw.first_batch;
     }

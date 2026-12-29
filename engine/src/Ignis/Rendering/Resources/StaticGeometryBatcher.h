@@ -25,6 +25,11 @@ public:
     // Valid until the next register_mesh.
     Optional<MeshGeometry> get_geometry(uint64_t key) const;
 
+    // Changes with every registration, which may replace a mesh's vertices in place.
+    uint32_t get_revision() const
+    {
+        return m_revision;
+    }
     bool has_mesh(uint64_t key) const
     {
         return m_slots.find(key) != m_slots.end();
@@ -40,6 +45,8 @@ public:
 
 private:
     StaticGeometryBatcher() = default;
+
+    uint32_t m_revision = 0;
 
     struct Entry
     {
