@@ -38,6 +38,14 @@ void EditorPrimitives::init()
     {
         register_prim(index);
     }
+
+    const PrimitiveGeometry sphere = make_sphere(64, 128);
+    const MeshSlot          slot   = StaticGeometryBatcher::get().register_mesh(
+        k_preview_sphere_key, sphere.vertices.data(),
+        static_cast<uint32_t>(sphere.vertices.size() * sizeof(PrimitiveVertex)), sphere.indices.data(),
+        static_cast<uint32_t>(sphere.indices.size()));
+    Renderer::get_resource_cache().register_mesh(k_preview_sphere_key,
+                                                 RenderMesh::create_batched({}, sphere.bounds_radius, slot));
 }
 
 } // namespace Ignis

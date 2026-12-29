@@ -30,7 +30,9 @@ public:
     {
         return mesh_key ^ 0x4000'0000'0000'0000ULL;
     }
-    static constexpr int prim_count()
+    // A denser sphere than the scene's, for the material preview.
+    static constexpr uint64_t k_preview_sphere_key = 0xED17'0000'0000'0100ULL;
+    static constexpr int      prim_count()
     {
         return static_cast<int>(PrimShape::Count);
     }

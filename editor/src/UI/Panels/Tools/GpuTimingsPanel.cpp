@@ -30,12 +30,6 @@ void GpuTimingsPanel::update(float ts)
         return;
     }
     const Vector<GRIPassTiming>& timings = RenderSystem::get_gri()->get_pass_timings();
-    float                        total   = 0.0f;
-    for (const GRIPassTiming& timing : timings)
-    {
-        total += timing.milliseconds;
-    }
-    m_gpu.push(ts, total);
     m_frame.push(ts, ts * 1000.0f);
 
     m_since_refresh += ts;
@@ -53,7 +47,7 @@ void GpuTimingsPanel::draw()
         m_frozen = !m_frozen;
     }
     graph("Frame", m_frame);
-    graph("GPU passes", m_gpu);
+    ImGui::TextDisabled("Passes overlap on Apple GPUs: their times do not add up.");
     if (m_timings.empty())
     {
         ImGui::TextDisabled("No timings yet.");
@@ -98,6 +92,7 @@ void GpuTimingsPanel::draw()
                 continue;
             }
             ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
             ImGui::TextUnformatted(timing.name.c_str());
             ImGui::TableNextColumn();
             char value[32];
@@ -106,8 +101,6 @@ void GpuTimingsPanel::draw()
         }
         ImGui::EndTable();
     }
-    ImGui::Spacing();
-    ImGui::TextDisabled("Passes overlap on Apple GPUs, so their times do not add up to a frame.");
 }
 
 } // namespace Ignis

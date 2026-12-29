@@ -20,7 +20,8 @@ AssetID primitive_mesh(PrimShape shape)
 
 MaterialPreviewPanel::MaterialPreviewPanel(SceneEditorContext& context)
     : m_context(context),
-      m_preview({primitive_mesh(PrimShape::Sphere), primitive_mesh(PrimShape::Cube), primitive_mesh(PrimShape::Quad)})
+      m_preview({AssetID{EditorPrimitives::k_preview_sphere_key}, primitive_mesh(PrimShape::Cube),
+                 primitive_mesh(PrimShape::Quad)})
 {
 }
 

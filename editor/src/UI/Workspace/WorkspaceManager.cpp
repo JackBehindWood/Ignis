@@ -283,13 +283,12 @@ void WorkspaceManager::draw_workspace_tab_bar()
         for (const auto& ws : m_workspaces)
         {
             const WorkspaceId ws_id = ws->definition().id;
-            // A switch asked for in code has to move the selection, or the old tab asks for itself again.
-            const bool wanted = ws_id == m_pending_id && m_pending_id != m_active_id;
-            if (ImGui::BeginTabItem(ws->definition().name, nullptr, wanted ? ImGuiTabItemFlags_SetSelected : 0))
+            const int         flags = m_tabs.must_select(ws_id, m_active_id) ? ImGuiTabItemFlags_SetSelected : 0;
+            if (ImGui::BeginTabItem(ws->definition().name, nullptr, flags))
             {
-                if (ws_id != m_active_id && m_pending_id == m_active_id)
+                if (const Optional<WorkspaceId> clicked = m_tabs.selected(ws_id, m_active_id))
                 {
-                    activate(ws_id);
+                    activate(*clicked);
                 }
                 ImGui::EndTabItem();
             }

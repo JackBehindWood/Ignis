@@ -146,6 +146,14 @@ PrimitiveGeometry from_tables(const PrimitiveVertex (&vertices)[V], const uint32
 
 } // namespace
 
+PrimitiveGeometry make_sphere(int rings, int segments)
+{
+    PrimitiveGeometry geometry;
+    geometry.bounds_radius = 0.5f;
+    build_sphere(geometry.vertices, geometry.indices, rings, segments);
+    return geometry;
+}
+
 PrimitiveGeometry make_primitive(PrimitiveShape shape)
 {
     PrimitiveGeometry geometry;

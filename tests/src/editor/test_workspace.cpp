@@ -73,3 +73,17 @@ TEST_CASE("a panel is looked for in the active workspace first, then in the one 
     CHECK(panel_window_name("Console", 1) == "Console");
     CHECK(panel_window_name("Console", 2) == "Console###Console@2");
 }
+
+TEST_CASE("a switch made in code is not undone by the tab bar, and a click still switches")
+{
+    WorkspaceTabs tabs;
+    // The bar starts on its first tab while the second is wanted.
+    CHECK(tabs.must_select(2, 2));
+    CHECK_FALSE(tabs.selected(1, 2));
+    CHECK_FALSE(tabs.selected(2, 2));
+    CHECK_FALSE(tabs.must_select(2, 2));
+
+    CHECK(tabs.selected(1, 2) == Optional<uint32_t>(1));
+    CHECK(tabs.must_select(1, 1));
+    CHECK_FALSE(tabs.selected(1, 1));
+}

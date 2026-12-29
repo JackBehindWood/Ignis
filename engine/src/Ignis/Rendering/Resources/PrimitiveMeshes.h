@@ -26,5 +26,7 @@ struct PrimitiveGeometry
 
 // Unit-sized geometry around the origin. Flat shapes have a front (+Z) and a back.
 PrimitiveGeometry make_primitive(PrimitiveShape shape);
+// The sphere at a chosen density, for one that is looked at closely.
+PrimitiveGeometry make_sphere(int rings, int segments);
 
 } // namespace Ignis

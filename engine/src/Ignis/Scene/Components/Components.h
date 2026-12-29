@@ -286,7 +286,7 @@ struct ColourGradingComponent
                 Tooltip = "A .cube grade, applied to the image after the tonemapper")
     AssetID lut;
 
-    IG_PROPERTY(Edit, Save, DisplayName = "Table Strength", Category = "Table", Min = 0, Max = 1)
+    IG_PROPERTY(Edit, Save, DisplayName = "Strength", Category = "Table", Min = 0, Max = 1)
     float lut_strength = 1.0f;
 };
 

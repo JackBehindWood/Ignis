@@ -7,6 +7,7 @@
 #include "Commands/ShortcutRouter.h"
 #include "Commands/ShortcutRouter.h"
 #include "Editing/PanelStates.h"
+#include "Editing/WorkspaceRouting.h"
 
 namespace Ignis
 {
@@ -53,9 +54,10 @@ private:
     Vector<UniquePtr<IPanel>>           m_panel_instances;
     UnorderedMap<ThemeId, ThemeApplyFn> m_themes;
 
-    WorkspaceId m_active_id    = 0;
-    WorkspaceId m_pending_id   = 0;
-    bool        m_layout_dirty = false;
+    WorkspaceTabs m_tabs;
+    WorkspaceId   m_active_id    = 0;
+    WorkspaceId   m_pending_id   = 0;
+    bool          m_layout_dirty = false;
 };
 
 } // namespace Ignis
