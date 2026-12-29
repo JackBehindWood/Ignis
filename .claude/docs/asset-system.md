@@ -135,6 +135,9 @@ AssetMaterial : Asset
 
 ---
 
+### AssetColourLut (`Ignis/Asset/AssetColourLut.h`)
+A `.cube` 3D lookup table (`AssetType::ColourLut`), used by `ColourGradingComponent`. Scenes and `.mat` files carry `version: 2`; version 1 converts its light units on load.
+
 ## Handlers (`Ignis/Asset/Handlers/`)
 
 Each handler: `compile(metadata)` → writes `.igasset`; `load(metadata)` / `load_from_bytes(metadata, bytes)` → returns CPU-only Asset.

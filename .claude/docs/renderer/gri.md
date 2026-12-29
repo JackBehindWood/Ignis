@@ -23,7 +23,9 @@ GRIPipelineStateDesc { vertex_shader*, pixel_shader*, vertex_declaration*,
                        color_targets[8] { format, blend }, num_color_targets (contiguous from 0),
                        depth_stencil_format, primitive_topology, sample_count, required_bindings,
                        depth_stencil: GRIDepthStencilDesc, raster: GRIRasterDesc }
-GRITexture2DDesc     { width, height, num_mip_levels, format }
+GRITexture2DDesc     { width, height, num_mip_levels, format, depth }   // depth > 1 is a 3D texture
+// read_buffer(buffer, data, size) reads a Dynamic buffer the GPU wrote; the caller picks one no frame in flight writes.
+// MSL has a static linear clamp sampler named g_post_sampler.
 GRIBufferDesc        { size, usage }  // GRIBufferUsage: VertexBuffer|IndexBuffer|UniformBuffer
 GRIShaderStage       Vertex | Pixel | Compute
 ```
