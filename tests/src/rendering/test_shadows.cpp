@@ -69,16 +69,17 @@ TEST_SUITE("Shadows")
         {
             lights.push_back(wanting(LightType::Spot));
         }
-        Vector<uint64_t> keys;
+        Vector<ShadowSource> sources;
         for (uint64_t i = 0; i < lights.size(); ++i)
         {
-            keys.push_back(100 + i);
+            sources.push_back({100 + i, 0.05f});
         }
 
         GPUFrameData          frame{};
         ShadowAtlas           atlas;
         Vector<GPUShadowView> data;
-        build_shadow_views(IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 60.0f, frame, lights, keys, atlas, 0.0f, data);
+        build_shadow_views(IgnisTests::look_from({0.0f, 0.0f, -5.0f}), 60.0f, frame, lights, sources, atlas, 1440, 0.0f,
+                           data);
 
         CHECK(lights[9].shadow_index >= 0);
         CHECK(lights[10].shadow_index == -1); // six views do not fit
@@ -322,5 +323,85 @@ TEST_SUITE("Shadows")
         reload(sphere);
         check("a mesh reloads");
         reload(make_primitive(PrimitiveShape::Cube));
+    }
+
+    TEST_CASE("a_penumbra_widens_with_the_distance_to_its_caster")
+    {
+        constexpr float    k_angle = 8.0f; // wide, so that it spans many pixels
+        constexpr uint32_t k_big   = 512;
+        for (const ShadingPath path : {ShadingPath::ForwardPlus, ShadingPath::Deferred})
+        {
+            Renderer::set_shading_path(path);
+            for (const float height : {1.0f, 2.0f, 3.0f})
+            {
+                CAPTURE(height);
+                Scene scene;
+                IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {20.0f, 0.2f, 20.0f});
+                // Its edge is at x = 0; the floor past it is seen beside and beneath it.
+                IgnisTests::add_shape(scene, PrimitiveShape::Cube, {-2.0f, height, 0.0f}, {4.0f, 0.02f, 6.0f});
+                Entity sun   = scene.create_entity("sun");
+                auto&  light = sun.add_component<DirectionalLightComponent>();
+                IgnisTests::aim(sun, {0.0f, -1.0f, 0.0f});
+                light.source_angle = k_angle;
+
+                const CameraData camera = IgnisTests::look_from({5.0f, 8.0f, 0.0f});
+                const auto       image  = IgnisTests::render(scene, camera, k_big, k_sun_shadow_debug_mode);
+                const auto       lit    = [&](float x)
+                {
+                    const Math::Vec4f clip = camera.view_projection * Math::Vec4f(x, 0.0f, 0.0f, 1.0f);
+                    float             sum  = 0.0f;
+                    // Averaged along the edge, which takes the filter's noise out.
+                    for (int i = -8; i <= 8; ++i)
+                    {
+                        sum += image.at(clip.x / clip.w + i * 4.0f / k_big, clip.y / clip.w).x;
+                    }
+                    return sum / (17.0f * 255.0f);
+                };
+                float tenth = 0.0f, ninety = 0.0f;
+                for (float x = -0.6f; x < 0.6f; x += 0.005f)
+                {
+                    const float v = lit(x);
+                    tenth         = v < 0.1f ? x : tenth;
+                    if (v > 0.9f)
+                    {
+                        ninety = x;
+                        break;
+                    }
+                }
+                // A uniform disc's visibility across a straight edge goes from a tenth to nine tenths over 1.37
+                // of its radius.
+                const float expected = 1.37f * height * Math::tan(0.5f * Math::radians(k_angle));
+                CHECK(ninety - tenth == doctest::Approx(expected).epsilon(0.2));
+                CHECK(lit(-0.4f) < 0.02f);
+                CHECK(lit(0.8f) > 0.98f);
+            }
+        }
+        Renderer::set_shading_path(ShadingPath::ForwardPlus);
+    }
+
+    TEST_CASE("a_floor_at_a_grazing_sun_does_not_shadow_itself")
+    {
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {20.0f, 0.2f, 20.0f});
+        Entity sun              = scene.create_entity("sun");
+        auto&  light            = sun.add_component<DirectionalLightComponent>();
+        light.source_angle      = 8.0f;
+        const CameraData camera = IgnisTests::look_from({0.0f, 4.0f, -6.0f});
+        for (const float degrees : {5.0f, 15.0f, 45.0f})
+        {
+            CAPTURE(degrees);
+            const float r = Math::radians(degrees);
+            IgnisTests::aim(sun, {Math::cos(r), -Math::sin(r), 0.0f});
+            const auto image = IgnisTests::render(scene, camera, k_size, k_sun_shadow_debug_mode);
+            float      worst = 255.0f;
+            for (float x = -0.4f; x <= 0.4f; x += 0.02f)
+            {
+                for (float y = -0.4f; y <= 0.1f; y += 0.02f)
+                {
+                    worst = Math::min(worst, image.at(x, y).x);
+                }
+            }
+            CHECK(worst > 250.0f);
+        }
     }
 }

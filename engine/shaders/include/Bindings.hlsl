@@ -29,6 +29,7 @@ struct ShadowView
     float4x4 view_projection;
     float4   atlas_rect;
     float4   params;
+    float4   range;
 };
 
 // debug_mode values — mirror the View menu in EditorActions.cpp
@@ -47,6 +48,7 @@ struct ShadowView
 #define DEBUG_MODE_LIGHTING_ONLY     12u
 #define DEBUG_MODE_LIGHT_COUNT       13u
 #define DEBUG_MODE_LIGHT_CLUSTERS    14u
+#define DEBUG_MODE_SUN_SHADOW        26u
 
 // What one old, unitless step of light was worth, which display-only views still draw by (Photometry.h).
 static const float k_legacy_scale = 10000.0;
@@ -73,8 +75,8 @@ struct FrameUniforms
     float3           sky_scale;
     float            screen_direct_occlusion;
     float            screen_gi;
-    float            frame_pad0;
-    float            frame_pad1;
+    uint             shadow_frame;   // moves the shadow filters' noise; still without accumulation
+    uint             shadow_quality; // 0 low, 1 high, 2 ultra
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 

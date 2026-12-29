@@ -105,8 +105,8 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPUFrameData, sky_scale),
             MEMBER(GPUFrameData, screen_direct_occlusion),
             MEMBER(GPUFrameData, screen_gi),
-            Member{"frame_pad0", offsetof(GPUFrameData, frame_pad)},
-            Member{"frame_pad1", offsetof(GPUFrameData, frame_pad) + 4},
+            MEMBER(GPUFrameData, shadow_frame),
+            MEMBER(GPUFrameData, shadow_quality),
         };
         CHECK(members_of(compiler, frame) == expected);
         CHECK(compiler.get_declared_struct_size(frame) == sizeof(GPUFrameData));
@@ -121,7 +121,7 @@ TEST_SUITE("ShaderLayout")
         const auto& buffer = storage_buffer(compiler, "g_shadow_views");
         CHECK(compiler.type_struct_member_array_stride(buffer, 0) == sizeof(GPUShadowView));
         const Vector<Member> view = {MEMBER(GPUShadowView, view_projection), MEMBER(GPUShadowView, atlas_rect),
-                                     MEMBER(GPUShadowView, params)};
+                                     MEMBER(GPUShadowView, params), MEMBER(GPUShadowView, range)};
         CHECK(members_of(compiler, compiler.get_type(buffer.member_types[0])) == view);
     }
 

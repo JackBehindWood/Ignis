@@ -10,18 +10,38 @@ namespace
 
 constexpr float k_split_lambda = 0.75f; // between uniform (0) and logarithmic (1) splits
 constexpr float k_local_near   = 0.05f;
+// The widest the soft filter gets, in texels. A point light's faces overlap by its margin.
+constexpr float k_sun_filter   = 32.0f;
+constexpr float k_spot_filter  = 24.0f;
+constexpr float k_point_margin = 8.0f;
+
+// The tile for a light covering `pixels`, holding the last size while it is near enough.
+uint32_t tile_size(float pixels, uint32_t last)
+{
+    if (last != 0 && pixels > last * 0.4f && pixels <= last * 1.2f)
+    {
+        return last;
+    }
+    uint32_t size = k_min_shadow_tile;
+    while (size < 1024 && static_cast<float>(size) < pixels)
+    {
+        size *= 2;
+    }
+    return size;
+}
 
 Math::Vec3f up_for(const Math::Vec3f& direction)
 {
     return Math::abs(direction.y) < 0.99f ? Math::Vec3f{0.0f, 1.0f, 0.0f} : Math::Vec3f{0.0f, 0.0f, 1.0f};
 }
 
-void store(GPUShadowView& gpu, const ShadowView& view, float texel_size, bool perspective, float fade)
+void store(GPUShadowView& gpu, const ShadowView& view, const Math::Vec4f& params, const Math::Vec4f& range)
 {
     constexpr float k_scale = 1.0f / k_shadow_atlas;
     gpu.view_projection     = view.view_projection;
     gpu.atlas_rect          = {view.x * k_scale, view.y * k_scale, view.size * k_scale, view.size * k_scale};
-    gpu.params              = {texel_size, perspective ? 1.0f : 0.0f, fade, 0.0f};
+    gpu.params              = params;
+    gpu.range               = range;
 }
 
 // A fit that only depends on the slice's shape, snapped to texels, so shadows hold still as the camera moves.
@@ -58,10 +78,11 @@ ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, 
 } // namespace
 
 Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame,
-                                      Vector<GPULightData>& lights, const Vector<uint64_t>& keys, ShadowAtlas& atlas,
-                                      float delta_time, Vector<GPUShadowView>& data)
+                                      Vector<GPULightData>& lights, const Vector<ShadowSource>& sources,
+                                      ShadowAtlas& atlas, uint32_t screen_height, float delta_time,
+                                      Vector<GPUShadowView>& data)
 {
-    IG_CORE_ASSERT(keys.size() == lights.size(), "every light needs a key");
+    IG_CORE_ASSERT(sources.size() == lights.size(), "every light needs a shadow source");
     Vector<ShadowView> views;
     data.assign(k_shadow_cascades, GPUShadowView{});
 
@@ -96,7 +117,8 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
             ShadowView view       = cascade_view(camera, light.direction, start, end, texel_size);
             view.x                = (c % 2) * k_cascade_tile;
             view.y                = (c / 2) * k_cascade_tile;
-            store(data[c], view, texel_size, false, 1.0f);
+            store(data[c], view, {texel_size, 0.0f, 1.0f, k_sun_filter},
+                  {0.0f, 1.0f, sources[i].size, texel_size * k_cascade_tile * 2.0f});
             frame.cascade_ends[c] = end;
             views.push_back(view);
             start = end;
@@ -106,12 +128,34 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
 
     // Punctual lights come most important first, which is the order they are granted tiles in.
     Vector<ShadowRequest> requests;
+    uint64_t              area = 0;
     for (size_t i = 0; i < lights.size(); ++i)
     {
         const GPULightData& light = lights[i];
-        if (light.type != LightType::Directional && light.shadow_index >= 0)
+        if (light.type == LightType::Directional || light.shadow_index < 0)
         {
-            requests.push_back({keys[i], light.type == LightType::Spot ? 1u : 6u, k_local_tile});
+            continue;
+        }
+        const float    distance = (light.position - camera.position).length();
+        const float    pixels   = 0.5f * screen_height * Math::min(1.0f, light.radius / Math::max(distance, 1e-3f));
+        const uint32_t count    = light.type == LightType::Spot ? 1u : 6u;
+        const float    face     = count == 1 ? pixels : 0.5f * pixels;
+        const auto*    last     = atlas.find(sources[i].key);
+        const uint32_t size     = tile_size(face, last ? last->size : 0);
+        requests.push_back({sources[i].key, count, size});
+        area += static_cast<uint64_t>(count) * size * size;
+    }
+    // Every light keeps a shadow at half the size rather than some keeping theirs and others having none.
+    bool shrunk = true;
+    while (shrunk && area > static_cast<uint64_t>(k_shadow_atlas) * k_shadow_atlas)
+    {
+        shrunk = false;
+        area   = 0;
+        for (ShadowRequest& request : requests)
+        {
+            shrunk       = shrunk || request.size > k_min_shadow_tile;
+            request.size = Math::max(request.size / 2, k_min_shadow_tile);
+            area += static_cast<uint64_t>(request.count) * request.size * request.size;
         }
     }
     atlas.update(requests, delta_time);
@@ -126,7 +170,7 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
         {
             continue;
         }
-        const ShadowGrant* grant = atlas.find(keys[i]);
+        const ShadowGrant* grant = atlas.find(sources[i].key);
         if (!grant)
         {
             light.shadow_index = -1;
@@ -135,7 +179,7 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
 
         const bool spot = light.type == LightType::Spot;
         // A little over 45 degrees, so the filter has texels past a face's edge.
-        float half_angle = std::atan(1.0f + 6.0f / grant->size);
+        float half_angle = std::atan(1.0f + 2.0f * k_point_margin / grant->size);
         if (spot)
         {
             const float cos_outer = -light.angle_offset / light.angle_scale;
@@ -156,7 +200,9 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
             view.x       = grant->x[face];
             view.y       = grant->y[face];
             view.size    = grant->size;
-            store(data.emplace_back(), view, 2.0f * std::tan(half_angle) / grant->size, true, grant->fade);
+            store(data.emplace_back(), view,
+                  {2.0f * std::tan(half_angle) / grant->size, 1.0f, grant->fade, spot ? k_spot_filter : k_point_margin},
+                  {k_local_near, view.range, sources[i].size, 0.0f});
             views.push_back(view);
         }
     }

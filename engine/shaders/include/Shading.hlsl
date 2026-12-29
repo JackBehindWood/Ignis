@@ -65,7 +65,7 @@ void shade_directional(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
         LightData light    = g_lights[i];
         float3    L        = normalize(-light.direction);
         float3    radiance = light.color * light.intensity
-                          * directional_shadow(light.shadow_index, s.world_pos, s.normal, L);
+                          * directional_shadow(light.shadow_index, s.world_pos, s.normal, L, s.pixel);
 
         shade_light(sum, s, radiance, V, L, F0);
     }
@@ -159,11 +159,11 @@ void shade_punctual(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
         float     shadow;
         if (light.type == LIGHT_SPOT)
         {
-            shadow = local_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L);
+            shadow = local_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L, s.pixel);
         }
         else
         {
-            shadow = point_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L);
+            shadow = point_shadow(light.shadow_index, light.position, s.world_pos, s.normal, L, s.pixel);
         }
         float3 radiance = light.color * light.intensity * distance_attenuation(dist, light.radius)
                           * cone_attenuation(light.direction, L, light.angle_scale, light.angle_offset) * shadow;
@@ -330,6 +330,20 @@ float3 shade_surface(SurfaceData s)
     if (g_frame.debug_mode == DEBUG_MODE_LIGHT_CLUSTERS)
     {
         return light_cluster_colour(s);
+    }
+    if (g_frame.debug_mode == DEBUG_MODE_SUN_SHADOW)
+    {
+        // Linear, so that what is seen is the share of the sun that arrives.
+        float lit = 1.0;
+        for (uint i = 0; i < g_frame.num_directional_lights; ++i)
+        {
+            LightData light = g_lights[i];
+            if (light.shadow_index >= 0)
+            {
+                lit = directional_shadow(light.shadow_index, s.world_pos, s.normal, normalize(-light.direction), s.pixel);
+            }
+        }
+        return lit.xxx;
     }
     bool lighting_only = g_frame.debug_mode == DEBUG_MODE_LIGHTING_ONLY;
     if (lighting_only)

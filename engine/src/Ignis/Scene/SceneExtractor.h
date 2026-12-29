@@ -34,7 +34,7 @@ private:
     {
         float        score;
         uint32_t     id;
-        uint64_t     key;
+        ShadowSource source;
         GPULightData light;
     };
 

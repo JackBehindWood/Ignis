@@ -492,8 +492,9 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         light.intensity *= state.pre_exposure;
     }
     Vector<GPUShadowView> shadow_data;
-    for (const ShadowView& shadow : build_shadow_views(rs.camera, rs.shadow_distance, fd, state.light_data,
-                                                       rs.light_keys, state.shadow_atlas, view.delta_time, shadow_data))
+    for (const ShadowView& shadow :
+         build_shadow_views(rs.camera, rs.shadow_distance, fd, state.light_data, rs.shadow_sources, state.shadow_atlas,
+                            state.height, view.delta_time, shadow_data))
     {
         state.shadow_draws.push_back({shadow, {}, 0, 0});
     }
@@ -543,9 +544,14 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         }
     }
     // Jittered frames resolve finer texture detail than one does.
-    fd.mip_bias         = state.temporal ? k_temporal_mip_bias : 0.0f;
-    state.frame         = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
-    state.overlay_frame = Renderer::get_frame_allocator().allocate(&overlay, sizeof(overlay));
+    fd.mip_bias            = state.temporal ? k_temporal_mip_bias : 0.0f;
+    fd.shadow_quality      = static_cast<uint32_t>(view.shadow_quality);
+    overlay.shadow_quality = fd.shadow_quality;
+    // Restarts with the accumulation, which averages the noise out.
+    fd.shadow_frame      = state.temporal ? state.jitter_frame : 0;
+    overlay.shadow_frame = fd.shadow_frame;
+    state.frame          = Renderer::get_frame_allocator().allocate(&fd, sizeof(fd));
+    state.overlay_frame  = Renderer::get_frame_allocator().allocate(&overlay, sizeof(overlay));
     upload_view_lights(state);
     for (ShadowDraw& draw : state.shadow_draws)
     {

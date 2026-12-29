@@ -42,6 +42,7 @@ scene:
           color: [0.9, 0.8, 0.7]
           intensity: 25000
           cast_shadows: false
+          source_angle: 0.545
           atmosphere_sun: true
         SkyComponent:
           type: 1
@@ -89,6 +90,7 @@ scene:
           intensity: 1005309.7
           radius: 25
           cast_shadows: false
+          source_radius: 0.05
         SpotLightComponent:
           color: [0.3, 0.2, 0.1]
           intensity: 188495.56
@@ -96,6 +98,7 @@ scene:
           inner_cone_angle: 12
           outer_cone_angle: 44
           cast_shadows: false
+          source_radius: 0.05
         IDComponent:
           id: 1001
         NameComponent:

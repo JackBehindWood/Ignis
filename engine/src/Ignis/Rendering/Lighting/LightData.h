@@ -45,12 +45,20 @@ struct GPULightData
 };
 static_assert(sizeof(GPULightData) == 64);
 
+// What a light's shadow needs beyond what shades it.
+struct ShadowSource
+{
+    uint64_t key  = 0;    // the same light has the same key every frame
+    float    size = 0.0f; // a local light's radius; the tangent of the sun's angular radius
+};
+
 struct GPUShadowView
 {
     Math::Mat4f view_projection;
     Math::Vec4f atlas_rect; // offset and size in atlas uv
     Math::Vec4f params;     // x: texel size in world units (per unit distance when y is set)
+    Math::Vec4f range;      // near, far, source size, the sun view's depth range
 };
-static_assert(sizeof(GPUShadowView) == 96);
+static_assert(sizeof(GPUShadowView) == 112);
 
 } // namespace Ignis

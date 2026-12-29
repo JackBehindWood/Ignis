@@ -1,37 +1,154 @@
+#ifndef IG_SHADOWS_HLSL
+#define IG_SHADOWS_HLSL
+
+#include "ScreenNoise.hlsl"
+
 Texture2D<float>       g_shadow_cascades : register(t3, space2);
 Texture2D<float>       g_shadow_local    : register(t4, space2);
 SamplerComparisonState g_shadow_sampler  : register(s2, space2);
 
-static const float k_shadow_texel = 1.0 / 4096.0;
+static const float k_shadow_atlas_texels = 4096.0;
+// How far behind the receiver, in metres, a sun blocker is still searched for at full width.
+static const float k_sun_search_distance = 30.0;
 
-// 3x3 comparisons, each already filtered by the sampler. Returns the lit fraction.
-float sample_shadow_view(Texture2D<float> atlas, ShadowView view, float3 world_pos)
+struct ShadowSample
 {
-    float4 clip = mul(view.view_projection, float4(world_pos, 1.0));
-    if (clip.w <= 0.0)
-    {
-        return 1.0;
-    }
-    float3 ndc = clip.xyz / clip.w;
-    float2 uv  = ndc.xy * float2(0.5, -0.5) + 0.5;
-    if (any(uv < 0.0) || any(uv > 1.0) || ndc.z > 1.0)
-    {
-        return 1.0;
-    }
-    uv = uv * view.atlas_rect.zw + view.atlas_rect.xy;
+    float2 uv;    // within the tile
+    float  depth; // as stored
+};
 
-    float2 low  = view.atlas_rect.xy + 0.5 * k_shadow_texel;
-    float2 high = view.atlas_rect.xy + view.atlas_rect.zw - 0.5 * k_shadow_texel;
-    float  lit  = 0.0;
+ShadowSample project_shadow(ShadowView view, float3 world_pos)
+{
+    float4       clip = mul(view.view_projection, float4(world_pos, 1.0));
+    ShadowSample s;
+    float3       ndc = clip.xyz / max(clip.w, 1e-5);
+    s.uv             = ndc.xy * float2(0.5, -0.5) + 0.5;
+    s.depth          = clip.w > 0.0 ? ndc.z : 2.0;
+    return s;
+}
+
+// A tap's place in the atlas, kept inside the tile.
+float2 shadow_atlas_uv(ShadowView view, float2 uv)
+{
+    float2 low  = view.atlas_rect.xy + 0.5 / k_shadow_atlas_texels;
+    float2 high = view.atlas_rect.xy + view.atlas_rect.zw - 0.5 / k_shadow_atlas_texels;
+    return clamp(view.atlas_rect.xy + uv * view.atlas_rect.zw, low, high);
+}
+
+// Distance along a local light's view axis of a stored depth.
+float shadow_view_depth(ShadowView view, float depth)
+{
+    float near = view.range.x;
+    float far  = view.range.y;
+    return near * far / (far - depth * (far - near));
+}
+
+// How the receiver's stored depth changes over the tile, from its plane.
+float2 receiver_gradient(ShadowView view, float3 world_pos, float3 N, ShadowSample centre)
+{
+    float3       T    = normalize(cross(N, abs(N.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0)));
+    float3       B    = cross(N, T);
+    ShadowSample a    = project_shadow(view, world_pos + T * 0.01);
+    ShadowSample b    = project_shadow(view, world_pos + B * 0.01);
+    float3       da   = float3(a.uv - centre.uv, a.depth - centre.depth);
+    float3       db   = float3(b.uv - centre.uv, b.depth - centre.depth);
+    float        det  = da.x * db.y - da.y * db.x;
+    if (abs(det) < 1e-14)
+    {
+        return float2(0, 0);
+    }
+    return float2(da.z * db.y - da.y * db.z, da.x * db.z - da.z * db.x) / det;
+}
+
+// Evenly spread over a disc, turned by `phi`.
+float2 disc_tap(uint i, uint count, float phi)
+{
+    float radius = sqrt((float(i) + 0.5) / float(count));
+    float angle  = float(i) * 2.39996323 + phi;
+    return radius * float2(cos(angle), sin(angle));
+}
+
+// 3x3 comparisons, each already filtered by the sampler.
+float shadow_fixed_pcf(Texture2D<float> atlas, ShadowView view, ShadowSample at)
+{
+    float texel = 1.0 / (view.atlas_rect.z * k_shadow_atlas_texels);
+    float lit   = 0.0;
     for (int y = -1; y <= 1; ++y)
     {
         for (int x = -1; x <= 1; ++x)
         {
-            float2 at = clamp(uv + float2(x, y) * k_shadow_texel, low, high);
-            lit += atlas.SampleCmpLevelZero(g_shadow_sampler, at, ndc.z);
+            lit += atlas.SampleCmpLevelZero(g_shadow_sampler, shadow_atlas_uv(view, at.uv + float2(x, y) * texel),
+                                            at.depth);
         }
     }
     return lit / 9.0;
+}
+
+// Percentage closer soft shadows: the blockers found say how wide to filter. params: texel size in world units (at
+// distance one for a perspective view), perspective, fade, widest filter in texels. range: near, far, the source's
+// radius (for the sun, the tangent of its angular radius), the depth range of the sun's view in world units.
+float sample_shadow_view(Texture2D<float> atlas, ShadowView view, float3 world_pos, float3 N, uint2 pixel)
+{
+    ShadowSample at = project_shadow(view, world_pos);
+    if (any(at.uv < 0.0) || any(at.uv > 1.0) || at.depth > 1.0)
+    {
+        return 1.0;
+    }
+    if (g_frame.shadow_quality == 0u)
+    {
+        return shadow_fixed_pcf(atlas, view, at);
+    }
+    bool perspective = view.params.y != 0.0;
+    bool sun         = !perspective;
+    bool ultra       = g_frame.shadow_quality > 1u;
+    uint searches    = sun ? (ultra ? 24u : 12u) : (ultra ? 16u : 8u);
+    uint taps        = sun ? (ultra ? 48u : 16u) : (ultra ? 32u : 12u);
+
+    float tile      = view.atlas_rect.z * k_shadow_atlas_texels;
+    float widest    = view.params.w;
+    float source    = view.range.z;
+    float receiver  = perspective ? shadow_view_depth(view, at.depth) : 0.0;
+    float texel     = perspective ? view.params.x * receiver : view.params.x;
+    float per_world = perspective ? view.range.x * view.range.y / ((view.range.y - view.range.x) * receiver * receiver)
+                                  : 1.0 / view.range.w;
+    // A receiver seen edge on would otherwise be given an unbounded slope.
+    float  steepest = 16.0 * texel * per_world;
+    float2 gradient = receiver_gradient(view, world_pos, N, at) / tile;
+    float  phi      = noise_of(pixel, g_frame.shadow_frame).x * 6.28318530718;
+
+    float search  = clamp((perspective ? source : k_sun_search_distance * source) / texel, 1.5, widest);
+    float blocked = 0.0;
+    float found   = 0.0;
+    for (uint i = 0; i < searches; ++i)
+    {
+        float2 offset = disc_tap(i, searches, phi) * search;
+        float  bias   = clamp(dot(gradient, offset), -steepest * length(offset), steepest * length(offset));
+        float2 uv     = shadow_atlas_uv(view, at.uv + offset / tile);
+        float  depth  = atlas.Load(int3(uv * k_shadow_atlas_texels, 0));
+        if (depth < at.depth + bias)
+        {
+            blocked += perspective ? shadow_view_depth(view, depth) : depth;
+            found += 1.0;
+        }
+    }
+    if (found == 0.0)
+    {
+        return 1.0;
+    }
+    blocked /= found;
+    float width = perspective ? source * max(receiver - blocked, 0.0) / blocked
+                              : source * max(at.depth - blocked, 0.0) * view.range.w;
+    float radius = clamp(width / texel, 1.0, widest);
+
+    float lit = 0.0;
+    for (uint i = 0; i < taps; ++i)
+    {
+        float2 offset = disc_tap(i, taps, phi) * radius;
+        float  bias   = clamp(dot(gradient, offset), -steepest * length(offset), steepest * length(offset));
+        lit += atlas.SampleCmpLevelZero(g_shadow_sampler, shadow_atlas_uv(view, at.uv + offset / tile),
+                                        at.depth + bias);
+    }
+    return lit / float(taps);
 }
 
 // The receiver is pushed along its normal by a couple of texels, more at grazing angles.
@@ -53,7 +170,7 @@ uint shadow_cascade(float3 world_pos)
     return g_frame.num_cascades;
 }
 
-float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L)
+float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L, uint2 pixel)
 {
     if (shadow_index < 0)
     {
@@ -65,10 +182,10 @@ float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L)
         return 1.0;
     }
     ShadowView view = g_shadow_views[cascade];
-    return sample_shadow_view(g_shadow_cascades, view, shadow_receiver(world_pos, N, L, view.params.x));
+    return sample_shadow_view(g_shadow_cascades, view, shadow_receiver(world_pos, N, L, view.params.x), N, pixel);
 }
 
-float local_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 N, float3 L)
+float local_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 N, float3 L, uint2 pixel)
 {
     if (shadow_index < 0)
     {
@@ -76,11 +193,11 @@ float local_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 
     }
     ShadowView view = g_shadow_views[shadow_index];
     float      size = view.params.x * length(world_pos - light_pos);
-    float      lit  = sample_shadow_view(g_shadow_local, view, shadow_receiver(world_pos, N, L, size));
+    float lit = sample_shadow_view(g_shadow_local, view, shadow_receiver(world_pos, N, L, size), N, pixel);
     return lerp(1.0, lit, view.params.z);
 }
 
-float point_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 N, float3 L)
+float point_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 N, float3 L, uint2 pixel)
 {
     if (shadow_index < 0)
     {
@@ -101,5 +218,7 @@ float point_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 
     {
         face = d.z > 0.0 ? 4 : 5;
     }
-    return local_shadow(shadow_index + face, light_pos, world_pos, N, L);
+    return local_shadow(shadow_index + face, light_pos, world_pos, N, L, pixel);
 }
+
+#endif

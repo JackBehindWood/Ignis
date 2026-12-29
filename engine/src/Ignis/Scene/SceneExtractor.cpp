@@ -173,7 +173,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
 {
     m_light_scratch.clear();
 
-    const auto add = [&](entt::entity e, GPULightData light)
+    const auto add = [&](entt::entity e, GPULightData light, float source_size)
     {
         if (!Math::frustum_contains_sphere(camera.frustum, light.position, light.radius))
         {
@@ -182,8 +182,10 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         const float distance  = (light.position - camera.position).length();
         const float coverage  = light.radius / Math::max(Math::max(distance, light.radius), 1e-4f);
         const float luminance = 0.2126f * light.color.x + 0.7152f * light.color.y + 0.0722f * light.color.z;
-        m_light_scratch.push_back(
-            {luminance * light.intensity * coverage * coverage, static_cast<uint32_t>(e), light_key(scene, e), light});
+        m_light_scratch.push_back({luminance * light.intensity * coverage * coverage,
+                                   static_cast<uint32_t>(e),
+                                   {light_key(scene, e), source_size},
+                                   light});
     };
 
     for (auto [e, lc] : scene.registry().view<PointLightComponent>().each())
@@ -194,7 +196,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.color        = lc.color;
         gl.intensity    = lc.intensity / (4.0f * std::numbers::pi_v<float>); // lumens to candela
         gl.shadow_index = lc.cast_shadows ? 0 : -1;
-        add(e, gl);
+        add(e, gl, lc.source_radius);
     }
 
     for (auto [e, lc] : scene.registry().view<SpotLightComponent>().each())
@@ -215,7 +217,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.angle_scale        = 1.0f / Math::max(0.001f, Math::cos(Math::radians(inner)) - cos_outer);
         gl.angle_offset       = -cos_outer * gl.angle_scale;
         gl.shadow_index       = lc.cast_shadows ? 0 : -1;
-        add(e, gl);
+        add(e, gl, lc.source_radius);
     }
 
     for (auto [e, lc] : scene.registry().view<RectLightComponent>().each())
@@ -236,7 +238,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.angle_scale  = v.x;
         gl.angle_offset = v.y;
         gl.edge_z       = v.z;
-        add(e, gl);
+        add(e, gl, 0.0f);
     }
 
     std::stable_sort(m_light_scratch.begin(), m_light_scratch.end(), [](const RankedLight& a, const RankedLight& b)
@@ -256,7 +258,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
     for (const RankedLight& ranked : m_light_scratch)
     {
         m_scene.lights.push_back(ranked.light);
-        m_scene.light_keys.push_back(ranked.key);
+        m_scene.shadow_sources.push_back(ranked.source);
     }
 }
 
@@ -455,7 +457,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     fd.camera_world_pos = camera.position;
 
     m_scene.lights.clear();
-    m_scene.light_keys.clear();
+    m_scene.shadow_sources.clear();
 
     const auto add_directional = [&](entt::entity e)
     {
@@ -464,8 +466,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             return;
         }
         ++fd.num_directional_lights;
-        m_scene.light_keys.push_back(light_key(scene, e));
-        const auto&   lc = scene.registry().get<DirectionalLightComponent>(e);
+        const auto& lc = scene.registry().get<DirectionalLightComponent>(e);
+        m_scene.shadow_sources.push_back({light_key(scene, e), Math::tan(0.5f * Math::radians(lc.source_angle))});
         GPULightData& gl = m_scene.lights.emplace_back();
         gl.type          = LightType::Directional;
         gl.direction     = scene.registry().get<TransformComponent>(e).light_direction();
@@ -596,6 +598,9 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             GPULightData& sun    = m_scene.lights.front();
             air.sun_direction    = -sun.direction;
             m_scene.sky_radiance = sun.color * sun.intensity;
+
+            // The sun that casts is the disc the sky draws.
+            m_scene.shadow_sources.front().size = Math::tan(0.5f * Math::radians(settings.sun_disc_angle));
 
             const Math::Vec3f tint = sun_tint(air, air.sun_direction);
             sun.color              = {sun.color.x * tint.x, sun.color.y * tint.y, sun.color.z * tint.z};

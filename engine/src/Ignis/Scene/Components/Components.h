@@ -112,6 +112,11 @@ struct DirectionalLightComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
 
+    IG_PROPERTY(
+        Edit, Save, DisplayName = "Source Angle", Min = 0, Max = 10,
+        Tooltip = "Degrees across the sun's disc: wider gives softer shadows. An atmosphere sun takes the sky's")
+    float source_angle = 0.545f;
+
     IG_PROPERTY(Edit, Save, DisplayName = "Atmosphere Sun",
                 Tooltip = "The light the atmosphere takes as its sun; with none ticked, the brightest one")
     bool atmosphere_sun = false;
@@ -371,6 +376,10 @@ struct PointLightComponent
 
     IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Source Radius", Min = 0, Max = 2,
+                Tooltip = "Metres across the bulb: larger gives softer shadows")
+    float source_radius = 0.05f;
 };
 
 IG_CLASS(Component, Category = "Lighting")
@@ -393,6 +402,10 @@ struct SpotLightComponent
 
     IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Source Radius", Min = 0, Max = 2,
+                Tooltip = "Metres across the bulb: larger gives softer shadows")
+    float source_radius = 0.05f;
 };
 
 // Faces local -Y; its size is the transform's X and Z scale.

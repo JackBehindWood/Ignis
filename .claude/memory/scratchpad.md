@@ -25,7 +25,7 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 - [x] 0 Shadow benchmark rows + before numbers; shadow passes mip bias 0
 - [x] 1 View buffer, light keys, variable tiles, allocator, fade
 - [x] 2 Caching, persistent atlases, D16 cascades
-- [ ] 3 PCSS, bias, source sizes (re-record goldens once)
+- [x] 3 PCSS, bias, source sizes (re-record goldens once)
 - [ ] 4 Cascade blend, fade, pull back
 - [ ] 5 Rect shadows
 - [ ] 6 Contact shadows
