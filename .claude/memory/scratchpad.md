@@ -11,3 +11,10 @@ Each sub-step: tests first and seen to fail, `forge boundaries check`, `forge co
 - [x] 7 Reflections (Look)
 - [ ] 8 Components, inspector, menus, debug views, screenshot
 - [ ] 9 Tuning, parity, cost, Metal validation, docs, hand check
+
+## Steadying the denoiser (approved plan, 2026-12-29)
+- [x] 1 Scorecard (IG_SCORECARD=1)
+- [x] 2 Settings in denoise.hlsl, one column per change
+- [x] 3 Sequence length matches history
+- [x] 4 Auto exposure rescale of denoiser histories (test seen to fail)
+- [x] 5 Screen tests, commit, rebuild, capture before/after
