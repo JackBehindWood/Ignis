@@ -273,6 +273,15 @@ public:
         return m_pyramids;
     }
 
+    void set_ambient_pipelines(AmbientPipelines pipelines)
+    {
+        m_ambient = std::move(pipelines);
+    }
+    const AmbientPipelines& get_ambient_pipelines() const
+    {
+        return m_ambient;
+    }
+
     void set_cull_pipeline(SharedPtr<ComputePipelineEntry> entry)
     {
         UniqueLock lock(m_mutex);
@@ -383,6 +392,7 @@ public:
         m_prepass_ps[1].reset();
         m_screen_inputs.reset();
         m_pyramids = {};
+        m_ambient  = {};
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
@@ -419,6 +429,7 @@ private:
     SharedPtr<RenderShader>                                m_prepass_ps[2];
     SharedPtr<Material>                                    m_screen_inputs;
     PyramidPipelines                                       m_pyramids;
+    AmbientPipelines                                       m_ambient;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_colour_resolve;

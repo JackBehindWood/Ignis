@@ -42,6 +42,9 @@ public:
     bool clustered_lights = true;
     // Off leaves out the scene's screen space effects.
     bool screen_effects = true;
+    // Zero takes the quality setting's; tests ask for enough to converge.
+    uint32_t screen_slices = 0;
+    uint32_t screen_steps  = 0;
     // Jitters the camera and accumulates over frames. Off in the debug views.
     bool temporal_aa = false;
     // Of the accumulated image, 0 to 1.

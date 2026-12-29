@@ -13,4 +13,10 @@ struct PyramidPipelines
     SharedPtr<ComputePipelineEntry> colour_down;
 };
 
+struct AmbientPipelines
+{
+    SharedPtr<ComputePipelineEntry> march;
+    SharedPtr<ComputePipelineEntry> upsample;
+};
+
 } // namespace Ignis

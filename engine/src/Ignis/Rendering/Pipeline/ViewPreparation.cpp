@@ -421,11 +421,12 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     const float pre_ev = static_cast<float>(stops);
     state.pre_exposure = std::exp2(pre_ev);
     state.post.exposure -= pre_ev;
-    state.sky_scale = rs.sky_radiance * state.pre_exposure;
-    fd.exposure     = state.post.exposure;
-    fd.pre_exposure = state.pre_exposure;
-    fd.sky_scale    = state.sky_scale;
-    fd.sample_count = state.samples;
+    state.sky_scale            = rs.sky_radiance * state.pre_exposure;
+    fd.exposure                = state.post.exposure;
+    fd.pre_exposure            = state.pre_exposure;
+    fd.sky_scale               = state.sky_scale;
+    fd.screen_direct_occlusion = state.screen ? Math::clamp(rs.screen.ao_direct, 0.0f, 1.0f) : 0.0f;
+    fd.sample_count            = state.samples;
 
     state.shadow_batches.clear();
     state.shadow_draws.clear();

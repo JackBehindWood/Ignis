@@ -10,6 +10,13 @@ namespace Ignis
 
 void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
 {
+    for (const RGTextureHandle texture : {lighting.screen.indirect, lighting.screen.bent, lighting.screen.view_depth})
+    {
+        if (texture.is_valid())
+        {
+            builder.read_texture(texture);
+        }
+    }
     const AtmosphereHandles& air = lighting.atmosphere;
     for (const RGTextureHandle texture : {lighting.shadows.cascades, lighting.shadows.local, air.sky_view,
                                           air.transmittance, air.radiance, air.irradiance, air.prefilter})
@@ -34,6 +41,16 @@ EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const 
     return rs.has_sky ? Renderer::get_global_cache().get_scene_environment() : EnvironmentMaps{};
 }
 
+void bind_screen_lighting(ShaderBinder& binder, const RGResources& resources, const ScreenLightingHandles& screen)
+{
+    if (GRITexture2D* indirect = resources.try_get(screen.indirect))
+    {
+        binder.texture("g_screen_indirect", indirect);
+        binder.texture("g_screen_bent", resources.get(screen.bent));
+        binder.texture("g_screen_depth", resources.get(screen.view_depth));
+    }
+}
+
 void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& resources, const LightingHandles& lighting,
                    const EnvironmentMaps& environment)
 {
@@ -48,6 +65,7 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
     {
         binder.texture("g_shadow_local", atlas);
     }
+    bind_screen_lighting(binder, resources, lighting.screen);
 }
 
 namespace
@@ -102,6 +120,11 @@ void draw_lit_batches(SceneView& view, const RGResources& resources, GRICommandL
         cmd.set_front_face(batch.mirrored);
         if (batch.material != current_mat)
         {
+            // A blended surface has the screen data of what is behind it.
+            if (batch.material->is_transparent())
+            {
+                Renderer::bind_no_screen_lighting(*binder);
+            }
             GRIBuffer* params = batch.material->get_params_buffer() ? batch.material->get_params_buffer()
                                                                     : Renderer::get_default_material_params();
             binder->uniform_buffer("g_material", params);

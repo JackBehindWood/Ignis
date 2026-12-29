@@ -27,8 +27,10 @@ struct GPUClusterConstants
 
 void prepare_light_clusters(ViewState& state, const CameraData& camera, GPUFrameData& frame, bool clustered)
 {
-    state.clustered         = false;
-    const bool has_pipeline = Renderer::get_global_cache().get_light_cluster_pipeline() != nullptr;
+    // Read by more than the clusters, so set for every view.
+    frame.cluster_depth_plane = {camera.view.m[2], camera.view.m[6], camera.view.m[10], camera.view.m[14]};
+    state.clustered           = false;
+    const bool has_pipeline   = Renderer::get_global_cache().get_light_cluster_pipeline() != nullptr;
     if (!has_pipeline && frame.num_punctual_lights > k_max_lights_per_cluster)
     {
         // Every pixel would loop over all of them, long enough for the GPU to give up on the frame.
@@ -44,7 +46,6 @@ void prepare_light_clusters(ViewState& state, const CameraData& camera, GPUFrame
     const Math::Mat4f& view         = camera.view;
     const Math::Mat4f& projection   = camera.projection;
     const bool         orthographic = projection.m[15] != 0.0f;
-    frame.cluster_depth_plane       = {view.m[2], view.m[6], view.m[10], view.m[14]};
 
     float nearest  = std::numeric_limits<float>::max();
     float furthest = std::numeric_limits<float>::lowest();

@@ -1,0 +1,269 @@
+// Ambient occlusion by horizon search with a visibility bitmask (Therrien 2023): each slice around the view direction
+// is 32 sectors, and every sample shuts those between its front and its assumed back. Traced at half resolution, a
+// different one of each pixel's four every frame, and brought back with a filter that follows depth and normal.
+#include "Octahedral.hlsl"
+
+struct AmbientParams
+{
+    float4x4 inverse_view_projection; // of the camera at the origin
+    float4   camera_right;            // w: pixels one unit covers at view depth 1
+    float4   camera_up;               // w: 1 when orthographic
+    float4   camera_forward;          // w: radius in metres
+    uint2    size;
+    uint2    half_size;
+    uint2    offset; // of the full pixel a half one traces
+    uint     frame;
+    float    intensity;
+    uint     slices;
+    uint     steps;
+    uint2    _pad;
+};
+
+ConstantBuffer<AmbientParams> g_params : register(b0, space8);
+Texture2D<float>    g_depth : register(t0, space9);
+Texture2D<float4>   g_normal : register(t1, space9);
+RWTexture2D<float4> g_march : register(u2, space9); // bent normal, visibility
+Texture2D<float4>   g_traced : register(t3, space9);
+RWTexture2D<float4> g_indirect : register(u4, space9); // bounced light, visibility
+RWTexture2D<float4> g_bent : register(u5, space9);     // bent normal; alpha 0 where there is no surface
+RWTexture2D<float>  g_view_depth : register(u6, space9);
+
+static const float k_pi = 3.14159265;
+
+// Relative to the camera, along the world's axes.
+float3 position_of(float2 pixel, float depth)
+{
+    float2 ndc    = pixel / float2(g_params.size) * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    float4 offset = mul(g_params.inverse_view_projection, float4(ndc, depth, 1.0));
+    return offset.xyz / offset.w;
+}
+
+float view_depth_of(float3 position)
+{
+    return dot(position, g_params.camera_forward.xyz);
+}
+
+uint hilbert(uint2 p)
+{
+    uint index = 0;
+    for (uint level = 32; level > 0; level /= 2)
+    {
+        uint region_x = (p.x & level) > 0 ? 1 : 0;
+        uint region_y = (p.y & level) > 0 ? 1 : 0;
+        index += level * level * ((3 * region_x) ^ region_y);
+        if (region_y == 0)
+        {
+            if (region_x == 1)
+            {
+                p = 63 - p;
+            }
+            p = p.yx;
+        }
+    }
+    return index;
+}
+
+// Spread over neighbouring pixels by the Hilbert curve and over frames by the R2 sequence, as XeGTAO.
+float2 noise_of(uint2 pixel)
+{
+    uint index = hilbert(pixel % 64) + 288 * (g_params.frame % 64);
+    return frac(0.5 + float(index) * float2(0.75487766624669276, 0.5698402909980532));
+}
+
+// The surface's plane as depth alone gives it, from whichever neighbour is nearer on each axis.
+float3 geometric_normal(int2 pixel, float3 P, float3 V)
+{
+    float3 axes[2];
+    for (uint axis = 0; axis < 2; ++axis)
+    {
+        int2  step   = axis == 0 ? int2(1, 0) : int2(0, 1);
+        int2  before = max(pixel - step, int2(0, 0));
+        int2  after  = min(pixel + step, int2(g_params.size) - 1);
+        float near   = g_depth.Load(int3(before, 0));
+        float far    = g_depth.Load(int3(after, 0));
+        float3 a     = P - position_of(float2(before) + 0.5, near);
+        float3 b     = position_of(float2(after) + 0.5, far) - P;
+        bool   use_a = near > 0.0 && any(before != pixel) && (far == 0.0 || all(after == pixel) || dot(a, a) < dot(b, b));
+        axes[axis]   = use_a ? a : b;
+    }
+    float3 n      = cross(axes[0], axes[1]);
+    float  length2 = dot(n, n);
+    if (length2 < 1e-20)
+    {
+        return V;
+    }
+    n /= sqrt(length2);
+    return dot(n, V) < 0.0 ? -n : n;
+}
+
+[numthreads(8, 8, 1)]
+void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= g_params.half_size))
+    {
+        return;
+    }
+    int2  pixel = int2(min(id.xy * 2 + g_params.offset, g_params.size - 1));
+    float depth = g_depth.Load(int3(pixel, 0));
+    float4 packed = g_normal.Load(int3(pixel, 0));
+    if (depth == 0.0 || packed.a > 0.5)
+    {
+        g_march[id.xy] = float4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
+    float2 centre = float2(pixel) + 0.5;
+    float3 P      = position_of(centre, depth);
+    float3 N      = oct_decode(packed.xy);
+    float3 V      = g_params.camera_up.w != 0.0 ? -g_params.camera_forward.xyz : -normalize(P);
+    float3 Ng     = geometric_normal(pixel, P, V);
+    float  z      = view_depth_of(P);
+    // Off the surface by more than depth's rounding, so a plane does not shade itself.
+    P += Ng * (0.0005 * z);
+
+    float radius    = g_params.camera_forward.w;
+    float radius_px = radius * g_params.camera_right.w / (g_params.camera_up.w != 0.0 ? 1.0 : z);
+    radius_px       = min(radius_px, 0.5 * float(max(g_params.size.x, g_params.size.y)));
+    float thickness = 0.25 + 0.01 * z;
+
+    float2 noise    = noise_of(id.xy);
+    float  visible  = 0.0;
+    float  possible = 0.0;
+    float3 bent     = float3(0.0, 0.0, 0.0);
+    for (uint slice = 0; slice < g_params.slices; ++slice)
+    {
+        float  phi = (float(slice) + noise.x) * k_pi / float(g_params.slices);
+        float2 dir = float2(cos(phi), sin(phi)); // on screen, y down
+        float3 along = g_params.camera_right.xyz * dir.x - g_params.camera_up.xyz * dir.y;
+        float3 ortho = normalize(along - V * dot(along, V));
+        float3 axis  = cross(ortho, V);
+        float3 flat  = N - axis * dot(N, axis);
+        float  len   = length(flat);
+        float  n     = atan2(dot(flat, ortho), dot(flat, V));
+        float  ng    = atan2(dot(Ng, ortho), dot(Ng, V));
+
+        uint mask = 0;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            for (uint i = 0; i < g_params.steps; ++i)
+            {
+                // Squared, so samples crowd the contact.
+                float t    = (float(i) + frac(noise.y + float(slice) * 0.618034)) / float(g_params.steps);
+                float away = 1.0 + t * t * max(radius_px - 1.0, 0.0);
+                int2  q    = int2(floor(centre + dir * (float(side) * away)));
+                if (any(q < 0) || any(q >= int2(g_params.size)) || all(q == pixel))
+                {
+                    continue;
+                }
+                float d = g_depth.Load(int3(q, 0));
+                if (d == 0.0)
+                {
+                    continue;
+                }
+                float3 delta    = position_of(float2(q) + 0.5, d) - P;
+                float  distance = length(delta);
+                // Nothing under the surface's plane can shade it. A sample is a pixel centre, not quite on the slice,
+                // which at grazing angles would raise points of the plane itself into the hemisphere.
+                if (distance > radius || distance < 1e-6 || dot(delta, Ng) < 0.02 * distance)
+                {
+                    continue;
+                }
+                float  front = acos(clamp(dot(delta / distance, V), -1.0, 1.0));
+                float  back  = acos(clamp(dot(normalize(delta - V * thickness), V), -1.0, 1.0));
+                float2 ends  = float(side) * float2(front, back);
+                float2 u     = saturate((float2(min(ends.x, ends.y), max(ends.x, ends.y)) - n + 0.5 * k_pi) / k_pi);
+                uint2  bits  = uint2(u * 32.0 + 0.5);
+                if (bits.y > bits.x)
+                {
+                    uint count = bits.y - bits.x;
+                    mask |= (count >= 32 ? 0xffffffffu : (1u << count) - 1u) << bits.x;
+                }
+            }
+        }
+
+        // Each sector's share of the cosine weighted hemisphere; none below the surface depth shows.
+        float  open_weight = 0.0;
+        float  all_weight  = 0.0;
+        float3 open_dir    = float3(0.0, 0.0, 0.0);
+        for (uint k = 0; k < 32; ++k)
+        {
+            float theta = n - 0.5 * k_pi + (float(k) + 0.5) * k_pi / 32.0;
+            float weight = cos(theta - ng) <= 0.0 ? 0.0 : max(cos(theta - n), 0.0) * abs(sin(theta));
+            all_weight += weight;
+            if ((mask & (1u << k)) == 0)
+            {
+                open_weight += weight;
+                open_dir += weight * (V * cos(theta) + ortho * sin(theta));
+            }
+        }
+        visible += len * open_weight;
+        possible += len * all_weight;
+        bent += len * open_dir;
+    }
+
+    float  visibility = possible > 0.0 ? saturate(visible / possible) : 1.0;
+    float3 open       = dot(bent, bent) > 1e-12 ? normalize(bent) : N;
+    g_march[id.xy]    = float4(open, visibility);
+}
+
+[numthreads(8, 8, 1)]
+void CSAmbientUpsample(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= g_params.size))
+    {
+        return;
+    }
+    int2  pixel  = int2(id.xy);
+    float depth  = g_depth.Load(int3(pixel, 0));
+    float4 packed = g_normal.Load(int3(pixel, 0));
+    if (depth == 0.0 || packed.a > 0.5)
+    {
+        g_indirect[id.xy]   = float4(0.0, 0.0, 0.0, 1.0);
+        g_bent[id.xy]       = float4(0.0, 0.0, 0.0, 0.0);
+        g_view_depth[id.xy] = 0.0;
+        return;
+    }
+
+    float2 centre = float2(pixel) + 0.5;
+    float3 P      = position_of(centre, depth);
+    float3 N      = oct_decode(packed.xy);
+    float  z      = view_depth_of(P);
+
+    // The four traced pixels around this one.
+    float2 at    = float2(pixel - int2(g_params.offset)) * 0.5;
+    int2   first = int2(floor(at));
+    float2 f     = at - float2(first);
+    float4 sum   = float4(0.0, 0.0, 0.0, 0.0);
+    float  total = 0.0;
+    for (uint i = 0; i < 4; ++i)
+    {
+        int2 corner = int2(i & 1, i >> 1);
+        int2 half   = clamp(first + corner, int2(0, 0), int2(g_params.half_size) - 1);
+        int2 source = int2(min(uint2(half) * 2 + g_params.offset, g_params.size - 1));
+        float  d     = g_depth.Load(int3(source, 0));
+        float4 other = g_normal.Load(int3(source, 0));
+        if (d == 0.0 || other.a > 0.5)
+        {
+            continue;
+        }
+        float2 bilinear = lerp(1.0 - f, f, float2(corner));
+        // Distance from this pixel's plane, which grazing surfaces pass where a depth difference would not.
+        float  off      = abs(dot(position_of(float2(source) + 0.5, d) - P, N)) / (0.01 * z);
+        float  facing   = pow(saturate(dot(oct_decode(other.xy), N)), 8.0);
+        float  weight   = (bilinear.x * bilinear.y + 0.001) * exp(-off) * facing;
+        float4 traced   = g_traced.Load(int3(half, 0));
+        sum += weight * traced;
+        total += weight;
+    }
+
+    float  visibility = 1.0;
+    float3 open       = N;
+    if (total > 1e-6)
+    {
+        visibility = sum.a / total;
+        open       = dot(sum.xyz, sum.xyz) > 1e-12 ? normalize(sum.xyz) : N;
+    }
+    g_indirect[id.xy]   = float4(0.0, 0.0, 0.0, lerp(1.0, visibility, g_params.intensity));
+    g_bent[id.xy]       = float4(open * 0.5 + 0.5, 1.0);
+    g_view_depth[id.xy] = z;
+}

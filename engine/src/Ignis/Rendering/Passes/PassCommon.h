@@ -5,6 +5,14 @@
 
 namespace Ignis
 {
+
+// What the screen space effects found, for the lit passes; invalid when they did not run.
+struct ScreenLightingHandles
+{
+    RGTextureHandle indirect; // bounced light, visibility
+    RGTextureHandle bent;     // bent normal
+    RGTextureHandle view_depth;
+};
 class ShaderBinder;
 class GRICommandList;
 class RGBuilder;

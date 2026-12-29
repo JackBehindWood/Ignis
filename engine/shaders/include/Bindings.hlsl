@@ -72,6 +72,7 @@ struct FrameUniforms
     float4x4         cluster_view_projection;
     float            mip_bias;
     float3           sky_scale;
+    float            screen_direct_occlusion;
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 
@@ -83,6 +84,10 @@ SamplerState        g_ibl_sampler     : register(s0, space2);
 SamplerState        g_material_sampler : register(s1, space2);
 Texture2D<float4>   g_ltc_matrix      : register(t5, space2);
 Texture2D<float4>   g_ltc_amplitude   : register(t6, space2);
+// Screen space results, one texel a pixel; 1x1 and zero where there are none.
+Texture2D<float4>   g_screen_indirect : register(t11, space2); // bounced light, visibility
+Texture2D<float4>   g_screen_bent     : register(t12, space2); // bent normal; alpha 0 means no data
+Texture2D<float>    g_screen_depth    : register(t14, space2); // view depth of the surface they describe
 
 // space3 — Per-draw material params (bindless slot references + colour tints)
 struct MaterialIndices

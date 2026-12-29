@@ -87,6 +87,7 @@ SurfaceData material_surface(PixelIn input, out float4 albedo_sample)
     surface.roughness = roughness;
     surface.metallic  = metallic;
     surface.occlusion = ao;
+    surface.pixel     = uint2(0, 0);
     return surface;
 }
 
@@ -138,9 +139,9 @@ GBufferOutput PSMain(PixelIn input)
 }
 #else
 #if IG_MASKED
-float4 PSMain(PixelIn input, out uint coverage : SV_Coverage) : SV_TARGET
+float4 PSMain(PixelIn input, float4 position : SV_POSITION, out uint coverage : SV_Coverage) : SV_TARGET
 #else
-float4 PSMain(PixelIn input) : SV_TARGET
+float4 PSMain(PixelIn input, float4 position : SV_POSITION) : SV_TARGET
 #endif
 {
     float4      albedo_sample;
@@ -158,6 +159,7 @@ float4 PSMain(PixelIn input) : SV_TARGET
 
     bool  lighting_view = g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE;
     float alpha         = lighting_view ? 1.0 : albedo_sample.a * g_material.albedo_colour.a;
+    surface.pixel = uint2(position.xy);
     return float4(shade_surface(surface), alpha);
 }
 #endif

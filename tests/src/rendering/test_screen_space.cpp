@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "../support/screen_reference.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
 
 #include <cstdlib>
@@ -191,6 +192,96 @@ uint32_t values_apart(const Vector<float>& a, const Vector<float>& b, float tole
     return apart;
 }
 
+constexpr float k_radius = 1.0f;
+
+// Visibility and bent normal as the last frame found them.
+struct Found
+{
+    Vector<float>       visibility;
+    Vector<Math::Vec3f> bent;
+    Vector<uint8_t>     surface;
+};
+
+Found found_by(SceneView& view)
+{
+    const Vector<float> indirect = halves_of(view.state().screen_indirect_rt.get(), 0);
+    Vector<uint8_t>     bytes;
+    RenderSystem::get_gri()->read_texture_sync(view.state().screen_bent_rt.get(), 0, 0, bytes);
+    Found found;
+    for (size_t i = 0; i < bytes.size() / 4; ++i)
+    {
+        uint32_t packed = 0;
+        std::memcpy(&packed, bytes.data() + i * 4, 4);
+        const auto channel = [&](int shift) { return float((packed >> shift) & 1023u) / 1023.0f * 2.0f - 1.0f; };
+        found.visibility.push_back(indirect[i * 4 + 3]);
+        found.bent.push_back({channel(0), channel(10), channel(20)});
+        found.surface.push_back((packed >> 30) != 0);
+    }
+    return found;
+}
+
+// Boxes as both the renderer and the reference know them.
+Vector<IgnisTests::Box> open_box()
+{
+    return {{{0.0f, -0.1f, 0.0f}, {8.0f, 0.2f, 8.0f}},
+            {{0.0f, 0.75f, 1.1f}, {2.4f, 1.5f, 0.2f}},
+            {{-1.1f, 0.75f, 0.0f}, {0.2f, 1.5f, 2.0f}},
+            {{1.1f, 0.75f, 0.0f}, {0.2f, 1.5f, 2.0f}}};
+}
+
+void add_to(Scene& scene, const Vector<IgnisTests::Box>& boxes)
+{
+    for (const IgnisTests::Box& box : boxes)
+    {
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, box.centre, box.size);
+    }
+}
+
+struct Error
+{
+    float rmse = 0.0f;
+    float bias = 0.0f;
+    float bent = 0.0f; // mean angle between bent normals, degrees
+};
+
+// Against the reference, over the surfaces the camera sees.
+Error error_of(const Found& found, const Vector<IgnisTests::Box>& boxes, const CameraData& camera)
+{
+    Error    error;
+    uint32_t count = 0;
+    for (uint32_t y = 2; y < k_size - 2; y += 3)
+    {
+        for (uint32_t x = 2; x < k_size - 2; x += 3)
+        {
+            const IgnisTests::Surface surface = IgnisTests::surface_at(boxes, camera, x, y, k_size);
+            const size_t              at      = size_t(y) * k_size + x;
+            if (!surface.found || !found.surface[at])
+            {
+                continue;
+            }
+            const IgnisTests::Openness open = IgnisTests::openness(boxes, surface, k_radius, 512);
+            const float                off  = found.visibility[at] - open.visibility;
+            error.rmse += off * off;
+            error.bias += off;
+            error.bent += std::acos(Math::clamp(Math::dot(Math::normalized(found.bent[at]), open.bent), -1.0f, 1.0f));
+            ++count;
+        }
+    }
+    REQUIRE(count > 200);
+    error.rmse = std::sqrt(error.rmse / float(count));
+    error.bias /= float(count);
+    error.bent *= 57.29578f / float(count);
+    return error;
+}
+
+// A view whose frames are traced finely enough to stand for the method itself.
+void converge(Viewer& viewer)
+{
+    viewer.view.temporal_aa   = false;
+    viewer.view.screen_slices = 64;
+    viewer.view.screen_steps  = 32;
+}
+
 } // namespace
 
 TEST_SUITE("ScreenSpace")
@@ -303,6 +394,112 @@ TEST_SUITE("ScreenSpace")
             {
                 REQUIRE(cut[i] == (i % 4 == 3 ? 1.0f : 0.0f));
             }
+        }
+    }
+
+    TEST_CASE("a_flat_floor_is_fully_open_from_any_height")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        add_to(scene, {{{0.0f, -0.1f, 0.0f}, {60.0f, 0.2f, 60.0f}}});
+        add_ambient_occlusion(scene);
+        const CameraData cameras[] = {IgnisTests::look_from({0.0f, 6.0f, -0.5f}, {0.0f, 0.0f, 0.0f}),
+                                      IgnisTests::look_from({0.3f, 0.4f, -8.0f}, {0.0f, 0.0f, 0.0f})};
+        for (const CameraData& camera : cameras)
+        {
+            Viewer viewer;
+            viewer.view.temporal_aa = false;
+            viewer.camera           = camera;
+            viewer.render(scene, 2);
+            const Found found = found_by(viewer.view);
+            float       least = 1.0f;
+            uint32_t    count = 0;
+            for (size_t i = 0; i < found.visibility.size(); ++i)
+            {
+                if (found.surface[i])
+                {
+                    least = std::min(least, found.visibility[i]);
+                    ++count;
+                }
+            }
+            CHECK(count > k_size * k_size / 3);
+            CHECK(least > 0.98f);
+        }
+    }
+
+    TEST_CASE("occlusion_and_bent_normals_match_a_ray_traced_reference")
+    {
+        const Settings                settings(ShadingPath::ForwardPlus, 1);
+        const Vector<IgnisTests::Box> boxes = open_box();
+        Scene                         scene;
+        add_to(scene, boxes);
+        add_ambient_occlusion(scene);
+        Viewer viewer;
+        viewer.camera = IgnisTests::look_from({0.3f, 3.2f, -3.6f}, {0.0f, 0.3f, 0.2f});
+
+        viewer.view.temporal_aa = false;
+        viewer.render(scene, 2);
+        const Error one_frame = error_of(found_by(viewer.view), boxes, viewer.camera);
+        converge(viewer);
+        viewer.render(scene, 2);
+        const Error converged = error_of(found_by(viewer.view), boxes, viewer.camera);
+        MESSAGE("one frame: rmse " << one_frame.rmse << " bias " << one_frame.bias << " bent " << one_frame.bent);
+        MESSAGE("converged: rmse " << converged.rmse << " bias " << converged.bias << " bent " << converged.bent);
+        CHECK(converged.rmse < 0.045f);
+        CHECK(converged.bent < 3.0f);
+        CHECK(one_frame.rmse < 0.12f);
+    }
+
+    TEST_CASE("occlusion_dims_the_sky_and_nothing_else")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        for (const ShadingPath path : {ShadingPath::ForwardPlus, ShadingPath::Deferred})
+        {
+            INFO("path " << int(path));
+            Renderer::set_shading_path(path);
+            Scene scene;
+            add_to(scene, open_box());
+            Entity sun = scene.create_entity("sun");
+            sun.add_component<DirectionalLightComponent>();
+            IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+            Viewer viewer;
+            viewer.view.temporal_aa     = false;
+            const Vector<uint8_t> plain = viewer.render(scene, 2);
+            add_ambient_occlusion(scene);
+            // No sky in this scene, and direct light is left alone.
+            CHECK(viewer.render(scene, 2) == plain);
+        }
+    }
+
+    TEST_CASE("occlusion_darkens_sky_lit_creases_and_leaves_open_floor")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        for (const ShadingPath path : {ShadingPath::ForwardPlus, ShadingPath::Deferred})
+        {
+            INFO("path " << int(path));
+            Renderer::set_shading_path(path);
+            Scene scene;
+            add_to(scene, open_box());
+            scene.create_entity("sky").add_component<SkyComponent>().type = SkyType::Atmosphere;
+            Entity sun                                                    = scene.create_entity("sun");
+            sun.add_component<DirectionalLightComponent>();
+            IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+            Viewer viewer;
+            viewer.camera               = IgnisTests::look_from({0.3f, 3.2f, -3.6f}, {0.0f, 0.3f, 0.2f});
+            viewer.view.temporal_aa     = false;
+            const Vector<uint8_t> plain = viewer.render(scene, 8);
+            add_ambient_occlusion(scene);
+            const Vector<uint8_t> occluded = viewer.render(scene, 8);
+            uint32_t              darker = 0, lighter = 0;
+            for (size_t i = 0; i < plain.size(); i += 4)
+            {
+                const int change =
+                    int(occluded[i]) + occluded[i + 1] + occluded[i + 2] - plain[i] - plain[i + 1] - plain[i + 2];
+                darker += change < -6;
+                lighter += change > 12;
+            }
+            CHECK(darker > k_size * k_size / 40);
+            CHECK(lighter < k_size * k_size / 100);
         }
     }
 }

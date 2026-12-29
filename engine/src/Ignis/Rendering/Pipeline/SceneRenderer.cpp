@@ -9,6 +9,7 @@
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Passes/TemporalPass.h"
 #include "Ignis/Rendering/PostProcess/PostPasses.h"
+#include "Ignis/Rendering/ScreenSpace/AmbientPass.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
@@ -80,6 +81,10 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         // Read before this frame's lit colour replaces the pre-exposure it was stored at.
         const float scale = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
         add_colour_pyramid(view, builder, lit.previous, scale);
+        if (rs.screen.ambient_occlusion)
+        {
+            inputs.lighting.screen = add_ambient_pass(view, rs, builder, screen);
+        }
     }
     if (deferred)
     {

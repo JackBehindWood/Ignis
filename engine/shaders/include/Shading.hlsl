@@ -15,6 +15,7 @@ struct SurfaceData
     float  roughness;
     float  metallic;
     float  occlusion;
+    uint2  pixel;
 };
 
 // The views of one material channel. Takes the values as the material gave them, before any clamping.
@@ -227,6 +228,87 @@ float3 sky_direction(float3 d)
     return float3(d.x * c - d.z * n, d.y, d.x * n + d.z * c);
 }
 
+// What screen space effects found about the surface.
+struct ScreenLight
+{
+    bool   found;
+    float  visibility; // how much of the sky around it is in the open
+    float3 bent;       // the mean open direction
+    float3 bounce;     // light other surfaces send it
+};
+
+ScreenLight screen_light(SurfaceData s)
+{
+    ScreenLight light;
+    light.found      = false;
+    light.visibility = 1.0;
+    light.bent       = s.normal;
+    light.bounce     = float3(0.0, 0.0, 0.0);
+
+    uint2 size;
+    g_screen_bent.GetDimensions(size.x, size.y);
+    int2 pixel = int2(min(s.pixel, size - 1));
+    if (g_frame.sample_count > 1 && size.x > 1)
+    {
+        // The data is of each pixel's closest sample. At a silhouette take a neighbour of this surface, or nothing.
+        float  depth      = dot(g_frame.cluster_depth_plane.xyz, s.world_pos) + g_frame.cluster_depth_plane.w;
+        int2   offsets[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
+        bool   matched    = false;
+        for (uint i = 0; i < 5 && !matched; ++i)
+        {
+            int2 q = clamp(pixel + offsets[i], int2(0, 0), int2(size) - 1);
+            if (abs(g_screen_depth.Load(int3(q, 0)) - depth) < 0.02 * depth)
+            {
+                pixel   = q;
+                matched = true;
+            }
+        }
+        if (!matched)
+        {
+            return light;
+        }
+    }
+
+    float4 bent = g_screen_bent.Load(int3(pixel, 0));
+    if (bent.a == 0.0)
+    {
+        return light;
+    }
+    float4 indirect  = g_screen_indirect.Load(int3(pixel, 0));
+    light.found      = true;
+    light.visibility = indirect.a;
+    light.bent       = normalize(bent.xyz * 2.0 - 1.0);
+    light.bounce     = indirect.rgb;
+    return light;
+}
+
+// How much of one cone, of half angle `a`, another of half angle `b` covers when their axes are `d` apart.
+float cone_overlap(float a, float b, float d)
+{
+    float inner = abs(a - b);
+    float share = a >= b ? 1.0 : (1.0 - cos(a)) / max(1.0 - cos(b), 1e-4);
+    return share * smoothstep(0.0, 1.0, 1.0 - saturate((d - inner) / max(a + b - inner, 1e-4)));
+}
+
+// The part of the reflection lobe that sees past the occluders, relative to a surface with none (Jimenez et al. 2016).
+float specular_visibility(ScreenLight screen, float3 N, float3 R, float roughness)
+{
+    float open = acos(sqrt(saturate(1.0 - screen.visibility)));
+    float lobe = max(acos(exp2(-3.32193 * roughness * roughness)), 0.02);
+    float seen = cone_overlap(open, lobe, acos(clamp(dot(screen.bent, R), -1.0, 1.0)));
+    float most = cone_overlap(0.5 * PI, lobe, acos(clamp(dot(N, R), -1.0, 1.0)));
+    return saturate(seen / max(most, 1e-4));
+}
+
+// Occlusion as bright surfaces show it, which fill their own creases (Jimenez et al. 2016).
+float3 multi_bounce(float visibility, float3 albedo)
+{
+    float3 a = 2.0404 * albedo - 0.3324;
+    float3 b = -4.7951 * albedo + 0.6417;
+    float3 c = 2.7552 * albedo + 0.6903;
+    return max(visibility.xxx, ((visibility * a + b) * visibility + c) * visibility);
+}
+
 // The lit colour of a surface: linear HDR, or a display colour for the lighting debug views and encoded targets.
 float3 shade_surface(SurfaceData s)
 {
@@ -260,14 +342,29 @@ float3 shade_surface(SurfaceData s)
     static const float k_max_prefilter_mip = 4.0;
     float3 F_ibl       = F_SchlickRoughness(NdotV, F0, s.roughness);
     float3 kD_ibl      = (1.0 - F_ibl) * (1.0 - s.metallic);
-    float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, sky_direction(s.normal)).rgb * g_frame.sky_scale;
+    ScreenLight screen = screen_light(s);
+    float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, sky_direction(screen.bent)).rgb * g_frame.sky_scale;
     float3 diffuse_ibl = kD_ibl * s.albedo * irradiance;
     float3 R           = sky_direction(reflect(-V, s.normal));
     float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, R, s.roughness * k_max_prefilter_mip).rgb
                          * g_frame.sky_scale;
     float3 specular    = prefiltered * (F_ibl * brdf_s.x + brdf_s.y) * energy;
     direct.specular *= energy;
-    float3 ambient     = (diffuse_ibl + specular) * s.occlusion;
+    // Screen and material occlusion describe the same thing at two scales, so the stronger one counts.
+    float3 diffuse_occlusion  = s.occlusion.xxx;
+    float  specular_occlusion = s.occlusion;
+    if (screen.found)
+    {
+        diffuse_occlusion  = min(diffuse_occlusion, multi_bounce(screen.visibility, s.albedo));
+        specular_occlusion = min(specular_occlusion,
+                                 specular_visibility(screen, s.normal, reflect(-V, s.normal), s.roughness));
+        float direct_occlusion = lerp(1.0, screen.visibility, g_frame.screen_direct_occlusion);
+        direct.diffuse *= direct_occlusion;
+        direct.specular *= direct_occlusion;
+    }
+    diffuse_ibl *= diffuse_occlusion;
+    specular *= specular_occlusion;
+    float3 ambient = diffuse_ibl + specular;
 
     if (g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE && !lighting_only)
     {
@@ -280,8 +377,8 @@ float3 shade_surface(SurfaceData s)
         }
         float3 term = direct.diffuse;
         if (g_frame.debug_mode == DEBUG_MODE_DIRECT_SPECULAR)   term = direct.specular;
-        if (g_frame.debug_mode == DEBUG_MODE_INDIRECT_DIFFUSE)  term = diffuse_ibl * s.occlusion;
-        if (g_frame.debug_mode == DEBUG_MODE_INDIRECT_SPECULAR) term = specular * s.occlusion;
+        if (g_frame.debug_mode == DEBUG_MODE_INDIRECT_DIFFUSE)  term = diffuse_ibl;
+        if (g_frame.debug_mode == DEBUG_MODE_INDIRECT_SPECULAR) term = specular;
         return linear_to_srgb(aces_filmic(term * exp2(g_frame.exposure)));
     }
 

@@ -41,5 +41,6 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
     }
     SurfaceData surface = decode_gbuffer(g_gbuffer0.Load(pixel), normal_roughness, g_gbuffer2.Load(pixel),
                                          g_frame.camera_world_pos + offset.xyz / offset.w);
+    surface.pixel = uint2(pixel.xy);
     return float4(shade_surface(surface), 0.0);
 }

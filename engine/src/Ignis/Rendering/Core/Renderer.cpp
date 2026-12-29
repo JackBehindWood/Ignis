@@ -421,6 +421,8 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     s_global_cache.set_pyramid_pipelines(
         {compute("screen/pyramid.hlsl", "CSDepthBase"), compute("screen/pyramid.hlsl", "CSDepthDown"),
          compute("screen/pyramid.hlsl", "CSColourBase"), compute("screen/pyramid.hlsl", "CSColourDown")});
+    s_global_cache.set_ambient_pipelines(
+        {compute("screen/ambient.hlsl", "CSAmbientMarch"), compute("screen/ambient.hlsl", "CSAmbientUpsample")});
 
     ShaderCompilerOptions cull_opts;
     cull_opts.stages[0] = {GRIShaderStage::Compute};
@@ -486,6 +488,14 @@ void Renderer::end_frame()
     s_frame_alloc.end_frame();
 }
 
+void Renderer::bind_no_screen_lighting(ShaderBinder& binder)
+{
+    // No screen space data: black's zero alpha says so.
+    binder.texture("g_screen_indirect", s_black_texture.get());
+    binder.texture("g_screen_bent", s_black_texture.get());
+    binder.texture("g_screen_depth", s_black_texture.get());
+}
+
 void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment)
 {
     const SharedPtr<RenderTexture2D> lut = s_global_cache.get_brdf_lut();
@@ -497,6 +507,7 @@ void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment
     binder.texture("g_shadow_local", s_no_shadow.get());
     binder.texture("g_ltc_matrix", s_ltc_matrix.get());
     binder.texture("g_ltc_amplitude", s_ltc_amplitude.get());
+    bind_no_screen_lighting(binder);
 }
 
 void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,

@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "Assets/IBLBaker.h"
 #include "Editing/Screenshot.h"
 #include "Ignis/Scene/ReflectedScene.h"
 #include "Ignis/Scene/SceneRegistry.h"
@@ -64,10 +65,23 @@ TEST_SUITE("LabShot")
                           "scenes" / "lighting_lab.igscene";
         Scene      scene;
         REQUIRE(SceneSerializer{}.deserialize(scene, file));
-        // The editor loads the lab's HDRI; here the atmosphere stands in, so there is a sky to occlude.
-        for (const auto [entity, sky] : scene.registry().view<SkyComponent>().each())
+        // The lab's own HDRI, baked as the editor bakes it.
+        IBLBaker baker;
+        baker.init(Path(IG_ENGINE_SHADERS_DIR));
+        const IBLBakeResult baked =
+            baker.bake_environment(file.parent_path().parent_path() / "environments" / "test_sunset.hdr");
+        REQUIRE(baked.env_cube);
+        const auto wrap = [](const GRITexture2DPtr& texture, uint32_t size)
+        { return create_shared<RenderTexture2D>(texture, size, size, GRIPixelFormat::RGBA16Float); };
+        GlobalEngineCache& cache = Renderer::get_global_cache();
+        cache.set_brdf_lut(create_shared<RenderTexture2D>(baker.bake_brdf_lut(), 512, 512, GRIPixelFormat::RG16Float));
+        cache.set_scene_environment({wrap(baked.env_cube, k_environment_size),
+                                     wrap(baked.irradiance_cube, k_irradiance_size),
+                                     wrap(baked.prefilter_cube, k_prefilter_size)});
+
+        if (!std::getenv("IG_SHOT_PLAIN"))
         {
-            sky.type = SkyType::Atmosphere;
+            scene.create_entity("screen effects").add_component<AmbientOcclusionComponent>();
         }
 
         const Shot shots[] = {
@@ -99,5 +113,7 @@ TEST_SUITE("LabShot")
             RenderSystem::get_gri()->read_texture_sync(view.get_output(), 0, 0, bgra);
             CHECK(write_png_bgra(Path(out) / (String(shot.name) + ".png"), bgra, k_width, k_height));
         }
+        cache.set_scene_environment({});
+        cache.set_brdf_lut({});
     }
 }

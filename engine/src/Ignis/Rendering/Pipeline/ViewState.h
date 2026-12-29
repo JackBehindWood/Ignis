@@ -101,8 +101,11 @@ struct ViewState
     GRITexture2DPtr         reactive_rt;
     bool                    screen = false; // this frame runs screen space effects
     ScreenEffectSettings    screen_settings;
-    GRITexture2DPtr         screen_normal_rt;  // normal and roughness as the G-buffer packs them
-    GRITexture2DPtr         screen_depth_rt;   // one sample of a multisampled depth
+    GRITexture2DPtr         screen_normal_rt; // normal and roughness as the G-buffer packs them
+    GRITexture2DPtr         screen_depth_rt;  // one sample of a multisampled depth
+    GRITexture2DPtr         screen_indirect_rt;
+    GRITexture2DPtr         screen_bent_rt;
+    GRITexture2DPtr         screen_view_depth_rt;
     GRITexture2DPtr         depth_pyramid_rt;  // closest depth of each area
     GRITexture2DPtr         colour_pyramid_rt; // last frame's lit colour and its means
 

@@ -70,6 +70,7 @@ public:
     // Binds the IBL textures at their pixel slots, with black stand-ins until an environment is baked.
     // An empty environment binds black: nothing lights the scene.
     static void bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment);
+    static void bind_no_screen_lighting(ShaderBinder& binder);
     // Fills the pixels at the far plane. `encoded` targets are LDR and take the tonemapped result.
     static void draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
                          const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded);
