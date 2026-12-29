@@ -13,5 +13,5 @@
 - [ ] 8 (code committed; colour wheel screenshot pending, screen was locked) inspector, debug views, popup
 - [x] 8b multi-workspace support
 - [ ] 8c (code committed; screenshot pending) Material Editor workspace
-- [ ] 8d GPU timings upgrade
+- [x] 8d GPU timings upgrade
 - [ ] 9 tuning, parity, Metal validation, GPU times, docs, next-session prompt

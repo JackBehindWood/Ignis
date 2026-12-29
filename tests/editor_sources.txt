@@ -62,3 +62,4 @@ Editing/CameraBookmarks.*
 Editing/Screenshot.*
 Editing/MaterialPreview.*
 Editing/WorkspaceRouting.h
+Editing/GpuTimingGroups.*
