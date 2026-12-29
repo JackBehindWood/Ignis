@@ -15,10 +15,17 @@ struct DenoisedSignals
     RGTextureHandle bounce;
 };
 
+// What the signals are, which decides how history is found and how far they are blurred.
+enum class DenoiseKind : uint32_t
+{
+    Ambient,
+    Reflections, // the second signal is the ray's length
+};
+
 // Filters signals traced from the full pixel `offset` of each block, over frames and space. Gives them filtered at the
 // same size, which is also next frame's history.
 DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBuilder& builder,
                                    const DenoisedSignals& traced, const ScreenInputs& inputs, RGTextureHandle velocity,
-                                   DenoiserHistory& history, const uint32_t (&offset)[2]);
+                                   DenoiserHistory& history, const uint32_t (&offset)[2], DenoiseKind kind);
 
 } // namespace Ignis

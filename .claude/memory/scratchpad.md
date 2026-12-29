@@ -8,6 +8,6 @@ Each sub-step: tests first and seen to fail, `forge boundaries check`, `forge co
 - [x] 4 CPU reference, AO with bent normal, shade_surface hookup (Look)
 - [x] 5 Denoiser
 - [x] 6 GI bounce (Look)
-- [ ] 7 Reflections (Look)
+- [x] 7 Reflections (Look)
 - [ ] 8 Components, inspector, menus, debug views, screenshot
 - [ ] 9 Tuning, parity, cost, Metal validation, docs, hand check

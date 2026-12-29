@@ -335,6 +335,34 @@ Vector<float> bounce_shares(SceneView& view, float nits)
     return shares;
 }
 
+void add_reflections(Scene& scene)
+{
+    scene.create_entity("ssr").add_component<ScreenSpaceReflectionsComponent>();
+}
+
+// Reflects everything by its Fresnel term. Tests bake no table, so environment specular would be nothing.
+SharedPtr<RenderTexture2D> flat_brdf()
+{
+    static constexpr uint16_t k_one_zero[2] = {0x3C00, 0};
+    GRITexture2DDesc          desc;
+    desc.width             = 1;
+    desc.height            = 1;
+    desc.format            = GRIPixelFormat::RG16Float;
+    desc.initial_data      = k_one_zero;
+    desc.initial_data_size = sizeof(k_one_zero);
+    return create_shared<RenderTexture2D>(RenderSystem::get_gri()->create_texture2d(desc), 1, 1,
+                                          GRIPixelFormat::RG16Float);
+}
+
+void add_even_sky(Scene& scene)
+{
+    Renderer::get_global_cache().set_brdf_lut(flat_brdf());
+    Renderer::get_global_cache().set_scene_environment(uniform_environment());
+    auto& sky     = scene.create_entity("sky").add_component<SkyComponent>();
+    sky.type      = SkyType::HDRI;
+    sky.intensity = Photometry::k_legacy_scale;
+}
+
 } // namespace
 
 TEST_SUITE("ScreenSpace")
@@ -759,5 +787,142 @@ TEST_SUITE("ScreenSpace")
         viewer.render(scene, 8);
         const Vector<float> after = bounce_shares(viewer.view, nits);
         CHECK(*std::max_element(after.begin(), after.end()) < 0.01f);
+    }
+
+    TEST_CASE("a_mirror_floor_shows_what_a_ray_traced_reference_says")
+    {
+        const Settings                settings(ShadingPath::ForwardPlus, 1);
+        const IgnisTests::Box         floor{{0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f}};
+        const IgnisTests::Box         emitter{{0.0f, 0.9f, 1.5f}, {1.6f, 1.0f, 0.4f}};
+        const Vector<IgnisTests::Box> boxes{floor, emitter};
+        Scene                         scene;
+        Entity mirror = IgnisTests::add_shape(scene, PrimitiveShape::Cube, floor.centre, floor.size);
+        mirror.get_component<MaterialComponent>().metallic_factor  = 1.0f;
+        mirror.get_component<MaterialComponent>().roughness_factor = 0.0f;
+        const Entity glowing                                       = add_emitter(scene, emitter);
+        const float  nits = glowing.get_component<MaterialComponent>().emissive_intensity;
+        add_reflections(scene);
+        Viewer viewer;
+        viewer.camera           = IgnisTests::look_from({0.3f, 2.4f, -3.4f}, {0.0f, 0.0f, 0.0f});
+        viewer.view.temporal_aa = false;
+        viewer.render(scene, 16);
+
+        const Vector<float> specular = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+        const float         white    = nits * viewer.view.state().pre_exposure;
+        uint32_t            hits = 0, hits_found = 0, misses = 0, ghosts = 0;
+        for (uint32_t y = 2; y < k_size - 2; y += 2)
+        {
+            for (uint32_t x = 2; x < k_size - 2; x += 2)
+            {
+                const IgnisTests::Surface surface = IgnisTests::surface_at(boxes, viewer.camera, x, y, k_size);
+                if (!surface.found || surface.normal.y < 0.5f || surface.position.y > 0.01f)
+                {
+                    continue;
+                }
+                const Math::Vec3f in = Math::normalized(surface.position - viewer.camera.position);
+                const Math::Vec3f out{in.x, -in.y, in.z};
+                const auto        seen = [&](float grow)
+                {
+                    IgnisTests::Box box = emitter;
+                    box.size            = box.size + Math::Vec3f{grow, grow, grow};
+                    return IgnisTests::trace({box}, surface.position + surface.normal * 0.001f, out).any();
+                };
+                const float found = specular[(size_t(y) * k_size + x) * 4] / white;
+                // Well inside the reflection, or well outside it.
+                if (seen(-0.15f))
+                {
+                    ++hits;
+                    hits_found += found > 0.8f && found < 1.2f;
+                }
+                else if (!seen(0.3f))
+                {
+                    ++misses;
+                    ghosts += found > 0.2f;
+                }
+            }
+        }
+        MESSAGE("reflections " << hits_found << " of " << hits << ", ghosts " << ghosts << " of " << misses);
+        REQUIRE(hits > 100);
+        CHECK(hits_found > hits * 9 / 10);
+        CHECK(ghosts < misses / 50);
+    }
+
+    TEST_CASE("surfaces_past_the_roughness_limit_are_as_without_reflections")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        for (const ShadingPath path : {ShadingPath::ForwardPlus, ShadingPath::Deferred})
+        {
+            INFO("path " << int(path));
+            Renderer::set_shading_path(path);
+            Scene scene;
+            add_to(scene, open_box());
+            add_even_sky(scene);
+            Entity sun = scene.create_entity("sun");
+            sun.add_component<DirectionalLightComponent>();
+            IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+            for (const auto [entity, material] : scene.registry().view<MaterialComponent>().each())
+            {
+                material.roughness_factor = 0.8f;
+            }
+            Viewer viewer;
+            viewer.view.temporal_aa     = false;
+            const Vector<uint8_t> plain = viewer.render(scene, 4);
+            add_reflections(scene);
+            CHECK(viewer.render(scene, 4) == plain);
+            Renderer::get_global_cache().set_scene_environment({});
+            Renderer::get_global_cache().set_brdf_lut({});
+        }
+    }
+
+    TEST_CASE("a_reflected_box_hides_the_sky_behind_it")
+    {
+        const Settings settings(ShadingPath::ForwardPlus, 1);
+        Scene          scene;
+        Entity floor = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+        floor.get_component<MaterialComponent>().metallic_factor  = 1.0f;
+        floor.get_component<MaterialComponent>().roughness_factor = 0.0f;
+        const IgnisTests::Box box{{0.0f, 0.9f, 1.5f}, {1.6f, 1.0f, 0.4f}};
+        Entity                dark = IgnisTests::add_shape(scene, PrimitiveShape::Cube, box.centre, box.size);
+        dark.get_component<MaterialComponent>().albedo_colour = {0.0f, 0.0f, 0.0f, 1.0f};
+        add_even_sky(scene);
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+        Viewer viewer;
+        viewer.camera               = IgnisTests::look_from({0.3f, 2.4f, -3.4f}, {0.0f, 0.0f, 0.0f});
+        viewer.view.temporal_aa     = false;
+        const Vector<uint8_t> plain = viewer.render(scene, 8);
+        add_reflections(scene);
+        const Vector<uint8_t> traced = viewer.render(scene, 8);
+
+        uint32_t hits = 0, darkened = 0;
+        for (uint32_t y = 2; y < k_size - 2; y += 2)
+        {
+            for (uint32_t x = 2; x < k_size - 2; x += 2)
+            {
+                const IgnisTests::Surface surface = IgnisTests::surface_at(
+                    {{{0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f}}, box}, viewer.camera, x, y, k_size);
+                if (!surface.found || surface.normal.y < 0.5f || surface.position.y > 0.01f)
+                {
+                    continue;
+                }
+                const Math::Vec3f in    = Math::normalized(surface.position - viewer.camera.position);
+                IgnisTests::Box   inner = box;
+                inner.size              = inner.size - Math::Vec3f{0.15f, 0.15f, 0.15f};
+                if (!IgnisTests::trace({inner}, surface.position + surface.normal * 0.001f, {in.x, -in.y, in.z}).any())
+                {
+                    continue;
+                }
+                const size_t at = (size_t(y) * k_size + x) * 4;
+                ++hits;
+                darkened += int(traced[at]) + traced[at + 1] + traced[at + 2] <
+                            (int(plain[at]) + plain[at + 1] + plain[at + 2]) / 2;
+            }
+        }
+        Renderer::get_global_cache().set_scene_environment({});
+        Renderer::get_global_cache().set_brdf_lut({});
+        MESSAGE("darkened " << darkened << " of " << hits);
+        REQUIRE(hits > 100);
+        CHECK(darkened > hits * 9 / 10);
     }
 }

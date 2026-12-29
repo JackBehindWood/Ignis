@@ -25,7 +25,10 @@ TEST_SUITE("ShaderSources")
                                                                        {"CSAmbientMarch", GRIShaderStage::Compute},
                                                                        {"CSAmbientUpsample", GRIShaderStage::Compute},
                                                                        {"CSDenoiseTemporal", GRIShaderStage::Compute},
-                                                                       {"CSDenoiseSpatial", GRIShaderStage::Compute}};
+                                                                       {"CSDenoiseSpatial", GRIShaderStage::Compute},
+                                                                       {"CSReflectTrace", GRIShaderStage::Compute},
+                                                                       {"CSReflectResolve", GRIShaderStage::Compute},
+                                                                       {"CSReflectUpsample", GRIShaderStage::Compute}};
 
         HlslSpirvCompiler hlsl;
         hlsl.set_include_dirs({engine / "include"});

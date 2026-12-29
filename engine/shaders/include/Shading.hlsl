@@ -235,6 +235,7 @@ struct ScreenLight
     float  visibility; // how much of the sky around it is in the open
     float3 bent;       // the mean open direction
     float3 bounce;     // light other surfaces send it
+    float4 reflected;  // what a traced reflection found, by how sure it is, and how sure
 };
 
 ScreenLight screen_light(SurfaceData s)
@@ -245,8 +246,11 @@ ScreenLight screen_light(SurfaceData s)
     light.bent       = s.normal;
     light.bounce     = float3(0.0, 0.0, 0.0);
 
+    light.reflected  = float4(0.0, 0.0, 0.0, 0.0);
+
+    // 1x1 and zero where a view has no screen data.
     uint2 size;
-    g_screen_bent.GetDimensions(size.x, size.y);
+    g_screen_depth.GetDimensions(size.x, size.y);
     int2 pixel = int2(min(s.pixel, size - 1));
     if (g_frame.sample_count > 1 && size.x > 1)
     {
@@ -269,12 +273,19 @@ ScreenLight screen_light(SurfaceData s)
         }
     }
 
-    float4 bent = g_screen_bent.Load(int3(pixel, 0));
+    uint2 specular_size;
+    g_screen_specular.GetDimensions(specular_size.x, specular_size.y);
+    light.reflected = g_screen_specular.Load(int3(min(uint2(pixel), specular_size - 1), 0));
+
+    uint2 bent_size;
+    g_screen_bent.GetDimensions(bent_size.x, bent_size.y);
+    int2   texel = int2(min(uint2(pixel), bent_size - 1));
+    float4 bent  = g_screen_bent.Load(int3(texel, 0));
     if (bent.a == 0.0)
     {
         return light;
     }
-    float4 indirect  = g_screen_indirect.Load(int3(pixel, 0));
+    float4 indirect  = g_screen_indirect.Load(int3(texel, 0));
     light.found      = true;
     light.visibility = indirect.a;
     light.bent       = normalize(bent.xyz * 2.0 - 1.0);
@@ -369,6 +380,9 @@ float3 shade_surface(SurfaceData s)
     // Zero without the effect, and already this frame's pre-exposure.
     diffuse_ibl += kD_ibl * s.albedo * screen.bounce * s.occlusion;
     specular *= specular_occlusion;
+    // A traced hit replaces the sky's share rather than adding to it; no occlusion applies to what was seen.
+    specular = specular * (1.0 - screen.reflected.a)
+               + screen.reflected.rgb * (F_ibl * brdf_s.x + brdf_s.y) * energy;
     float3 ambient = diffuse_ibl + specular;
 
     if (g_frame.debug_mode >= DEBUG_MODE_DIRECT_DIFFUSE && !lighting_only)

@@ -7,6 +7,7 @@
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/ScreenSpace/Denoiser.h"
 #include "Ignis/Rendering/ScreenSpace/Reprojection.h"
+#include "Ignis/Rendering/ScreenSpace/ScreenTargets.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
 namespace Ignis
@@ -41,20 +42,6 @@ struct AmbientParams
     float       bounce_intensity;
     float       _pad;
 };
-
-GRITexture2D* screen_target(GRITexture2DPtr& texture, uint32_t width, uint32_t height, GRIPixelFormat format)
-{
-    if (!texture)
-    {
-        GRITexture2DDesc desc;
-        desc.width                  = width;
-        desc.height                 = height;
-        desc.format                 = format;
-        desc.allow_unordered_access = true;
-        texture                     = RenderSystem::get_gri()->create_texture2d(desc);
-    }
-    return texture.get();
-}
 
 void bind_params(ShaderBinder& binder, const AmbientParams& params)
 {
@@ -139,9 +126,10 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
                                  cmd.dispatch((params.half_size[0] + 7) / 8, (params.half_size[1] + 7) / 8, 1);
                              });
 
-    const DenoisedSignals filtered = view.screen_filter ? add_denoise_passes(view, rs, builder, march, inputs, velocity,
-                                                                             state.ambient_history, params.offset)
-                                                        : march;
+    const DenoisedSignals filtered =
+        view.screen_filter ? add_denoise_passes(view, rs, builder, march, inputs, velocity, state.ambient_history,
+                                                params.offset, DenoiseKind::Ambient)
+                           : march;
 
     for (const RGTextureHandle texture : {inputs.depth, inputs.normal, filtered.open, filtered.bounce})
     {

@@ -3,6 +3,7 @@
 // different one of each pixel's four every frame, and brought back with a filter that follows depth and normal.
 #include "Octahedral.hlsl"
 #include "Reprojection.hlsl"
+#include "ScreenNoise.hlsl"
 
 struct AmbientParams
 {
@@ -76,33 +77,6 @@ float view_depth_of(float3 position)
     return dot(position, g_params.camera_forward.xyz);
 }
 
-uint hilbert(uint2 p)
-{
-    uint index = 0;
-    for (uint level = 32; level > 0; level /= 2)
-    {
-        uint region_x = (p.x & level) > 0 ? 1 : 0;
-        uint region_y = (p.y & level) > 0 ? 1 : 0;
-        index += level * level * ((3 * region_x) ^ region_y);
-        if (region_y == 0)
-        {
-            if (region_x == 1)
-            {
-                p = 63 - p;
-            }
-            p = p.yx;
-        }
-    }
-    return index;
-}
-
-// Spread over neighbouring pixels by the Hilbert curve and over frames by the R2 sequence, as XeGTAO.
-float2 noise_of(uint2 pixel)
-{
-    uint index = hilbert(pixel % 64) + 288 * (g_params.frame % 64);
-    return frac(0.5 + float(index) * float2(0.75487766624669276, 0.5698402909980532));
-}
-
 // The surface's plane as depth alone gives it, from whichever neighbour is nearer on each axis.
 float3 geometric_normal(int2 pixel, float3 P, float3 V)
 {
@@ -160,7 +134,7 @@ void CSAmbientMarch(uint3 id : SV_DispatchThreadID)
     radius_px       = min(radius_px, float(max(g_params.size.x, g_params.size.y)));
     float thickness = 0.5 + 0.01 * z;
 
-    float2 noise    = noise_of(id.xy);
+    float2 noise    = noise_of(id.xy, g_params.frame);
     float  visible  = 0.0;
     float  possible = 0.0;
     float3 bent     = float3(0.0, 0.0, 0.0);

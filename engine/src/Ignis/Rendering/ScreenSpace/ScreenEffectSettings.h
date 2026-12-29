@@ -15,9 +15,15 @@ struct ScreenEffectSettings
     float gi_intensity = 1.0f;
     float gi_distance  = 4.0f; // metres
 
+    bool  reflections       = false;
+    float ssr_intensity     = 1.0f;
+    float ssr_max_roughness = 0.6f;
+    float ssr_distance      = 30.0f; // metres
+    float ssr_thickness     = 0.2f;
+
     bool any() const
     {
-        return ambient_occlusion || gi;
+        return ambient_occlusion || gi || reflections;
     }
 };
 

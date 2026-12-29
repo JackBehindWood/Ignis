@@ -83,6 +83,7 @@ TEST_SUITE("LabShot")
         {
             scene.create_entity("screen effects").add_component<AmbientOcclusionComponent>();
             scene.create_entity("bounce").add_component<ScreenSpaceGIComponent>();
+            scene.create_entity("reflections").add_component<ScreenSpaceReflectionsComponent>();
         }
 
         const Shot shots[] = {

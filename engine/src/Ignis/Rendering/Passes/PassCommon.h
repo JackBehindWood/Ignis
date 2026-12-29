@@ -12,6 +12,7 @@ struct ScreenLightingHandles
     RGTextureHandle indirect; // bounced light, visibility
     RGTextureHandle bent;     // bent normal
     RGTextureHandle view_depth;
+    RGTextureHandle specular; // reflected light by how sure it is, and how sure
 };
 class ShaderBinder;
 class GRICommandList;

@@ -21,6 +21,7 @@ void SceneView::resize(uint32_t w, uint32_t h)
     m_state.reactive_rt          = nullptr;
     m_state.screen_normal_rt     = nullptr;
     m_state.screen_indirect_rt   = nullptr;
+    m_state.screen_specular_rt   = nullptr;
     m_state.screen_bent_rt       = nullptr;
     m_state.screen_view_depth_rt = nullptr;
     m_state.depth_pyramid_rt     = nullptr;

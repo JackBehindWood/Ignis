@@ -425,6 +425,9 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         {compute("screen/ambient.hlsl", "CSAmbientMarch"), compute("screen/ambient.hlsl", "CSAmbientUpsample")});
     s_global_cache.set_denoise_pipelines(
         {compute("screen/denoise.hlsl", "CSDenoiseTemporal"), compute("screen/denoise.hlsl", "CSDenoiseSpatial")});
+    s_global_cache.set_reflection_pipelines({compute("screen/reflect.hlsl", "CSReflectTrace"),
+                                             compute("screen/reflect.hlsl", "CSReflectResolve"),
+                                             compute("screen/reflect.hlsl", "CSReflectUpsample")});
 
     ShaderCompilerOptions cull_opts;
     cull_opts.stages[0] = {GRIShaderStage::Compute};
@@ -495,6 +498,7 @@ void Renderer::bind_no_screen_lighting(ShaderBinder& binder)
     // No screen space data: black's zero alpha says so.
     binder.texture("g_screen_indirect", s_black_texture.get());
     binder.texture("g_screen_bent", s_black_texture.get());
+    binder.texture("g_screen_specular", s_black_texture.get());
     binder.texture("g_screen_depth", s_black_texture.get());
 }
 

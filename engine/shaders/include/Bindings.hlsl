@@ -90,6 +90,7 @@ Texture2D<float4>   g_ltc_amplitude   : register(t6, space2);
 // Screen space results, one texel a pixel; 1x1 and zero where there are none.
 Texture2D<float4>   g_screen_indirect : register(t11, space2); // bounced light, visibility
 Texture2D<float4>   g_screen_bent     : register(t12, space2); // bent normal; alpha 0 means no data
+Texture2D<float4>   g_screen_specular : register(t13, space2); // reflected light by how sure, and how sure
 Texture2D<float>    g_screen_depth    : register(t14, space2); // view depth of the surface they describe
 
 // space3 — Per-draw material params (bindless slot references + colour tints)

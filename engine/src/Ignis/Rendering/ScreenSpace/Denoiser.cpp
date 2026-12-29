@@ -25,7 +25,8 @@ struct DenoiseParams
     uint32_t    offset[2];
     uint32_t    frame;
     uint32_t    history_valid;
-    uint32_t    _pad[2];
+    uint32_t    kind;
+    uint32_t    _pad;
 };
 
 void bind_params(ShaderBinder& binder, const DenoiseParams& params)
@@ -38,7 +39,7 @@ void bind_params(ShaderBinder& binder, const DenoiseParams& params)
 
 DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBuilder& builder,
                                    const DenoisedSignals& traced, const ScreenInputs& inputs, RGTextureHandle velocity,
-                                   DenoiserHistory& history, const uint32_t (&offset)[2])
+                                   DenoiserHistory& history, const uint32_t (&offset)[2], DenoiseKind kind)
 {
     ViewState&             state     = view.state();
     const DenoisePipelines pipelines = Renderer::get_global_cache().get_denoise_pipelines();
@@ -59,6 +60,7 @@ DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBui
     params.offset[0]                 = offset[0];
     params.offset[1]                 = offset[1];
     params.frame                     = state.noise_frame;
+    params.kind                      = static_cast<uint32_t>(kind);
 
     const RGTextureDesc desc{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
     const RGHistoryTextureHandles open   = builder.import_history("denoised", history.signal, desc);
@@ -113,8 +115,8 @@ DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBui
                                  cmd.dispatch((params.half_size[0] + 7) / 8, (params.half_size[1] + 7) / 8, 1);
                              });
 
-    for (const RGTextureHandle texture :
-         {inputs.depth, accumulated.open, accumulated.bounce, fast.current, fast_bounce.current, meta.current})
+    for (const RGTextureHandle texture : {inputs.depth, inputs.normal, accumulated.open, accumulated.bounce,
+                                          fast.current, fast_bounce.current, meta.current})
     {
         builder.read_storage_texture(texture);
     }
@@ -133,6 +135,7 @@ DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBui
                                  const auto bind = [&](const char* name, RGTextureHandle texture)
                                  { binder.storage_texture(name, resources.get(texture)); };
                                  bind("g_depth", inputs.depth);
+                                 bind("g_normal", inputs.normal);
                                  bind("g_signal", accumulated.open);
                                  bind("g_bounce", accumulated.bounce);
                                  bind("g_fast", fast.current);

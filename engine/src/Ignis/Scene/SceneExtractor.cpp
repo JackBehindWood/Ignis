@@ -509,6 +509,15 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
               m_scene.screen.gi_intensity = c.intensity;
               m_scene.screen.gi_distance  = c.distance;
           });
+    first(TypeTag<ScreenSpaceReflectionsComponent>{},
+          [&](const ScreenSpaceReflectionsComponent& c)
+          {
+              m_scene.screen.reflections       = true;
+              m_scene.screen.ssr_intensity     = c.intensity;
+              m_scene.screen.ssr_max_roughness = c.max_roughness;
+              m_scene.screen.ssr_distance      = c.distance;
+              m_scene.screen.ssr_thickness     = c.thickness;
+          });
     first(TypeTag<ExposureComponent>{},
           [&](const ExposureComponent& c)
           {

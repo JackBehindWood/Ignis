@@ -123,6 +123,8 @@ struct ViewState
     GRITexture2DPtr         screen_normal_rt; // normal and roughness as the G-buffer packs them
     GRITexture2DPtr         screen_depth_rt;  // one sample of a multisampled depth
     DenoiserHistory         ambient_history;
+    DenoiserHistory         reflection_history;
+    GRITexture2DPtr         screen_specular_rt;
 
     GRITexture2DPtr screen_indirect_rt;
     GRITexture2DPtr screen_bent_rt;

@@ -461,6 +461,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     if (!state.history_valid || !state.screen)
     {
         state.ambient_history.invalidate();
+        state.reflection_history.invalidate();
     }
     if (state.temporal ? first : !state.history_valid || !state.screen)
     {

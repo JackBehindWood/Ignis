@@ -10,7 +10,8 @@ namespace Ignis
 
 void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
 {
-    for (const RGTextureHandle texture : {lighting.screen.indirect, lighting.screen.bent, lighting.screen.view_depth})
+    for (const RGTextureHandle texture :
+         {lighting.screen.indirect, lighting.screen.bent, lighting.screen.view_depth, lighting.screen.specular})
     {
         if (texture.is_valid())
         {
@@ -43,12 +44,17 @@ EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const 
 
 void bind_screen_lighting(ShaderBinder& binder, const RGResources& resources, const ScreenLightingHandles& screen)
 {
-    if (GRITexture2D* indirect = resources.try_get(screen.indirect))
+    const auto bind = [&](const char* name, RGTextureHandle handle)
     {
-        binder.texture("g_screen_indirect", indirect);
-        binder.texture("g_screen_bent", resources.get(screen.bent));
-        binder.texture("g_screen_depth", resources.get(screen.view_depth));
-    }
+        if (GRITexture2D* texture = resources.try_get(handle))
+        {
+            binder.texture(name, texture);
+        }
+    };
+    bind("g_screen_indirect", screen.indirect);
+    bind("g_screen_bent", screen.bent);
+    bind("g_screen_specular", screen.specular);
+    bind("g_screen_depth", screen.view_depth);
 }
 
 void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& resources, const LightingHandles& lighting,

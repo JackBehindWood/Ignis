@@ -16,7 +16,8 @@ struct DenoiseParams
     uint2    offset; // of the full pixel a half one traced
     uint     frame;
     uint     history_valid;
-    uint2    _pad;
+    uint     kind; // 0 occlusion and bounce, 1 reflections with the ray length beside them
+    uint     _pad;
 };
 
 ConstantBuffer<DenoiseParams> g_params : register(b0, space8);
@@ -55,6 +56,46 @@ float3 position_of(int2 pixel, float depth)
     return offset.xyz / offset.w;
 }
 
+struct History
+{
+    float4 signal;
+    float4 fast;
+    float4 bounce;
+    float4 fast_bounce;
+    float  frames;
+    float  total; // the weight found; the values above are still to be divided by it
+};
+
+// The last frame's four texels around `at` that show the same surface.
+History gather(float2 at, float expected, float3 N)
+{
+    History past = (History)0;
+    int2    first = int2(floor(at));
+    float2  f     = at - float2(first);
+    for (uint i = 0; i < 4 && g_params.history_valid != 0; ++i)
+    {
+        int2  corner = int2(i & 1, i >> 1);
+        int2  q      = first + corner;
+        float weight = (corner.x != 0 ? f.x : 1.0 - f.x) * (corner.y != 0 ? f.y : 1.0 - f.y);
+        if (weight <= 0.0 || any(q < 0) || any(q >= int2(g_params.half_size)))
+        {
+            continue;
+        }
+        float4 meta = g_meta.Load(int3(q, 0));
+        if (meta.a == 0.0 || abs(meta.z - expected) > 0.05 * expected || dot(oct_decode(meta.xy), N) < 0.8)
+        {
+            continue;
+        }
+        past.signal += weight * g_history.Load(int3(q, 0));
+        past.fast += weight * g_fast.Load(int3(q, 0));
+        past.bounce += weight * g_history_bounce.Load(int3(q, 0));
+        past.fast_bounce += weight * g_fast_bounce.Load(int3(q, 0));
+        past.frames += weight * meta.a;
+        past.total += weight;
+    }
+    return past;
+}
+
 [numthreads(8, 8, 1)]
 void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
 {
@@ -84,37 +125,38 @@ void CSDenoiseTemporal(uint3 id : SV_DispatchThreadID)
                                  g_velocity.Load(int3(pixel, 0)));
 
     // A history texel stands for its whole block, so a still surface reads exactly its own.
-    float2 at      = float2(id.xy) - then.motion * float2(g_params.size) * 0.5;
-    int2   first   = int2(floor(at));
-    float2 f       = at - float2(first);
-    float4 signal  = float4(0.0, 0.0, 0.0, 0.0);
-    float4 fast    = float4(0.0, 0.0, 0.0, 0.0);
-    float  frames  = 0.0;
-    float  total   = 0.0;
-    float4 bounce  = float4(0.0, 0.0, 0.0, 0.0);
-    float4 fast_bounce = float4(0.0, 0.0, 0.0, 0.0);
-    for (uint i = 0; i < 4 && g_params.history_valid != 0; ++i)
+    History past = gather(float2(id.xy) - then.motion * float2(g_params.size) * 0.5, then.expected, N);
+    if (g_params.kind == 1 && g_params.history_valid != 0 && sample_bounce.x > 0.0)
     {
-        int2  corner = int2(i & 1, i >> 1);
-        int2  q      = first + corner;
-        float weight = (corner.x != 0 ? f.x : 1.0 - f.x) * (corner.y != 0 ? f.y : 1.0 - f.y);
-        if (weight <= 0.0 || any(q < 0) || any(q >= int2(g_params.half_size)))
+        // A reflection moves as the point it shows would, behind the surface. Whichever history agrees better wins.
+        float3 V       = -normalize(P);
+        float3 virtual_point = P - V * sample_bounce.x;
+        float4 before  = mul(g_params.reprojection, float4(virtual_point, 1.0));
+        float2 motion  = (ndc - g_params.jitter_ndc - before.xy / before.w) * float2(0.5, -0.5);
+        History other  = gather(float2(id.xy) - motion * float2(g_params.size) * 0.5, then.expected, N);
+        float4 around  = float4(0.0, 0.0, 0.0, 0.0);
+        for (int y = -1; y <= 1; ++y)
         {
-            continue;
+            for (int x = -1; x <= 1; ++x)
+            {
+                around += g_signal.Load(int3(clamp(int2(id.xy) + int2(x, y), int2(0, 0),
+                                                   int2(g_params.half_size) - 1), 0));
+            }
         }
-        float4 meta = g_meta.Load(int3(q, 0));
-        if (meta.a == 0.0 || abs(meta.z - then.expected) > 0.05 * then.expected
-            || dot(oct_decode(meta.xy), N) < 0.8)
+        around /= 9.0;
+        if (other.total > 0.01
+            && (past.total <= 0.01
+                || distance(other.signal / other.total, around) < distance(past.signal / past.total, around)))
         {
-            continue;
+            past = other;
         }
-        signal += weight * g_history.Load(int3(q, 0));
-        fast += weight * g_fast.Load(int3(q, 0));
-        bounce += weight * g_history_bounce.Load(int3(q, 0));
-        fast_bounce += weight * g_fast_bounce.Load(int3(q, 0));
-        frames += weight * meta.a;
-        total += weight;
     }
+    float4 signal      = past.signal;
+    float4 fast        = past.fast;
+    float4 bounce      = past.bounce;
+    float4 fast_bounce = past.fast_bounce;
+    float  frames      = past.frames;
+    float  total       = past.total;
 
     float  gathered = 1.0;
     float4 result   = sample_value;
@@ -160,6 +202,11 @@ void CSDenoiseSpatial(uint3 id : SV_DispatchThreadID)
 
     // New pixels, with little behind them, borrow widely and from more places.
     float radius = k_blur_radius / (1.0 + meta.a);
+    // A mirror's reflection must not be blurred, a rough surface's hides it.
+    if (g_params.kind == 1)
+    {
+        radius *= saturate((g_normal.Load(int3(pixel, 0)).z - 0.05) / 0.3);
+    }
     uint  taps   = meta.a < 4.0 ? 16 : 8;
     float turn   = frac(52.9829189 * frac(dot(float2(id.xy) + float(g_params.frame % 64) * 5.588238,
                                                float2(0.06711056, 0.00583715))))

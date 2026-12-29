@@ -25,4 +25,11 @@ struct DenoisePipelines
     SharedPtr<ComputePipelineEntry> spatial;
 };
 
+struct ReflectionPipelines
+{
+    SharedPtr<ComputePipelineEntry> trace;
+    SharedPtr<ComputePipelineEntry> resolve;
+    SharedPtr<ComputePipelineEntry> upsample;
+};
+
 } // namespace Ignis
