@@ -463,6 +463,9 @@ void MetalCommandContext::set_uniform_buffer(GRIBuffer* buffer, GRIBinding slot,
     }
 }
 
+// Metal has this many sampler slots, and textures go well past them.
+constexpr uint32_t k_sampler_slots = 16;
+
 void MetalCommandContext::set_texture(GRITexture2D* texture, GRIBinding binding, GRIShaderStage stage)
 {
     m_bindings.bind(binding, GRIBindingKind::Texture, stage);
@@ -472,19 +475,28 @@ void MetalCommandContext::set_texture(GRITexture2D* texture, GRIBinding binding,
     {
         IG_CORE_ASSERT(m_render_encoder, "set_texture(Pixel): no active render pass");
         m_render_encoder->get()->setFragmentTexture(metal_tex->get_texture(), slot);
-        m_render_encoder->get()->setFragmentSamplerState(m_default_sampler, slot);
+        if (slot < k_sampler_slots)
+        {
+            m_render_encoder->get()->setFragmentSamplerState(m_default_sampler, slot);
+        }
     }
     else if (stage == GRIShaderStage::Vertex)
     {
         IG_CORE_ASSERT(m_render_encoder, "set_texture(Vertex): no active render pass");
         m_render_encoder->get()->setVertexTexture(metal_tex->get_texture(), slot);
-        m_render_encoder->get()->setVertexSamplerState(m_default_sampler, slot);
+        if (slot < k_sampler_slots)
+        {
+            m_render_encoder->get()->setVertexSamplerState(m_default_sampler, slot);
+        }
     }
     else if (stage == GRIShaderStage::Compute)
     {
         IG_CORE_ASSERT(m_compute_encoder, "set_texture(Compute): no active compute pass");
         m_compute_encoder->get()->setTexture(metal_tex->get_texture(), slot);
-        m_compute_encoder->get()->setSamplerState(m_default_sampler, slot);
+        if (slot < k_sampler_slots)
+        {
+            m_compute_encoder->get()->setSamplerState(m_default_sampler, slot);
+        }
     }
 }
 

@@ -44,5 +44,5 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 - [x] 7 Froxels: sun and ambient, integrate; measure
 - [x] 8 Local and rect lights, volumetric_intensity
 - [x] 9 Temporal reprojection
-- [ ] 10 SSR and GI unfog, quality levels
+- [x] 10 SSR and GI unfog, quality levels
 - [ ] 11 UI, lab, validation, cost, docs, screenshot (checkpoint C)
