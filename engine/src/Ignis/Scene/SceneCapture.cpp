@@ -133,4 +133,31 @@ void SceneCapture::capture(Scene& scene, const Math::Vec3f& position, GRITexture
     Renderer::end_frame();
 }
 
+void SceneCapture::bake(Scene& scene, uint32_t size)
+{
+    m_extractor.prepare(scene);
+    const Vector<ReflectionProbe> probes = m_extractor.extract(scene, CameraData::identity()).probes;
+    if (probes.empty())
+    {
+        scene.set_probe_cubes(nullptr);
+        return;
+    }
+    const uint32_t count = Math::min(static_cast<uint32_t>(probes.size()), k_max_reflection_probes);
+
+    GRITexture2DDesc desc;
+    desc.width = desc.height    = size;
+    desc.num_mip_levels         = 5;                    // Shading reads up to mip 4
+    desc.array_layers           = Math::max(count, 2u); // one layer would be a cube, not an array of them
+    desc.format                 = GRIPixelFormat::RGBA16Float;
+    desc.allow_unordered_access = true;
+    const auto baked            = create_shared<ProbeCubes>();
+    baked->cubes                = RenderSystem::get_gri()->create_cubemap(desc);
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        capture(scene, probes[i].position, baked->cubes.get(), i);
+        baked->index.emplace(probes[i].key, i);
+    }
+    scene.set_probe_cubes(baked);
+}
+
 } // namespace Ignis

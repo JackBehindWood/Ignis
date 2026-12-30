@@ -464,6 +464,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
                          std::tie(b.buffer_id, b.slot.first_index, b.depth_pso_id);
               });
 
+    m_scene.probe_cubes = scene.probe_cubes();
     m_scene.probes.clear();
     for (auto [e, probe, transform] : scene.registry().view<ReflectionProbeComponent, TransformComponent>().each())
     {

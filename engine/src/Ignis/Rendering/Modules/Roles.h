@@ -25,6 +25,10 @@ struct IndirectRole
 {
     static constexpr RoleShader k_shader{"Indirect.hlsl", 16, 4};
 };
+struct WorldLightRole
+{
+    static constexpr RoleShader k_shader{"WorldLight.hlsl", 8, 2};
+};
 struct ResolveRole
 {
 };

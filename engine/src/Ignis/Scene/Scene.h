@@ -3,6 +3,7 @@
 #include "entt/entt.hpp"
 #include "Ignis/Rendering/Pipeline/CameraData.h"
 #include "Ignis/Core/UUID.h"
+#include "Ignis/Rendering/Pipeline/ProbeCubes.h"
 
 namespace Ignis
 {
@@ -76,6 +77,16 @@ public:
     template <typename Func>
     void each_entity(Func&& func);
 
+    // Of the reflection probes, once baked; not saved.
+    const SharedPtr<const ProbeCubes>& probe_cubes() const
+    {
+        return m_probe_cubes;
+    }
+    void set_probe_cubes(SharedPtr<const ProbeCubes> cubes)
+    {
+        m_probe_cubes = std::move(cubes);
+    }
+
     entt::registry& registry()
     {
         return m_registry;
@@ -97,6 +108,8 @@ private:
 
     entt::registry m_registry;
     uint64_t       m_revision = next_revision();
+
+    SharedPtr<const ProbeCubes> m_probe_cubes;
 };
 
 } // namespace Ignis

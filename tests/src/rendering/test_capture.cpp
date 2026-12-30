@@ -90,4 +90,35 @@ TEST_SUITE("Capture")
         CHECK(rs.probes[0].priority == 5);
         CHECK(rs.probes[0].half_extents.y == 1.0f);
     }
+
+    TEST_CASE("a_baked_probe_shows_in_a_mirror_what_the_screen_cannot")
+    {
+        IgnisTests::init_renderer();
+        // The editor bakes the reflection lookup; this one says a surface reflects its F0.
+        GRITexture2DDesc lut;
+        lut.width = lut.height      = 1;
+        lut.format                  = GRIPixelFormat::RGBA16Float;
+        const __fp16 texel[4]       = {1.0f, 0.0f, 0.0f, 0.0f};
+        const GRITexture2DPtr table = RenderSystem::get_gri()->create_texture2d(lut);
+        RenderSystem::get_gri()->update_texture(table.get(), 0, 0, texel, sizeof(texel));
+        Renderer::get_global_cache().set_brdf_lut(create_shared<RenderTexture2D>(table, 1, 1, lut.format));
+        Scene  scene;
+        Entity mirror = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.0f, 0.0f}, {4.0f, 4.0f, 0.2f});
+        mirror.get_component<MaterialComponent>().metallic_factor  = 1.0f;
+        mirror.get_component<MaterialComponent>().roughness_factor = 0.0f;
+        add_glowing_box(scene, {0.0f, 0.0f, 9.0f}, {1.0f, 0.0f, 0.0f});
+        Entity probe = scene.create_entity("probe");
+        probe.add_component<ReflectionProbeComponent>();
+        probe.get_component<TransformComponent>().position = {0.0f, 0.0f, 3.0f};
+        probe.get_component<TransformComponent>().scale    = {20.0f, 20.0f, 20.0f};
+        const CameraData camera                            = IgnisTests::look_from({0.0f, 0.0f, 6.0f});
+
+        CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x < 10.0f);
+        SceneCapture capture;
+        capture.bake(scene, 32);
+        CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x > 150.0f);
+        Renderer::set_disabled_modules({"lux"});
+        CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x < 10.0f);
+        Renderer::set_disabled_modules({});
+    }
 }

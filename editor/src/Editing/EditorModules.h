@@ -2,6 +2,7 @@
 
 #include "Ignis/Rendering/Modules/Atmosphere/AtmosphereModule.h"
 #include "Ignis/Rendering/Modules/Bounce/BounceModule.h"
+#include "Ignis/Rendering/Modules/Lux/LuxModule.h"
 #include "Ignis/Rendering/Modules/Post/PostModule.h"
 #include "Ignis/Rendering/Modules/Resolve/ResolveModule.h"
 #include "Ignis/Rendering/Modules/Shadow/ShadowModule.h"
@@ -24,6 +25,7 @@ inline constexpr EditorModule k_editor_modules[] = {
     {ShadowModule::k_name, "View.Module.Shadow", "Soft shadows", ImExt::Icon::Shadow},
     {AtmosphereModule::k_name, "View.Module.Atmosphere", "Atmosphere and fog", ImExt::Icon::Sky},
     {BounceModule::k_name, "View.Module.Bounce", "Screen space light", ImExt::Icon::Bounce},
+    {LuxModule::k_name, "View.Module.Lux", "Lux", ImExt::Icon::Bounce},
     {ResolveModule::k_name, "View.Module.Resolve", "Anti-aliasing", ImExt::Icon::Edges},
     {PostModule::k_name, "View.Module.Post", "Post processing", ImExt::Icon::Grading},
 };

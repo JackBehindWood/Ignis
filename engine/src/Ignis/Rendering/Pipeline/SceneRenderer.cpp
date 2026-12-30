@@ -129,6 +129,10 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     {
         inputs.lighting.indirect = indirect->bindings;
     }
+    if (const auto* world = blackboard.find<Published<WorldLightRole>>())
+    {
+        inputs.lighting.world = world->bindings;
+    }
     if (deferred)
     {
         m_deferred.add_lighting(view, rs, builder, inputs, geometry);

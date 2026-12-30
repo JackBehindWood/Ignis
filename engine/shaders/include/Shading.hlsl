@@ -230,6 +230,8 @@ struct ScreenLight
 
 // The indirect slot: what the bounce provider knows about a surface, or nothing without one.
 #include "slots/Indirect.hlsl"
+// The world light slot: light and reflections from around a point, on screen or not.
+#include "slots/WorldLight.hlsl"
 
 // How much of one cone, of half angle `a`, another of half angle `b` covers when their axes are `d` apart.
 float cone_overlap(float a, float b, float d)
@@ -334,6 +336,8 @@ float3 shade_surface(SurfaceData s)
                                                       s.roughness * k_max_prefilter_mip).rgb
                          * g_frame.sky_scale;
     prefiltered        = fog_over_sky_light(prefiltered, s.world_pos, R);
+    float4 local       = local_reflection(s.world_pos, R, s.roughness);
+    prefiltered        = prefiltered * (1.0 - local.a) + local.rgb * g_frame.pre_exposure;
     float3 specular    = prefiltered * (F_ibl * brdf_s.x + brdf_s.y) * energy;
     direct.specular *= energy;
     // Screen and material occlusion describe the same thing at two scales, so the stronger one counts.

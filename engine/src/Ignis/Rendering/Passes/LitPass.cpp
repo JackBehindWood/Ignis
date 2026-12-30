@@ -22,6 +22,7 @@ void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
     builder.read(lighting.media);
     builder.read(lighting.shadow);
     builder.read(lighting.indirect);
+    builder.read(lighting.world);
     if (lighting.clusters.is_valid())
     {
         builder.read_storage_buffer(lighting.clusters);
@@ -52,7 +53,7 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
     {
         binder.texture("g_shadow_local", atlas);
     }
-    for (const RGBindingSet* set : {&lighting.media, &lighting.shadow, &lighting.indirect})
+    for (const RGBindingSet* set : {&lighting.media, &lighting.shadow, &lighting.indirect, &lighting.world})
     {
         bind_set(binder, resources, *set);
     }

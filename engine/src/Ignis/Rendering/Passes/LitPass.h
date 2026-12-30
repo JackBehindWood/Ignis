@@ -18,6 +18,7 @@ struct LightingHandles
     RGBindingSet   media;    // what the media provider published
     RGBufferHandle clusters; // the light lists, when the view uses them
     RGBindingSet   indirect; // what the bounce provider published
+    RGBindingSet   world;    // and the world light provider
     RGBindingSet   shadow;   // what the shadow module published
 };
 
