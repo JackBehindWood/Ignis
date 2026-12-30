@@ -2,6 +2,7 @@
 #include "Ignis/Rendering/Lighting/LtcTables.h"
 #include "Ignis/Math/MeshVertex.h"
 #include "Renderer.h"
+#include "Ignis/Rendering/DefaultModules.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 
 #include "Ignis/Rendering/Core/RenderSystem.h"
@@ -39,6 +40,8 @@ void Renderer::init(const RendererConfig& config)
     {
         ShaderCache::get().set_engine_include_dir(config.engine_shaders / "include");
         ShaderCache::get().add_engine_source_dir(config.engine_shaders);
+        register_default_modules(s_modules);
+        compose_shaders();
         warmup_system_shaders(config.engine_shaders);
     }
 }
@@ -66,6 +69,22 @@ void Renderer::set_shading_path(ShadingPath path)
     }
     s_config.shading_path = path;
     rebuild_scene_pipelines();
+}
+
+void Renderer::set_module_enabled(RenderModuleId id, bool enabled)
+{
+    if (s_modules.is_enabled(id) == enabled)
+    {
+        return;
+    }
+    s_modules.set_enabled(id, enabled);
+    compose_shaders();
+    rebuild_scene_pipelines();
+}
+
+void Renderer::compose_shaders()
+{
+    ShaderCache::get().set_composition(s_modules.composition(s_config.engine_shaders));
 }
 
 void Renderer::rebuild_scene_pipelines()
@@ -506,6 +525,8 @@ void Renderer::shutdown()
     s_ltc_matrix.reset();
     s_ltc_amplitude.reset();
     s_default_material_params.reset();
+    s_modules = {};
+    ShaderCache::get().set_composition({});
 }
 
 void Renderer::begin_frame(GRIViewport* viewport)

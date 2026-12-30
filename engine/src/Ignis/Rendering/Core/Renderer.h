@@ -10,6 +10,7 @@
 #include "Ignis/Rendering/Resources/MaterialFactory.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/Resources/GlobalEngineCache.h"
+#include "Ignis/Rendering/Modules/ModuleRegistry.h"
 
 namespace Ignis
 {
@@ -34,7 +35,13 @@ public:
     // 1, 2 or 4. Cached materials are dropped, so their owners build them again.
     static void set_msaa_samples(uint32_t samples);
     // As set_msaa_samples, and like it only between frames. Deferred draws single sampled.
-    static void set_shading_path(ShadingPath path);
+    static void                  set_shading_path(ShadingPath path);
+    static const ModuleRegistry& get_modules()
+    {
+        return s_modules;
+    }
+    // Like the shading path: only between frames, and every pipeline is built again.
+    static void set_module_enabled(RenderModuleId id, bool enabled);
     // Changes whenever the path or sample count does, so views drop what they accumulated.
     static uint32_t get_pipeline_generation()
     {
@@ -126,8 +133,10 @@ private:
     static void warmup_system_shaders(const Path& engine_shaders_root);
     // Every scene pipeline depends on the sample count and the path.
     static void rebuild_scene_pipelines();
+    static void compose_shaders();
 
     inline static RendererConfig        s_config;
+    inline static ModuleRegistry        s_modules;
     inline static uint32_t              s_generation = 0;
     inline static Vector<GRIBufferPtr>  s_retired;
     inline static RenderResourceCache   s_resource_cache;

@@ -66,7 +66,7 @@ float4 PSMain() : SV_TARGET
 }
 )";
     HlslSpirvCompiler     hlsl;
-    hlsl.set_include_dirs({Path(IG_ENGINE_SHADERS_DIR) / "include"});
+    hlsl.set_include_dirs({Path(IG_ENGINE_SHADERS_DIR) / "include", IG_ENGINE_SHADERS_DIR});
     return hlsl.compile_to_binary(k_source, "PSMain", GRIShaderStage::Pixel, {});
 }
 

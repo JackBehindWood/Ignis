@@ -1065,6 +1065,17 @@ Vector<ShaderRecord> ShaderCache::records() const
         }
     }
 
+    // What the modules add to every shader says nothing about one of them.
+    SharedLock<SharedMutex> composition_lock(m_mutex);
+    for (ShaderRecord& record : out)
+    {
+        std::erase_if(record.defines,
+                      [&](const Pair<String, String>& define)
+                      {
+                          return std::any_of(m_composition.begin(), m_composition.end(),
+                                             [&](const auto& added) { return added.first == define.first; });
+                      });
+    }
     return out;
 }
 

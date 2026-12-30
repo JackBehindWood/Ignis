@@ -25,7 +25,7 @@ CompiledStage compile_to_msl(const char* file, const char* entry_point, GRIShade
     REQUIRE(reader.is_open());
 
     HlslSpirvCompiler hlsl;
-    hlsl.set_include_dirs({shaders / "include"});
+    hlsl.set_include_dirs({shaders / "include", shaders});
     const Vector<uint32_t> spirv = hlsl.compile_to_binary(reader.read_all_text(), entry_point, stage, defines);
     REQUIRE_FALSE(spirv.empty());
 

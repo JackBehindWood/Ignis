@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
-#include "../support/gpu.h"
+#include "../support/scene.h"
+#include "Ignis/Rendering/Shadow/ShadowModule.h"
 #include "Ignis/Rendering/Modules/ModuleRegistry.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
@@ -148,5 +149,28 @@ TEST_SUITE("Modules")
         CHECK(value_of(defines, "IG_MEDIA_SPACE0") == "space5");
         CHECK(value_of(defines, "IG_SHADOW_SPACE0") == "space7");
         CHECK(second.composition("shaders") == defines);
+    }
+
+    TEST_CASE("without_the_shadow_module_shadows_are_hard_and_come_back_with_it")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 2.0f, 0.0f}, {0.8f, 0.2f, 0.8f});
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.2f});
+        const CameraData camera = IgnisTests::look_from({0.0f, 3.0f, -4.0f});
+
+        const RenderModuleId shadow = Renderer::get_modules().find<ShadowModule>();
+        REQUIRE(shadow.is_valid());
+        const IgnisTests::Image soft = IgnisTests::render(scene, camera, 128);
+        Renderer::set_module_enabled(shadow, false);
+        const IgnisTests::Image basic = IgnisTests::render(scene, camera, 128);
+        Renderer::set_module_enabled(shadow, true);
+        const IgnisTests::Image again = IgnisTests::render(scene, camera, 128);
+
+        CHECK(soft.bgra != basic.bgra);
+        CHECK(soft.bgra == again.bgra);
     }
 }

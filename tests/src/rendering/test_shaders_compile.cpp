@@ -32,7 +32,7 @@ TEST_SUITE("ShaderSources")
                                                                        {"CSScreenDebug", GRIShaderStage::Compute}};
 
         HlslSpirvCompiler hlsl;
-        hlsl.set_include_dirs({engine / "include"});
+        hlsl.set_include_dirs({engine / "include", engine});
 
         uint32_t compiled = 0;
         for (const Path& root : {engine, editor})
@@ -40,7 +40,9 @@ TEST_SUITE("ShaderSources")
             for (const auto& file : Filesystem::recursive_directory_iterator(root))
             {
                 const Path& path = file.path();
-                if (path.extension() != ".hlsl" || path.parent_path().filename() == "include")
+                // Headers, and the files that answer a slot, which are named after it with a capital.
+                if (path.extension() != ".hlsl" || path.parent_path().filename() == "include" ||
+                    std::isupper(static_cast<unsigned char>(path.filename().string()[0])))
                 {
                     continue;
                 }
@@ -85,7 +87,7 @@ float4 PSMain(float3 position : POSITION, float3 normal : NORMAL) : SV_TARGET
 }
 )";
         HlslSpirvCompiler     hlsl;
-        hlsl.set_include_dirs({Path(IG_ENGINE_SHADERS_DIR) / "include"});
+        hlsl.set_include_dirs({Path(IG_ENGINE_SHADERS_DIR) / "include", IG_ENGINE_SHADERS_DIR});
         CHECK_FALSE(hlsl.compile_to_binary(k_source, "PSMain", GRIShaderStage::Pixel, {}).empty());
     }
 
