@@ -5,7 +5,7 @@
 #include "Ignis/Rendering/Modules/Post/PostModule.h"
 #include "Ignis/Rendering/Modules/Resolve/ResolveModule.h"
 #include "Ignis/Rendering/Modules/Shadow/ShadowModule.h"
-#include "Ignis/Rendering/Modules/Sky/SkyModule.h"
+#include "Ignis/Rendering/Modules/Atmosphere/AtmosphereModule.h"
 #include "Ignis/Rendering/Modules/ModuleRegistry.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
@@ -228,7 +228,7 @@ TEST_SUITE("Modules")
         Renderer::set_module_enabled(bounce, true);
     }
 
-    TEST_CASE("without_the_sky_module_surfaces_are_seen_through_clear_air")
+    TEST_CASE("without_the_atmosphere_module_surfaces_are_seen_through_clear_air")
     {
         IgnisTests::init_renderer();
         Scene scene;
@@ -243,14 +243,14 @@ TEST_SUITE("Modules")
         fog.add_component<TransformComponent>();
         fog.add_component<FogComponent>().density = 0.2f;
 
-        const RenderModuleId sky = Renderer::get_modules().find<SkyModule>();
+        const RenderModuleId sky = Renderer::get_modules().find<AtmosphereModule>();
         CHECK(IgnisTests::render(scene, camera, 128).bgra != clear.bgra);
         Renderer::set_module_enabled(sky, false);
         CHECK(IgnisTests::render(scene, camera, 128).bgra == clear.bgra);
         Renderer::set_module_enabled(sky, true);
     }
 
-    TEST_CASE("without_the_sky_module_there_is_no_atmosphere")
+    TEST_CASE("without_the_atmosphere_module_there_is_no_atmosphere")
     {
         IgnisTests::init_renderer();
         Scene scene;
@@ -262,7 +262,7 @@ TEST_SUITE("Modules")
         const CameraData camera = IgnisTests::look_from({0.0f, 1.0f, -3.0f}, {0.0f, 4.0f, 0.0f});
         CHECK(IgnisTests::render(scene, camera, 128).at(0.0f, 0.0f).z > 20.0f);
 
-        const RenderModuleId sky = Renderer::get_modules().find<SkyModule>();
+        const RenderModuleId sky = Renderer::get_modules().find<AtmosphereModule>();
         Renderer::set_module_enabled(sky, false);
         CHECK(IgnisTests::render(scene, camera, 128).at(0.0f, 0.0f).z < 5.0f);
         Renderer::set_module_enabled(sky, true);

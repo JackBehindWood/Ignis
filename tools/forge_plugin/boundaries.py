@@ -36,7 +36,7 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     spec.forbid([core, asset, rendering, backends], scene, because="the scene sits on top")
     lower = [spec.module(f"Ignis/Rendering/{name}") for name in ("Core", "Resources", "Sky", "GRI", "RenderGraph", "Shaders", "Lighting")]
     interface = spec.files("module-interface", "Ignis/Rendering/Modules/{RenderModule,Roles,Contexts,ModuleRegistry}.{h,cpp}")
-    modules = [spec.module(f"Ignis/Rendering/Modules/{name}") for name in ("Shadow", "Sky", "Bounce", "Resolve", "Post")]
+    modules = [spec.module(f"Ignis/Rendering/Modules/{name}") for name in ("Shadow", "Atmosphere", "Bounce", "Resolve", "Post")]
     upper = [spec.module(f"Ignis/Rendering/{name}") for name in ("Pipeline", "ShadowMaps", "Passes")]
     spec.forbid(lower, upper, because="pipelines are built on these, not the other way round")
     spec.forbid([interface, *lower, *upper], modules, because="the core draws without any module")

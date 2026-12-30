@@ -1,17 +1,17 @@
 #pragma once
 
 #include "Ignis/Rendering/Modules/RenderModule.h"
-#include "Ignis/Rendering/Modules/Sky/AtmospherePasses.h"
+#include "Ignis/Rendering/Modules/Atmosphere/AtmospherePasses.h"
 #include "Ignis/Rendering/Modules/Roles.h"
 
 namespace Ignis
 {
 
 // The atmosphere, its sky, and the air and fog in front of everything.
-class SkyModule final : public RenderModule
+class AtmosphereModule final : public RenderModule
 {
 public:
-    static constexpr StringView k_name = "sky";
+    static constexpr StringView k_name = "atmosphere";
     using Provides                     = TypeList<MediaRole>;
     using After                        = TypeList<ShadowRole>;
 

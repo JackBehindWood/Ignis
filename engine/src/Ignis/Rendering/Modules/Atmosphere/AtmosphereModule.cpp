@@ -1,5 +1,5 @@
 #include "igpch.h"
-#include "SkyModule.h"
+#include "AtmosphereModule.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Passes/LitPass.h"
@@ -13,7 +13,7 @@ namespace Ignis
 namespace
 {
 
-struct SkyViewState final : ModuleViewState
+struct AtmosphereViewState final : ModuleViewState
 {
     AtmosphereState   atmosphere;
     AtmosphereHandles handles; // this frame's; none without an atmosphere
@@ -41,18 +41,18 @@ float aerial_range(const RenderScene& rs)
 
 } // namespace
 
-void SkyModule::create_pipelines(PipelineContext& context)
+void AtmosphereModule::create_pipelines(PipelineContext& context)
 {
-    m_atmosphere.transmittance = context.compute("modules/sky/transmittance.hlsl");
-    m_atmosphere.multiscatter  = context.compute("modules/sky/multiscatter.hlsl");
-    m_atmosphere.sky_view      = context.compute("modules/sky/sky_view.hlsl");
-    m_atmosphere.capture       = context.compute("modules/sky/capture.hlsl");
-    m_atmosphere.downsample    = context.compute("modules/sky/downsample.hlsl");
+    m_atmosphere.transmittance = context.compute("modules/atmosphere/transmittance.hlsl");
+    m_atmosphere.multiscatter  = context.compute("modules/atmosphere/multiscatter.hlsl");
+    m_atmosphere.sky_view      = context.compute("modules/atmosphere/sky_view.hlsl");
+    m_atmosphere.capture       = context.compute("modules/atmosphere/capture.hlsl");
+    m_atmosphere.downsample    = context.compute("modules/atmosphere/downsample.hlsl");
     m_atmosphere.irradiance    = context.compute("ibl/irradiance.hlsl");
     m_atmosphere.prefilter     = context.compute("ibl/prefilter.hlsl", "CSPrefilter");
-    m_atmosphere.aerial        = context.compute("modules/sky/aerial.hlsl");
+    m_atmosphere.aerial        = context.compute("modules/atmosphere/aerial.hlsl");
 
-    const Path              source = context.shaders / "modules/sky/atmosphere_sky.hlsl";
+    const Path              source = context.shaders / "modules/atmosphere/atmosphere_sky.hlsl";
     ShaderCompilerOptions   options;
     SharedPtr<RenderShader> vs = ShaderCache::get().get_or_compile(source, GRIShaderStage::Vertex, options);
     SharedPtr<RenderShader> ps = ShaderCache::get().get_or_compile(source, GRIShaderStage::Pixel, options);
@@ -68,23 +68,23 @@ void SkyModule::create_pipelines(PipelineContext& context)
     }
 }
 
-void SkyModule::prepare(PrepareContext& context)
+void AtmosphereModule::prepare(PrepareContext& context)
 {
-    SkyViewState& state           = context.view.state().state_of<SkyViewState>(*this);
+    AtmosphereViewState& state    = context.view.state().state_of<AtmosphereViewState>(*this);
     state.atmosphere.aerial_range = aerial_range(context.scene);
     context.frame.aerial_inverse_range =
         state.atmosphere.aerial_range > 0.0f ? 1.0f / state.atmosphere.aerial_range : 0.0f;
 }
 
-void SkyModule::record(RecordPoint point, RecordContext& context)
+void AtmosphereModule::record(RecordPoint point, RecordContext& context)
 {
     if (point != RecordPoint::BeforeGeometry)
     {
         return;
     }
-    const RenderScene& rs    = context.scene;
-    SkyViewState&      state = context.view.state().state_of<SkyViewState>(*this);
-    state.handles            = {};
+    const RenderScene&   rs    = context.scene;
+    AtmosphereViewState& state = context.view.state().state_of<AtmosphereViewState>(*this);
+    state.handles              = {};
     if (!rs.atmosphere)
     {
         state.atmosphere.invalidate_light();
@@ -110,15 +110,15 @@ void SkyModule::record(RecordPoint point, RecordContext& context)
     media.add("g_aerial_transmittance", state.handles.aerial_transmittance);
 }
 
-const AtmosphereState& SkyModule::atmosphere(SceneView& view) const
+const AtmosphereState& AtmosphereModule::atmosphere(SceneView& view) const
 {
-    return view.state().state_of<SkyViewState>(*this).atmosphere;
+    return view.state().state_of<AtmosphereViewState>(*this).atmosphere;
 }
 
-bool SkyModule::draw_background(SceneView& view, const SkyDraw& sky, const RGResources& resources,
-                                GRICommandList& cmd) const
+bool AtmosphereModule::draw_background(SceneView& view, const SkyDraw& sky, const RGResources& resources,
+                                       GRICommandList& cmd) const
 {
-    const SkyViewState& state = view.state().state_of<SkyViewState>(*this);
+    const AtmosphereViewState& state = view.state().state_of<AtmosphereViewState>(*this);
     if (!state.handles.sky_view.is_valid())
     {
         return false;
