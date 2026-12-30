@@ -77,7 +77,8 @@ void add_shadow_lights(Scene& scene, uint32_t shadows)
 }
 
 void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samples, bool temporal, bool moving = false,
-             bool post = false, uint32_t screen = 0, ScreenQuality quality = ScreenQuality::High, uint32_t shadows = 0)
+             bool post = false, uint32_t screen = 0, ScreenQuality quality = ScreenQuality::High, uint32_t shadows = 0,
+             bool air = false)
 {
     Renderer::set_msaa_samples(samples);
     Renderer::set_shading_path(path);
@@ -96,6 +97,13 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
     if (shadows != 0)
     {
         add_shadow_lights(scene, shadows);
+    }
+    if (air)
+    {
+        scene.create_entity("sky").add_component<SkyComponent>();
+        Entity sun                                                  = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>().cast_shadows = false;
+        IgnisTests::aim(sun, Math::normalized(Math::Vec3f{-0.4f, -0.6f, 0.3f}));
     }
     if (screen & 1)
     {
@@ -277,6 +285,25 @@ TEST_SUITE("ShadingCost")
             // Every caster moving, so every tile is drawn again every frame.
             measure((String(name) + " 1x+taa all redrawn").c_str(), 100u, path, 1, true, true, false, 0,
                     ScreenQuality::High, 3 | 4);
+        }
+        Renderer::get_global_cache().set_brdf_lut({});
+        Renderer::set_shading_path(ShadingPath::ForwardPlus);
+        Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
+    }
+
+    TEST_CASE("gpu_time_of_air_and_fog")
+    {
+        if (!std::getenv("IG_BENCH"))
+        {
+            return;
+        }
+        IgnisTests::init_renderer();
+        set_test_brdf_lut();
+        for (const auto [path, name] :
+             {Pair{ShadingPath::ForwardPlus, "forward+"}, Pair{ShadingPath::Deferred, "deferred"}})
+        {
+            measure((String(name) + " 1x+taa atmosphere").c_str(), 100u, path, 1, true, false, false, 0,
+                    ScreenQuality::High, 0, true);
         }
         Renderer::get_global_cache().set_brdf_lut({});
         Renderer::set_shading_path(ShadingPath::ForwardPlus);

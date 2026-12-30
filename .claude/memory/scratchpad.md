@@ -30,3 +30,19 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 - [x] 5 Rect shadows
 - [x] 6 Contact shadows
 - [x] 7 Quality levels, editor UI, debug views, lab, parity, cost, validation, docs
+
+## Step 14: atmosphere, fog and sky (design.md "step 14")
+Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tests -j 1, commit. Ask before GPU timing. Never commit Jack's editor changes.
+
+- [x] 0 Benchmark rows and before numbers (M3 Debug 1440p 1x+TAA, pass ms: ForwardScene 4.32, DeferredLighting 3.17, ForwardOverlay 0.29, GBuffer 0.73, SkyView 0.056)
+- [ ] 1 Writable 3D textures in GRI and graph
+- [ ] 2 Aerial volume and apply_media, both paths, emissive; measure
+- [ ] 3 Scale field, inspector, debug view, lab (checkpoint A)
+- [ ] 4 Environment registry
+- [ ] 5 Tint, sun extraction, sunless bake (checkpoint B)
+- [ ] 6 FogComponent, analytic height fog on surfaces and sky
+- [ ] 7 Froxels: sun and ambient, integrate; measure
+- [ ] 8 Local and rect lights, volumetric_intensity
+- [ ] 9 Temporal reprojection
+- [ ] 10 SSR and GI unfog, quality levels
+- [ ] 11 UI, lab, validation, cost, docs, screenshot (checkpoint C)
