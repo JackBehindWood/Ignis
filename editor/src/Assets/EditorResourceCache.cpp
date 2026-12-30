@@ -61,6 +61,7 @@ void EditorResourceCache::shutdown()
     m_camera_icon.reset();
     m_area_light_icon.reset();
     m_sky_icon.reset();
+    m_fog_icon.reset();
     m_viewport_camera_icon.reset();
     m_view_mode_icon.reset();
     m_rendering_icon.reset();
@@ -332,6 +333,7 @@ void EditorResourceCache::load_icons()
     m_camera_icon     = load_png(icons / "camera_icon.png");
     m_area_light_icon = load_png(icons / "area_light_icon.png");
     m_sky_icon        = load_png(icons / "sky_icon.png");
+    m_fog_icon        = load_png(icons / "fog_icon.png");
     m_script_icon     = load_png(icons / "script_icon.png");
 
     m_viewport_camera_icon = load_png(icons / "viewport_camera.png");
@@ -362,6 +364,12 @@ GRITexture2D* EditorResourceCache::get_camera_icon() const
 {
     SharedLock lock(m_mutex);
     return m_camera_icon.get();
+}
+
+GRITexture2D* EditorResourceCache::get_fog_icon() const
+{
+    SharedLock lock(m_mutex);
+    return m_fog_icon.get();
 }
 
 GRITexture2D* EditorResourceCache::get_sky_icon() const

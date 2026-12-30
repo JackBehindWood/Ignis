@@ -26,6 +26,7 @@ void register_editor_menus(MenuRegistry& menus)
     {
         menus.add(menu, "entity", k_create_empty);
         menus.add(menu, "entity", k_create_sky);
+        menus.add(menu, "entity", k_create_fog);
         menus.add(menu, "entity", k_create_camera);
         menus.add(menu, "light", k_create_directional_light);
         menus.add(menu, "light", k_create_point_light);
@@ -100,7 +101,7 @@ void register_editor_menus(MenuRegistry& menus)
     view_modes("Post", 17, 18);
     view_modes("Screen space", 19, 25);
     view_modes("Shadows", 26, 27);
-    view_modes("Atmosphere", 28, 28);
+    view_modes("Atmosphere", 28, 29);
 
     for (const char* name : {"View.Camera.Top", "View.Camera.Bottom", "View.Camera.Front", "View.Camera.Back",
                              "View.Camera.Left", "View.Camera.Right"})

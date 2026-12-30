@@ -22,7 +22,9 @@ enum class Icon : uint8_t
     Shadow,
     Occlusion,
     Bounce,
-    Reflection
+    Reflection,
+    Sky,
+    Fog
 };
 
 // The same drawing without the button, `radius` from the centre to the edge.

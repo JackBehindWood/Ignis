@@ -213,6 +213,9 @@ void register_editor_actions(SceneEditorContext& context)
     add({.name  = "Create.Sky",
          .label = "Sky",
          .run   = [c] { c->dispatcher.commit(create_unique<CreateSkyCmd>(c->scene, &c->selected_entity)); }});
+    add({.name  = "Create.Fog",
+         .label = "Fog",
+         .run   = [c] { create(*c, "Fog", [](Entity entity) { entity.add_component<FogComponent>(); }); }});
     const auto create_light = [&](const char* name, const char* label, auto component)
     {
         add({.name  = name,
@@ -292,7 +295,8 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Normals and roughness",
                                                      "Shadow visibility",
                                                      "Shadow atlas",
-                                                     "Aerial perspective"};
+                                                     "Aerial perspective",
+                                                     "Fog"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     add({.name    = "View.PostEffects",
          .label   = "Post effects",

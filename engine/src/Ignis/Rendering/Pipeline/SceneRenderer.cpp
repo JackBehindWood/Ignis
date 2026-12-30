@@ -66,7 +66,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     {
         state.atmosphere.invalidate_light();
     }
-    if (state.fog.volume.x > 0.0f && view.scene_debug_mode() == 0)
+    if (state.fog.volume.x > 0.0f && (view.scene_debug_mode() == 0 || view.scene_debug_mode() == k_fog_debug_mode))
     {
         inputs.lighting.fog = add_fog_passes(view, rs, builder, inputs.lighting);
     }

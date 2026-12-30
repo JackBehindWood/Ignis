@@ -31,7 +31,7 @@ float3 aerial_coordinate(float3 world_pos, out float near_fraction)
 // The term views show the surface alone.
 bool fog_shows()
 {
-    return g_frame.fog.albedo_density.w > 0.0 && g_frame.debug_mode == DEBUG_MODE_NONE;
+    return g_frame.fog.albedo_density.w > 0.0 && (g_frame.debug_mode == DEBUG_MODE_NONE || g_frame.debug_mode == DEBUG_MODE_FOG);
 }
 
 // The fog between the camera and a point: the froxels as far as they reach, and the closed form past them.

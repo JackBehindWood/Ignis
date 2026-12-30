@@ -96,23 +96,56 @@ void draw_photo_sun(const Section& s, const SkyComponent& sky)
     }
 }
 
-void draw_sky(const Section& s)
+// A heading and the rows named under it; a search leaves only the rows.
+void property_group(const Section& s, const char* heading, InspectorUI::PropertyPredicate shown)
 {
-    auto& sky = *static_cast<SkyComponent*>(s.component);
+    if (s.view.filter.query.empty())
+    {
+        ImGui::SeparatorText(heading);
+    }
     if (InspectorUI::begin_property_table())
     {
-        // The path is picked in IBL Studio, and the rest describes the atmosphere.
-        InspectorUI::draw_property_rows(s.view, s.type, &sky,
-                                        [](const Reflect::Property& property, const void* object)
-                                        {
-                                            const std::string_view name = property.name;
-                                            return name == "type" || name == "tint" ||
-                                                   (static_cast<const SkyComponent*>(object)->type == SkyType::HDRI
-                                                        ? name == "intensity" || name == "sun_from_sky"
-                                                        : name != "environment" && name != "intensity" &&
-                                                              name != "sun_from_sky");
-                                        });
+        InspectorUI::draw_property_rows(s.view, s.type, s.component, shown);
         InspectorUI::end_property_table();
+    }
+}
+
+template <size_t N>
+bool named(const Reflect::Property& property, const std::string_view (&names)[N])
+{
+    return std::ranges::find(names, std::string_view(property.name)) != std::end(names);
+}
+
+#define IG_ONLY(...)                                                                                                   \
+    [](const Reflect::Property& property, const void*)                                                                 \
+    {                                                                                                                  \
+        constexpr std::string_view names[] = {__VA_ARGS__};                                                            \
+        return named(property, names);                                                                                 \
+    }
+
+void draw_fog(const Section& s)
+{
+    property_group(s, "Medium", IG_ONLY("density", "height_falloff", "albedo", "anisotropy", "ambient_scale"));
+    property_group(s, "Range", IG_ONLY("start_distance", "volumetric_distance"));
+}
+
+void draw_sky(const Section& s)
+{
+    auto&      sky  = *static_cast<SkyComponent*>(s.component);
+    const bool hdri = sky.type == SkyType::HDRI;
+    // The path is picked in IBL Studio.
+    if (hdri)
+    {
+        property_group(s, "Sky", IG_ONLY("type", "intensity", "tint"));
+        property_group(s, "Sun", IG_ONLY("sun_from_sky"));
+    }
+    else
+    {
+        property_group(s, "Sky", IG_ONLY("type", "tint"));
+        property_group(s, "Atmosphere",
+                       IG_ONLY("ground_albedo", "rayleigh_scale", "mie_scale", "mie_anisotropy", "ozone_scale"));
+        property_group(s, "Sun", IG_ONLY("sun_disc_angle"));
+        property_group(s, "Air", IG_ONLY("aerial_perspective_scale"));
     }
     if (sky.type != SkyType::HDRI)
     {
@@ -154,6 +187,7 @@ SectionDrawer section_drawer(const TypeInfo& type)
         {&Reflect::TypeOf<ScriptComponent>::get(), [](const Section& s)
          { InspectorUI::draw_script(s.view.filter, *static_cast<ScriptComponent*>(s.component), s.locked); }},
         {&Reflect::TypeOf<SkyComponent>::get(), draw_sky},
+        {&Reflect::TypeOf<FogComponent>::get(), draw_fog},
         {&Reflect::TypeOf<AmbientOcclusionComponent>::get(),
          [](const Section& s)
          {
@@ -215,6 +249,14 @@ Optional<ImExt::Icon> post_icon(const TypeInfo& type)
     if (is_type<ScreenSpaceReflectionsComponent>(type))
     {
         return ImExt::Icon::Reflection;
+    }
+    if (is_type<SkyComponent>(type))
+    {
+        return ImExt::Icon::Sky;
+    }
+    if (is_type<FogComponent>(type))
+    {
+        return ImExt::Icon::Fog;
     }
     return NullOpt;
 }

@@ -13,7 +13,8 @@ enum class IconKind : uint8_t
     Light,
     Camera,
     Sky,
-    AreaLight
+    AreaLight,
+    Fog
 };
 
 struct SceneIcon

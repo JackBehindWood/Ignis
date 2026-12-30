@@ -491,6 +491,23 @@ TEST_SUITE("Fog")
         }
     }
 
+    TEST_CASE("the_fog_view_shows_the_fog_alone")
+    {
+        Dark dark;
+        add_lamp(dark.scene, {0.0f, 3.0f, 10.0f}, 5000.0f);
+        Watcher     watcher;
+        const float lit         = watcher.frame(dark.scene, dark.camera);
+        watcher.view.debug_mode = k_fog_debug_mode;
+        const float glow        = watcher.frame(dark.scene, dark.camera);
+        // The view's display curve lifts it well above the lit frame's value.
+        CHECK(glow > 2.0f * lit);
+        for (auto [handle, fog] : dark.scene.registry().view<FogComponent>().each())
+        {
+            fog.density = 0.0f;
+        }
+        CHECK(watcher.frame(dark.scene, dark.camera) < 0.001f);
+    }
+
     TEST_CASE("a_screen_reflection_is_not_fogged_twice")
     {
         const FlatSky flat;

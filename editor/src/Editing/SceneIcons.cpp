@@ -26,9 +26,13 @@ void collect(Scene& scene, Vector<SceneIcon>& icons)
 
 // One row for each component that shows an icon.
 constexpr void (*k_rows[])(Scene&, Vector<SceneIcon>&) = {
-    collect<DirectionalLightComponent, IconKind::Light>, collect<PointLightComponent, IconKind::Light>,
-    collect<SpotLightComponent, IconKind::Light>,        collect<RectLightComponent, IconKind::AreaLight>,
-    collect<CameraComponent, IconKind::Camera>,          collect<SkyComponent, IconKind::Sky>,
+    collect<DirectionalLightComponent, IconKind::Light>,
+    collect<PointLightComponent, IconKind::Light>,
+    collect<SpotLightComponent, IconKind::Light>,
+    collect<RectLightComponent, IconKind::AreaLight>,
+    collect<CameraComponent, IconKind::Camera>,
+    collect<SkyComponent, IconKind::Sky>,
+    collect<FogComponent, IconKind::Fog>,
 };
 
 } // namespace

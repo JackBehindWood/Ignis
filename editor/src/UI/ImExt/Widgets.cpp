@@ -77,6 +77,15 @@ void draw_icon(ImDrawList* draw, Icon icon, ImVec2 centre, float r, ImU32 colour
             draw->AddCircleFilled({x - r * 0.42f, y + r * 0.32f}, r * 0.34f, IM_COL32(100, 190, 100, 255));
             draw->AddCircleFilled({x + r * 0.42f, y + r * 0.32f}, r * 0.34f, IM_COL32(90, 140, 230, 255));
             break;
+        case Icon::Sky:
+            draw->AddCircleFilled({x + r * 0.25f, y - r * 0.2f}, r * 0.35f, IM_COL32(235, 190, 80, 255));
+            draw->AddLine({x - r * 0.8f, y + r * 0.45f}, {x + r * 0.8f, y + r * 0.45f}, colour, width);
+            break;
+        case Icon::Fog:
+            draw->AddLine({x - r * 0.6f, y - r * 0.45f}, {x + r * 0.5f, y - r * 0.45f}, colour, width);
+            draw->AddLine({x - r * 0.8f, y}, {x + r * 0.8f, y}, colour, width);
+            draw->AddLine({x - r * 0.45f, y + r * 0.45f}, {x + r * 0.65f, y + r * 0.45f}, colour, width);
+            break;
         case Icon::Vignette:
             draw->AddRect({x - r * 0.8f, y - r * 0.65f}, {x + r * 0.8f, y + r * 0.65f}, colour, 2.0f, 0, width);
             draw->AddEllipse(centre, {r * 0.5f, r * 0.38f}, colour, 0.0f, 0, width);
