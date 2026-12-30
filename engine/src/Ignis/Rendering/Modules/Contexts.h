@@ -37,6 +37,15 @@ struct RecordContext
     RGBlackboard&      blackboard; // the view's
 };
 
+// Before the picture is developed.
+struct DevelopContext
+{
+    SceneView&            view;
+    RGBuilder&            builder;
+    const RGTextureHandle color;     // single sampled, not yet developed
+    RGBindingSet          published; // bound over the develop pass's neutral images
+};
+
 // On the view's blackboard: the core's images. A module drawing over the picture replaces color.
 struct SurfaceImages
 {

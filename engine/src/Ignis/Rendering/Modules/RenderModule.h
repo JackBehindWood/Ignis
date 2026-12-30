@@ -11,6 +11,7 @@ struct PipelineContext;
 struct ViewRequest;
 struct PrepareContext;
 struct RecordContext;
+struct DevelopContext;
 
 // The moments of the core's own frame at which a module may add passes. The graph still decides when they run.
 enum class RecordPoint : uint8_t
@@ -49,6 +50,9 @@ public:
     {
     }
     virtual void record(RecordPoint, RecordContext&)
+    {
+    }
+    virtual void develop(DevelopContext&)
     {
     }
     virtual void bind_neutral(ShaderBinder&) const

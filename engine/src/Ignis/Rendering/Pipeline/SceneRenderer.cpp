@@ -10,6 +10,7 @@
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Passes/ColourResolvePass.h"
+#include "Ignis/Rendering/PostProcess/ExposurePass.h"
 #include "Ignis/Rendering/PostProcess/PostPasses.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
@@ -203,8 +204,11 @@ SceneRenderHandles SceneRenderer::render_post(SceneView& view, const SceneRender
             color = add_colour_resolve(view, exposure, builder, scene.color);
         }
     }
-    const RGTextureHandle ldr = builder.import_texture("scene_ldr", state.ldr_rt.get());
-    add_post_passes(view, state.post, builder, color, ldr);
+    const RGTextureHandle ldr      = builder.import_texture("scene_ldr", state.ldr_rt.get());
+    const RGBufferHandle  exposure = add_exposure_passes(view, builder, color);
+    DevelopContext        develop{view, builder, color, {}};
+    for_each_module([&](RenderModule& module) { module.develop(develop); });
+    add_post_passes(view, state.post, builder, color, exposure, develop.published, ldr);
     return {ldr, depth};
 }
 

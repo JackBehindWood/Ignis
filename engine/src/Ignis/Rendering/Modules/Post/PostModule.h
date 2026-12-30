@@ -12,6 +12,8 @@ class PostModule final : public RenderModule
 public:
     static constexpr StringView k_name = "post";
     using Provides                     = TypeList<PostRole>;
+
+    void develop(DevelopContext& context) override;
 };
 
 } // namespace Ignis
