@@ -683,6 +683,7 @@ scene:
           cast_shadows: true
           source_angle: 0.545
           atmosphere_sun: true
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000024
         NameComponent:
@@ -698,6 +699,7 @@ scene:
           cast_shadows: false
           source_angle: 0.545
           atmosphere_sun: false
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000025
         NameComponent:
@@ -713,6 +715,7 @@ scene:
           radius: 8
           cast_shadows: true
           source_radius: 0.05
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000026
         NameComponent:
@@ -728,6 +731,7 @@ scene:
           radius: 8
           cast_shadows: true
           source_radius: 0.05
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000027
         NameComponent:
@@ -743,6 +747,7 @@ scene:
           radius: 8
           cast_shadows: true
           source_radius: 0.05
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000028
         NameComponent:
@@ -758,6 +763,7 @@ scene:
           radius: 8
           cast_shadows: false
           source_radius: 0.05
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000029
         NameComponent:
@@ -775,6 +781,7 @@ scene:
           outer_cone_angle: 28
           cast_shadows: true
           source_radius: 0.05
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000030
         NameComponent:
@@ -792,6 +799,7 @@ scene:
           outer_cone_angle: 28
           cast_shadows: true
           source_radius: 0.05
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000031
         NameComponent:
@@ -809,6 +817,7 @@ scene:
           outer_cone_angle: 28
           cast_shadows: false
           source_radius: 0.05
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000032
         NameComponent:
@@ -872,6 +881,7 @@ scene:
           intensity: 188495.56
           radius: 8
           cast_shadows: true
+          volumetric_intensity: 1
         IDComponent:
           id: 7001000000000000201
         NameComponent:

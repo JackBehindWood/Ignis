@@ -8,7 +8,7 @@ TEST_SUITE("LightData")
 {
     TEST_CASE("gpu_light_layouts_hold")
     {
-        CHECK(sizeof(GPULightData) == 64);
+        CHECK(sizeof(GPULightData) == 80);
         CHECK(sizeof(GPUShadowView) == 112);
         CHECK(k_max_local_shadows >= k_shadow_cascades);
     }

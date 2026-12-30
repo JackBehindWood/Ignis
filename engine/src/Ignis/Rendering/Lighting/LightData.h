@@ -42,8 +42,10 @@ struct GPULightData
     float       angle_offset = 1.0f;
     float       edge_z       = 0.0f;
     LightType   type         = LightType::Point;
+    float       volumetric   = 1.0f; // how much of it shows in fog
+    float       spare[3]     = {};   // for cookies and light profiles
 };
-static_assert(sizeof(GPULightData) == 64);
+static_assert(sizeof(GPULightData) == 80);
 
 // What a light's shadow needs beyond what shades it.
 struct ShadowSource

@@ -195,6 +195,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.radius       = lc.radius;
         gl.color        = lc.color;
         gl.intensity    = lc.intensity / (4.0f * std::numbers::pi_v<float>); // lumens to candela
+        gl.volumetric   = lc.volumetric_intensity;
         gl.shadow_index = lc.cast_shadows ? 0 : -1;
         add(e, gl, lc.source_radius);
     }
@@ -208,6 +209,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.radius                    = lc.radius;
         gl.color                     = lc.color;
         gl.intensity                 = lc.intensity / std::numbers::pi_v<float>;
+        gl.volumetric                = lc.volumetric_intensity;
         gl.direction                 = tc.light_direction();
 
         // Half angles in degrees, 0 <= inner < outer <= 90 (KHR_lights_punctual).
@@ -234,6 +236,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.radius       = lc.radius;
         gl.color        = lc.color;
         gl.intensity    = lc.intensity / std::numbers::pi_v<float>; // over its area in the shader: nits
+        gl.volumetric   = lc.volumetric_intensity;
         gl.direction    = tc.rotation.rotate({1.0f, 0.0f, 0.0f}) * half_x;
         gl.angle_scale  = v.x;
         gl.angle_offset = v.y;
@@ -267,8 +270,12 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
 const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData& camera)
 {
     m_scene.instance_data.clear();
-    m_scene.shadow_distance = 60.0f;
-    m_scene.contact_length  = ShadowSettingsComponent{}.contact_length;
+    {
+        ShadowSettingsComponent shadow_settings{};
+
+        m_scene.shadow_distance = shadow_settings.distance;
+        m_scene.contact_length  = shadow_settings.contact_length;
+    }
     m_scene.cull_proxies.clear();
     m_vis_scratch.clear();
     m_worlds.clear();
@@ -475,6 +482,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         gl.type          = LightType::Directional;
         gl.direction     = scene.registry().get<TransformComponent>(e).light_direction();
         gl.intensity     = lc.intensity;
+        gl.volumetric    = lc.volumetric_intensity;
         gl.color         = lc.color;
         gl.shadow_index  = lc.cast_shadows ? 0 : -1;
     };

@@ -90,7 +90,8 @@ CameraData looking(Math::Vec3f eye, Math::Vec3f direction)
 }
 
 // The linear scene colour.
-Vector<float> draw(Scene& scene, const CameraData& camera, ShadingPath path = ShadingPath::ForwardPlus)
+Vector<float> draw(Scene& scene, const CameraData& camera, ShadingPath path = ShadingPath::ForwardPlus,
+                   bool clustered = true)
 {
     Renderer::set_msaa_samples(1);
     Renderer::set_shading_path(path);
@@ -99,6 +100,7 @@ Vector<float> draw(Scene& scene, const CameraData& camera, ShadingPath path = Sh
     SceneView      view;
     extractor.prepare(scene);
     view.resize(k_size, k_size);
+    view.clustered_lights = clustered;
     Renderer::begin_frame(nullptr);
     RGBuilder builder;
     renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
@@ -142,6 +144,58 @@ float depth_of(float density, float falloff, float from_height, float rise, floa
         depth += density * Math::exp(-falloff * (from_height + rise * (from + (i + 0.5f) * step))) * step;
     }
     return depth;
+}
+
+// What a light of `candela` at `position` adds through uniform isotropic fog along the first `length` metres ahead,
+// falling to nothing at `radius`; `facing` is what it sends toward a direction from it.
+template <typename F>
+float glow_along(Math::Vec3f position, float candela, float radius, float density, float length, F facing)
+{
+    constexpr int k_steps = 4000;
+    const float   step    = length / k_steps;
+    float         sum     = 0.0f;
+    for (int i = 0; i < k_steps; ++i)
+    {
+        const float       s       = (i + 0.5f) * step;
+        const Math::Vec3f from    = Math::Vec3f{0.0f, 0.0f, s} - position;
+        const float       square  = from.x * from.x + from.y * from.y + from.z * from.z;
+        const float       reach   = square / (radius * radius);
+        const float       window  = Math::clamp(1.0f - reach * reach, 0.0f, 1.0f);
+        const float       arrives = candela * window * window / square * facing(from.normalized());
+        sum += density * Math::exp(-density * s) * arrives * step;
+    }
+    return sum / (4.0f * k_pi);
+}
+
+// A black wall 20 m ahead, fog before it, and no light but what a test adds.
+struct Dark
+{
+    FlatSky    flat;
+    float      per_nit = clear_sky() / (k_grey * k_nits);
+    Scene      scene;
+    CameraData camera = looking({}, {0.0f, 0.0f, 1.0f});
+
+    Dark()
+    {
+        add_sky(scene, 0.0f);
+        add_box(scene, {0.0f, 0.0f, 20.5f}, {40.0f, 40.0f, 1.0f}, 0.0f);
+        add_fog(scene, 0.05f, 0.0f, 0.5f);
+    }
+    float seen()
+    {
+        return centre(draw(scene, camera));
+    }
+};
+
+PointLightComponent& add_lamp(Scene& scene, Math::Vec3f position, float candela)
+{
+    Entity lamp                                       = scene.create_entity("lamp");
+    lamp.add_component<TransformComponent>().position = position;
+    auto& light                                       = lamp.add_component<PointLightComponent>();
+    light.intensity                                   = candela * 4.0f * k_pi;
+    light.radius                                      = 30.0f;
+    light.cast_shadows                                = false;
+    return light;
 }
 
 } // namespace
@@ -275,6 +329,71 @@ TEST_SUITE("Fog")
             CHECK(centre(draw(scene, camera)) ==
                   doctest::Approx(sky * 0.5f * (1.0f - Math::exp(-1.0f))).epsilon(0.02).scale(0.0));
         }
+    }
+
+    TEST_CASE("a_lamp_glows_in_the_fog")
+    {
+        Dark                 dark;
+        const Math::Vec3f    at{0.0f, 3.0f, 10.0f};
+        PointLightComponent& lamp = add_lamp(dark.scene, at, 5000.0f);
+        const float          want =
+            0.5f * dark.per_nit * glow_along(at, 5000.0f, 30.0f, 0.05f, 20.0f, [](Math::Vec3f) { return 1.0f; });
+        CHECK(dark.seen() == doctest::Approx(want).epsilon(0.05).scale(0.0));
+        lamp.volumetric_intensity = 2.0f;
+        CHECK(dark.seen() == doctest::Approx(2.0f * want).epsilon(0.05).scale(0.0));
+        lamp.volumetric_intensity = 0.0f;
+        CHECK(dark.seen() < 0.01f * want);
+    }
+
+    TEST_CASE("a_lamp_behind_a_roof_does_not_glow_under_it")
+    {
+        Dark                 dark;
+        PointLightComponent& lamp = add_lamp(dark.scene, {0.0f, 8.0f, 10.0f}, 20000.0f);
+        lamp.cast_shadows         = true;
+        const float open          = dark.seen();
+        add_box(dark.scene, {0.0f, 6.0f, 10.0f}, {30.0f, 0.5f, 30.0f}, 0.0f);
+        CHECK(dark.seen() < 0.05f * open);
+    }
+
+    TEST_CASE("a_rectangle_light_glows_only_on_the_side_it_faces")
+    {
+        Dark   dark;
+        Entity panel       = dark.scene.create_entity("panel");
+        auto&  transform   = panel.add_component<TransformComponent>();
+        transform.position = {0.0f, 4.0f, 10.0f};
+        transform.scale    = {0.5f, 1.0f, 0.5f};
+        auto& light        = panel.add_component<RectLightComponent>();
+        light.intensity    = 5000.0f * k_pi; // 5000 candela straight out
+        light.radius       = 30.0f;
+        light.cast_shadows = false;
+        const Math::Vec3f at{0.0f, 4.0f, 10.0f};
+        const float       want =
+            0.5f * dark.per_nit *
+            glow_along(at, 5000.0f, 30.0f, 0.05f, 20.0f, [](Math::Vec3f out) { return Math::max(-out.y, 0.0f); });
+        CHECK(dark.seen() == doctest::Approx(want).epsilon(0.05).scale(0.0));
+        IgnisTests::aim(panel, {0.0f, 1.0f, 0.0f});
+        CHECK(dark.seen() < 0.01f * want);
+    }
+
+    TEST_CASE("clusters_miss_no_light_in_the_fog")
+    {
+        Dark dark;
+        for (int i = 0; i < 60; ++i)
+        {
+            const float x                                  = static_cast<float>(i % 5 - 2) * 2.0f;
+            const float y                                  = static_cast<float>(i % 3 - 1) * 2.0f;
+            const float z                                  = 2.0f + static_cast<float>(i) * 0.3f;
+            add_lamp(dark.scene, {x, y, z}, 200.0f).radius = 4.0f;
+        }
+        const Vector<float> listed = draw(dark.scene, dark.camera, ShadingPath::ForwardPlus, true);
+        const Vector<float> every  = draw(dark.scene, dark.camera, ShadingPath::ForwardPlus, false);
+        size_t              apart  = 0;
+        for (size_t i = 0; i < every.size(); ++i)
+        {
+            apart += Math::abs(listed[i] - every[i]) > 0.01f * Math::max(every[i], 0.01f) ? 1 : 0;
+        }
+        CHECK(centre(every) > 0.0f);
+        CHECK(apart == 0);
     }
 
     TEST_CASE("no_density_is_no_fog")

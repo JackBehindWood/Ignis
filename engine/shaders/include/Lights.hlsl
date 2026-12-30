@@ -61,3 +61,42 @@ float cluster_slice_start(uint slice, float4 params)
     }
     return slice == 0u ? 0.0 : params.x * exp((slice - 1u) / params.y);
 }
+
+#ifdef IG_BINDINGS_HLSL
+struct LightList
+{
+    uint base;
+    uint count;
+};
+
+LightList punctual_lights(float3 world_pos)
+{
+    LightList list;
+    list.base  = 0u;
+    list.count = g_frame.num_punctual_lights;
+    if (g_frame.cluster_params.z == 0.0)
+    {
+        return list;
+    }
+    float4 clip  = mul(g_frame.cluster_view_projection, float4(world_pos, 1.0));
+    float2 uv    = saturate(clip.xy / clip.w * 0.5 + 0.5);
+    uint2  tile  = min(uint2(uv * float2(CLUSTER_COLUMNS, CLUSTER_ROWS)),
+                       uint2(CLUSTER_COLUMNS - 1u, CLUSTER_ROWS - 1u));
+    float  depth = dot(g_frame.cluster_depth_plane.xyz, world_pos) + g_frame.cluster_depth_plane.w;
+    uint   slice = cluster_slice(depth, g_frame.cluster_params);
+
+    list.base  = ((slice * CLUSTER_ROWS + tile.y) * CLUSTER_COLUMNS + tile.x) * CLUSTER_STRIDE;
+    list.count = min(g_light_clusters[list.base], CLUSTER_STRIDE - 1u);
+    return list;
+}
+
+LightData punctual_light(LightList list, uint i)
+{
+    uint index = g_frame.num_directional_lights + i;
+    if (g_frame.cluster_params.z != 0.0)
+    {
+        index = g_light_clusters[list.base + 1u + i];
+    }
+    return g_lights[index];
+}
+#endif

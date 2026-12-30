@@ -140,7 +140,7 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPULightData, position),    MEMBER(GPULightData, radius),       MEMBER(GPULightData, color),
             MEMBER(GPULightData, intensity),   MEMBER(GPULightData, direction),    MEMBER(GPULightData, shadow_index),
             MEMBER(GPULightData, angle_scale), MEMBER(GPULightData, angle_offset), MEMBER(GPULightData, edge_z),
-            MEMBER(GPULightData, type),
+            MEMBER(GPULightData, type),        MEMBER(GPULightData, volumetric),   MEMBER(GPULightData, spare),
         };
         CHECK(members_of(compiler, compiler.get_type(buffer.member_types[0])) == expected);
     }

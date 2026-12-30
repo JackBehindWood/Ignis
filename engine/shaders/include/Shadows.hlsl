@@ -248,28 +248,38 @@ float local_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 
     return lerp(1.0, lit, view.params.z);
 }
 
+// The face of a point light's cube that looks along `d`.
+int cube_face(float3 d)
+{
+    float3 a = abs(d);
+    if (a.x >= a.y && a.x >= a.z)
+    {
+        return d.x > 0.0 ? 0 : 1;
+    }
+    if (a.y >= a.z)
+    {
+        return d.y > 0.0 ? 2 : 3;
+    }
+    return d.z > 0.0 ? 4 : 5;
+}
+
 float point_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 N, float3 L, uint2 pixel)
 {
     if (shadow_index < 0)
     {
         return 1.0;
     }
-    float3 d = world_pos - light_pos;
-    float3 a = abs(d);
-    int    face;
-    if (a.x >= a.y && a.x >= a.z)
-    {
-        face = d.x > 0.0 ? 0 : 1;
-    }
-    else if (a.y >= a.z)
-    {
-        face = d.y > 0.0 ? 2 : 3;
-    }
-    else
-    {
-        face = d.z > 0.0 ? 4 : 5;
-    }
+    int face = cube_face(world_pos - light_pos);
     return local_shadow(shadow_index + face, light_pos, world_pos, N, L, pixel);
+}
+
+// One tap, for a point in the air: no surface to bias against, and fog too soft to show the edge.
+float shadow_tap(Texture2D<float> atlas, int index, float3 world_pos)
+{
+    ShadowView   view = g_shadow_views[index];
+    ShadowSample at   = project_shadow(view, world_pos);
+    float2       uv   = shadow_atlas_uv(view, at.uv, shadow_atlas_texels(atlas));
+    return atlas.SampleCmpLevelZero(g_shadow_sampler, uv, at.depth);
 }
 
 #endif

@@ -103,6 +103,7 @@ scene:
           cast_shadows: true
           source_angle: 0.545
           atmosphere_sun: true
+          volumetric_intensity: 1
         IDComponent:
           id: 7002000000000000004
         NameComponent:

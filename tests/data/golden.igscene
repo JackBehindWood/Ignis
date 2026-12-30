@@ -44,6 +44,7 @@ scene:
           cast_shadows: false
           source_angle: 0.545
           atmosphere_sun: true
+          volumetric_intensity: 0.5
         SkyComponent:
           type: 1
           environment: environments/dusk.hdr
@@ -104,6 +105,7 @@ scene:
           radius: 25
           cast_shadows: false
           source_radius: 0.05
+          volumetric_intensity: 0.5
         SpotLightComponent:
           color: [0.3, 0.2, 0.1]
           intensity: 188495.56
@@ -112,6 +114,7 @@ scene:
           outer_cone_angle: 44
           cast_shadows: false
           source_radius: 0.05
+          volumetric_intensity: 0.5
         IDComponent:
           id: 1001
         NameComponent:

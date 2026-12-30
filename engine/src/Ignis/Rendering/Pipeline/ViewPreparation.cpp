@@ -48,7 +48,7 @@ GPUFog fog_constants(const RenderScene& rs, const ViewState& state)
     {
         const GPULightData& sun = rs.lights.front();
         toward_sun              = -sun.direction;
-        sun_light               = sun.color * (sun.intensity * state.pre_exposure);
+        sun_light               = sun.color * (sun.intensity * sun.volumetric * state.pre_exposure);
     }
     GPUFog     fog    = make_fog(*rs.fog, rs.camera.position.y, toward_sun, sun_light, state.sky_scale);
     const auto extent = [](uint32_t pixels)

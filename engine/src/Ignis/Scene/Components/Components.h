@@ -120,6 +120,10 @@ struct DirectionalLightComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Atmosphere Sun",
                 Tooltip = "The light the atmosphere takes as its sun; with none ticked, the brightest one")
     bool atmosphere_sun = false;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Fog Strength", Min = 0, Max = 100,
+                Tooltip = "How much of this light shows in fog")
+    float volumetric_intensity = 1.0f;
 };
 
 IG_ENUM()
@@ -428,6 +432,10 @@ struct PointLightComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Source Radius", Min = 0, Max = 2,
                 Tooltip = "Metres across the bulb: larger gives softer shadows")
     float source_radius = 0.05f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Fog Strength", Min = 0, Max = 100,
+                Tooltip = "How much of this light shows in fog")
+    float volumetric_intensity = 1.0f;
 };
 
 IG_CLASS(Component, Category = "Lighting")
@@ -454,6 +462,10 @@ struct SpotLightComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Source Radius", Min = 0, Max = 2,
                 Tooltip = "Metres across the bulb: larger gives softer shadows")
     float source_radius = 0.05f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Fog Strength", Min = 0, Max = 100,
+                Tooltip = "How much of this light shows in fog")
+    float volumetric_intensity = 1.0f;
 };
 
 // Faces local -Y; its size is the transform's X and Z scale.
@@ -471,6 +483,10 @@ struct RectLightComponent
 
     IG_PROPERTY(Edit, Save, DisplayName = "Cast Shadows")
     bool cast_shadows = true;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Fog Strength", Min = 0, Max = 100,
+                Tooltip = "How much of this light shows in fog")
+    float volumetric_intensity = 1.0f;
 };
 
 } // namespace Ignis

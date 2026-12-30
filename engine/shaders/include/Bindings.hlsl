@@ -22,6 +22,8 @@ struct LightData
     float  angle_offset;
     float  edge_z;
     uint   type;
+    float    volumetric;
+    float3   spare;
 };
 
 struct ShadowView
