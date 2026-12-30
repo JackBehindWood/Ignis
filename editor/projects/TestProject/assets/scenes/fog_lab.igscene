@@ -1,0 +1,335 @@
+scene:
+  version: 2
+  entities:
+    - components:
+        CameraComponent:
+          camera:
+            projection: Perspective
+            fov: 60
+            near_clip: 0.1
+            far_clip: 2000
+            ortho_size: 10
+          is_primary: true
+        TransformComponent:
+          position: [0, 2, -10]
+          rotation: [0.043619, 0, 0, 0.999048]
+          scale: [1, 1, 1]
+        IDComponent:
+          id: 7003000000000000001
+        NameComponent:
+          name: Camera
+    - components:
+        TransformComponent:
+          position: [0, 6, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        SkyComponent:
+          type: 0
+          environment: ""
+          intensity: 10000
+          ground_albedo: [0.3, 0.3, 0.3]
+          rayleigh_scale: 1
+          mie_scale: 1
+          mie_anisotropy: 0.8
+          ozone_scale: 1
+          sun_disc_angle: 0.545
+          aerial_perspective_scale: 1
+          tint: [1, 1, 1]
+          sun_from_sky: false
+        IDComponent:
+          id: 7003000000000000002
+        NameComponent:
+          name: Sky
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        ExposureComponent:
+          mode: 0
+          ev100: 13.024678
+          compensation: 0
+          metering: 1
+          min_ev100: 4
+          max_ev100: 18
+          speed_up: 3
+          speed_down: 1
+          low_percentile: 75
+          high_percentile: 90
+        BloomComponent:
+          intensity: 0.04
+          scatter: 0.7
+        TonemapComponent:
+          tonemapper: 0
+          agx_look: 0
+        ColourGradingComponent:
+          temperature: 0
+          tint: 0
+          contrast: 1
+          saturation: 1
+          lift: [0, 0, 0]
+          gamma: [1, 1, 1]
+          gain: [1, 1, 1]
+          lut: 0
+          lut_strength: 1
+        ShadowSettingsComponent:
+          distance: 60
+          contact_shadows: true
+          contact_length: 0.2
+        AmbientOcclusionComponent:
+          intensity: 1
+          radius: 1
+          direct_light: 0
+        ScreenSpaceGIComponent:
+          intensity: 1
+          distance: 4
+        ScreenSpaceReflectionsComponent:
+          intensity: 1
+          max_roughness: 0.6
+          distance: 30
+          thickness: 0.2
+        IDComponent:
+          id: 7003000000000000003
+        NameComponent:
+          name: Post Process
+    - components:
+        TransformComponent:
+          position: [0, 5, 0]
+          rotation: [-0.037171, 0.804316, 0.590875, 0.050598]
+          scale: [1, 1, 1]
+        DirectionalLightComponent:
+          color: [1, 1, 1]
+          intensity: 40000
+          cast_shadows: true
+          source_angle: 0.545
+          atmosphere_sun: true
+          volumetric_intensity: 1
+        IDComponent:
+          id: 7003000000000000004
+        NameComponent:
+          name: Sun
+    - components:
+        TransformComponent:
+          position: [0, 0, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        FogComponent:
+          density: 0.04
+          height_falloff: 0.1
+          albedo: [1, 1, 1]
+          anisotropy: 0.6
+          start_distance: 0
+          volumetric_distance: 64
+          ambient_scale: 1
+        IDComponent:
+          id: 7003000000000000005
+        NameComponent:
+          name: Fog
+    - components:
+        TransformComponent:
+          position: [0, -0.1, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [30, 0.2, 30]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.4, 0.4, 0.4, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.8
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7003000000000000010
+        NameComponent:
+          name: Floor
+    - components:
+        TransformComponent:
+          position: [-5.3, 3, 5]
+          rotation: [0, 0, 0, 1]
+          scale: [10, 6, 0.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.4, 0.4, 0.4, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.8
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7003000000000000011
+        NameComponent:
+          name: Wall Left
+    - components:
+        TransformComponent:
+          position: [5.3, 3, 5]
+          rotation: [0, 0, 0, 1]
+          scale: [10, 6, 0.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.4, 0.4, 0.4, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.8
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7003000000000000012
+        NameComponent:
+          name: Wall Right
+    - components:
+        TransformComponent:
+          position: [0, 5.6, 5]
+          rotation: [0, 0, 0, 1]
+          scale: [0.6, 0.8, 0.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.4, 0.4, 0.4, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.8
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7003000000000000013
+        NameComponent:
+          name: Wall Top
+    - components:
+        TransformComponent:
+          position: [0, 2.6, 5]
+          rotation: [0, 0, 0, 1]
+          scale: [0.6, 0.4, 0.4]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.4, 0.4, 0.4, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.8
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7003000000000000014
+        NameComponent:
+          name: Wall Middle
+    - components:
+        TransformComponent:
+          position: [-3.5, 1.5, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [0.6, 3, 0.6]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.4, 0.4, 0.4, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.8
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7003000000000000015
+        NameComponent:
+          name: Pillar
+    - components:
+        TransformComponent:
+          position: [-4.5, 1.8, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        PointLightComponent:
+          color: [1, 0.4, 0.15]
+          intensity: 1005309.7
+          radius: 8
+          cast_shadows: true
+          source_radius: 0.05
+          volumetric_intensity: 1
+        IDComponent:
+          id: 7003000000000000020
+        NameComponent:
+          name: Point Lamp
+    - components:
+        TransformComponent:
+          position: [4, 4.5, 0]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        SpotLightComponent:
+          color: [0.4, 0.6, 1]
+          intensity: 1256637.1
+          radius: 14
+          inner_cone_angle: 18
+          outer_cone_angle: 28
+          cast_shadows: true
+          source_radius: 0.05
+          volumetric_intensity: 1
+        IDComponent:
+          id: 7003000000000000021
+        NameComponent:
+          name: Spot Lamp
