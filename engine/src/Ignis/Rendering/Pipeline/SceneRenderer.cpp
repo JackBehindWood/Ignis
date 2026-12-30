@@ -9,7 +9,7 @@
 #include "Ignis/Rendering/Passes/DepthPrePass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
-#include "Ignis/Rendering/Passes/TemporalPass.h"
+#include "Ignis/Rendering/Passes/ColourResolvePass.h"
 #include "Ignis/Rendering/PostProcess/PostPasses.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
@@ -103,7 +103,6 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         deferred ? m_deferred.add_geometry(view, builder, inputs) : m_forward.add_geometry(view, builder, inputs);
     // Screen space effects read the surfaces, and where they were, before anything is lit.
     ScreenInputs            screen;
-    MotionHandles           motion;
     RGHistoryTextureHandles lit;
     if (state.temporal || state.screen)
     {
@@ -114,9 +113,8 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     if (state.screen)
     {
         screen                          = add_screen_inputs(view, builder, depth, geometry.normal);
-        motion                          = add_motion_pass(view, builder, screen.depth);
         blackboard.add<ScreenInputs>()  = screen;
-        blackboard.add<MotionHandles>() = motion;
+        blackboard.add<MotionHandles>() = add_motion_pass(view, builder, screen.depth);
     }
     blackboard.add<RGHistoryTextureHandles>() = lit;
     blackboard.add<LightingHandles>()         = inputs.lighting;
@@ -157,25 +155,24 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     }
 
     SceneRenderHandles handles{color, depth};
-    if (state.temporal)
+    if (request.flat_image)
     {
-        RGTextureHandle flat_color = color;
         if (state.samples > 1)
         {
             if (!flat_depth.is_valid())
             {
                 flat_depth = add_depth_resolve(view, builder, depth);
             }
-            flat_color = add_colour_resolve(view, std::exp2(state.post.exposure), builder, color);
+            images.color = add_colour_resolve(view, std::exp2(state.post.exposure), builder, color);
         }
-        if (!state.screen)
-        {
-            motion = add_motion_pass(view, builder, flat_depth);
-        }
-        const RGTextureHandle output = add_temporal_pass(view, rs, builder, flat_color, flat_depth, motion, lit);
-        handles                      = {output, flat_depth, inputs.draws, inputs.gpu_visible};
+        images.flat_depth = flat_depth;
+        handles           = {color, flat_depth, inputs.draws, inputs.gpu_visible};
     }
-    images.color = handles.color;
+    if (request.motion && !state.screen)
+    {
+        blackboard.add<MotionHandles>() = add_motion_pass(view, builder, flat_depth);
+    }
+    record_modules(RecordPoint::Image, context);
     record_modules(RecordPoint::Debug, context);
     handles.color = images.color;
     if (state.temporal || state.screen)

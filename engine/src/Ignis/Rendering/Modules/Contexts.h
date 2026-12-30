@@ -22,9 +22,11 @@ struct PipelineContext
 // What a view has to produce because a module asks for it.
 struct ViewRequest
 {
-    const SceneView&   view;
+    SceneView&         view;
     const RenderScene& scene;
     bool               flat_depth = false; // single sampled depth at AfterGeometry
+    bool               flat_image = false; // single sampled colour and depth at Image
+    bool               motion     = false; // motion vectors at Image
 };
 
 struct RecordContext
