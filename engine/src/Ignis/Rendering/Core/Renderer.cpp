@@ -2,7 +2,7 @@
 #include "Ignis/Rendering/Lighting/LtcTables.h"
 #include "Ignis/Math/MeshVertex.h"
 #include "Renderer.h"
-#include "Ignis/Rendering/DefaultModules.h"
+#include "Ignis/Rendering/Modules/DefaultModules.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 

@@ -1,11 +1,11 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
-#include "Ignis/Rendering/Bounce/BounceModule.h"
-#include "Ignis/Rendering/Post/PostModule.h"
-#include "Ignis/Rendering/Resolve/ResolveModule.h"
-#include "Ignis/Rendering/Shadow/ShadowModule.h"
-#include "Ignis/Rendering/Sky/SkyModule.h"
+#include "Ignis/Rendering/Modules/Bounce/BounceModule.h"
+#include "Ignis/Rendering/Modules/Post/PostModule.h"
+#include "Ignis/Rendering/Modules/Resolve/ResolveModule.h"
+#include "Ignis/Rendering/Modules/Shadow/ShadowModule.h"
+#include "Ignis/Rendering/Modules/Sky/SkyModule.h"
 #include "Ignis/Rendering/Modules/ModuleRegistry.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
@@ -129,7 +129,7 @@ TEST_SUITE("Modules")
         ModuleRegistry       registry;
         const RenderModuleId air  = registry.add<Air>();
         const auto           with = registry.composition("shaders");
-        CHECK(value_of(with, "include:slots/Media.hlsl") == "shaders/air/Media.hlsl");
+        CHECK(value_of(with, "include:slots/Media.hlsl") == "shaders/modules/air/Media.hlsl");
         CHECK(value_of(with, "include:slots/Shadow.hlsl") == "shaders/slots/Shadow.hlsl");
 
         registry.set_enabled(air, false);

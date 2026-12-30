@@ -34,9 +34,15 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     asset.must_not_include(rendering, scene, events, inputs, ui, because="assets hold CPU data only")
     rendering.must_not_include(asset, scene, inputs, ui, because="the renderer knows no game data")
     spec.forbid([core, asset, rendering, backends], scene, because="the scene sits on top")
-    lower = [spec.module(f"Ignis/Rendering/{name}") for name in ("Core", "Resources", "Sky", "GRI", "RenderGraph", "Shaders", "Lighting", "Modules")]
+    lower = [spec.module(f"Ignis/Rendering/{name}") for name in ("Core", "Resources", "Sky", "GRI", "RenderGraph", "Shaders", "Lighting")]
+    interface = spec.files("module-interface", "Ignis/Rendering/Modules/{RenderModule,Roles,Contexts,ModuleRegistry}.{h,cpp}")
+    modules = [spec.module(f"Ignis/Rendering/Modules/{name}") for name in ("Shadow", "Sky", "Bounce", "Resolve", "Post")]
     upper = [spec.module(f"Ignis/Rendering/{name}") for name in ("Pipeline", "ShadowMaps", "Passes")]
     spec.forbid(lower, upper, because="pipelines are built on these, not the other way round")
+    spec.forbid([interface, *lower, *upper], modules, because="the core draws without any module")
+    spec.forbid(interface, upper, because="modules are built on the interface, not the other way round")
+    for module in modules:
+        spec.forbid(module, [other for other in modules if other is not module], because="modules stand alone")
     post = spec.module("Ignis/Rendering/PostProcess")
     spec.forbid(lower, post, because="post passes are built on these, not the other way round")
     screen = spec.module("Ignis/Rendering/ScreenSpace")

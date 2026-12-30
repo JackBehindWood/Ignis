@@ -5,8 +5,8 @@
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
-#include "Ignis/Rendering/Shadow/AtlasDebugPass.h"
-#include "Ignis/Rendering/Shadow/ContactShadowPass.h"
+#include "Ignis/Rendering/Modules/Shadow/AtlasDebugPass.h"
+#include "Ignis/Rendering/Modules/Shadow/ContactShadowPass.h"
 
 namespace Ignis
 {
@@ -28,8 +28,8 @@ bool wants_contact(const SceneView& view, const RenderScene& rs)
 
 void ShadowModule::create_pipelines(PipelineContext& context)
 {
-    m_contact     = context.compute("shadow/contact.hlsl");
-    m_atlas_debug = context.compute("shadow/atlas_debug.hlsl");
+    m_contact     = context.compute("modules/shadow/contact.hlsl");
+    m_atlas_debug = context.compute("modules/shadow/atlas_debug.hlsl");
 }
 
 void ShadowModule::configure(ViewRequest& request)

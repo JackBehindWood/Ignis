@@ -174,7 +174,7 @@ Vector<Pair<String, String>> ModuleRegistry::composition(const Path& shader_root
     {
         const RoleShader&    shader = *m_roles[i].shader;
         const RenderModuleId module = provider({i});
-        const Path           folder = module.is_valid() ? Path(m_modules[module.value].name) : Path("slots");
+        const Path folder = module.is_valid() ? Path("modules") / m_modules[module.value].name : Path("slots");
         defines.push_back(
             {String(k_include_define) + "slots/" + shader.header, (shader_root / folder / shader.header).string()});
 
