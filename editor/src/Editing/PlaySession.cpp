@@ -28,6 +28,8 @@ void PlaySession::start(Entity& selected)
     }
     const UUID id = id_of(selected);
     m_play        = SceneSerializer::clone(m_edit);
+    // Not part of what is saved, which is all a clone takes; its entities keep their ids.
+    m_play->set_probe_cubes(m_edit.probe_cubes());
     m_play->start_scripts();
     selected = find(*m_play, id);
 }
