@@ -86,6 +86,46 @@ void draw_icon(ImDrawList* draw, Icon icon, ImVec2 centre, float r, ImU32 colour
             draw->AddLine({x - r * 0.8f, y}, {x + r * 0.8f, y}, colour, width);
             draw->AddLine({x - r * 0.45f, y + r * 0.45f}, {x + r * 0.65f, y + r * 0.45f}, colour, width);
             break;
+        case Icon::Shading:
+            draw->AddCircle(centre, r * 0.75f, colour, 0, width);
+            draw->PathArcTo(centre, r * 0.75f, -1.5708f, 1.5708f, 16);
+            draw->PathFillConvex(colour);
+            break;
+        case Icon::Edges:
+            for (int step = 0; step < 3; ++step)
+            {
+                const float left = x - r * 0.75f + r * 0.5f * step;
+                const float top  = y + r * 0.25f - r * 0.5f * step;
+                draw->AddRectFilled({left, top}, {left + r * 0.45f, y + r * 0.75f}, colour);
+            }
+            break;
+        case Icon::Gauge:
+            draw->PathArcTo({x, y + r * 0.3f}, r * 0.8f, 3.1416f, 6.2832f, 20);
+            draw->PathStroke(colour, 0, width);
+            draw->AddLine({x, y + r * 0.3f}, {x + r * 0.45f, y - r * 0.25f}, colour, width);
+            break;
+        case Icon::Modules:
+            for (const float dx : {-0.75f, 0.1f})
+            {
+                for (const float dy : {-0.75f, 0.1f})
+                {
+                    draw->AddRect({x + dx * r, y + dy * r}, {x + (dx + 0.65f) * r, y + (dy + 0.65f) * r}, colour, 1.0f,
+                                  0, width);
+                }
+            }
+            break;
+        case Icon::Magnifier:
+            draw->AddCircle({x - r * 0.15f, y - r * 0.15f}, r * 0.55f, colour, 0, width);
+            draw->AddLine({x + r * 0.25f, y + r * 0.25f}, {x + r * 0.75f, y + r * 0.75f}, colour, width * 1.5f);
+            break;
+        case Icon::Sliders:
+            for (int row = 0; row < 3; ++row)
+            {
+                const float at = y + r * 0.55f * (row - 1);
+                draw->AddLine({x - r * 0.8f, at}, {x + r * 0.8f, at}, colour, width);
+                draw->AddCircleFilled({x + r * (row == 1 ? 0.35f : -0.3f), at}, r * 0.2f, colour);
+            }
+            break;
         case Icon::Vignette:
             draw->AddRect({x - r * 0.8f, y - r * 0.65f}, {x + r * 0.8f, y + r * 0.65f}, colour, 2.0f, 0, width);
             draw->AddEllipse(centre, {r * 0.5f, r * 0.38f}, colour, 0.0f, 0, width);

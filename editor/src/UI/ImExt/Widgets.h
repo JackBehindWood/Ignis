@@ -1,31 +1,10 @@
 #pragma once
 
 #include <Ignis/Foundation/Foundation.h>
+#include "UI/ImExt/Icon.h"
 
 namespace ImExt
 {
-
-enum class Icon : uint8_t
-{
-    Back,
-    Forward,
-    Reload,
-    NewFolder,
-    Grid,
-    List,
-    More,
-    Exposure,
-    Bloom,
-    Tonemap,
-    Grading,
-    Vignette,
-    Shadow,
-    Occlusion,
-    Bounce,
-    Reflection,
-    Sky,
-    Fog
-};
 
 // The same drawing without the button, `radius` from the centre to the edge.
 void DrawIcon(ImDrawList* draw, Icon icon, ImVec2 centre, float radius, ImU32 colour);

@@ -4,14 +4,16 @@
 namespace Ignis
 {
 
-void MenuRegistry::add(StringView menu, StringView section, ActionID action)
+void MenuRegistry::add(StringView menu, StringView section, ActionID action, const char* label,
+                       Optional<ImExt::Icon> icon)
 {
-    section_of(menu, section).entries.push_back({.action = action});
+    section_of(menu, section).entries.push_back({.action = action, .label = label, .icon = icon});
 }
 
-void MenuRegistry::add_submenu(StringView menu, StringView section, StringView submenu, const char* label)
+void MenuRegistry::add_submenu(StringView menu, StringView section, StringView submenu, const char* label,
+                               Optional<ImExt::Icon> icon)
 {
-    section_of(menu, section).entries.push_back({.submenu = String(submenu), .label = label});
+    section_of(menu, section).entries.push_back({.submenu = String(submenu), .label = label, .icon = icon});
 }
 
 const Menu* MenuRegistry::find(StringView menu) const

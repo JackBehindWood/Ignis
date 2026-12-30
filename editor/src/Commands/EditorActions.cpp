@@ -1,5 +1,6 @@
 #include <Ignis.h>
 #include "Editing/EditorModules.h"
+#include "UI/Panels/Tools/RenderSettingsPanel.h"
 #include "Commands/CreateSkyCmd.h"
 #include "Commands/EditorActions.h"
 #include "Commands/AlignWithView.h"
@@ -299,6 +300,9 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Aerial perspective",
                                                      "Fog"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
+    add({.name  = "View.RenderSettings",
+         .label = "Render Settings...",
+         .run   = [c] { c->panels.open(RenderSettingsPanel::k_info.id); }});
     add({.name    = "View.PostEffects",
          .label   = "Post effects",
          .run     = [c] { c->viewport.view.post_effects = !c->viewport.view.post_effects; },

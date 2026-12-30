@@ -59,55 +59,65 @@ void register_editor_menus(MenuRegistry& menus)
     menus.add("MenuBar/View", "show", action_id("View.CleanView"));
     menus.add("MenuBar/View", "capture", action_id("View.Screenshot"));
     menus.add("MenuBar/View", "play", action_id("Play.Eject"));
-    menus.add("MenuBar/View", "shading", action_id("View.Shading.ForwardPlus"));
-    menus.add("MenuBar/View", "shading", action_id("View.Shading.Deferred"));
-    menus.add("MenuBar/View", "shading", action_id("View.PostEffects"));
-    menus.add("MenuBar/View", "shading", action_id("View.LockExposure"));
-    menus.add("MenuBar/View", "screen effects", action_id("View.ScreenEffects"));
-    for (const char* name : {"View.ScreenQuality.Low", "View.ScreenQuality.High", "View.ScreenQuality.Ultra"})
+    menus.add_submenu("MenuBar/View", "render", "MenuBar/Shading", "Shading", ImExt::Icon::Shading);
+    menus.add("MenuBar/Shading", "path", action_id("View.Shading.ForwardPlus"));
+    menus.add("MenuBar/Shading", "path", action_id("View.Shading.Deferred"));
+    menus.add_submenu("MenuBar/View", "render", "MenuBar/AntiAliasing", "Anti-aliasing", ImExt::Icon::Edges);
+    for (const char* name : {"View.MSAA.Off", "View.MSAA.2x", "View.MSAA.4x"})
     {
-        menus.add("MenuBar/View", "screen effects", action_id(name));
+        menus.add("MenuBar/AntiAliasing", "msaa", action_id(name));
     }
-    for (const char* name : {"View.ShadowQuality.Low", "View.ShadowQuality.High", "View.ShadowQuality.Ultra"})
+    menus.add("MenuBar/AntiAliasing", "temporal", action_id("View.TemporalAA"));
+
+    menus.add_submenu("MenuBar/View", "render", "MenuBar/Quality", "Quality", ImExt::Icon::Gauge);
+    const auto quality = [&](const char* menu, const char* heading, ImExt::Icon icon, const char* low, const char* high,
+                             const char* ultra)
     {
-        menus.add("MenuBar/View", "shadows", action_id(name));
-    }
-    for (const char* name :
-         {"View.VolumetricQuality.Low", "View.VolumetricQuality.High", "View.VolumetricQuality.Ultra"})
-    {
-        menus.add("MenuBar/View", "fog", action_id(name));
-    }
-    for (const char* name : {"View.MSAA.Off", "View.MSAA.2x", "View.MSAA.4x", "View.TemporalAA"})
-    {
-        menus.add("MenuBar/View", "antialiasing", action_id(name));
-    }
+        menus.add_submenu("MenuBar/Quality", "parts", menu, heading, icon);
+        menus.add(menu, "levels", action_id(low), "Low");
+        menus.add(menu, "levels", action_id(high), "High");
+        menus.add(menu, "levels", action_id(ultra), "Ultra");
+    };
+    quality("MenuBar/Quality/Shadows", "Shadows", ImExt::Icon::Shadow, "View.ShadowQuality.Low",
+            "View.ShadowQuality.High", "View.ShadowQuality.Ultra");
+    quality("MenuBar/Quality/Fog", "Fog", ImExt::Icon::Fog, "View.VolumetricQuality.Low", "View.VolumetricQuality.High",
+            "View.VolumetricQuality.Ultra");
+    quality("MenuBar/Quality/Screen", "Screen effects", ImExt::Icon::Bounce, "View.ScreenQuality.Low",
+            "View.ScreenQuality.High", "View.ScreenQuality.Ultra");
+
+    menus.add_submenu("MenuBar/View", "render", "MenuBar/Modules", "Modules", ImExt::Icon::Modules);
     for (const EditorModule& module : k_editor_modules)
     {
-        menus.add("MenuBar/Modules", "modules", action_id(module.action));
+        menus.add("MenuBar/Modules", "modules", action_id(module.action), nullptr, module.icon);
     }
-    menus.add_submenu("MenuBar/View", "modules", "MenuBar/Modules", "Modules");
-    for (const char* name : k_debug_view_names)
-    {
-        menus.add("MenuBar/View", "debug", action_id(name));
-    }
+    menus.add_submenu("MenuBar/View", "render", "MenuBar/Debug", "Debug view", ImExt::Icon::Magnifier);
 
-    // In a Viewport menu the section's name is its heading.
-    const auto view_modes = [&](const char* heading, uint32_t first, uint32_t last)
+    menus.add("MenuBar/View", "viewport", action_id("View.PostEffects"));
+    menus.add("MenuBar/View", "viewport", action_id("View.ScreenEffects"));
+    menus.add("MenuBar/View", "viewport", action_id("View.LockExposure"));
+    menus.add("MenuBar/View", "settings", action_id("View.RenderSettings"), nullptr, ImExt::Icon::Sliders);
+
+    // The viewport's button lists the views under headings; the menu bar has a submenu for each.
+    menus.add("Viewport/ViewMode", "", action_id(k_debug_view_names[0]));
+    menus.add("MenuBar/Debug", "lit", action_id(k_debug_view_names[0]));
+    const auto view_modes =
+        [&](const char* heading, const char* submenu, ImExt::Icon icon, uint32_t first, uint32_t last)
     {
+        menus.add_submenu("MenuBar/Debug", "groups", submenu, heading, icon);
         for (uint32_t i = first; i <= last; ++i)
         {
             menus.add("Viewport/ViewMode", heading, action_id(k_debug_view_names[i]));
+            menus.add(submenu, "views", action_id(k_debug_view_names[i]));
         }
     };
-    view_modes("", 0, 0);
-    view_modes("Material", 1, 6);
-    view_modes("Lighting", 7, 12);
-    view_modes("Lights", 13, 14);
-    view_modes("Temporal", 15, 16);
-    view_modes("Post", 17, 18);
-    view_modes("Screen space", 19, 25);
-    view_modes("Shadows", 26, 27);
-    view_modes("Atmosphere", 28, 29);
+    view_modes("Material", "MenuBar/Debug/Material", ImExt::Icon::Shading, 1, 6);
+    view_modes("Lighting", "MenuBar/Debug/Lighting", ImExt::Icon::Exposure, 7, 12);
+    view_modes("Lights", "MenuBar/Debug/Lights", ImExt::Icon::Bloom, 13, 14);
+    view_modes("Temporal", "MenuBar/Debug/Temporal", ImExt::Icon::Reload, 15, 16);
+    view_modes("Post", "MenuBar/Debug/Post", ImExt::Icon::Grading, 17, 18);
+    view_modes("Screen space", "MenuBar/Debug/Screen", ImExt::Icon::Bounce, 19, 25);
+    view_modes("Shadows", "MenuBar/Debug/Shadows", ImExt::Icon::Shadow, 26, 27);
+    view_modes("Atmosphere", "MenuBar/Debug/Atmosphere", ImExt::Icon::Sky, 28, 29);
 
     for (const char* name : {"View.Camera.Top", "View.Camera.Bottom", "View.Camera.Front", "View.Camera.Back",
                              "View.Camera.Left", "View.Camera.Right"})

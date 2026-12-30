@@ -3,6 +3,7 @@
 #include "Assets/EditorResourceCache.h"
 #include "Commands/EditorActions.h"
 #include "UI/ImExt/ActionMenu.h"
+#include "UI/Panels/Tools/RenderSettingsPanel.h"
 #include <Ignis/Settings/EngineSettingsManager.h>
 #include <imgui_internal.h>
 
@@ -13,7 +14,7 @@ namespace
 {
 
 constexpr ImVec4 k_accent      = {0.38f, 0.52f, 0.67f, 1.00f};
-constexpr float  k_popup_width = 240.0f;
+constexpr float  k_popup_width = 300.0f;
 
 // The popup of one of the left buttons, hung under it.
 template <typename Draw>
@@ -112,46 +113,6 @@ void titled_menu(const SceneEditorContext& context, StringView name, bool foldin
     }
 }
 
-struct Choice
-{
-    const char* label;
-    const char* action;
-};
-
-// One of several, as a row of equal buttons with the current one lit.
-template <size_t N>
-void segmented(const ActionRegistry& actions, const Choice (&choices)[N])
-{
-    const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float width   = (ImGui::GetContentRegionAvail().x - spacing * (N - 1)) / N;
-    for (size_t i = 0; i < N; ++i)
-    {
-        const ActionID id     = action_id(choices[i].action);
-        const Action*  action = actions.find(id);
-        const bool     chosen = action && action->checked && action->checked();
-        if (i > 0)
-        {
-            ImGui::SameLine();
-        }
-        ImGui::BeginDisabled(!actions.can_run(id));
-        if (chosen)
-        {
-            ImGui::PushStyleColor(ImGuiCol_Button, k_accent);
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, k_accent);
-            ImGui::PushStyleColor(ImGuiCol_ButtonActive, k_accent);
-        }
-        if (ImGui::Button(choices[i].label, {width, 0.0f}))
-        {
-            actions.run(id);
-        }
-        if (chosen)
-        {
-            ImGui::PopStyleColor(3);
-        }
-        ImGui::EndDisabled();
-    }
-}
-
 String rendering_summary(const RenderSettings& settings)
 {
     String text = settings.shading_path == ShadingPath::Deferred ? "Deferred" : "Forward+";
@@ -168,82 +129,10 @@ String rendering_summary(const RenderSettings& settings)
 
 void rendering_popup(SceneEditorContext& context)
 {
-    const ActionRegistry& actions  = context.actions;
-    const RenderSettings& settings = EngineSettingsManager::get().settings().rendering;
-
-    ImGui::SeparatorText("Shading");
-    segmented(actions, {{"Forward+", "View.Shading.ForwardPlus"}, {"Deferred", "View.Shading.Deferred"}});
-
-    ImGui::SeparatorText("MSAA");
-    segmented(actions, {{"Off##msaa", "View.MSAA.Off"}, {"2x", "View.MSAA.2x"}, {"4x", "View.MSAA.4x"}});
-    if (settings.shading_path == ShadingPath::Deferred)
-    {
-        ImGui::TextDisabled("Deferred draws one sample");
-    }
-
-    ImGui::SeparatorText("Temporal anti-aliasing");
-    bool temporal = settings.temporal_aa;
-    if (ImGui::Checkbox("Enabled", &temporal))
-    {
-        actions.run(action_id("View.TemporalAA"));
-    }
-    float sharpness = settings.sharpness;
-    ImGui::BeginDisabled(!settings.temporal_aa);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Sharpness");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::SliderFloat("##sharpness", &sharpness, 0.0f, 1.0f, "%.2f"))
-    {
-        EngineSettings changed      = EngineSettingsManager::get().settings();
-        changed.rendering.sharpness = sharpness;
-        EngineSettingsManager::get().apply(changed);
-    }
-    ImGui::EndDisabled();
-
-    ImGui::SeparatorText("Shadows");
-    segmented(actions, {{"Low##shadow", "View.ShadowQuality.Low"},
-                        {"High##shadow", "View.ShadowQuality.High"},
-                        {"Ultra##shadow", "View.ShadowQuality.Ultra"}});
-
-    ImGui::SeparatorText("Fog");
-    segmented(actions, {{"Low##fog", "View.VolumetricQuality.Low"},
-                        {"High##fog", "View.VolumetricQuality.High"},
-                        {"Ultra##fog", "View.VolumetricQuality.Ultra"}});
-
-    ImGui::SeparatorText("Screen effects");
-    segmented(actions, {{"Low##screen", "View.ScreenQuality.Low"},
-                        {"High##screen", "View.ScreenQuality.High"},
-                        {"Ultra##screen", "View.ScreenQuality.Ultra"}});
-    bool screen = context.viewport.view.screen_effects;
-    if (ImGui::Checkbox("In this viewport", &screen))
-    {
-        actions.run(action_id("View.ScreenEffects"));
-    }
-    if (ImGui::IsItemHovered())
-    {
-        ImGui::SetTooltip("Occlusion, bounce light and reflections, where the scene asks for them");
-    }
-
-    ImGui::SeparatorText("Image");
-    bool effects = context.viewport.view.post_effects;
-    if (ImGui::Checkbox("Post effects", &effects))
-    {
-        actions.run(action_id("View.PostEffects"));
-    }
-    if (ImGui::IsItemHovered())
-    {
-        ImGui::SetTooltip("Bloom, colour grading and vignette, in this viewport");
-    }
-    bool locked = context.viewport.view.lock_exposure;
-    if (ImGui::Checkbox("Lock exposure", &locked))
-    {
-        actions.run(action_id("View.LockExposure"));
-    }
-    if (ImGui::IsItemHovered())
-    {
-        ImGui::SetTooltip("Holds auto exposure where it is");
-    }
+    draw_render_settings(context);
+    ImGui::Spacing();
+    ImGui::Separator();
+    action_menu_item(context.actions, action_id("View.RenderSettings"), "Open in a window...");
 }
 
 void camera_popup(const SceneEditorContext& context)

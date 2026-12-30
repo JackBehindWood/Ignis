@@ -23,6 +23,7 @@
 #ifdef ENGINE_IMGUI
 #include <Ignis/UI/ImGuiLayer.h>
 #include "UI/Panels/Tools/ProjectSettingsPanel.h"
+#include "UI/Panels/Tools/RenderSettingsPanel.h"
 #include <Ignis/Scene/SceneSerializer.h>
 #include "UI/Workspace/SceneEditorWorkspace.h"
 #include "UI/Panels/Editing/SceneTreePanel.h"
@@ -96,6 +97,7 @@ void EditorLayer::attach()
     m_panel_registry.add<ShortcutsPanel>(m_context);
     m_panel_registry.add<CommandPalettePanel>(m_context);
     m_panel_registry.add<ProjectSettingsPanel>();
+    m_panel_registry.add<RenderSettingsPanel>(m_context);
     m_panel_registry.add<MaterialListPanel>(m_context);
     m_panel_registry.add<MaterialPreviewPanel>(m_context);
 
