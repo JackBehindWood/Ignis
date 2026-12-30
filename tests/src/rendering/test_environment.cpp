@@ -77,6 +77,25 @@ TEST_SUITE("Environment")
         }
     }
 
+    TEST_CASE("a_cube_array_keeps_each_cube_apart")
+    {
+        IgnisTests::init_gpu();
+        GRITexture2DDesc desc = cube_desc(4, 2);
+        desc.array_layers     = 3;
+        GRITexture2DPtr cubes = RenderSystem::get_gri()->create_cubemap(desc);
+        for (uint32_t slice = 0; slice < 18; ++slice)
+        {
+            const Vector<uint8_t> pixels(2 * 2 * 4, static_cast<uint8_t>(slice + 1));
+            RenderSystem::get_gri()->update_texture(cubes.get(), slice, 1, pixels.data(), pixels.size());
+        }
+        for (uint32_t slice : {0u, 6u, 17u})
+        {
+            Vector<uint8_t> pixels;
+            RenderSystem::get_gri()->read_texture_sync(cubes.get(), slice, 1, pixels);
+            CHECK(pixels.front() == slice + 1);
+        }
+    }
+
     TEST_CASE("the_procedural_sky_is_blue_above_and_dull_below")
     {
         const Vector<float> sky    = make_procedural_sky(64, 32);

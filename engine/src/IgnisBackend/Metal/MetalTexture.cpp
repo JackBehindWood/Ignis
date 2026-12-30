@@ -322,12 +322,13 @@ GRITexture2DPtr MetalGRI::create_cubemap(const GRITexture2DDesc& desc)
     MTL::PixelFormat        mtl_format = to_metal_pixel_format(desc.format);
     MTL::TextureDescriptor* td         = MTL::TextureDescriptor::alloc()->init();
 
-    td->setTextureType(MTL::TextureTypeCube);
+    // More than one layer is an array of cubes, whose slices count faces: cube * 6 + face.
+    td->setTextureType(desc.array_layers > 1 ? MTL::TextureTypeCubeArray : MTL::TextureTypeCube);
     td->setPixelFormat(mtl_format);
     td->setWidth(desc.width);
     td->setHeight(desc.height);
     td->setMipmapLevelCount(desc.num_mip_levels);
-    td->setArrayLength(1);
+    td->setArrayLength(desc.array_layers);
     MTL::TextureUsage cube_usage = MTL::TextureUsageShaderRead | MTL::TextureUsageRenderTarget;
     if (desc.allow_unordered_access)
     {
