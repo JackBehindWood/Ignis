@@ -95,6 +95,7 @@ TEST_SUITE("LabScene")
         REQUIRE(count_of<SkyComponent>(scene) == 1);
         const auto skies = scene.registry().view<const SkyComponent>();
         CHECK(skies.get<const SkyComponent>(skies.front()).type == SkyType::Atmosphere);
+        CHECK(scene.registry().all_of<FogComponent>(skies.front()));
 
         REQUIRE(count_of<DirectionalLightComponent>(scene) == 1);
         const auto        suns   = scene.registry().view<const DirectionalLightComponent, const TransformComponent>();
@@ -116,30 +117,6 @@ TEST_SUITE("LabScene")
         CHECK(cameras.get<const CameraComponent>(cameras.front()).camera.far_clip() > 1.2f * furthest);
 
         const Path out = IgnisTests::make_temp_dir("atmosphere_lab") / "out.igscene";
-        SceneSerializer{}.serialize(scene, out);
-        CHECK(without_carriage_returns(BinaryReader(out).read_all_text()) ==
-              without_carriage_returns(BinaryReader(file).read_all_text()));
-    }
-
-    TEST_CASE("the_fog_lab_loads_whole_with_a_wall_between_the_camera_and_the_sun")
-    {
-        IgnisTests::init_log();
-        Reflect::register_all_scene_components();
-
-        const Path file = Path(IG_ENGINE_SHADERS_DIR) / ".." / ".." / "editor" / "projects" / "TestProject" / "assets" /
-                          "scenes" / "fog_lab.igscene";
-        Scene      scene;
-        REQUIRE(SceneSerializer{}.deserialize(scene, file));
-
-        CHECK(count_of<FogComponent>(scene) == 1);
-        CHECK(count_of<SkyComponent>(scene) == 1);
-        CHECK(count_of<PointLightComponent>(scene) == 1);
-        CHECK(count_of<SpotLightComponent>(scene) == 1);
-        REQUIRE(count_of<DirectionalLightComponent>(scene) == 1);
-        const auto suns = scene.registry().view<const DirectionalLightComponent, const TransformComponent>();
-        CHECK(suns.get<const TransformComponent>(suns.front()).light_direction().z < -0.8f);
-
-        const Path out = IgnisTests::make_temp_dir("fog_lab") / "out.igscene";
         SceneSerializer{}.serialize(scene, out);
         CHECK(without_carriage_returns(BinaryReader(out).read_all_text()) ==
               without_carriage_returns(BinaryReader(file).read_all_text()));

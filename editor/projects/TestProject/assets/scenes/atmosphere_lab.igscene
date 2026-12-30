@@ -20,7 +20,7 @@ scene:
           name: Camera
     - components:
         TransformComponent:
-          position: [0, 6, 0]
+          position: [0, 0, 0]
           rotation: [0, 0, 0, 1]
           scale: [1, 1, 1]
         SkyComponent:
@@ -36,6 +36,14 @@ scene:
           aerial_perspective_scale: 1
           tint: [1, 1, 1]
           sun_from_sky: false
+        FogComponent:
+          density: 0.002
+          height_falloff: 0.1
+          albedo: [1, 1, 1]
+          anisotropy: 0.6
+          start_distance: 0
+          volumetric_distance: 64
+          ambient_scale: 1
         IDComponent:
           id: 7002000000000000002
         NameComponent:

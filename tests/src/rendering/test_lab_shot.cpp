@@ -12,7 +12,7 @@
 using namespace Ignis;
 
 // Pictures of TestProject's labs, to judge a feature by eye without the editor. Set IG_SHOT_DIR to write them, and
-// IG_SHOT_SCENE=fog_lab for the fog's.
+// IG_SHOT_SCENE=atmosphere_lab for the air and fog.
 namespace
 {
 
@@ -63,9 +63,9 @@ TEST_SUITE("LabShot")
         register_editor_primitives();
 
         const char* named = std::getenv("IG_SHOT_SCENE");
-        const bool  foggy = named && String(named) == "fog_lab";
+        const bool  foggy = named && String(named) == "atmosphere_lab";
         const Path file = Path(IG_ENGINE_SHADERS_DIR) / ".." / ".." / "editor" / "projects" / "TestProject" / "assets" /
-                          "scenes" / (foggy ? "fog_lab.igscene" : "lighting_lab.igscene");
+                          "scenes" / (foggy ? "atmosphere_lab.igscene" : "lighting_lab.igscene");
         Scene      scene;
         REQUIRE(SceneSerializer{}.deserialize(scene, file));
         // The lab's own HDRI, baked as the editor bakes it.
@@ -88,8 +88,7 @@ TEST_SUITE("LabShot")
                 .clear<AmbientOcclusionComponent, ScreenSpaceGIComponent, ScreenSpaceReflectionsComponent>();
         }
 
-        const Vector<Shot> of_the_fog    = {{"shafts", {0.0f, 2.0f, -10.0f}, {0.0f, 2.5f, 5.0f}},
-                                            {"lamps", {7.0f, 3.0f, -9.0f}, {-2.0f, 1.5f, 2.0f}}};
+        const Vector<Shot> of_the_fog    = {{"low_sun", {0.0f, 2.5f, -12.0f}, {0.0f, 1.5f, 10.0f}}};
         const Vector<Shot> of_the_lights = {
             {"wide", {0.0f, 5.5f, -12.0f}, {0.0f, 0.3f, 0.0f}},
             {"box", {10.8f, 2.2f, -6.0f}, {10.8f, 0.7f, -2.2f}},
