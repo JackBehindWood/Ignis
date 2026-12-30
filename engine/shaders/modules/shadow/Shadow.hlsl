@@ -48,8 +48,10 @@ float filter_shadow(Texture2D<float> atlas, ShadowView view, ShadowSample at, fl
     bool ultra       = g_frame.shadow_quality > 1u;
     // A rectangle's wide filter needs more taps, and Ultra gives the sun's them too.
     bool wide        = view.params.w > 24.0 && (perspective || ultra);
-    uint searches    = wide ? (ultra ? 24u : 12u) : (ultra ? 16u : 8u);
-    uint taps        = wide ? (ultra ? 48u : 16u) : (ultra ? 32u : 12u);
+    // Accumulation averages the turning noise, so High can take fewer taps under it.
+    bool accumulating = g_frame.shadow_frame != 0u;
+    uint searches     = wide ? (ultra ? 24u : accumulating ? 8u : 12u) : (ultra ? 16u : accumulating ? 6u : 8u);
+    uint taps         = wide ? (ultra ? 48u : accumulating ? 12u : 16u) : (ultra ? 32u : accumulating ? 8u : 12u);
 
     float atlas_texels = shadow_atlas_texels(atlas);
     float tile         = view.atlas_rect.z * atlas_texels;
