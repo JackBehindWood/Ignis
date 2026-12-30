@@ -40,7 +40,7 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 - [x] 3 Scale field, inspector, debug view, lab (checkpoint A; 433 tests pass 2026-12-30; hand check owed by Jack)
 - [x] 4 Environment registry
 - [x] 5 Tint, sun extraction, sunless bake (checkpoint B)
-- [ ] 6 FogComponent, analytic height fog on surfaces and sky
+- [x] 6 FogComponent, analytic height fog on surfaces and sky
 - [ ] 7 Froxels: sun and ambient, integrate; measure
 - [ ] 8 Local and rect lights, volumetric_intensity
 - [ ] 9 Temporal reprojection

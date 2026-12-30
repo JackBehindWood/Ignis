@@ -576,6 +576,19 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
               m_scene.post.lut_strength = c.lut_strength;
               m_scene.colour_lut        = c.lut && c.lut == m_lut_id ? m_lut : nullptr;
           });
+    m_scene.fog.reset();
+    first(TypeTag<FogComponent>{},
+          [&](const FogComponent& c)
+          {
+              m_scene.fog = FogSettings{c.density,        c.height_falloff,      0.0f,           c.albedo, c.anisotropy,
+                                        c.start_distance, c.volumetric_distance, c.ambient_scale};
+          });
+    // Its height is where its entity stands.
+    for (auto [e, fog, transform] : scene.registry().view<FogComponent, TransformComponent>().each())
+    {
+        m_scene.fog->base_height = transform.position.y;
+        break;
+    }
     first(TypeTag<VignetteComponent>{}, [&](const VignetteComponent& c) { m_scene.post.vignette = c.strength; });
     first(TypeTag<ShadowSettingsComponent>{},
           [&](const ShadowSettingsComponent& c)

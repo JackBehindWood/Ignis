@@ -166,6 +166,7 @@ struct ViewState
     float           pre_exposure         = 1.0f; // this frame's; post.exposure is what remains to be applied
     float           history_pre_exposure = 1.0f; // the one the temporal history holds
     Math::Vec3f     sky_scale            = {1.0f, 1.0f, 1.0f};
+    GPUFog          fog{}; // all zero without fog
     PostSettings    post;
     ExposureStats   exposure_stats;
     GRITexture2DPtr colour_lut;

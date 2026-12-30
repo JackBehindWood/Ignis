@@ -115,7 +115,8 @@ struct RenderScene
     Math::Vec3f                sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
     Optional<AtmosphereParams> atmosphere;
     float                      aerial_scale = 1.0f; // of the air between camera and scene; zero for none
-    Vector<MovedProxy>         moved;               // visible ones
+    Optional<FogSettings>      fog;
+    Vector<MovedProxy>         moved; // visible ones
     uint64_t                   scene_revision = 0;
     PostSettings               post;
     ScreenEffectSettings       screen;

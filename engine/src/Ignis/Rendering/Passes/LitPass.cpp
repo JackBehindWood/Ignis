@@ -163,8 +163,23 @@ SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHand
     camera.forward.x -= camera.right.x * jitter.x + camera.up.x * jitter.y;
     camera.forward.y -= camera.right.y * jitter.x + camera.up.y * jitter.y;
     camera.forward.z -= camera.right.z * jitter.x + camera.up.z * jitter.y;
-    return {rs.has_sky && view.scene_debug_mode() == 0, scene_environment(view, rs, lighting), camera, rs.atmosphere,
-            lighting.atmosphere};
+    GPUFog fog = view.scene_debug_mode() == 0 ? view.state().fog : GPUFog{};
+    if (!rs.atmosphere)
+    {
+        // A photographed sky's camera is turned into the picture, so the sun turns with it.
+        const float  c   = rs.frame_data.sky_rotation[0];
+        const float  n   = rs.frame_data.sky_rotation[1];
+        Math::Vec4f& sun = fog.sun_direction_falloff;
+        const float  x   = sun.x;
+        sun.x            = x * c - sun.z * n;
+        sun.z            = x * n + sun.z * c;
+    }
+    return {rs.has_sky && view.scene_debug_mode() == 0,
+            scene_environment(view, rs, lighting),
+            camera,
+            rs.atmosphere,
+            lighting.atmosphere,
+            fog};
 }
 
 void draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommandList& cmd)
@@ -176,10 +191,11 @@ void draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommand
     if (sky.air && sky.atmosphere.sky_view.is_valid())
     {
         draw_atmosphere_sky(cmd, Renderer::get_global_cache().get_atmosphere_pipelines(), *sky.air, sky.camera,
-                            resources.get(sky.atmosphere.sky_view), resources.get(sky.atmosphere.transmittance));
+                            resources.get(sky.atmosphere.sky_view), resources.get(sky.atmosphere.transmittance),
+                            sky.environment.irradiance->get_texture(), sky.fog);
         return;
     }
-    Renderer::draw_sky(cmd, Renderer::get_frame_allocator(), sky.environment, sky.camera, false);
+    Renderer::draw_sky(cmd, Renderer::get_frame_allocator(), sky.environment, sky.camera, false, sky.fog);
 }
 
 } // namespace Ignis

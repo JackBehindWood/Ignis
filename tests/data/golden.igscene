@@ -57,6 +57,14 @@ scene:
           aerial_perspective_scale: 1
           tint: [0.9, 0.8, 0.7]
           sun_from_sky: true
+        FogComponent:
+          density: 0.05
+          height_falloff: 0.3
+          albedo: [0.9, 0.8, 0.7]
+          anisotropy: 0.5
+          start_distance: 2
+          volumetric_distance: 80
+          ambient_scale: 0.5
         ExposureComponent:
           mode: 1
           ev100: 14.524678

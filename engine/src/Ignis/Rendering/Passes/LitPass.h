@@ -47,6 +47,7 @@ struct SkyDraw
     SkyCamera                  camera;
     Optional<AtmosphereParams> air;
     AtmosphereHandles          atmosphere;
+    GPUFog                     fog{}; // in the frame the camera looks up the maps in
 };
 SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHandles& lighting);
 void    draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommandList& cmd);

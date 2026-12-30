@@ -554,7 +554,7 @@ void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment
 }
 
 void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
-                        const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded)
+                        const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded, const GPUFog& fog)
 {
     const SharedPtr<Material> material = s_global_cache.get_sky_material(encoded);
     if (!material || !environment)
@@ -567,6 +567,9 @@ void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uni
     ShaderBinder binder(cmd, *material->get_pipeline_entry());
     binder.uniform_buffer("g_camera", params.buffer, params.offset);
     binder.texture("g_sky", environment.radiance->get_texture());
+    const FrameUniformAllocator::Allocation haze = uniforms.allocate(&fog, sizeof(fog));
+    binder.uniform_buffer("g_fog", haze.buffer, haze.offset);
+    binder.texture("g_irradiance", environment.irradiance->get_texture());
     cmd.draw_primitives(3);
 }
 

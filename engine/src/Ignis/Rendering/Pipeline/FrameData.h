@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Rendering/Sky/Fog.h"
 #include "Ignis/Math/Math.h"
 #include "Ignis/Rendering/Lighting/LightData.h"
 
@@ -35,7 +36,9 @@ struct GPUFrameData
     uint32_t    shadow_frame            = 0;                  // moves the shadow filters' noise
     uint32_t    shadow_quality          = 0;                  // ShadowQuality
     float       aerial_inverse_range    = 0.0f;               // one over the metres the air volumes reach
+    GPUFog      fog;
 };
+static_assert(offsetof(GPUFrameData, fog) % 16 == 0);       // a struct in FrameUniforms
 static_assert(offsetof(GPUFrameData, cascade_ends) == 112); // a float4 in FrameUniforms
 static_assert(offsetof(GPUFrameData, cluster_depth_plane) == 144);
 static_assert(offsetof(GPUFrameData, cluster_view_projection) == 176);

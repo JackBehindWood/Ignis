@@ -5,6 +5,7 @@
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Rendering/Sky/Environment.h"
+#include "Ignis/Rendering/Sky/Fog.h"
 
 #include <cstddef>
 
@@ -125,6 +126,7 @@ AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& sta
 
 // Draws the sky and the sun's disc behind the scene, into the current pass.
 void draw_atmosphere_sky(GRICommandList& cmd, const AtmospherePipelines& pipelines, const AtmosphereParams& air,
-                         const SkyCamera& camera, GRITexture2D* sky_view, GRITexture2D* transmittance);
+                         const SkyCamera& camera, GRITexture2D* sky_view, GRITexture2D* transmittance,
+                         GRITexture2D* irradiance, const GPUFog& fog);
 
 } // namespace Ignis

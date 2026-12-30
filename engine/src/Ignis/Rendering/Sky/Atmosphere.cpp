@@ -376,7 +376,8 @@ AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& sta
 }
 
 void draw_atmosphere_sky(GRICommandList& cmd, const AtmospherePipelines& pipelines, const AtmosphereParams& air,
-                         const SkyCamera& camera, GRITexture2D* sky_view, GRITexture2D* transmittance)
+                         const SkyCamera& camera, GRITexture2D* sky_view, GRITexture2D* transmittance,
+                         GRITexture2D* irradiance, const GPUFog& fog)
 {
     if (!pipelines.sky)
     {
@@ -389,6 +390,9 @@ void draw_atmosphere_sky(GRICommandList& cmd, const AtmospherePipelines& pipelin
     bind_params(binder, air);
     binder.texture("g_sky_view", sky_view);
     binder.texture("g_transmittance", transmittance);
+    const auto haze = Renderer::get_frame_allocator().allocate(&fog, sizeof(fog));
+    binder.uniform_buffer("g_fog", haze.buffer, haze.offset);
+    binder.texture("g_irradiance", irradiance);
     cmd.draw_primitives(3);
 }
 

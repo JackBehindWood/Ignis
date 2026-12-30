@@ -174,6 +174,35 @@ struct SkyComponent
     bool sun_from_sky = false;
 };
 
+// Haze lying over the ground, thinning upwards from the entity's height; the first in a scene counts.
+IG_CLASS(Component, Category = "Scene")
+struct FogComponent
+{
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 10, Tooltip = "How much light a metre takes, at the entity's height")
+    float density = 0.02f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Height Falloff", Min = 0, Max = 10,
+                Tooltip = "How fast it thins going up; 0 is the same everywhere")
+    float height_falloff = 0.2f;
+
+    IG_PROPERTY(Edit, Save, Colour, Tooltip = "How much of the light it takes it scatters back")
+    Math::Vec3f albedo = Math::Vec3f(1.0f, 1.0f, 1.0f);
+
+    IG_PROPERTY(Edit, Save, Min = -0.9, Max = 0.9, Tooltip = "Positive glows toward the light")
+    float anisotropy = 0.4f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Start Distance", Min = 0, Max = 10000,
+                Tooltip = "Clear up to here, in metres")
+    float start_distance = 0.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Volumetric Distance", Min = 8, Max = 512,
+                Tooltip = "How far lights and shadows show in it, in metres")
+    float volumetric_distance = 64.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Sky Light", Min = 0, Max = 10)
+    float ambient_scale = 1.0f;
+};
+
 // The curve that brings the scene's light into the display's range.
 IG_ENUM()
 enum class Tonemapper : uint8_t

@@ -1,4 +1,5 @@
 #include "Atmosphere.hlsl"
+#include "Fog.hlsl"
 
 struct SkyCamera
 {
@@ -12,6 +13,8 @@ ConstantBuffer<SkyCamera>  g_camera        : register(b0, space1);
 ConstantBuffer<Atmosphere> g_air           : register(b0, space2);
 Texture2D<float4>          g_sky_view      : register(t0);
 Texture2D<float4>          g_transmittance : register(t1);
+TextureCube<float4>        g_irradiance    : register(t2);
+ConstantBuffer<Fog>        g_fog           : register(b0, space3);
 SamplerState               g_ibl_sampler   : register(s0);
 
 struct VSOut
@@ -44,6 +47,7 @@ float4 PSMain(VSOut input) : SV_TARGET
         float3 disc = g_air.sun_illuminance / (2.0 * k_pi * (1.0 - cos_radius));
         colour += disc * transmittance_to_sun(g_transmittance, g_ibl_sampler, r, dir.y);
     }
+    colour = fog_over_sky(g_fog, colour * g_camera.scale.rgb, dir, g_irradiance, g_ibl_sampler);
     // The target is 16 bit float.
-    return float4(min(colour * g_camera.scale.rgb, 65000.0), 1.0);
+    return float4(min(colour, 65000.0), 1.0);
 }

@@ -35,6 +35,24 @@ float aerial_range(const RenderScene& rs)
     return Math::min(std::abs(projection.m[14] / projection.m[10]) * std::sqrt(1.0f + x * x + y * y), longest);
 }
 
+// None for an orthographic camera, whose rays do not spread from a point.
+GPUFog fog_constants(const RenderScene& rs, const ViewState& state)
+{
+    if (!rs.fog || rs.fog->density <= 0.0f || rs.camera.projection.m[15] != 0.0f)
+    {
+        return {};
+    }
+    Math::Vec3f toward_sun = Math::Vec3f::zero();
+    Math::Vec3f sun_light  = Math::Vec3f::zero();
+    if (!rs.lights.empty() && rs.lights.front().type == LightType::Directional)
+    {
+        const GPULightData& sun = rs.lights.front();
+        toward_sun              = -sun.direction;
+        sun_light               = sun.color * (sun.intensity * state.pre_exposure);
+    }
+    return make_fog(*rs.fog, rs.camera.position.y, toward_sun, sun_light, state.sky_scale);
+}
+
 constexpr float k_temporal_mip_bias = -0.5f;
 
 void ensure_gpu_buffers(ViewState& state)
@@ -503,6 +521,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.exposure                = state.post.exposure;
     fd.pre_exposure            = state.pre_exposure;
     fd.sky_scale               = state.sky_scale;
+    state.fog                  = fog_constants(rs, state);
+    fd.fog                     = state.fog;
     fd.screen_direct_occlusion = state.screen ? Math::clamp(rs.screen.ao_direct, 0.0f, 1.0f) : 0.0f;
     fd.screen_gi               = state.screen && rs.screen.gi ? 1.0f : 0.0f;
     fd.sample_count            = state.samples;

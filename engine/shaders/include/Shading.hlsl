@@ -438,10 +438,13 @@ float3 shade_surface(SurfaceData s)
     float3 kD_ibl      = (1.0 - F_ibl) * (1.0 - s.metallic);
     ScreenLight screen = screen_light(s);
     float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, sky_direction(screen.bent)).rgb * g_frame.sky_scale;
+    irradiance         = fog_over_sky_light(irradiance, s.world_pos, screen.bent);
     float3 diffuse_ibl = kD_ibl * s.albedo * irradiance;
-    float3 R           = sky_direction(reflect(-V, s.normal));
-    float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, R, s.roughness * k_max_prefilter_mip).rgb
+    float3 R           = reflect(-V, s.normal);
+    float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, sky_direction(R),
+                                                      s.roughness * k_max_prefilter_mip).rgb
                          * g_frame.sky_scale;
+    prefiltered        = fog_over_sky_light(prefiltered, s.world_pos, R);
     float3 specular    = prefiltered * (F_ibl * brdf_s.x + brdf_s.y) * energy;
     direct.specular *= energy;
     // Screen and material occlusion describe the same thing at two scales, so the stronger one counts.
