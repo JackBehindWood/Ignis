@@ -57,8 +57,6 @@ struct ShadowView
 // What one old, unitless step of light was worth, which display-only views still draw by (Photometry.h).
 static const float k_legacy_scale = 10000.0;
 
-#include "Fog.hlsl"
-
 struct FrameUniforms
 {
     float4x4         view_projection;
@@ -83,8 +81,6 @@ struct FrameUniforms
     float            screen_gi;
     uint             shadow_frame;   // moves the shadow filters' noise; still without accumulation
     uint             shadow_quality; // 0 low, 1 high, 2 ultra
-    float            aerial_inverse_range; // one over the metres the air volumes reach; zero without them
-    Fog              fog;
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 

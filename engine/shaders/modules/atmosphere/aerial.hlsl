@@ -1,5 +1,5 @@
 // What the air adds and keeps between the camera and a point: columns over the screen, slices along each ray.
-#include "Atmosphere.hlsl"
+#include "modules/atmosphere/Atmosphere.hlsl"
 
 struct AerialView
 {

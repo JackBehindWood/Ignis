@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Ignis/Rendering/Sky/Fog.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 #include "Ignis/Settings/EngineSettings.h"
 #include "Ignis/Math/Math.h"
@@ -75,11 +74,12 @@ public:
     // Binds the IBL textures at their pixel slots, with black stand-ins until an environment is baked.
     // An empty environment binds black: nothing lights the scene.
     static void bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment);
+    // What each module binds where none of its work is published.
+    static void bind_neutrals(ShaderBinder& binder);
     static void bind_no_screen_lighting(ShaderBinder& binder);
     // Fills the pixels at the far plane. `encoded` targets are LDR and take the tonemapped result.
     static void draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
-                         const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded,
-                         const GPUFog& fog = {}, GRITexture2D* fog_volume = nullptr);
+                         const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded);
     // Draws a lat-long view of one mip of an environment cube into an RGBA8 target.
     static void draw_environment_preview(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
                                          GRITexture2D* cube, float mip, float exposure);

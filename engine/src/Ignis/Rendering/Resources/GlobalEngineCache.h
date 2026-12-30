@@ -13,12 +13,6 @@
 namespace Ignis
 {
 
-struct FogPipelines
-{
-    SharedPtr<ComputePipelineEntry> inject;
-    SharedPtr<ComputePipelineEntry> integrate;
-};
-
 class GlobalEngineCache
 {
 public:
@@ -303,18 +297,6 @@ public:
         return m_light_clusters;
     }
 
-    void set_fog_pipelines(FogPipelines pipelines)
-    {
-        UniqueLock lock(m_mutex);
-        m_fog = std::move(pipelines);
-    }
-
-    FogPipelines get_fog_pipelines() const
-    {
-        SharedLock lock(m_mutex);
-        return m_fog;
-    }
-
     void set_default_texture_indices(uint32_t white, uint32_t normal, uint32_t black, uint32_t gray)
     {
         UniqueLock lock(m_mutex);
@@ -377,7 +359,6 @@ public:
         m_light_clusters.reset();
         m_histogram.reset();
         m_adapt.reset();
-        m_fog                = {};
         m_default_white_idx  = 0;
         m_default_normal_idx = 0;
         m_default_black_idx  = 0;
@@ -413,7 +394,6 @@ private:
     SharedPtr<ComputePipelineEntry>                        m_light_clusters;
     SharedPtr<ComputePipelineEntry>                        m_histogram;
     SharedPtr<ComputePipelineEntry>                        m_adapt;
-    FogPipelines                                           m_fog;
     uint32_t                                               m_default_white_idx  = 0;
     uint32_t                                               m_default_normal_idx = 0;
     uint32_t                                               m_default_black_idx  = 0;

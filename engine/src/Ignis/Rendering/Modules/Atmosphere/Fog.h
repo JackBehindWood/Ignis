@@ -57,4 +57,12 @@ inline GPUFog make_fog(const FogSettings& fog, float camera_height, const Math::
             {}};
 }
 
+// As the shaders read it (Air in Air.hlsl). All zero is clear air.
+struct alignas(16) AirConstants
+{
+    GPUFog fog;
+    float  aerial_inverse_range = 0.0f; // one over the metres the air volumes reach
+};
+static_assert(sizeof(AirConstants) == 96);
+
 } // namespace Ignis

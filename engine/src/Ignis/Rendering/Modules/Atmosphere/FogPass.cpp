@@ -1,5 +1,7 @@
 #include "igpch.h"
 #include "FogPass.h"
+#include "Ignis/Rendering/Modules/Atmosphere/SkySettings.h"
+#include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Passes/PassCommon.h"
@@ -28,10 +30,32 @@ struct FroxelView
 
 } // namespace
 
-RGTextureHandle add_fog_passes(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                               const LightingHandles& lighting)
+GPUFog fog_constants(const RenderScene& rs, const ViewState& state, VolumetricQuality quality)
 {
-    const FogPipelines pipelines = Renderer::get_global_cache().get_fog_pipelines();
+    const Optional<FogSettings>& settings = rs.settings.get<SkySettings>().fog;
+    if (!settings || settings->density <= 0.0f || rs.camera.projection.m[15] != 0.0f)
+    {
+        return {};
+    }
+    Math::Vec3f toward_sun = Math::Vec3f::zero();
+    Math::Vec3f sun_light  = Math::Vec3f::zero();
+    if (!rs.lights.empty() && rs.lights.front().type == LightType::Directional)
+    {
+        const GPULightData& sun = rs.lights.front();
+        toward_sun              = -sun.direction;
+        sun_light               = sun.color * (sun.intensity * sun.volumetric * state.pre_exposure);
+    }
+    GPUFog         fog    = make_fog(*settings, rs.camera.position.y, toward_sun, sun_light, state.sky_scale);
+    const uint32_t tile   = fog_grid(quality).tile;
+    const auto     extent = [tile](uint32_t pixels)
+    { return static_cast<float>(pixels) / static_cast<float>((pixels + tile - 1) / tile * tile); };
+    fog.volume = {Math::max(settings->volumetric_distance, 1.0f), extent(state.width), extent(state.height), 0.0f};
+    return fog;
+}
+
+RGTextureHandle add_fog_passes(SceneView& view, const RenderScene& rs, RGBuilder& builder,
+                               const LightingHandles& lighting, const FogPipelines& pipelines, FogState& fog)
+{
     if (!pipelines.inject || !pipelines.integrate)
     {
         return {};
@@ -52,10 +76,10 @@ RGTextureHandle add_fog_passes(SceneView& view, const RenderScene& rs, RGBuilder
     RGTextureHandle previous;
     if (state.temporal)
     {
-        const RGHistoryTextureHandles history = builder.import_history("fog_media", state.fog_history, desc);
+        const RGHistoryTextureHandles history = builder.import_history("fog_media", fog.history, desc);
         media                                 = history.current;
         // Slices lie by the distance reached, so froxels of another distance are elsewhere.
-        if (history.previous_valid && state.fog_history_reach == state.fog.volume.x)
+        if (history.previous_valid && fog.history_reach == fog.air.fog.volume.x)
         {
             previous = history.previous;
         }
@@ -71,10 +95,10 @@ RGTextureHandle add_fog_passes(SceneView& view, const RenderScene& rs, RGBuilder
     {
         const uint32_t index = state.jitter_frame % k_jitter_samples + 1;
         froxels.jitter       = {halton(index, 2), halton(index, 3), halton(index, 5), 0.0f};
-        froxels.history      = {k_history, state.pre_exposure / state.fog_history_pre_exposure, 0.0f, 0.0f};
+        froxels.history      = {k_history, state.pre_exposure / fog.history_pre_exposure, 0.0f, 0.0f};
     }
-    state.fog_history_pre_exposure = state.pre_exposure;
-    state.fog_history_reach        = state.fog.volume.x;
+    fog.history_pre_exposure = state.pre_exposure;
+    fog.history_reach        = fog.air.fog.volume.x;
 
     read_lighting(builder, lighting);
     if (previous.is_valid())
@@ -98,17 +122,34 @@ RGTextureHandle add_fog_passes(SceneView& view, const RenderScene& rs, RGBuilder
     builder.read_storage_texture(media);
     builder.write_storage_texture(summed);
     builder.add_compute_pass("FogIntegrate",
-                             [&view, froxels, media, summed, desc,
+                             [&view, air = fog.air, froxels, media, summed, desc,
                               pipeline = pipelines.integrate](const RGResources& resources, GRICommandList& cmd)
                              {
                                  ShaderBinder binder(cmd, *pipeline);
                                  bind_view_frame(view.state(), binder);
+                                 bind_uniform(binder, "g_air", &air, sizeof(air));
                                  bind_uniform(binder, "g_fog_view", &froxels, sizeof(froxels));
                                  binder.storage_texture("g_media", resources.get(media));
                                  binder.storage_texture("g_summed", resources.get(summed));
                                  cmd.dispatch((desc.width + 7) / 8, (desc.height + 7) / 8, 1);
                              });
     return summed;
+}
+
+void draw_fogged_sky(GRICommandList& cmd, const FogPipelines& pipelines, const SkyDraw& sky, const GPUFog& fog,
+                     GRITexture2D* froxels)
+{
+    if (!pipelines.sky || !sky.environment)
+    {
+        return;
+    }
+    ShaderBinder binder(cmd, *pipelines.sky->get_pipeline_entry());
+    bind_uniform(binder, "g_camera", &sky.camera, sizeof(sky.camera));
+    bind_uniform(binder, "g_fog", &fog, sizeof(fog));
+    binder.texture("g_sky", sky.environment.radiance->get_texture());
+    binder.texture("g_irradiance", sky.environment.irradiance->get_texture());
+    binder.texture("g_fog_volume", froxels ? froxels : Renderer::get_black_volume());
+    cmd.draw_primitives(3);
 }
 
 } // namespace Ignis

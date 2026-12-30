@@ -2,6 +2,7 @@
 #include "Bindings.hlsl"
 #include "Lights.hlsl"
 #include "Shadows.hlsl"
+#include "modules/atmosphere/Air.hlsl"
 
 struct FogView
 {
@@ -62,12 +63,12 @@ float3 lamp_light(LightData light, float3 world_pos, float3 dir, float nearest)
     {
         return float3(0.0, 0.0, 0.0);
     }
-    return light.color * power * lamp_reaches(light, world_pos) * fog_phase(g_frame.fog, dot(dir, L));
+    return light.color * power * lamp_reaches(light, world_pos) * fog_phase(g_air.fog, dot(dir, L));
 }
 
 float3 froxel_ray(float2 grid, float2 size)
 {
-    float2 uv  = grid / size / g_frame.fog.volume.yz;
+    float2 uv  = grid / size / g_air.fog.volume.yz;
     float2 ndc = uv * float2(2.0, -2.0) + float2(-1.0, 1.0);
     return g_fog_view.forward.xyz + g_fog_view.right.xyz * ndc.x + g_fog_view.up.xyz * ndc.y;
 }
@@ -82,11 +83,11 @@ bool previous_media(float3 world_pos, out float4 media)
         return false;
     }
     float2 uv = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;
-    if (any(uv < 0.0) || any(uv > 1.0) || clip.w > g_frame.fog.volume.x)
+    if (any(uv < 0.0) || any(uv > 1.0) || clip.w > g_air.fog.volume.x)
     {
         return false;
     }
-    float3 at = float3(uv * g_frame.fog.volume.yz, fog_slice_fraction(g_frame.fog, clip.w));
+    float3 at = float3(uv * g_air.fog.volume.yz, fog_slice_fraction(g_air.fog, clip.w));
     media     = g_previous.SampleLevel(g_ibl_sampler, at, 0.0);
     media.rgb *= g_fog_view.history.y;
     return true;
@@ -106,13 +107,13 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     float3 ray    = froxel_ray(float2(id.xy) + g_fog_view.jitter.xy, size);
     float3 middle = froxel_ray(float2(id.xy) + 0.5, size);
     float3 dir    = normalize(ray);
-    float3 around = fog_around(g_irradiance_cube, g_ibl_sampler) * g_frame.fog.ambient_anisotropy.rgb;
+    float3 around = fog_around(g_irradiance_cube, g_ibl_sampler) * g_air.fog.ambient_anisotropy.rgb;
 
     for (uint k = 0; k < slices; ++k)
     {
-        float  depth     = fog_slice_depth(g_frame.fog, (float(k) + g_fog_view.jitter.z) / float(slices));
+        float  depth     = fog_slice_depth(g_air.fog, (float(k) + g_fog_view.jitter.z) / float(slices));
         float3 world_pos = g_frame.camera_world_pos + ray * depth;
-        float  extinction = fog_density_up(g_frame.fog, g_frame.fog.albedo_density.w,
+        float  extinction = fog_density_up(g_air.fog, g_air.fog.albedo_density.w,
                                            world_pos.y - g_frame.camera_world_pos.y);
         float3 light = around;
         for (uint i = 0; i < g_frame.num_directional_lights; ++i)
@@ -122,19 +123,19 @@ void CSMain(uint3 id : SV_DispatchThreadID)
             if (power > 0.0)
             {
                 float lit = sun.shadow_index >= 0 ? sun_reaches(world_pos) : 1.0;
-                light += sun.color * power * lit * fog_phase(g_frame.fog, dot(dir, normalize(-sun.direction)));
+                light += sun.color * power * lit * fog_phase(g_air.fog, dot(dir, normalize(-sun.direction)));
             }
         }
-        float     thickness = fog_slice_depth(g_frame.fog, float(k + 1) / float(slices))
-                          - fog_slice_depth(g_frame.fog, float(k) / float(slices));
+        float     thickness = fog_slice_depth(g_air.fog, float(k + 1) / float(slices))
+                          - fog_slice_depth(g_air.fog, float(k) / float(slices));
         LightList list      = punctual_lights(world_pos);
         for (uint i = 0; i < list.count; ++i)
         {
             light += lamp_light(punctual_light(list, i), world_pos, dir, 0.5 * thickness);
         }
-        float4 media = float4(light * g_frame.fog.albedo_density.rgb * extinction, extinction);
+        float4 media = float4(light * g_air.fog.albedo_density.rgb * extinction, extinction);
         float4 last;
-        float  centre = fog_slice_depth(g_frame.fog, (float(k) + 0.5) / float(slices));
+        float  centre = fog_slice_depth(g_air.fog, (float(k) + 0.5) / float(slices));
         if (previous_media(g_frame.camera_world_pos + middle * centre, last))
         {
             media = lerp(media, last, g_fog_view.history.x);

@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Lighting/LightBuffers.h"
+#include "Ignis/Rendering/Passes/PassCommon.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
 namespace Ignis
@@ -10,7 +11,7 @@ namespace Ignis
 
 void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
 {
-    for (const RGTextureHandle texture : {lighting.fog, lighting.shadows.cascades, lighting.shadows.local})
+    for (const RGTextureHandle texture : {lighting.shadows.cascades, lighting.shadows.local})
     {
         if (texture.is_valid())
         {
@@ -51,19 +52,9 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
     {
         binder.texture("g_shadow_local", atlas);
     }
-    if (GRITexture2D* froxels = resources.try_get(lighting.fog))
-    {
-        binder.texture("g_fog_volume", froxels);
-    }
     for (const RGBindingSet* set : {&lighting.media, &lighting.shadow, &lighting.indirect})
     {
-        for (const RGBinding& binding : *set)
-        {
-            if (GRITexture2D* texture = resources.try_get(binding.texture))
-            {
-                binder.texture(binding.name, texture);
-            }
-        }
+        bind_set(binder, resources, *set);
     }
 }
 
@@ -73,7 +64,6 @@ MediaInputs read_media(RGBuilder& builder, SceneView& view, const RenderScene& r
     media.view           = &view;
     media.lighting.sky   = lighting.sky;
     media.lighting.media = lighting.media;
-    media.lighting.fog   = lighting.fog;
     media.environment    = scene_environment(view, rs, lighting);
     read_lighting(builder, media.lighting);
     return media;
@@ -162,19 +152,7 @@ SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHand
     camera.forward.x -= camera.right.x * jitter.x + camera.up.x * jitter.y;
     camera.forward.y -= camera.right.y * jitter.x + camera.up.y * jitter.y;
     camera.forward.z -= camera.right.z * jitter.x + camera.up.z * jitter.y;
-    GPUFog fog = view.scene_debug_mode() == 0 ? view.state().fog : GPUFog{};
-    if (!rs.atmosphere)
-    {
-        // A photographed sky's camera is turned into the picture, so the sun turns with it.
-        const float  c   = rs.frame_data.sky_rotation[0];
-        const float  n   = rs.frame_data.sky_rotation[1];
-        Math::Vec4f& sun = fog.sun_direction_falloff;
-        const float  x   = sun.x;
-        sun.x            = x * c - sun.z * n;
-        sun.z            = x * n + sun.z * c;
-    }
-    return {&view,       rs.has_sky && view.scene_debug_mode() == 0, scene_environment(view, rs, lighting), camera, fog,
-            lighting.fog};
+    return {&view, rs.has_sky && view.scene_debug_mode() == 0, scene_environment(view, rs, lighting), camera};
 }
 
 void draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommandList& cmd)
@@ -191,8 +169,7 @@ void draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommand
             return;
         }
     }
-    Renderer::draw_sky(cmd, Renderer::get_frame_allocator(), sky.environment, sky.camera, false, sky.fog,
-                       resources.try_get(sky.fog_volume));
+    Renderer::draw_sky(cmd, Renderer::get_frame_allocator(), sky.environment, sky.camera, false);
 }
 
 } // namespace Ignis

@@ -10,6 +10,7 @@
 #include "Ignis/Rendering/Resources/PBRMaterialParams.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Modules/Atmosphere/SkySettings.h"
 #include "Ignis/Rendering/Modules/Bounce/ScreenEffectSettings.h"
 #include "Ignis/Rendering/Modules/Post/PostSettings.h"
 #include "Ignis/Scene/MaterialResolver.h"
@@ -585,17 +586,19 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
               m_scene.settings.of<PostSettings>().lut_strength = c.lut_strength;
               m_scene.settings.of<PostSettings>().lut          = c.lut && c.lut == m_lut_id ? m_lut : nullptr;
           });
-    m_scene.fog.reset();
+    SkySettings& authored = m_scene.settings.of<SkySettings>();
+    authored.fog.reset();
     first(TypeTag<FogComponent>{},
           [&](const FogComponent& c)
           {
-              m_scene.fog = FogSettings{c.density,        c.height_falloff,      0.0f,           c.albedo, c.anisotropy,
-                                        c.start_distance, c.volumetric_distance, c.ambient_scale};
+              authored.fog =
+                  FogSettings{c.density,        c.height_falloff,      0.0f,           c.albedo, c.anisotropy,
+                              c.start_distance, c.volumetric_distance, c.ambient_scale};
           });
     // Its height is where its entity stands.
     for (auto [e, fog, transform] : scene.registry().view<FogComponent, TransformComponent>().each())
     {
-        m_scene.fog->base_height = transform.position.y;
+        authored.fog->base_height = transform.position.y;
         break;
     }
     first(TypeTag<VignetteComponent>{},
@@ -618,15 +621,15 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             m_scene.environment_key = environment_name(sky.environment, sky.sun_from_sky);
         }
     }
-    m_scene.atmosphere.reset();
+    authored.atmosphere.reset();
     if (m_scene.has_sky && skies.get<SkyComponent>(skies.front()).type == SkyType::Atmosphere)
     {
         const SkyComponent& settings = skies.get<SkyComponent>(skies.front());
         AtmosphereParams    air =
             make_atmosphere_params({settings.ground_albedo, settings.rayleigh_scale, settings.mie_scale,
                                     settings.mie_anisotropy, settings.ozone_scale, settings.sun_disc_angle});
-        air.camera_altitude  = Math::max(camera.position.y, 0.0f) * 0.001f;
-        m_scene.aerial_scale = Math::max(settings.aerial_perspective_scale, 0.0f);
+        air.camera_altitude   = Math::max(camera.position.y, 0.0f) * 0.001f;
+        authored.aerial_scale = Math::max(settings.aerial_perspective_scale, 0.0f);
         // The tables hold a sun of one, so its brightness and colour change without baking them again.
         air.sun_illuminance  = {1.0f, 1.0f, 1.0f};
         m_scene.sky_radiance = Math::Vec3f::zero();
@@ -647,7 +650,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
                 sun.shadow_index = -1;
             }
         }
-        m_scene.atmosphere = air;
+        authored.atmosphere = air;
     }
     if (m_scene.has_sky)
     {
@@ -657,7 +660,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     }
     m_scene.sky_camera = SkyCamera::from_matrices(camera.view, camera.projection);
     SkyCamera& sky     = m_scene.sky_camera;
-    if (m_scene.has_sky && !m_scene.atmosphere && scene.registry().all_of<TransformComponent>(skies.front()))
+    if (m_scene.has_sky && !authored.atmosphere && scene.registry().all_of<TransformComponent>(skies.front()))
     {
         // A photographed sky turns with its entity's yaw, sun and all.
         const auto&       transform = scene.registry().get<TransformComponent>(skies.front());

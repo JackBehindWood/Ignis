@@ -1,5 +1,5 @@
-#include "Atmosphere.hlsl"
-#include "Fog.hlsl"
+#include "modules/atmosphere/Atmosphere.hlsl"
+#include "modules/atmosphere/Fog.hlsl"
 
 struct SkyCamera
 {

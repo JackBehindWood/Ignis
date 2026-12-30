@@ -626,6 +626,8 @@ bool ShaderCache::compile(const Request& request, Vector<ShaderStageOutput>& out
     if (!m_engine_include_dir.empty())
     {
         effective_opts.include_dirs.push_back(m_engine_include_dir);
+        // A module includes its own headers by their path from the shader root.
+        effective_opts.include_dirs.push_back(m_engine_include_dir.parent_path());
     }
 
     ShaderCompiler compiler(detect_target());

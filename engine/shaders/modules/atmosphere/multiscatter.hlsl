@@ -1,4 +1,4 @@
-#include "Atmosphere.hlsl"
+#include "modules/atmosphere/Atmosphere.hlsl"
 
 ConstantBuffer<Atmosphere> g_air           : register(b0, space8);
 Texture2D<float4>          g_transmittance : register(t0, space9);

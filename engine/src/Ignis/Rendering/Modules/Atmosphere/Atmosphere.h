@@ -7,7 +7,7 @@
 namespace Ignis
 {
 
-// The planet and the air of Hillaire 2020, in kilometres. Mirrored by shaders/sky/Atmosphere.hlsl.
+// The planet and the air of Hillaire 2020, in kilometres. Mirrored by shaders/modules/atmosphere/Atmosphere.hlsl.
 inline constexpr float k_ground_radius = 6360.0f;
 inline constexpr float k_top_radius    = 6460.0f;
 

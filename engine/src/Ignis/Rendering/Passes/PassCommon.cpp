@@ -1,3 +1,4 @@
+#include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
 #include "igpch.h"
 #include "PassCommon.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
@@ -6,6 +7,21 @@
 
 namespace Ignis
 {
+
+void bind_set(ShaderBinder& binder, const RGResources& resources, const RGBindingSet& set)
+{
+    for (const RGBinding& binding : set)
+    {
+        if (binding.constants)
+        {
+            binder.uniform_buffer(binding.name, binding.constants, binding.offset);
+        }
+        else if (GRITexture2D* texture = resources.try_get(binding.texture))
+        {
+            binder.texture(binding.name, texture);
+        }
+    }
+}
 
 void bind_view_frame(const ViewState& state, ShaderBinder& binder)
 {

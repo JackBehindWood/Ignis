@@ -427,7 +427,6 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
             ShaderCache::get().get_or_compile(engine_shaders_root / file, GRIShaderStage::Compute, opts);
         return shader ? s_material_factory.get_or_create_compute(shader) : nullptr;
     };
-    s_global_cache.set_fog_pipelines({compute("fog/inject.hlsl"), compute("fog/integrate.hlsl")});
 
     ShaderCompilerOptions cull_opts;
     cull_opts.stages[0] = {GRIShaderStage::Compute};
@@ -516,6 +515,17 @@ void Renderer::bind_no_screen_lighting(ShaderBinder& binder)
     binder.texture("g_contact", s_black_texture.get());
 }
 
+void Renderer::bind_neutrals(ShaderBinder& binder)
+{
+    for (const RenderModuleId id : s_modules.order())
+    {
+        if (s_modules.is_enabled(id))
+        {
+            s_modules.get(id).bind_neutral(binder);
+        }
+    }
+}
+
 void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment)
 {
     const SharedPtr<RenderTexture2D> lut = s_global_cache.get_brdf_lut();
@@ -527,15 +537,12 @@ void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment
     binder.texture("g_shadow_local", s_no_shadow.get());
     binder.texture("g_ltc_matrix", s_ltc_matrix.get());
     binder.texture("g_ltc_amplitude", s_ltc_amplitude.get());
-    binder.texture("g_aerial_scattering", s_black_volume.get());
-    binder.texture("g_aerial_transmittance", s_black_volume.get());
-    binder.texture("g_fog_volume", s_black_volume.get());
+    bind_neutrals(binder);
     bind_no_screen_lighting(binder);
 }
 
 void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
-                        const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded, const GPUFog& fog,
-                        GRITexture2D* fog_volume)
+                        const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded)
 {
     const SharedPtr<Material> material = s_global_cache.get_sky_material(encoded);
     if (!material || !environment)
@@ -548,10 +555,6 @@ void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uni
     ShaderBinder binder(cmd, *material->get_pipeline_entry());
     binder.uniform_buffer("g_camera", params.buffer, params.offset);
     binder.texture("g_sky", environment.radiance->get_texture());
-    const FrameUniformAllocator::Allocation haze = uniforms.allocate(&fog, sizeof(fog));
-    binder.uniform_buffer("g_fog", haze.buffer, haze.offset);
-    binder.texture("g_irradiance", environment.irradiance->get_texture());
-    binder.texture("g_fog_volume", fog_volume ? fog_volume : s_black_volume.get());
     cmd.draw_primitives(3);
 }
 

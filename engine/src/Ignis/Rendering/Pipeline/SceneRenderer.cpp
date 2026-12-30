@@ -3,7 +3,6 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
-#include "Ignis/Rendering/Passes/FogPass.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Passes/CullPass.h"
 #include "Ignis/Rendering/Passes/DepthPrePass.h"
@@ -74,13 +73,14 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     RecordContext context{view, rs, builder, blackboard};
 
     PipelineInputs inputs;
-    inputs.color                    = color;
-    inputs.depth                    = depth;
-    inputs.draws                    = {vis_h, draw_args_h};
-    inputs.gpu_visible              = add_cull_pass(view, builder, entity_count);
-    inputs.lighting.shadows         = add_shadow_passes(view, builder, inputs.draws);
-    blackboard.add<ShadowAtlases>() = inputs.lighting.shadows;
-    inputs.lighting.clusters        = add_light_cluster_pass(view, builder);
+    inputs.color                      = color;
+    inputs.depth                      = depth;
+    inputs.draws                      = {vis_h, draw_args_h};
+    inputs.gpu_visible                = add_cull_pass(view, builder, entity_count);
+    inputs.lighting.shadows           = add_shadow_passes(view, builder, inputs.draws);
+    blackboard.add<ShadowAtlases>()   = inputs.lighting.shadows;
+    inputs.lighting.clusters          = add_light_cluster_pass(view, builder);
+    blackboard.add<LightingHandles>() = inputs.lighting;
     record_modules(RecordPoint::BeforeGeometry, context);
     if (const SceneSky* sky = blackboard.find<SceneSky>())
     {
@@ -89,10 +89,6 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     if (const auto* media = blackboard.find<Published<MediaRole>>())
     {
         inputs.lighting.media = media->bindings;
-    }
-    if (state.fog.volume.x > 0.0f && (view.scene_debug_mode() == 0 || view.scene_debug_mode() == k_fog_debug_mode))
-    {
-        inputs.lighting.fog = add_fog_passes(view, rs, builder, inputs.lighting);
     }
     const bool            deferred = Renderer::get_config().shading_path == ShadingPath::Deferred;
     const GeometryHandles geometry =

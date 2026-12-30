@@ -2,6 +2,8 @@
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
 #include "IgnisBackend/spirv/HlslSpirvCompiler.h"
+#include "Ignis/Rendering/Modules/DefaultModules.h"
+#include "Ignis/Rendering/Modules/ModuleRegistry.h"
 
 using namespace Ignis;
 
@@ -34,6 +36,11 @@ TEST_SUITE("ShaderSources")
         HlslSpirvCompiler hlsl;
         hlsl.set_include_dirs({engine / "include", engine});
 
+        // A module's own shaders declare their resources at the registers it is handed.
+        ModuleRegistry modules;
+        register_default_modules(modules);
+        const auto composed = modules.composition(engine);
+
         uint32_t compiled = 0;
         for (const Path& root : {engine, editor})
         {
@@ -55,7 +62,7 @@ TEST_SUITE("ShaderSources")
                         continue;
                     }
                     INFO(path.string() << " " << entry_point);
-                    CHECK_FALSE(hlsl.compile_to_binary(source, entry_point, stage, {}).empty());
+                    CHECK_FALSE(hlsl.compile_to_binary(source, entry_point, stage, composed).empty());
                     ++stages;
                 }
                 INFO(path.string());

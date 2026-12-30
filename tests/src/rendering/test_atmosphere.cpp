@@ -2,6 +2,7 @@
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include "../support/atmosphere.h"
+#include "Ignis/Rendering/Modules/Atmosphere/SkySettings.h"
 
 using namespace Ignis;
 
@@ -148,8 +149,8 @@ Math::Vec3f chosen_sun(float first_intensity, bool first_ticked, float second_in
     extractor.prepare(scene);
     const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 1.0f, -3.0f}));
     // The sun leads the directional lights, so it keeps the cascades.
-    CHECK((rs.lights.front().direction + rs.atmosphere->sun_direction).length() < 0.001f);
-    return rs.atmosphere->sun_direction;
+    CHECK((rs.lights.front().direction + rs.settings.get<SkySettings>().atmosphere->sun_direction).length() < 0.001f);
+    return rs.settings.get<SkySettings>().atmosphere->sun_direction;
 }
 
 } // namespace

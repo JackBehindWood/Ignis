@@ -8,7 +8,7 @@ namespace Ignis
 {
 
 GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHandle color, RGTextureHandle depth,
-                                const DrawHandles& draws, const RGBindingSet& media, RGTextureHandle fog)
+                                const DrawHandles& draws, const RGBindingSet& media)
 {
     ViewState&               state  = view.state();
     const RenderTargetLayout layout = Renderer::get_gbuffer_layout();
@@ -28,17 +28,13 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
 
     read_draws(builder, draws);
     builder.read(media);
-    if (fog.is_valid())
-    {
-        builder.read_texture(fog);
-    }
     builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_render_target(1, gbuffer.albedo_metallic, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.write_render_target(2, gbuffer.normal_roughness, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_render_target(3, gbuffer.occlusion, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});
     builder.add_pass("GBuffer", RGPassType::Graphics,
-                     [&view, &state, media, fog](const RGResources& resources, GRICommandList& cmd)
+                     [&view, &state, media](const RGResources& resources, GRICommandList& cmd)
                      {
                          if (state.fwd_batches.empty() || !state.frame_buffers().entity_data ||
                              !state.frame_buffers().visible_indices || !bind_scene_geometry(cmd))
@@ -63,16 +59,8 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
                                  bind_view_frame(state, *binder);
                                  bind_instances(state, *binder);
                                  // Emissive is dimmed by the air here, as the lighting pass cannot reach it.
-                                 binder->texture("g_aerial_transmittance", Renderer::get_black_volume());
-                                 for (const RGBinding& binding : media)
-                                 {
-                                     if (GRITexture2D* texture = resources.try_get(binding.texture))
-                                     {
-                                         binder->texture(binding.name, texture);
-                                     }
-                                 }
-                                 GRITexture2D* froxels = resources.try_get(fog);
-                                 binder->texture("g_fog_volume", froxels ? froxels : Renderer::get_black_volume());
+                                 Renderer::bind_neutrals(*binder);
+                                 bind_set(*binder, resources, media);
                              }
                              cmd.set_front_face(batch.mirrored);
                              binder->uniform_buffer("g_material", batch.material->get_params_buffer()

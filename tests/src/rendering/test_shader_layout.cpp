@@ -107,8 +107,6 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPUFrameData, screen_gi),
             MEMBER(GPUFrameData, shadow_frame),
             MEMBER(GPUFrameData, shadow_quality),
-            MEMBER(GPUFrameData, aerial_inverse_range),
-            MEMBER(GPUFrameData, fog),
         };
         CHECK(members_of(compiler, frame) == expected);
         CHECK(compiler.get_declared_struct_size(frame) == sizeof(GPUFrameData));

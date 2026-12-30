@@ -2,6 +2,7 @@
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include "../support/atmosphere.h"
+#include "Ignis/Rendering/Modules/Atmosphere/SkySettings.h"
 
 using namespace Ignis;
 
@@ -44,8 +45,8 @@ struct Air
         Renderer::begin_frame(nullptr);
         RGBuilder          builder;
         const RenderScene& rs = extractor.extract(scene, camera);
-        REQUIRE(rs.atmosphere);
-        params = *rs.atmosphere;
+        REQUIRE(rs.settings.get<SkySettings>().atmosphere);
+        params = *rs.settings.get<SkySettings>().atmosphere;
         renderer.render_post(view, renderer.render_scene(view, rs, builder), builder);
         builder.execute(RenderSystem::get_command_list());
         Renderer::end_frame();

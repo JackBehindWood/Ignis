@@ -1,7 +1,6 @@
 #pragma once
 
 #include "Ignis/Rendering/Modules/RenderModule.h"
-#include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/ShadowMaps/Shadows.h"
 #include "Ignis/Rendering/ShadowMaps/ShadowCache.h"
@@ -123,9 +122,6 @@ struct ViewState
     GRITexture2DPtr         screen_depth_rt;  // one sample of a multisampled depth
 
     RGHistoryTexture                  color_history; // linear colour, frames accumulated
-    RGHistoryTexture                  fog_history;   // the froxels' light and extinction
-    float                             fog_history_pre_exposure = 1.0f;
-    float                             fog_history_reach        = 0.0f;
     RGHistoryTexture                  depth_history; // view depth
     uint32_t                          debug_mode = 0;
     FrameUniformAllocator::Allocation lights{};
@@ -153,7 +149,6 @@ struct ViewState
     float           pre_exposure         = 1.0f; // this frame's; develop.exposure is what remains to be applied
     float           history_pre_exposure = 1.0f; // the one the temporal history holds
     Math::Vec3f     sky_scale            = {1.0f, 1.0f, 1.0f};
-    GPUFog          fog{}; // all zero without fog
     DevelopSettings develop;
     ExposureStats   exposure_stats;
     GRIBufferPtr    exposure;  // of an adapting view, carried from frame to frame

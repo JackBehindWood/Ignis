@@ -14,4 +14,11 @@ inline const Ignis::AtmosphereState& atmosphere_of(Ignis::SceneView& view)
     return static_cast<Ignis::AtmosphereModule&>(modules.get(modules.find<Ignis::AtmosphereModule>())).atmosphere(view);
 }
 
+inline const Ignis::RGHistoryTexture& fog_history_of(Ignis::SceneView& view)
+{
+    auto& modules = Ignis::Renderer::get_modules();
+    return static_cast<Ignis::AtmosphereModule&>(modules.get(modules.find<Ignis::AtmosphereModule>()))
+        .fog_history(view);
+}
+
 } // namespace IgnisTests

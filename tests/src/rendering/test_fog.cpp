@@ -3,6 +3,7 @@
 #include "../support/scene.h"
 
 #include <numbers>
+#include "../support/atmosphere.h"
 
 using namespace Ignis;
 
@@ -484,7 +485,7 @@ TEST_SUITE("Fog")
             {
                 seen = watcher.frame(dark.scene, dark.camera);
             }
-            const RGTextureDesc& froxels = watcher.view.state().fog_history.desc();
+            const RGTextureDesc& froxels = IgnisTests::fog_history_of(watcher.view).desc();
             CHECK(froxels.width == (k_size + tile - 1) / tile);
             CHECK(froxels.depth == slices);
             CHECK(seen == doctest::Approx(want).epsilon(0.08).scale(0.0));

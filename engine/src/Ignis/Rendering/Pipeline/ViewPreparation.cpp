@@ -17,29 +17,6 @@ namespace Ignis
 namespace
 {
 
-// None for an orthographic camera, whose rays do not spread from a point.
-GPUFog fog_constants(const RenderScene& rs, const ViewState& state, VolumetricQuality quality)
-{
-    if (!rs.fog || rs.fog->density <= 0.0f || rs.camera.projection.m[15] != 0.0f)
-    {
-        return {};
-    }
-    Math::Vec3f toward_sun = Math::Vec3f::zero();
-    Math::Vec3f sun_light  = Math::Vec3f::zero();
-    if (!rs.lights.empty() && rs.lights.front().type == LightType::Directional)
-    {
-        const GPULightData& sun = rs.lights.front();
-        toward_sun              = -sun.direction;
-        sun_light               = sun.color * (sun.intensity * sun.volumetric * state.pre_exposure);
-    }
-    GPUFog         fog    = make_fog(*rs.fog, rs.camera.position.y, toward_sun, sun_light, state.sky_scale);
-    const uint32_t tile   = fog_grid(quality).tile;
-    const auto     extent = [tile](uint32_t pixels)
-    { return static_cast<float>(pixels) / static_cast<float>((pixels + tile - 1) / tile * tile); };
-    fog.volume = {Math::max(rs.fog->volumetric_distance, 1.0f), extent(state.width), extent(state.height), 0.0f};
-    return fog;
-}
-
 constexpr float k_temporal_mip_bias = -0.5f;
 
 void ensure_gpu_buffers(ViewState& state)
@@ -492,8 +469,6 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.exposure     = state.develop.exposure;
     fd.pre_exposure = state.pre_exposure;
     fd.sky_scale    = state.sky_scale;
-    state.fog       = fog_constants(rs, state, view.volumetric_quality);
-    fd.fog          = state.fog;
     fd.sample_count = state.samples;
 
     PrepareContext preparing{view, rs, fd};
@@ -537,10 +512,6 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     if (first)
     {
         state.depth_history.invalidate();
-    }
-    if (first || !state.temporal)
-    {
-        state.fog_history.invalidate();
     }
     // Without accumulation the colour history is the last lit frame, which only a module that asked reads.
     if (state.temporal ? first : !state.history_valid || !state.needs.lit_history)

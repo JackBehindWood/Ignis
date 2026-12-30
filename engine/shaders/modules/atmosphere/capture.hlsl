@@ -1,5 +1,5 @@
 #include "IBL.hlsl"
-#include "Atmosphere.hlsl"
+#include "modules/atmosphere/Atmosphere.hlsl"
 
 struct FaceParams
 {

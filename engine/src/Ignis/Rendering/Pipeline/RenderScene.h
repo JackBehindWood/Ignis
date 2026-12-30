@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Math/Math.h"
 #include "Ignis/Math/Frustum.h"
 #include "CameraData.h"
@@ -96,29 +95,26 @@ struct MovedProxy
 
 struct RenderScene
 {
-    Vector<GPUInstanceData>    instance_data; // indexed by DrawProxy::entity_index
-    Vector<CullProxy>          cull_proxies;  // parallel to instance_data
-    Vector<DrawProxy>          depth_proxies; // sorted front-to-back, opaques only
-    Vector<DrawProxy>          fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
-    GPUFrameData               frame_data;
-    Vector<GPULightData>       lights;         // directional, then point and spot by importance
-    Vector<ShadowSource>       shadow_sources; // parallel to lights
-    Math::Frustum              frustum;        // camera frustum for GPU cull pass
-    CameraData                 camera;
-    Vector<DrawProxy>          caster_proxies; // everything that casts shadows, seen or not
-    float                      shadow_distance = 60.0f;
-    float                      contact_length  = 0.2f; // of the sun's contact shadows; zero for none
-    bool                       has_sky         = false;
-    SkyCamera                  sky_camera;
-    String                     environment_key;                   // the photographed sky, as the scene names it
-    Math::Vec3f                sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
-    Optional<AtmosphereParams> atmosphere;
-    float                      aerial_scale = 1.0f; // of the air between camera and scene; zero for none
-    Optional<FogSettings>      fog;
-    Vector<MovedProxy>         moved; // visible ones
-    uint64_t                   scene_revision = 0;
-    DevelopSettings            develop;
-    SceneSettings              settings; // of the modules
+    Vector<GPUInstanceData> instance_data; // indexed by DrawProxy::entity_index
+    Vector<CullProxy>       cull_proxies;  // parallel to instance_data
+    Vector<DrawProxy>       depth_proxies; // sorted front-to-back, opaques only
+    Vector<DrawProxy>       fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
+    GPUFrameData            frame_data;
+    Vector<GPULightData>    lights;         // directional, then point and spot by importance
+    Vector<ShadowSource>    shadow_sources; // parallel to lights
+    Math::Frustum           frustum;        // camera frustum for GPU cull pass
+    CameraData              camera;
+    Vector<DrawProxy>       caster_proxies; // everything that casts shadows, seen or not
+    float                   shadow_distance = 60.0f;
+    float                   contact_length  = 0.2f; // of the sun's contact shadows; zero for none
+    bool                    has_sky         = false;
+    SkyCamera               sky_camera;
+    String                  environment_key;                   // the photographed sky, as the scene names it
+    Math::Vec3f             sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
+    Vector<MovedProxy>      moved;                             // visible ones
+    uint64_t                scene_revision = 0;
+    DevelopSettings         develop;
+    SceneSettings           settings; // of the modules
 };
 
 } // namespace Ignis
