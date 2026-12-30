@@ -10,7 +10,7 @@ GeometryHandles ForwardPipeline::add_geometry(SceneView& view, RGBuilder& builde
 {
     const auto [color, depth, draws, gpu_visible, lighting] = inputs;
     ViewState& state                                        = view.state();
-    if (!state.screen)
+    if (!state.needs.surfaces)
     {
         add_depth_prepass(view, builder, depth, draws, gpu_visible, state.frame);
         return {};

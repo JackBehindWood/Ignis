@@ -38,8 +38,8 @@ void ResolveModule::configure(ViewRequest& request)
 {
     if (request.view.state().temporal)
     {
-        request.flat_image_depth = true;
-        request.motion           = true;
+        request.needs.flat_image_depth = true;
+        request.needs.motion           = true;
     }
 }
 

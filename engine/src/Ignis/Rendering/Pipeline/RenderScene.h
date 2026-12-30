@@ -9,7 +9,6 @@
 #include "Ignis/Rendering/Pipeline/FrameData.h"
 #include "Ignis/Rendering/Pipeline/DevelopSettings.h"
 #include "Ignis/Rendering/Pipeline/SceneSettings.h"
-#include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
 
 namespace Ignis
 {
@@ -120,7 +119,6 @@ struct RenderScene
     uint64_t                   scene_revision = 0;
     DevelopSettings            develop;
     SceneSettings              settings; // of the modules
-    ScreenEffectSettings       screen;
 };
 
 } // namespace Ignis

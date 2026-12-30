@@ -25,8 +25,9 @@ struct DebugParams
 
 } // namespace
 
-RGTextureHandle add_screen_debug_pass(SceneView& view, RGBuilder& builder, const BouncePipelines& owned,
-                                      const ScreenInputs& inputs, const ScreenLightingHandles& screen)
+RGTextureHandle add_screen_debug_pass(SceneView& view, BounceViewState& bounce, RGBuilder& builder,
+                                      const BouncePipelines& owned, const ScreenInputs& inputs,
+                                      const ScreenLightingHandles& screen)
 {
     const ViewState& state = view.state();
     // The history shown is the occlusion's where it ran, else the reflections'.

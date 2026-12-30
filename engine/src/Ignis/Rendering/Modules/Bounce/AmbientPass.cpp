@@ -51,15 +51,16 @@ void bind_params(ShaderBinder& binder, const AmbientParams& params)
 
 } // namespace
 
-ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                                       const BouncePipelines& owned, const ScreenInputs& inputs,
+ScreenLightingHandles add_ambient_pass(SceneView& view, BounceViewState& bounce, const RenderScene& rs,
+                                       RGBuilder& builder, const BouncePipelines& owned, const ScreenInputs& inputs,
                                        RGTextureHandle velocity, RGTextureHandle colour,
                                        const LightingHandles& lighting)
 {
-    ViewState&             state    = view.state();
-    const uint32_t         width    = state.width;
-    const uint32_t         height   = state.height;
-    const AmbientPipelines pipeline = owned.ambient;
+    const ScreenEffectSettings& effects  = rs.settings.get<ScreenEffectSettings>();
+    ViewState&                  state    = view.state();
+    const uint32_t              width    = state.width;
+    const uint32_t              height   = state.height;
+    const AmbientPipelines      pipeline = owned.ambient;
 
     AmbientParams params{};
     params.inverse_view_projection = inverse_view_projection_at_camera(rs.camera, state.jitter);
@@ -68,7 +69,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
     params.camera_right   = {v.m[0], v.m[4], v.m[8], std::abs(rs.camera.projection.m[5]) * 0.5f * float(height)};
     params.camera_up      = {v.m[1], v.m[5], v.m[9], perspective ? 0.0f : 1.0f};
     params.camera_forward = {v.m[2], v.m[6], v.m[10],
-                             Math::max(rs.screen.gi ? rs.screen.gi_distance : rs.screen.ao_radius, 0.01f)};
+                             Math::max(effects.gi ? effects.gi_distance : effects.ao_radius, 0.01f)};
     params.size[0]        = width;
     params.size[1]        = height;
     const ScreenGrid grid = screen_grid(view, screen_sampling(view).scale);
@@ -79,10 +80,10 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
     params.scale          = grid.scale;
     params.frame          = state.noise_frame;
     // With bounced light, what a surface blocks of the sky is what it sends back, so it all has to be blocked.
-    params.intensity        = rs.screen.ambient_occlusion ? Math::clamp(rs.screen.ao_intensity, 0.0f, 1.0f) : 1.0f;
-    params.bounce           = rs.screen.gi ? 1 : 0;
-    params.most             = k_brightest / std::exp2(state.develop.exposure);
-    params.bounce_intensity = Math::clamp(rs.screen.gi_intensity, 0.0f, 1.0f);
+    params.intensity                 = effects.ambient_occlusion ? Math::clamp(effects.ao_intensity, 0.0f, 1.0f) : 1.0f;
+    params.bounce                    = effects.gi ? 1 : 0;
+    params.most                      = k_brightest / std::exp2(state.develop.exposure);
+    params.bounce_intensity          = Math::clamp(effects.gi_intensity, 0.0f, 1.0f);
     const ReprojectionConstants last = make_reprojection(state, rs.camera);
     params.reprojection              = last.reprojection;
     params.previous_depth_plane      = last.previous_depth_plane;
@@ -90,7 +91,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
     params.jitter_ndc[1]             = state.jitter.y;
     const ScreenSampling sampling    = screen_sampling(view);
     params.slices                    = sampling.slices;
-    params.steps                     = rs.screen.gi ? sampling.gi_steps : sampling.steps;
+    params.steps                     = effects.gi ? sampling.gi_steps : sampling.steps;
 
     const RGTextureDesc   march_desc{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
     const DenoisedSignals march{builder.create_texture("ambient_march", march_desc),
@@ -98,11 +99,11 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
 
     ScreenLightingHandles out;
     out.indirect = builder.import_texture(
-        "screen_indirect", screen_target(state.screen_indirect_rt, width, height, GRIPixelFormat::RGBA16Float));
-    out.bent = builder.import_texture("screen_bent",
-                                      screen_target(state.screen_bent_rt, width, height, GRIPixelFormat::RGB10A2Unorm));
+        "screen_indirect", screen_target(bounce.screen_indirect_rt, width, height, GRIPixelFormat::RGBA16Float));
+    out.bent = builder.import_texture(
+        "screen_bent", screen_target(bounce.screen_bent_rt, width, height, GRIPixelFormat::RGB10A2Unorm));
     out.view_depth = builder.import_texture(
-        "screen_view_depth", screen_target(state.screen_view_depth_rt, width, height, GRIPixelFormat::R32Float));
+        "screen_view_depth", screen_target(bounce.screen_view_depth_rt, width, height, GRIPixelFormat::R32Float));
 
     // Without bounce light there is no last frame to read, so any texture fills the slot.
     const RGTextureHandle lit = colour.is_valid() ? colour : inputs.normal;
@@ -135,7 +136,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
 
     const DenoisedSignals filtered =
         view.screen_filter ? add_denoise_passes(view, rs, builder, owned, march, inputs, velocity,
-                                                state.ambient_history, params.offset, DenoiseKind::Ambient)
+                                                bounce.ambient_history, params.offset, DenoiseKind::Ambient)
                            : march;
 
     out.meta = filtered.meta;

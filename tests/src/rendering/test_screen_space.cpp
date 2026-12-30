@@ -2,11 +2,13 @@
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include "../support/screen_reference.h"
-#include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
+#include "Ignis/Rendering/Modules/Bounce/ScreenGrid.h"
+#include "Ignis/Rendering/Passes/ScreenInputs.h"
 #include "Ignis/Rendering/Modules/Bounce/Pyramids.h"
 
 #include <cstdlib>
 #include <cstring>
+#include "../support/bounce.h"
 
 using namespace Ignis;
 
@@ -220,9 +222,9 @@ struct Found
 
 Found found_by(SceneView& view)
 {
-    const Vector<float> indirect = halves_of(view.state().screen_indirect_rt.get(), 0);
+    const Vector<float> indirect = halves_of(IgnisTests::bounce_of(view).screen_indirect_rt.get(), 0);
     Vector<uint8_t>     bytes;
-    RenderSystem::get_gri()->read_texture_sync(view.state().screen_bent_rt.get(), 0, 0, bytes);
+    RenderSystem::get_gri()->read_texture_sync(IgnisTests::bounce_of(view).screen_bent_rt.get(), 0, 0, bytes);
     Found found;
     for (size_t i = 0; i < bytes.size() / 4; ++i)
     {
@@ -342,7 +344,7 @@ EnvironmentMaps uniform_environment()
 // The bounced light as the last frame holds it, as a share of what a surface of the emitter's radiance sends.
 Vector<float> bounce_shares(SceneView& view, float nits)
 {
-    const Vector<float> indirect = halves_of(view.state().screen_indirect_rt.get(), 0);
+    const Vector<float> indirect = halves_of(IgnisTests::bounce_of(view).screen_indirect_rt.get(), 0);
     Vector<float>       shares;
     for (size_t i = 0; i < indirect.size(); i += 4)
     {
@@ -447,11 +449,12 @@ TEST_SUITE("ScreenSpace")
         viewer.view.resize(k_width, k_height);
         viewer.render(scene, 2);
 
-        ViewState& state = viewer.view.state();
-        REQUIRE(state.depth_pyramid_rt);
+        ViewState&       state  = viewer.view.state();
+        BounceViewState& bounce = IgnisTests::bounce_of(viewer.view);
+        REQUIRE(bounce.depth_pyramid_rt);
         Vector<float> expected = floats_of(state.depth_rt.get(), 0);
         REQUIRE(expected.size() == size_t(k_width) * k_height);
-        CHECK(floats_of(state.depth_pyramid_rt.get(), 0) == expected);
+        CHECK(floats_of(bounce.depth_pyramid_rt.get(), 0) == expected);
         uint32_t width = k_width, height = k_height;
         for (uint32_t mip = 1; mip < pyramid_levels(k_width, k_height); ++mip)
         {
@@ -460,7 +463,7 @@ TEST_SUITE("ScreenSpace")
                               { return *std::max_element(texels.begin(), texels.end()); });
             width    = std::max(width / 2, 1u);
             height   = std::max(height / 2, 1u);
-            CHECK(floats_of(state.depth_pyramid_rt.get(), mip) == expected);
+            CHECK(floats_of(bounce.depth_pyramid_rt.get(), mip) == expected);
         }
     }
 
@@ -480,11 +483,12 @@ TEST_SUITE("ScreenSpace")
             Viewer viewer;
             viewer.view.temporal_aa = false;
             viewer.render(scene, 3);
-            ViewState& state = viewer.view.state();
-            REQUIRE(state.colour_pyramid_rt);
+            ViewState&       state  = viewer.view.state();
+            BounceViewState& bounce = IgnisTests::bounce_of(viewer.view);
+            REQUIRE(bounce.colour_pyramid_rt);
 
             // A still scene: the frame before is the frame now, whatever pre-exposure each is stored at.
-            const Vector<float> before     = halves_of(state.colour_pyramid_rt.get(), 0);
+            const Vector<float> before     = halves_of(bounce.colour_pyramid_rt.get(), 0);
             viewer.view.pre_exposure_shift = 1;
             viewer.render(scene);
             Vector<float> scaled = before;
@@ -492,17 +496,17 @@ TEST_SUITE("ScreenSpace")
             {
                 scaled[i] *= i % 4 == 3 ? 1.0f : 2.0f;
             }
-            const Vector<float> after = halves_of(state.colour_pyramid_rt.get(), 0);
+            const Vector<float> after = halves_of(bounce.colour_pyramid_rt.get(), 0);
             CHECK(*std::max_element(before.begin(), before.end()) > 0.0f);
             CHECK(values_apart(after, scaled, 0.01f) == 0);
             if (samples == 1)
             {
                 viewer.render(scene);
-                CHECK(values_apart(halves_of(state.colour_pyramid_rt.get(), 0), halves_of(state.color_rt.get(), 0),
+                CHECK(values_apart(halves_of(bounce.colour_pyramid_rt.get(), 0), halves_of(state.color_rt.get(), 0),
                                    0.01f) == 0);
             }
 
-            Vector<float> expected = halves_of(state.colour_pyramid_rt.get(), 0);
+            Vector<float> expected = halves_of(bounce.colour_pyramid_rt.get(), 0);
             uint32_t      width = k_size, height = k_size;
             for (uint32_t mip = 1; mip < pyramid_levels(k_size, k_size); ++mip)
             {
@@ -519,13 +523,13 @@ TEST_SUITE("ScreenSpace")
                                   });
                 width /= 2;
                 height /= 2;
-                CHECK(values_apart(halves_of(state.colour_pyramid_rt.get(), mip), expected, 0.01f) == 0);
-                expected = halves_of(state.colour_pyramid_rt.get(), mip);
+                CHECK(values_apart(halves_of(bounce.colour_pyramid_rt.get(), mip), expected, 0.01f) == 0);
+                expected = halves_of(bounce.colour_pyramid_rt.get(), mip);
             }
 
             viewer.view.reset_history();
             viewer.render(scene);
-            const Vector<float> cut = halves_of(state.colour_pyramid_rt.get(), 0);
+            const Vector<float> cut = halves_of(bounce.colour_pyramid_rt.get(), 0);
             for (size_t i = 0; i < cut.size(); ++i)
             {
                 REQUIRE(cut[i] == (i % 4 == 3 ? 1.0f : 0.0f));
@@ -972,7 +976,7 @@ TEST_SUITE("ScreenSpace")
         for (int frame = 0; frame < k_frames; ++frame)
         {
             viewer.render(scene);
-            const Vector<float> now = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+            const Vector<float> now = halves_of(IgnisTests::bounce_of(viewer.view).screen_specular_rt.get(), 0);
             sum.resize(now.size());
             square.resize(now.size());
             for (size_t i = 0; i < now.size(); ++i)
@@ -1023,7 +1027,7 @@ TEST_SUITE("ScreenSpace")
                 for (int frame = 0; frame < 128; ++frame)
                 {
                     viewer.render(scene);
-                    const Vector<float> now = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+                    const Vector<float> now = halves_of(IgnisTests::bounce_of(viewer.view).screen_specular_rt.get(), 0);
                     for (size_t i = 0; i < now.size(); ++i)
                     {
                         total += i % 4 != 3 ? now[i] : 0.0f;
@@ -1094,7 +1098,7 @@ TEST_SUITE("ScreenSpace")
             Viewer viewer;
             still(viewer);
             viewer.render(scene, 160);
-            const auto       read  = [&] { return halves_of(viewer.view.state().screen_specular_rt.get(), 0); };
+            const auto read = [&] { return halves_of(IgnisTests::bounce_of(viewer.view).screen_specular_rt.get(), 0); };
             const Steadiness found = steadiness_of(viewer, scene, read, 4);
 
             // Switched off, against a view that never saw it lit.
@@ -1103,7 +1107,7 @@ TEST_SUITE("ScreenSpace")
             Viewer fresh;
             still(fresh);
             fresh.render(scene, 160);
-            const Vector<float> settled = halves_of(fresh.view.state().screen_specular_rt.get(), 0);
+            const Vector<float> settled = halves_of(IgnisTests::bounce_of(fresh.view).screen_specular_rt.get(), 0);
             const auto          away    = [&](const Vector<float>& now)
             {
                 double sum = 0.0;
@@ -1215,7 +1219,7 @@ TEST_SUITE("ScreenSpace")
         };
         const auto mirrored = [&]
         {
-            const Vector<float> found = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+            const Vector<float> found = halves_of(IgnisTests::bounce_of(viewer.view).screen_specular_rt.get(), 0);
             double              total = 0.0;
             for (size_t i = 0; i < found.size(); i += 4)
             {
@@ -1272,7 +1276,7 @@ TEST_SUITE("ScreenSpace")
         viewer.view.temporal_aa = false;
         viewer.render(scene, 16);
 
-        const Vector<float> specular = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+        const Vector<float> specular = halves_of(IgnisTests::bounce_of(viewer.view).screen_specular_rt.get(), 0);
         const float         white    = nits * viewer.view.state().pre_exposure;
         uint32_t            hits = 0, hits_found = 0, misses = 0, ghosts = 0;
         for (uint32_t y = 2; y < k_size - 2; y += 2)
@@ -1335,7 +1339,7 @@ TEST_SUITE("ScreenSpace")
             viewer.view.screen_iterations = iterations;
             viewer.view.reset_history();
             viewer.render(scene, 2);
-            const Vector<float> specular = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+            const Vector<float> specular = halves_of(IgnisTests::bounce_of(viewer.view).screen_specular_rt.get(), 0);
             uint32_t            hits     = 0;
             for (size_t i = 3; i < specular.size(); i += 4)
             {
@@ -1459,7 +1463,7 @@ TEST_SUITE("ScreenSpace")
             viewer.view.screen_quality = quality;
             viewer.render(scene, 16);
 
-            const Vector<float> specular = halves_of(viewer.view.state().screen_specular_rt.get(), 0);
+            const Vector<float> specular = halves_of(IgnisTests::bounce_of(viewer.view).screen_specular_rt.get(), 0);
             const float         white    = nits * viewer.view.state().pre_exposure;
             uint32_t            bright   = 0;
             for (size_t i = 0; i < specular.size(); i += 4)

@@ -11,6 +11,7 @@
 #include "Ignis/Rendering/Resources/PBRMaterialParams.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Modules/Bounce/ScreenEffectSettings.h"
 #include "Ignis/Rendering/Modules/Post/PostSettings.h"
 #include "Ignis/Scene/MaterialResolver.h"
 #include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
@@ -520,30 +521,30 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             break;
         }
     };
-    m_scene.screen = {};
+    m_scene.settings.of<ScreenEffectSettings>() = {};
     first(TypeTag<AmbientOcclusionComponent>{},
           [&](const AmbientOcclusionComponent& c)
           {
-              m_scene.screen.ambient_occlusion = true;
-              m_scene.screen.ao_intensity      = c.intensity;
-              m_scene.screen.ao_radius         = c.radius;
-              m_scene.screen.ao_direct         = c.direct_light;
+              m_scene.settings.of<ScreenEffectSettings>().ambient_occlusion = true;
+              m_scene.settings.of<ScreenEffectSettings>().ao_intensity      = c.intensity;
+              m_scene.settings.of<ScreenEffectSettings>().ao_radius         = c.radius;
+              m_scene.settings.of<ScreenEffectSettings>().ao_direct         = c.direct_light;
           });
     first(TypeTag<ScreenSpaceGIComponent>{},
           [&](const ScreenSpaceGIComponent& c)
           {
-              m_scene.screen.gi           = true;
-              m_scene.screen.gi_intensity = c.intensity;
-              m_scene.screen.gi_distance  = c.distance;
+              m_scene.settings.of<ScreenEffectSettings>().gi           = true;
+              m_scene.settings.of<ScreenEffectSettings>().gi_intensity = c.intensity;
+              m_scene.settings.of<ScreenEffectSettings>().gi_distance  = c.distance;
           });
     first(TypeTag<ScreenSpaceReflectionsComponent>{},
           [&](const ScreenSpaceReflectionsComponent& c)
           {
-              m_scene.screen.reflections       = true;
-              m_scene.screen.ssr_intensity     = c.intensity;
-              m_scene.screen.ssr_max_roughness = c.max_roughness;
-              m_scene.screen.ssr_distance      = c.distance;
-              m_scene.screen.ssr_thickness     = c.thickness;
+              m_scene.settings.of<ScreenEffectSettings>().reflections       = true;
+              m_scene.settings.of<ScreenEffectSettings>().ssr_intensity     = c.intensity;
+              m_scene.settings.of<ScreenEffectSettings>().ssr_max_roughness = c.max_roughness;
+              m_scene.settings.of<ScreenEffectSettings>().ssr_distance      = c.distance;
+              m_scene.settings.of<ScreenEffectSettings>().ssr_thickness     = c.thickness;
           });
     first(TypeTag<ExposureComponent>{},
           [&](const ExposureComponent& c)

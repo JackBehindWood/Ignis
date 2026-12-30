@@ -34,7 +34,7 @@ void ShadowModule::create_pipelines(PipelineContext& context)
 
 void ShadowModule::configure(ViewRequest& request)
 {
-    request.flat_depth |= wants_contact(request.view, request.scene);
+    request.needs.flat_depth |= wants_contact(request.view, request.scene);
 }
 
 void ShadowModule::record(RecordPoint point, RecordContext& context)

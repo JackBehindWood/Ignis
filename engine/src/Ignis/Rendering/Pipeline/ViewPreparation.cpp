@@ -393,7 +393,7 @@ void create_screen_targets(ViewState& state)
 void build_motion(ViewState& state, const RenderScene& rs)
 {
     state.motion_draws.clear();
-    if (!state.temporal && !state.screen)
+    if (!state.temporal && !state.needs.surfaces)
     {
         return;
     }
@@ -464,15 +464,23 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     // The sample count follows the shading path, which changes without the view changing size.
     view.resize(state.width, state.height);
 
-    GPUFrameData fd       = rs.frame_data;
-    fd.debug_mode         = view.scene_debug_mode();
-    state.develop         = rs.develop;
-    state.screen_settings = rs.screen;
-    // The material and direct light views show nothing the effects change.
-    const uint32_t shown = view.scene_debug_mode();
-    state.screen         = view.screen_effects && rs.screen.any() && (shown == 0 || shown >= 9);
+    GPUFrameData fd      = rs.frame_data;
+    fd.debug_mode        = view.scene_debug_mode();
+    state.develop        = rs.develop;
     state.frame_index    = Renderer::get_frame_allocator().get_frame_index();
     state.scene_revision = rs.scene_revision;
+    state.temporal =
+        view.temporal_aa && view.scene_debug_mode() == 0 && Renderer::get_modules().is_provided<ResolveRole>();
+    const ModuleRegistry& modules = Renderer::get_modules();
+    state.needs                   = {};
+    ViewRequest request{view, rs, state.needs};
+    for (const RenderModuleId id : modules.order())
+    {
+        if (modules.is_enabled(id))
+        {
+            modules.get(id).configure(request);
+        }
+    }
     update_history(state, rs);
     prepare_exposure(view);
     // Light is scaled by a power of two near the exposure before it is stored, so night and noon both fit 16 bits.
@@ -480,18 +488,15 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     const float pre_ev = static_cast<float>(stops);
     state.pre_exposure = std::exp2(pre_ev);
     state.develop.exposure -= pre_ev;
-    state.sky_scale            = rs.sky_radiance * state.pre_exposure;
-    fd.exposure                = state.develop.exposure;
-    fd.pre_exposure            = state.pre_exposure;
-    fd.sky_scale               = state.sky_scale;
-    state.fog                  = fog_constants(rs, state, view.volumetric_quality);
-    fd.fog                     = state.fog;
-    fd.screen_direct_occlusion = state.screen ? Math::clamp(rs.screen.ao_direct, 0.0f, 1.0f) : 0.0f;
-    fd.screen_gi               = state.screen && rs.screen.gi ? 1.0f : 0.0f;
-    fd.sample_count            = state.samples;
+    state.sky_scale = rs.sky_radiance * state.pre_exposure;
+    fd.exposure     = state.develop.exposure;
+    fd.pre_exposure = state.pre_exposure;
+    fd.sky_scale    = state.sky_scale;
+    state.fog       = fog_constants(rs, state, view.volumetric_quality);
+    fd.fog          = state.fog;
+    fd.sample_count = state.samples;
 
-    PrepareContext        preparing{view, rs, fd};
-    const ModuleRegistry& modules = Renderer::get_modules();
+    PrepareContext preparing{view, rs, fd};
     for (const RenderModuleId id : modules.order())
     {
         if (modules.is_enabled(id))
@@ -521,8 +526,6 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.cluster_view_projection = rs.camera.view_projection;
     GPUFrameData overlay       = fd;
     state.jitter               = {0.0f, 0.0f};
-    state.temporal =
-        view.temporal_aa && view.scene_debug_mode() == 0 && Renderer::get_modules().is_provided<ResolveRole>();
     if (!state.temporal || !state.history_valid || state.debug_mode != view.debug_mode)
     {
         state.debug_mode   = view.debug_mode;
@@ -539,13 +542,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     {
         state.fog_history.invalidate();
     }
-    // Without accumulation the colour history is the last lit frame, which screen space effects alone read.
-    if (!state.history_valid || !state.screen)
-    {
-        state.ambient_history.invalidate();
-        state.reflection_history.invalidate();
-    }
-    if (state.temporal ? first : !state.history_valid || !state.screen || !rs.screen.reads_lit_colour())
+    // Without accumulation the colour history is the last lit frame, which only a module that asked reads.
+    if (state.temporal ? first : !state.history_valid || !state.needs.lit_history)
     {
         state.color_history.invalidate();
     }
@@ -559,7 +557,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     {
         // Counted either way: a count of zero starts every history over.
         const Math::Vec2f jitter = jitter_ndc(state.jitter_frame++, state.width, state.height);
-        if (!state.screen || view.screen_debug_mode() == 0)
+        if (!state.needs.surfaces || view.screen_debug_mode() == 0)
         {
             state.jitter       = jitter;
             fd.view_projection = offset_clip(rs.camera.view_projection, state.jitter);
@@ -626,7 +624,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
         RenderSystem::get_gri()->update_buffer(state.frame_buffers().atomic_counter.get(), &zero, sizeof(uint32_t));
     }
 
-    if (state.screen && !state.screen_normal_rt)
+    if (state.needs.surfaces && !state.screen_normal_rt)
     {
         create_screen_targets(state);
     }

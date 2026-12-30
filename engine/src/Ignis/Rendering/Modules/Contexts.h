@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Ignis/Rendering/Core/PipelineEntry.h"
+#include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
 #include "Ignis/Rendering/Sky/Environment.h"
 
@@ -28,14 +29,12 @@ struct PipelineContext
                                    const RenderTargetLayout& targets) const;
 };
 
-// What a view has to produce because a module asks for it.
+// Asked of every module before anything about the view is produced.
 struct ViewRequest
 {
     SceneView&         view;
     const RenderScene& scene;
-    bool               flat_depth       = false; // single sampled depth at AfterGeometry
-    bool               flat_image_depth = false; // single sampled depth at Image
-    bool               motion           = false; // motion vectors at Image
+    ViewNeeds&         needs;
 };
 
 struct PrepareContext

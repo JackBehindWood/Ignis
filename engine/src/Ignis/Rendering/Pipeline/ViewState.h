@@ -7,7 +7,6 @@
 #include "Ignis/Rendering/ShadowMaps/ShadowCache.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/Pipeline/DevelopSettings.h"
-#include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
 #include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Rendering/RenderGraph/RGHistory.h"
@@ -59,26 +58,6 @@ struct ExposureStats
     float                ev100   = 0.0f; // the one in use, before compensation
     float                metered = 0.0f;
     Array<float, k_bins> histogram{};
-};
-
-// What a denoised signal keeps between frames, at the resolution it was traced.
-struct DenoiserHistory
-{
-    RGHistoryTexture signal;
-    RGHistoryTexture fast;   // the last few frames' mean, which bounds the long one
-    RGHistoryTexture bounce; // the bounced light, filtered beside the signal
-    RGHistoryTexture fast_bounce;
-    RGHistoryTexture meta;                // normal, view depth and frames gathered
-    float            pre_exposure = 1.0f; // the one the light in them was stored at
-
-    void invalidate()
-    {
-        signal.invalidate();
-        fast.invalidate();
-        bounce.invalidate();
-        fast_bounce.invalidate();
-        meta.invalidate();
-    }
 };
 
 struct ViewState
@@ -139,19 +118,9 @@ struct ViewState
     SharedPtr<GRITexture2D> overlay_depth_rt; // unjittered, for what draws over an accumulated frame
     GRITexture2DPtr         velocity_rt;      // uv motion, the previous view depth, written
     GRITexture2DPtr         reactive_rt;
-    bool                    screen = false;
-    ScreenEffectSettings    screen_settings;
+    ViewNeeds               needs;            // what the modules ask this frame to produce
     GRITexture2DPtr         screen_normal_rt; // normal and roughness as the G-buffer packs them
     GRITexture2DPtr         screen_depth_rt;  // one sample of a multisampled depth
-    DenoiserHistory         ambient_history;
-    DenoiserHistory         reflection_history;
-    GRITexture2DPtr         screen_specular_rt;
-
-    GRITexture2DPtr screen_indirect_rt;
-    GRITexture2DPtr screen_bent_rt;
-    GRITexture2DPtr screen_view_depth_rt;
-    GRITexture2DPtr depth_pyramid_rt;  // closest depth of each area
-    GRITexture2DPtr colour_pyramid_rt; // last frame's lit colour and its means
 
     RGHistoryTexture                  color_history; // linear colour, frames accumulated
     RGHistoryTexture                  fog_history;   // the froxels' light and extinction

@@ -21,8 +21,9 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
         return builder.create_texture(name, desc);
     };
     // Screen space effects read the normals outside this graph's transients, as the forward path writes them.
-    const RGTextureHandle normal = state.screen ? builder.import_texture("gbuffer_normal", state.screen_normal_rt.get())
-                                                : target("gbuffer_normal", 2);
+    const RGTextureHandle normal = state.needs.surfaces
+                                       ? builder.import_texture("gbuffer_normal", state.screen_normal_rt.get())
+                                       : target("gbuffer_normal", 2);
     const GBufferHandles  gbuffer{target("gbuffer_albedo", 1), normal, target("gbuffer_occlusion", 3)};
 
     read_draws(builder, draws);

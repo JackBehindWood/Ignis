@@ -96,14 +96,16 @@ void add_reflect_pass(RGBuilder& builder, const char* name, SharedPtr<ComputePip
 
 } // namespace
 
-void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder, const BouncePipelines& owned,
-                         const ScreenInputs& inputs, RGTextureHandle velocity, RGTextureHandle depth_pyramid,
-                         RGTextureHandle colour, ScreenLightingHandles& screen, const LightingHandles& lighting)
+void add_reflection_pass(SceneView& view, BounceViewState& bounce, const RenderScene& rs, RGBuilder& builder,
+                         const BouncePipelines& owned, const ScreenInputs& inputs, RGTextureHandle velocity,
+                         RGTextureHandle depth_pyramid, RGTextureHandle colour, ScreenLightingHandles& screen,
+                         const LightingHandles& lighting)
 {
-    ViewState&                state     = view.state();
-    const ReflectionPipelines pipelines = owned.reflections;
-    const uint32_t            width     = state.width;
-    const uint32_t            height    = state.height;
+    const ScreenEffectSettings& effects   = rs.settings.get<ScreenEffectSettings>();
+    ViewState&                  state     = view.state();
+    const ReflectionPipelines   pipelines = owned.reflections;
+    const uint32_t              width     = state.width;
+    const uint32_t              height    = state.height;
 
     ReflectParams params{};
     params.inverse_view_projection   = inverse_view_projection_at_camera(rs.camera, state.jitter);
@@ -132,10 +134,10 @@ void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& buil
     params.iterations                = screen_sampling(view).iterations;
     params.reuse                     = view.screen_reuse ? 1 : 0;
     params.frame                     = state.noise_frame;
-    params.intensity                 = Math::clamp(rs.screen.ssr_intensity, 0.0f, 1.0f);
-    params.max_roughness             = Math::clamp(rs.screen.ssr_max_roughness, 0.05f, 1.0f);
-    params.distance                  = Math::max(rs.screen.ssr_distance, 0.1f);
-    params.thickness                 = Math::max(rs.screen.ssr_thickness, 0.01f);
+    params.intensity                 = Math::clamp(effects.ssr_intensity, 0.0f, 1.0f);
+    params.max_roughness             = Math::clamp(effects.ssr_max_roughness, 0.05f, 1.0f);
+    params.distance                  = Math::max(effects.ssr_distance, 0.1f);
+    params.thickness                 = Math::max(effects.ssr_thickness, 0.01f);
     params.most                      = k_brightest / std::exp2(state.develop.exposure);
     params.pixel_scale               = std::abs(rs.camera.projection.m[5]) * 0.5f * static_cast<float>(height);
 
@@ -158,7 +160,7 @@ void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& buil
                      params.half_size[1]);
     const DenoisedSignals filtered =
         view.screen_filter ? add_denoise_passes(view, rs, builder, owned, resolved, inputs, velocity,
-                                                state.reflection_history, params.offset, DenoiseKind::Reflections)
+                                                bounce.reflection_history, params.offset, DenoiseKind::Reflections)
                            : resolved;
 
     if (!screen.meta.is_valid())
@@ -167,12 +169,12 @@ void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& buil
     }
 
     screen.specular = builder.import_texture(
-        "screen_specular", screen_target(state.screen_specular_rt, width, height, GRIPixelFormat::RGBA16Float));
+        "screen_specular", screen_target(bounce.screen_specular_rt, width, height, GRIPixelFormat::RGBA16Float));
     // The ambient pass writes the same depths when it runs, so one texture serves both.
     if (!screen.view_depth.is_valid())
     {
         screen.view_depth = builder.import_texture(
-            "screen_view_depth", screen_target(state.screen_view_depth_rt, width, height, GRIPixelFormat::R32Float));
+            "screen_view_depth", screen_target(bounce.screen_view_depth_rt, width, height, GRIPixelFormat::R32Float));
     }
     add_reflect_pass(builder, "ReflectUpsample", pipelines.upsample, params,
                      {{{"g_depth", inputs.depth}, {"g_normal", inputs.normal}, {"g_traced", filtered.open}}},

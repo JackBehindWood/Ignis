@@ -32,6 +32,16 @@ struct TypeList
 {
 };
 
+// What a view has to produce because a module asks for it.
+struct ViewNeeds
+{
+    bool surfaces         = false; // single sampled depth, normals and motion before anything is lit
+    bool lit_history      = false; // the last lit frame
+    bool flat_depth       = false; // single sampled depth at AfterGeometry
+    bool flat_image_depth = false; // single sampled depth at Image
+    bool motion           = false; // motion vectors at Image
+};
+
 // What a module keeps for one view between its frames.
 struct ModuleViewState
 {

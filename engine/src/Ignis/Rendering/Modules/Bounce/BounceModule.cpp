@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Passes/LitPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
+#include "Ignis/Rendering/Pipeline/FrameData.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
@@ -31,27 +32,67 @@ void BounceModule::create_pipelines(PipelineContext& context)
     m_pipelines.debug       = context.compute("modules/bounce/debug.hlsl", "CSScreenDebug");
 }
 
+BounceViewState& BounceModule::view_state(SceneView& view) const
+{
+    return view.state().state_of<BounceViewState>(*this);
+}
+
+void BounceModule::configure(ViewRequest& request)
+{
+    const ScreenEffectSettings& settings = request.scene.settings.get<ScreenEffectSettings>();
+    // The material and direct light views show nothing the effects change.
+    const uint32_t shown = request.view.scene_debug_mode();
+    if (request.view.screen_effects && settings.any() && (shown == 0 || shown >= 9))
+    {
+        request.needs.surfaces = true;
+        request.needs.lit_history |= settings.reads_lit_colour();
+    }
+}
+
+void BounceModule::prepare(PrepareContext& context)
+{
+    const ViewState& state  = context.view.state();
+    BounceViewState& bounce = view_state(context.view);
+    if (bounce.width != state.width || bounce.height != state.height || bounce.samples != state.samples)
+    {
+        bounce         = {};
+        bounce.width   = state.width;
+        bounce.height  = state.height;
+        bounce.samples = state.samples;
+    }
+    if (!state.history_valid || !state.needs.surfaces)
+    {
+        bounce.ambient_history.invalidate();
+        bounce.reflection_history.invalidate();
+    }
+    const ScreenEffectSettings& settings  = context.scene.settings.get<ScreenEffectSettings>();
+    context.frame.screen_direct_occlusion = state.needs.surfaces ? Math::clamp(settings.ao_direct, 0.0f, 1.0f) : 0.0f;
+    context.frame.screen_gi               = state.needs.surfaces && settings.gi ? 1.0f : 0.0f;
+}
+
 void BounceModule::record(RecordPoint point, RecordContext& context)
 {
-    SceneView&          view    = context.view;
-    const RenderScene&  rs      = context.scene;
-    RGBuilder&          builder = context.builder;
-    ViewState&          state   = view.state();
-    const ScreenInputs* screen  = context.blackboard.find<ScreenInputs>();
-    if (!state.screen || !screen)
+    SceneView&                  view    = context.view;
+    const RenderScene&          rs      = context.scene;
+    RGBuilder&                  builder = context.builder;
+    ViewState&                  state   = view.state();
+    BounceViewState&            bounce  = view_state(view);
+    const ScreenEffectSettings& effects = rs.settings.get<ScreenEffectSettings>();
+    const ScreenInputs*         screen  = context.blackboard.find<ScreenInputs>();
+    if (!state.needs.surfaces || !screen)
     {
         return;
     }
 
     if (point == RecordPoint::Debug && view.screen_debug_mode() != 0)
     {
-        context.blackboard.find<SurfaceImages>()->color =
-            add_screen_debug_pass(view, builder, m_pipelines, *screen, context.blackboard.add<ScreenLightingHandles>());
+        context.blackboard.find<SurfaceImages>()->color = add_screen_debug_pass(
+            view, bounce, builder, m_pipelines, *screen, context.blackboard.add<ScreenLightingHandles>());
         return;
     }
     // Kept for the next frame where nothing accumulates one. Debug views hold display colours, which must not be read
     // back as light.
-    if (point == RecordPoint::Image && !state.temporal && rs.screen.reads_lit_colour() && view.scene_debug_mode() == 0)
+    if (point == RecordPoint::Image && !state.temporal && effects.reads_lit_colour() && view.scene_debug_mode() == 0)
     {
         add_colour_history(view, builder, m_pipelines.pyramids, context.blackboard.find<SurfaceImages>()->color,
                            context.blackboard.find<RGHistoryTextureHandles>()->current);
@@ -67,23 +108,24 @@ void BounceModule::record(RecordPoint point, RecordContext& context)
     ScreenLightingHandles&         out      = context.blackboard.add<ScreenLightingHandles>();
 
     // Only reflections march the depth pyramid, and only they and bounce light read the last lit frame.
-    const RGTextureHandle closest = rs.screen.reflections
-                                        ? add_depth_pyramid(view, builder, m_pipelines.pyramids, screen->depth)
+    const RGTextureHandle closest = effects.reflections
+                                        ? add_depth_pyramid(view, bounce, builder, m_pipelines.pyramids, screen->depth)
                                         : RGTextureHandle{};
     RGTextureHandle       colour;
-    if (rs.screen.reads_lit_colour())
+    if (effects.reads_lit_colour())
     {
         // Read before this frame's lit colour replaces the pre-exposure it was stored at.
         const float scale = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
-        colour            = add_colour_pyramid(view, builder, m_pipelines.pyramids, lit.previous, scale);
+        colour            = add_colour_pyramid(view, bounce, builder, m_pipelines.pyramids, lit.previous, scale);
     }
-    if (rs.screen.ambient_occlusion || rs.screen.gi)
+    if (effects.ambient_occlusion || effects.gi)
     {
-        out = add_ambient_pass(view, rs, builder, m_pipelines, *screen, motion.velocity, colour, lighting);
+        out = add_ambient_pass(view, bounce, rs, builder, m_pipelines, *screen, motion.velocity, colour, lighting);
     }
-    if (rs.screen.reflections)
+    if (effects.reflections)
     {
-        add_reflection_pass(view, rs, builder, m_pipelines, *screen, motion.velocity, closest, colour, out, lighting);
+        add_reflection_pass(view, bounce, rs, builder, m_pipelines, *screen, motion.velocity, closest, colour, out,
+                            lighting);
     }
 
     RGBindingSet& bindings = context.blackboard.add<Published<IndirectRole>>().bindings;

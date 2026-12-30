@@ -11,7 +11,7 @@
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Passes/ExposurePass.h"
 #include "Ignis/Rendering/Passes/PostPasses.h"
-#include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
+#include "Ignis/Rendering/Passes/ScreenInputs.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
@@ -71,8 +71,6 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     blackboard.clear();
     SurfaceImages& images = blackboard.add<SurfaceImages>();
     images.color          = color;
-    ViewRequest request{view, rs};
-    for_each_module([&](RenderModule& module) { module.configure(request); });
     RecordContext context{view, rs, builder, blackboard};
 
     PipelineInputs inputs;
@@ -102,13 +100,13 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     // Screen space effects read the surfaces, and where they were, before anything is lit.
     ScreenInputs            screen;
     RGHistoryTextureHandles lit;
-    if (state.temporal || state.screen)
+    if (state.temporal || state.needs.surfaces)
     {
         // Written by the temporal pass, or by a copy of the lit frame when there is none.
         const RGTextureDesc desc{state.width, state.height, GRIPixelFormat::RGBA16Float, 1, 1, true};
         lit = builder.import_history("taa_color", state.color_history, desc);
     }
-    if (state.screen)
+    if (state.needs.surfaces)
     {
         screen                          = add_screen_inputs(view, builder, depth, geometry.normal);
         blackboard.add<ScreenInputs>()  = screen;
@@ -117,8 +115,8 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     blackboard.add<RGHistoryTextureHandles>() = lit;
     blackboard.add<LightingHandles>()         = inputs.lighting;
     // Single sampled, for what reads depth as one value a pixel; made when first needed.
-    RGTextureHandle flat_depth = state.screen ? screen.depth : state.samples == 1 ? depth : RGTextureHandle{};
-    if (request.flat_depth)
+    RGTextureHandle flat_depth = state.needs.surfaces ? screen.depth : state.samples == 1 ? depth : RGTextureHandle{};
+    if (state.needs.flat_depth)
     {
         if (!flat_depth.is_valid())
         {
@@ -145,7 +143,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     }
 
     SceneRenderHandles handles{color, depth};
-    if (request.flat_image_depth)
+    if (state.needs.flat_image_depth)
     {
         if (!flat_depth.is_valid())
         {
@@ -154,7 +152,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         images.flat_depth = flat_depth;
         handles.depth     = flat_depth;
     }
-    if (request.motion && !state.screen)
+    if (state.needs.motion && !state.needs.surfaces)
     {
         blackboard.add<MotionHandles>() = add_motion_pass(view, builder, flat_depth);
     }
@@ -162,7 +160,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
 
     record_modules(RecordPoint::Debug, context);
     handles.color = images.color;
-    if (state.temporal || state.screen)
+    if (state.temporal || state.needs.surfaces)
     {
         state.previous_view_projection = rs.camera.view_projection;
         const Math::Mat4f& v           = rs.camera.view;

@@ -88,21 +88,21 @@ uint32_t pyramid_levels(uint32_t width, uint32_t height)
     return levels;
 }
 
-RGTextureHandle add_depth_pyramid(SceneView& view, RGBuilder& builder, const PyramidPipelines& pipelines,
-                                  RGTextureHandle depth)
+RGTextureHandle add_depth_pyramid(SceneView& view, BounceViewState& bounce, RGBuilder& builder,
+                                  const PyramidPipelines& pipelines, RGTextureHandle depth)
 {
     ViewState& state = view.state();
     return add_pyramid(builder, "DepthPyramid", k_depth, pipelines.depth_base, pipelines.depth_down, depth,
-                       pyramid_target(state.depth_pyramid_rt, state, GRIPixelFormat::R32Float),
+                       pyramid_target(bounce.depth_pyramid_rt, state, GRIPixelFormat::R32Float),
                        pyramid_levels(state.width, state.height), 0.0f);
 }
 
-RGTextureHandle add_colour_pyramid(SceneView& view, RGBuilder& builder, const PyramidPipelines& pipelines,
-                                   RGTextureHandle lit, float scale)
+RGTextureHandle add_colour_pyramid(SceneView& view, BounceViewState& bounce, RGBuilder& builder,
+                                   const PyramidPipelines& pipelines, RGTextureHandle lit, float scale)
 {
     ViewState& state = view.state();
     return add_pyramid(builder, "ColourPyramid", k_colour, pipelines.colour_base, pipelines.colour_down, lit,
-                       pyramid_target(state.colour_pyramid_rt, state, GRIPixelFormat::RGBA16Float),
+                       pyramid_target(bounce.colour_pyramid_rt, state, GRIPixelFormat::RGBA16Float),
                        pyramid_levels(state.width, state.height), scale);
 }
 

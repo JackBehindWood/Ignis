@@ -1,13 +1,13 @@
 #pragma once
 
-#include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
+#include "Ignis/Rendering/Modules/Bounce/BounceViewState.h"
+#include "Ignis/Rendering/Modules/Bounce/ScreenGrid.h"
 
 namespace Ignis
 {
 struct BouncePipelines;
 class RGBuilder;
 struct RenderScene;
-struct DenoiserHistory;
 
 // Traced at half resolution: the open direction and visibility, and the light bounced onto the surface.
 struct DenoisedSignals
