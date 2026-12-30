@@ -139,6 +139,9 @@ struct ViewState
     GRITexture2DPtr colour_pyramid_rt; // last frame's lit colour and its means
 
     RGHistoryTexture                  color_history; // linear colour, frames accumulated
+    RGHistoryTexture                  fog_history;   // the froxels' light and extinction
+    float                             fog_history_pre_exposure = 1.0f;
+    float                             fog_history_reach        = 0.0f;
     RGHistoryTexture                  depth_history; // view depth
     uint32_t                          debug_mode = 0;
     FrameUniformAllocator::Allocation lights{};

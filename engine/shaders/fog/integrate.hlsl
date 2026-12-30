@@ -3,9 +3,12 @@
 
 struct FogView
 {
-    float4 forward;
-    float4 right;
-    float4 up;
+    float4   forward;
+    float4   right;
+    float4   up;
+    float4x4 previous_view_projection;
+    float4   jitter;  // where in its froxel each sample lies
+    float4   history; // x: how much of it, none without one; y: its light to this frame's exposure
 };
 
 ConstantBuffer<FogView> g_fog_view : register(b0, space8);

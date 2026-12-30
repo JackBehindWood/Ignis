@@ -568,6 +568,10 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     {
         state.depth_history.invalidate();
     }
+    if (first || !state.temporal)
+    {
+        state.fog_history.invalidate();
+    }
     // Without accumulation the colour history is the last lit frame, which screen space effects alone read.
     if (!state.history_valid || !state.screen)
     {

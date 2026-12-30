@@ -198,6 +198,40 @@ PointLightComponent& add_lamp(Scene& scene, Math::Vec3f position, float candela)
     return light;
 }
 
+// A view that accumulates over frames, as the editor's does.
+struct Watcher
+{
+    SceneExtractor extractor;
+    SceneRenderer  renderer;
+    SceneView      view;
+
+    Watcher()
+    {
+        // Changing it would start every history over.
+        Renderer::set_msaa_samples(1);
+        view.temporal_aa = true;
+        view.resize(k_size, k_size);
+    }
+    ~Watcher()
+    {
+        Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
+    }
+
+    float frame(Scene& scene, const CameraData& camera)
+    {
+        extractor.prepare(scene);
+        Renderer::begin_frame(nullptr);
+        RGBuilder builder;
+        renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+        builder.execute(RenderSystem::get_command_list());
+        Renderer::end_frame();
+
+        Vector<uint8_t> bytes;
+        RenderSystem::get_gri()->read_texture_sync(view.state().color_rt.get(), 0, 0, bytes);
+        return reinterpret_cast<const __fp16*>(bytes.data())[(k_size / 2 * k_size + k_size / 2) * 4];
+    }
+};
+
 } // namespace
 
 TEST_SUITE("Fog")
@@ -394,6 +428,42 @@ TEST_SUITE("Fog")
         }
         CHECK(centre(every) > 0.0f);
         CHECK(apart == 0);
+    }
+
+    TEST_CASE("fog_light_fades_over_frames_and_a_cut_forgets_it")
+    {
+        Dark                 dark;
+        const Math::Vec3f    at{0.0f, 3.0f, 10.0f};
+        PointLightComponent& lamp = add_lamp(dark.scene, at, 5000.0f);
+        const float          want =
+            0.5f * dark.per_nit * glow_along(at, 5000.0f, 30.0f, 0.05f, 20.0f, [](Math::Vec3f) { return 1.0f; });
+        Watcher watcher;
+        float   seen = 0.0f;
+        for (int i = 0; i < 24; ++i)
+        {
+            seen = watcher.frame(dark.scene, dark.camera);
+        }
+        // Jittered samples add up to what the closed sum says.
+        CHECK(seen == doctest::Approx(want).epsilon(0.05).scale(0.0));
+
+        lamp.volumetric_intensity = 0.0f;
+        const float trail         = watcher.frame(dark.scene, dark.camera);
+        CHECK(trail > 0.75f * seen);
+        CHECK(trail < 0.95f * seen);
+        for (int i = 0; i < 40; ++i)
+        {
+            seen = watcher.frame(dark.scene, dark.camera);
+        }
+        CHECK(seen < 0.03f * want);
+
+        lamp.volumetric_intensity = 1.0f;
+        for (int i = 0; i < 8; ++i)
+        {
+            watcher.frame(dark.scene, dark.camera);
+        }
+        lamp.volumetric_intensity = 0.0f;
+        watcher.view.reset_history();
+        CHECK(watcher.frame(dark.scene, dark.camera) < 0.03f * want);
     }
 
     TEST_CASE("no_density_is_no_fog")

@@ -5,13 +5,17 @@
 
 struct FogView
 {
-    float4 forward;
-    float4 right;
-    float4 up;
+    float4   forward;
+    float4   right;
+    float4   up;
+    float4x4 previous_view_projection;
+    float4   jitter;  // where in its froxel each sample lies
+    float4   history; // x: how much of it, none without one; y: its light to this frame's exposure
 };
 
 ConstantBuffer<FogView> g_fog_view : register(b0, space10);
 RWTexture3D<float4>     g_media    : register(u20, space9); // light gained a metre, extinction
+Texture3D<float4>       g_previous : register(t21, space9); // the same, last frame
 
 float sun_reaches(float3 world_pos)
 {
@@ -61,6 +65,33 @@ float3 lamp_light(LightData light, float3 world_pos, float3 dir, float nearest)
     return light.color * power * lamp_reaches(light, world_pos) * fog_phase(g_frame.fog, dot(dir, L));
 }
 
+float3 froxel_ray(float2 grid, float2 size)
+{
+    float2 uv  = grid / size / g_frame.fog.volume.yz;
+    float2 ndc = uv * float2(2.0, -2.0) + float2(-1.0, 1.0);
+    return g_fog_view.forward.xyz + g_fog_view.right.xyz * ndc.x + g_fog_view.up.xyz * ndc.y;
+}
+
+// Last frame's froxels where this one's middle was then; false where the view did not reach.
+bool previous_media(float3 world_pos, out float4 media)
+{
+    media       = float4(0.0, 0.0, 0.0, 0.0);
+    float4 clip = mul(g_fog_view.previous_view_projection, float4(world_pos, 1.0));
+    if (g_fog_view.history.x <= 0.0 || clip.w <= 0.0)
+    {
+        return false;
+    }
+    float2 uv = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;
+    if (any(uv < 0.0) || any(uv > 1.0) || clip.w > g_frame.fog.volume.x)
+    {
+        return false;
+    }
+    float3 at = float3(uv * g_frame.fog.volume.yz, fog_slice_fraction(g_frame.fog, clip.w));
+    media     = g_previous.SampleLevel(g_ibl_sampler, at, 0.0);
+    media.rgb *= g_fog_view.history.y;
+    return true;
+}
+
 [numthreads(8, 8, 1)]
 void CSMain(uint3 id : SV_DispatchThreadID)
 {
@@ -71,15 +102,15 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         return;
     }
 
-    float2 uv    = (float2(id.xy) + 0.5) / float2(width, height) / g_frame.fog.volume.yz;
-    float2 ndc   = uv * float2(2.0, -2.0) + float2(-1.0, 1.0);
-    float3 ray   = g_fog_view.forward.xyz + g_fog_view.right.xyz * ndc.x + g_fog_view.up.xyz * ndc.y;
-    float3 dir   = normalize(ray);
+    float2 size   = float2(width, height);
+    float3 ray    = froxel_ray(float2(id.xy) + g_fog_view.jitter.xy, size);
+    float3 middle = froxel_ray(float2(id.xy) + 0.5, size);
+    float3 dir    = normalize(ray);
     float3 around = fog_around(g_irradiance_cube, g_ibl_sampler) * g_frame.fog.ambient_anisotropy.rgb;
 
     for (uint k = 0; k < slices; ++k)
     {
-        float  depth     = fog_slice_depth(g_frame.fog, (float(k) + 0.5) / float(slices));
+        float  depth     = fog_slice_depth(g_frame.fog, (float(k) + g_fog_view.jitter.z) / float(slices));
         float3 world_pos = g_frame.camera_world_pos + ray * depth;
         float  extinction = fog_density_up(g_frame.fog, g_frame.fog.albedo_density.w,
                                            world_pos.y - g_frame.camera_world_pos.y);
@@ -101,6 +132,13 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         {
             light += lamp_light(punctual_light(list, i), world_pos, dir, 0.5 * thickness);
         }
-        g_media[uint3(id.xy, k)] = float4(light * g_frame.fog.albedo_density.rgb * extinction, extinction);
+        float4 media = float4(light * g_frame.fog.albedo_density.rgb * extinction, extinction);
+        float4 last;
+        float  centre = fog_slice_depth(g_frame.fog, (float(k) + 0.5) / float(slices));
+        if (previous_media(g_frame.camera_world_pos + middle * centre, last))
+        {
+            media = lerp(media, last, g_fog_view.history.x);
+        }
+        g_media[uint3(id.xy, k)] = media;
     }
 }
