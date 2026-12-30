@@ -14,6 +14,7 @@ ConstantBuffer<Atmosphere> g_air           : register(b0, space2);
 Texture2D<float4>          g_sky_view      : register(t0);
 Texture2D<float4>          g_transmittance : register(t1);
 TextureCube<float4>        g_irradiance    : register(t2);
+Texture3D<float4>          g_fog_volume : register(t3);
 ConstantBuffer<Fog>        g_fog           : register(b0, space3);
 SamplerState               g_ibl_sampler   : register(s0);
 
@@ -35,8 +36,9 @@ VSOut VSMain(uint vid : SV_VertexID)
 
 float4 PSMain(VSOut input) : SV_TARGET
 {
-    float3 dir    = normalize(g_camera.forward.xyz + g_camera.right.xyz * input.ndc.x
-                              + g_camera.up.xyz * input.ndc.y);
+    float3 ray       = g_camera.forward.xyz + g_camera.right.xyz * input.ndc.x + g_camera.up.xyz * input.ndc.y;
+    float  per_depth = length(ray);
+    float3 dir       = ray / per_depth;
     float3 colour = sky_view_radiance(g_air, g_sky_view, g_ibl_sampler, dir);
 
     // The sun's disc: its illuminance spread over the solid angle it covers.
@@ -47,7 +49,8 @@ float4 PSMain(VSOut input) : SV_TARGET
         float3 disc = g_air.sun_illuminance / (2.0 * k_pi * (1.0 - cos_radius));
         colour += disc * transmittance_to_sun(g_transmittance, g_ibl_sampler, r, dir.y);
     }
-    colour = fog_over_sky(g_fog, colour * g_camera.scale.rgb, dir, g_irradiance, g_ibl_sampler);
+    colour = fog_over_sky(g_fog, colour * g_camera.scale.rgb, dir, input.ndc * float2(0.5, -0.5) + 0.5, per_depth, g_fog_volume,
+                                 g_irradiance, g_ibl_sampler);
     // The target is 16 bit float.
     return float4(min(colour, 65000.0), 1.0);
 }

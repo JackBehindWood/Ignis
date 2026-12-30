@@ -72,7 +72,7 @@ Math::Vec3f volume_texel(GRITexture2D* volume, uint32_t x, uint32_t y, uint32_t 
 // The direction of a column of the volume, for the level camera above.
 Math::Vec3f column_direction(uint32_t x, uint32_t y)
 {
-    const float half = std::tan(0.5f * 0.7854f);
+    const float half = Math::tan(0.5f * 0.7854f);
     const float u    = static_cast<float>(x) / (k_slices - 1);
     const float v    = static_cast<float>(y) / (k_slices - 1);
     return Math::normalized(Math::Vec3f{(2.0f * u - 1.0f) * half, (1.0f - 2.0f * v) * half, 1.0f});
@@ -114,10 +114,10 @@ Math::Vec3f scattered(const AtmosphereParams& air, GRITexture2D* multiscatter, c
     const auto* table = reinterpret_cast<const __fp16*>(bytes.data());
     const auto  many  = [&](float altitude, float mu_sun)
     {
-        const float x  = std::clamp((mu_sun * 0.5f + 0.5f) * 31.0f, 0.0f, 31.0f);
-        const float y  = std::clamp(altitude / (k_top_radius - k_ground_radius) * 31.0f, 0.0f, 31.0f);
+        const float x  = Math::clamp((mu_sun * 0.5f + 0.5f) * 31.0f, 0.0f, 31.0f);
+        const float y  = Math::clamp(altitude / (k_top_radius - k_ground_radius) * 31.0f, 0.0f, 31.0f);
         const int   x0 = static_cast<int>(x), y0 = static_cast<int>(y);
-        const int   x1 = std::min(x0 + 1, 31), y1 = std::min(y0 + 1, 31);
+        const int   x1 = Math::min(x0 + 1, 31), y1 = Math::min(y0 + 1, 31);
         const auto  at = [&](int cx, int cy)
         {
             const __fp16* t = table + (cy * 32 + cx) * 4;
@@ -132,7 +132,7 @@ Math::Vec3f scattered(const AtmosphereParams& air, GRITexture2D* multiscatter, c
     const float g          = air.mie_anisotropy;
     const float rayleigh_p = 3.0f / (16.0f * k_pi_f) * (1.0f + cos_theta * cos_theta);
     const float mie_p      = 3.0f / (8.0f * k_pi_f) * ((1.0f - g * g) * (1.0f + cos_theta * cos_theta)) /
-                             ((2.0f + g * g) * std::pow(1.0f + g * g - 2.0f * g * cos_theta, 1.5f));
+                             ((2.0f + g * g) * Math::pow(1.0f + g * g - 2.0f * g * cos_theta, 1.5f));
 
     const float step = distance / k_steps;
     Math::Vec3f light{0.0f, 0.0f, 0.0f};
@@ -142,11 +142,11 @@ Math::Vec3f scattered(const AtmosphereParams& air, GRITexture2D* multiscatter, c
         const Math::Vec3f origin{0.0f, k_ground_radius + 0.001f, 0.0f};
         const Math::Vec3f p        = origin + direction * ((static_cast<float>(i) + 0.5f) * step);
         const float       radius   = p.length();
-        const float       altitude = std::max(radius - k_ground_radius, 0.0f);
+        const float       altitude = Math::max(radius - k_ground_radius, 0.0f);
         const float       mu_sun   = p.dot(air.sun_direction) / radius;
-        const float       rayleigh = std::exp(-altitude / 8.0f);
-        const float       mie      = std::exp(-altitude / 1.2f);
-        const float       ozone    = std::max(0.0f, 1.0f - std::abs(altitude - 25.0f) / 15.0f);
+        const float       rayleigh = Math::exp(-altitude / 8.0f);
+        const float       mie      = Math::exp(-altitude / 1.2f);
+        const float       ozone    = Math::max(0.0f, 1.0f - Math::abs(altitude - 25.0f) / 15.0f);
 
         const Math::Vec3f scatter_r  = air.rayleigh_scattering * rayleigh;
         const float       scatter_m  = air.mie_scattering * mie;
@@ -158,8 +158,8 @@ Math::Vec3f scattered(const AtmosphereParams& air, GRITexture2D* multiscatter, c
         const auto        channel = [&](float sr, float e, float s, float m, float& t, float& l)
         {
             const float source = s * (sr * rayleigh_p + scatter_m * mie_p) + m * (sr + scatter_m);
-            const float kept   = std::exp(-e * step);
-            l += t * source * (1.0f - kept) / std::max(e, 1e-7f);
+            const float kept   = Math::exp(-e * step);
+            l += t * source * (1.0f - kept) / Math::max(e, 1e-7f);
             t *= kept;
         };
         channel(scatter_r.x, extinction.x, sun.x, ms.x, through.x, light.x);
@@ -182,7 +182,7 @@ MaterialComponent& add_black_wall(Scene& scene, Math::Vec3f position, Math::Vec3
 
 int apart(const Math::Vec3f& a, const Math::Vec3f& b)
 {
-    return static_cast<int>(std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)}));
+    return static_cast<int>(std::max({Math::abs(a.x - b.x), Math::abs(a.y - b.y), Math::abs(a.z - b.z)}));
 }
 
 } // namespace

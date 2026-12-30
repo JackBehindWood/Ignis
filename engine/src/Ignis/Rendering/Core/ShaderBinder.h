@@ -27,4 +27,7 @@ private:
     GRICommandList*                 m_cmd;
     const MergedPipelineReflection* m_layout;
 };
+// Uploads a pass's own constants for this frame.
+void bind_uniform(ShaderBinder& binder, const char* name, const void* data, uint32_t size);
+
 } // namespace Ignis

@@ -41,7 +41,7 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 - [x] 4 Environment registry
 - [x] 5 Tint, sun extraction, sunless bake (checkpoint B)
 - [x] 6 FogComponent, analytic height fog on surfaces and sky
-- [ ] 7 Froxels: sun and ambient, integrate; measure
+- [x] 7 Froxels: sun and ambient, integrate; measure
 - [ ] 8 Local and rect lights, volumetric_intensity
 - [ ] 9 Temporal reprojection
 - [ ] 10 SSR and GI unfog, quality levels

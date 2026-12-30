@@ -43,7 +43,7 @@ Optional<PhotoSun> take_photo_sun(float* rgba, uint32_t width, uint32_t height)
             peak    = l;
             peak_at = i;
         }
-        const float stop = l > 0.0f ? (std::log2(l) - k_darkest_stop) * 16.0f : 0.0f;
+        const float stop = l > 0.0f ? (Math::log2(l) - k_darkest_stop) * 16.0f : 0.0f;
         histogram[static_cast<uint32_t>(Math::clamp(stop, 0.0f, k_bins - 1.0f))] += solid_angle[i / width];
     }
 
@@ -52,7 +52,7 @@ Optional<PhotoSun> take_photo_sun(float* rgba, uint32_t width, uint32_t height)
     {
         ++bin;
     }
-    const float median = bin == 0 ? 0.0f : std::exp2(bin / 16.0f + k_darkest_stop);
+    const float median = bin == 0 ? 0.0f : Math::exp2(bin / 16.0f + k_darkest_stop);
     if (peak <= 0.0f || peak < k_stands_out * median)
     {
         return NullOpt;

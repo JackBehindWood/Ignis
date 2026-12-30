@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "ShaderBinder.h"
+#include "Ignis/Rendering/Core/Renderer.h"
 
 namespace Ignis
 {
@@ -107,6 +108,12 @@ bool ShaderBinder::sampler(StringView name, GRISamplerState* sampler)
     }
     m_cmd->set_compute_sampler(sampler, slot_of(*resource));
     return true;
+}
+
+void bind_uniform(ShaderBinder& binder, const char* name, const void* data, uint32_t size)
+{
+    const auto uniforms = Renderer::get_frame_allocator().allocate(data, size);
+    binder.uniform_buffer(name, uniforms.buffer, uniforms.offset);
 }
 
 } // namespace Ignis

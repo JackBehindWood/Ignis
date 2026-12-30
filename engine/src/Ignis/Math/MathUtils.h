@@ -36,6 +36,30 @@ T pow(T base, T exponent)
 }
 
 template <typename T>
+T exp(T value)
+{
+    return std::exp(value);
+}
+
+template <typename T>
+T exp2(T value)
+{
+    return std::exp2(value);
+}
+
+template <typename T>
+T log2(T value)
+{
+    return std::log2(value);
+}
+
+template <typename T>
+T frexp(T value, int* exponent)
+{
+    return std::frexp(value, exponent);
+}
+
+template <typename T>
 T sin(T value)
 {
     return std::sin(value);

@@ -32,7 +32,7 @@ float aerial_range(const RenderScene& rs)
     }
     const float x = 1.0f / projection.m[0];
     const float y = 1.0f / projection.m[5];
-    return Math::min(std::abs(projection.m[14] / projection.m[10]) * std::sqrt(1.0f + x * x + y * y), longest);
+    return Math::min(Math::abs(projection.m[14] / projection.m[10]) * Math::sqrt(1.0f + x * x + y * y), longest);
 }
 
 // None for an orthographic camera, whose rays do not spread from a point.
@@ -50,7 +50,11 @@ GPUFog fog_constants(const RenderScene& rs, const ViewState& state)
         toward_sun              = -sun.direction;
         sun_light               = sun.color * (sun.intensity * state.pre_exposure);
     }
-    return make_fog(*rs.fog, rs.camera.position.y, toward_sun, sun_light, state.sky_scale);
+    GPUFog     fog    = make_fog(*rs.fog, rs.camera.position.y, toward_sun, sun_light, state.sky_scale);
+    const auto extent = [](uint32_t pixels)
+    { return static_cast<float>(pixels) / static_cast<float>((pixels + k_fog_tile - 1) / k_fog_tile * k_fog_tile); };
+    fog.volume = {Math::max(rs.fog->volumetric_distance, 1.0f), extent(state.width), extent(state.height), 0.0f};
+    return fog;
 }
 
 constexpr float k_temporal_mip_bias = -0.5f;

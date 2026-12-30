@@ -4,6 +4,7 @@
 
 Texture3D<float4> g_aerial_scattering    : register(t16, space2); // for a sun of one
 Texture3D<float4> g_aerial_transmittance : register(t17, space2);
+Texture3D<float4> g_fog_volume           : register(t18, space2); // light by depth, transmittance
 
 struct Media
 {
@@ -33,15 +34,42 @@ bool fog_shows()
     return g_frame.fog.albedo_density.w > 0.0 && g_frame.debug_mode == DEBUG_MODE_NONE;
 }
 
-// Optical depth of the fog between the camera and a point, and the way to it.
-float fog_to_point(float3 world_pos, out float3 dir)
+// The fog between the camera and a point: the froxels as far as they reach, and the closed form past them.
+FogPath fog_to_point(float3 world_pos, bool lit)
 {
-    float3 to     = world_pos - g_frame.camera_world_pos;
+    float3 to      = world_pos - g_frame.camera_world_pos;
     float  length_ = length(to);
-    dir           = to / max(length_, 1e-5);
-    float start   = g_frame.fog.sun_light_start.w;
-    float density = fog_density_up(g_frame.fog, g_frame.fog.albedo_density.w, dir.y * start);
-    return fog_depth(g_frame.fog, density, dir.y, max(length_ - start, 0.0));
+    float3 dir     = to / max(length_, 1e-5);
+    float  depth   = dot(to, g_frame.camera_forward);
+    float  from    = g_frame.fog.sun_light_start.w;
+    FogPath path;
+    path.transmittance = 1.0;
+    path.inscatter     = float3(0.0, 0.0, 0.0);
+    float reach        = g_frame.fog.volume.x;
+    if (reach > 0.0)
+    {
+        float4 clip  = mul(g_frame.cluster_view_projection, float4(world_pos, 1.0));
+        float2 uv    = clip.xy / max(clip.w, 1e-5) * float2(0.5, -0.5) + 0.5;
+        float4 near_ = fog_froxels(g_frame.fog, g_fog_volume, g_ibl_sampler, uv, min(depth, reach));
+        path.transmittance = near_.a;
+        path.inscatter     = near_.rgb;
+        from               = max(from, reach * length_ / max(depth, 1e-5));
+    }
+    if (length_ <= from || (reach > 0.0 && depth <= reach))
+    {
+        return path;
+    }
+    float density = fog_density_up(g_frame.fog, g_frame.fog.albedo_density.w, dir.y * from);
+    float along   = fog_depth(g_frame.fog, density, dir.y, length_ - from);
+    if (!lit)
+    {
+        path.transmittance *= exp(-along);
+        return path;
+    }
+    FogPath far_ = fog_path(g_frame.fog, along, dir, g_irradiance_cube, g_ibl_sampler);
+    path.inscatter += path.transmittance * far_.inscatter;
+    path.transmittance *= far_.transmittance;
+    return path;
 }
 
 float3 media_transmittance(float3 world_pos)
@@ -55,8 +83,7 @@ float3 media_transmittance(float3 world_pos)
     }
     if (fog_shows())
     {
-        float3 dir;
-        through *= exp(-fog_to_point(world_pos, dir));
+        through *= fog_to_point(world_pos, false).transmittance;
     }
     return through;
 }
@@ -78,9 +105,7 @@ Media media_to(float3 world_pos)
     // The fog lies in front of the air.
     if (fog_shows())
     {
-        float3  dir;
-        float   depth = fog_to_point(world_pos, dir);
-        FogPath fog   = fog_path(g_frame.fog, depth, dir, g_irradiance_cube, g_ibl_sampler);
+        FogPath fog = fog_to_point(world_pos, true);
         media.transmittance *= fog.transmittance;
         media.inscatter = media.inscatter * fog.transmittance + fog.inscatter;
     }

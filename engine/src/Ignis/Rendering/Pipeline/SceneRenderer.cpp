@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Passes/FogPass.h"
 #include "Ignis/Rendering/Passes/ContactShadowPass.h"
 #include "Ignis/Rendering/Passes/CullPass.h"
 #include "Ignis/Rendering/Passes/ShadowAtlasDebugPass.h"
@@ -64,6 +65,10 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     else
     {
         state.atmosphere.invalidate_light();
+    }
+    if (state.fog.volume.x > 0.0f && view.scene_debug_mode() == 0)
+    {
+        inputs.lighting.fog = add_fog_passes(view, rs, builder, inputs.lighting);
     }
     const bool            deferred = Renderer::get_config().shading_path == ShadingPath::Deferred;
     const GeometryHandles geometry =

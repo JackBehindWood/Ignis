@@ -109,7 +109,7 @@ TEST_SUITE("LabScene")
         for (const auto [entity, transform, mesh] :
              scene.registry().view<const TransformComponent, const MeshRendererComponent>().each())
         {
-            furthest = std::max(furthest, transform.position.z);
+            furthest = Math::max(furthest, transform.position.z);
         }
         CHECK(furthest > 500.0f);
         const auto cameras = scene.registry().view<const CameraComponent>();

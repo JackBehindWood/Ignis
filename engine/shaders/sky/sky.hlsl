@@ -12,6 +12,7 @@ struct SkyCamera
 ConstantBuffer<SkyCamera> g_camera : register(b0, space1);
 TextureCube<float4>       g_sky     : register(t0);
 TextureCube<float4>       g_irradiance : register(t1);
+Texture3D<float4>          g_fog_volume : register(t2);
 ConstantBuffer<Fog>       g_fog     : register(b0, space3);
 SamplerState              g_sampler : register(s0);
 
@@ -33,10 +34,12 @@ VSOut VSMain(uint vid : SV_VertexID)
 
 float4 PSMain(VSOut input) : SV_TARGET
 {
-    float3 dir    = normalize(g_camera.forward.xyz + g_camera.right.xyz * input.ndc.x
-                              + g_camera.up.xyz * input.ndc.y);
+    float3 ray       = g_camera.forward.xyz + g_camera.right.xyz * input.ndc.x + g_camera.up.xyz * input.ndc.y;
+    float  per_depth = length(ray);
+    float3 dir       = ray / per_depth;
     float3 colour = g_sky.SampleLevel(g_sampler, dir, 0.0).rgb * g_camera.scale.rgb;
-    colour        = fog_over_sky(g_fog, colour, dir, g_irradiance, g_sampler);
+    colour        = fog_over_sky(g_fog, colour, dir, input.ndc * float2(0.5, -0.5) + 0.5, per_depth, g_fog_volume,
+                                 g_irradiance, g_sampler);
 #if IG_ENCODE
     colour = linear_to_srgb(aces_filmic(colour * exp2(g_camera.right.w)));
 #endif

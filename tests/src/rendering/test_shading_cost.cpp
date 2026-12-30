@@ -78,7 +78,7 @@ void add_shadow_lights(Scene& scene, uint32_t shadows)
 
 void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samples, bool temporal, bool moving = false,
              bool post = false, uint32_t screen = 0, ScreenQuality quality = ScreenQuality::High, uint32_t shadows = 0,
-             bool air = false)
+             bool air = false, bool casts = false, bool fog = false)
 {
     Renderer::set_msaa_samples(samples);
     Renderer::set_shading_path(path);
@@ -102,8 +102,14 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
     {
         scene.create_entity("sky").add_component<SkyComponent>();
         Entity sun                                                  = scene.create_entity("sun");
-        sun.add_component<DirectionalLightComponent>().cast_shadows = false;
+        sun.add_component<DirectionalLightComponent>().cast_shadows = casts;
         IgnisTests::aim(sun, Math::normalized(Math::Vec3f{-0.4f, -0.6f, 0.3f}));
+    }
+    if (fog)
+    {
+        Entity haze = scene.create_entity("fog");
+        haze.add_component<TransformComponent>();
+        haze.add_component<FogComponent>().density = 0.02f;
     }
     if (screen & 1)
     {
@@ -304,6 +310,10 @@ TEST_SUITE("ShadingCost")
         {
             measure((String(name) + " 1x+taa atmosphere").c_str(), 100u, path, 1, true, false, false, 0,
                     ScreenQuality::High, 0, true);
+            measure((String(name) + " 1x+taa sun shadows").c_str(), 100u, path, 1, true, false, false, 0,
+                    ScreenQuality::High, 0, true, true);
+            measure((String(name) + " 1x+taa sun shadows fog").c_str(), 100u, path, 1, true, false, false, 0,
+                    ScreenQuality::High, 0, true, true, true);
         }
         Renderer::get_global_cache().set_brdf_lut({});
         Renderer::set_shading_path(ShadingPath::ForwardPlus);

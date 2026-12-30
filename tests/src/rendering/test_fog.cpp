@@ -9,7 +9,7 @@ using namespace Ignis;
 namespace
 {
 
-constexpr uint32_t k_size  = 64;
+constexpr uint32_t k_size  = 256;             // sixteen froxels across at least
 constexpr float    k_grey  = 128.0f / 255.0f; // what the sky's cube holds
 constexpr float    k_nits  = 10000.0f;
 constexpr float    k_lux   = 20000.0f;
@@ -83,7 +83,8 @@ void add_box(Scene& scene, Math::Vec3f position, Math::Vec3f scale, float tint, 
 
 CameraData looking(Math::Vec3f eye, Math::Vec3f direction)
 {
-    const Math::Vec3f up = std::abs(direction.y) > 0.9f ? Math::Vec3f{0.0f, 0.0f, 1.0f} : Math::Vec3f{0.0f, 1.0f, 0.0f};
+    const Math::Vec3f up =
+        Math::abs(direction.y) > 0.9f ? Math::Vec3f{0.0f, 0.0f, 1.0f} : Math::Vec3f{0.0f, 1.0f, 0.0f};
     return CameraData::from_matrices(Math::look_at(eye, eye + direction, up),
                                      Math::perspective_reversed(0.7854f, 1.0f, 0.1f, 1000.0f), eye);
 }
@@ -138,7 +139,7 @@ float depth_of(float density, float falloff, float from_height, float rise, floa
     float         depth   = 0.0f;
     for (int i = 0; i < k_steps; ++i)
     {
-        depth += density * std::exp(-falloff * (from_height + rise * (from + (i + 0.5f) * step))) * step;
+        depth += density * Math::exp(-falloff * (from_height + rise * (from + (i + 0.5f) * step))) * step;
     }
     return depth;
 }
@@ -158,9 +159,11 @@ TEST_SUITE("Fog")
         CHECK(centre(draw(scene, camera)) < 0.01f * sky);
 
         FogComponent& fog = add_fog(scene, 0.05f, 0.0f, 0.5f);
-        CHECK(centre(draw(scene, camera)) == doctest::Approx(sky * 0.5f * (1.0f - std::exp(-1.0f))).epsilon(0.02));
+        CHECK(centre(draw(scene, camera)) ==
+              doctest::Approx(sky * 0.5f * (1.0f - Math::exp(-1.0f))).epsilon(0.02).scale(0.0));
         fog.start_distance = 10.0f;
-        CHECK(centre(draw(scene, camera)) == doctest::Approx(sky * 0.5f * (1.0f - std::exp(-0.5f))).epsilon(0.02));
+        CHECK(centre(draw(scene, camera)) ==
+              doctest::Approx(sky * 0.5f * (1.0f - Math::exp(-0.5f))).epsilon(0.02).scale(0.0));
         fog.ambient_scale = 0.0f;
         CHECK(centre(draw(scene, camera)) < 0.01f * sky);
     }
@@ -175,7 +178,7 @@ TEST_SUITE("Fog")
         add_fog(scene, 0.05f, 0.2f, 0.5f);
         const float depth = depth_of(0.05f, 0.2f, 10.0f, -k_slope, 0.0f, 10.0f / k_slope);
         CHECK(centre(draw(scene, looking({0.0f, 10.0f, 0.0f}, {0.0f, -1.0f, 1.0f}))) ==
-              doctest::Approx(sky * 0.5f * (1.0f - std::exp(-depth))).epsilon(0.02));
+              doctest::Approx(sky * 0.5f * (1.0f - Math::exp(-depth))).epsilon(0.02).scale(0.0));
     }
 
     TEST_CASE("the_sky_is_seen_through_the_fog")
@@ -186,12 +189,13 @@ TEST_SUITE("Fog")
         add_sky(scene);
         FogComponent&    fog = add_fog(scene, 0.5f, 0.5f, 0.25f);
         const CameraData up  = looking({}, {0.0f, 1.0f, 0.0f});
-        const float      t   = std::exp(-1.0f);
-        CHECK(centre(draw(scene, up)) == doctest::Approx(sky * (t + 0.25f * (1.0f - t))).epsilon(0.02));
+        const float      t   = Math::exp(-1.0f);
+        CHECK(centre(draw(scene, up)) == doctest::Approx(sky * (t + 0.25f * (1.0f - t))).epsilon(0.02).scale(0.0));
         // Without thinning there is no end of it, whichever way one looks.
         fog.height_falloff = 0.0f;
-        CHECK(centre(draw(scene, up)) == doctest::Approx(sky * 0.25f).epsilon(0.02));
-        CHECK(centre(draw(scene, looking({}, {0.0f, -1.0f, 1.0f}))) == doctest::Approx(sky * 0.25f).epsilon(0.02));
+        CHECK(centre(draw(scene, up)) == doctest::Approx(sky * 0.25f).epsilon(0.02).scale(0.0));
+        CHECK(centre(draw(scene, looking({}, {0.0f, -1.0f, 1.0f}))) ==
+              doctest::Approx(sky * 0.25f).epsilon(0.02).scale(0.0));
     }
 
     TEST_CASE("sunlight_scatters_forward")
@@ -211,9 +215,9 @@ TEST_SUITE("Fog")
             light.cast_shadows                           = false;
             IgnisTests::aim(sun, {0.0f, -0.6f, -towards});
             const float phase =
-                (1.0f - k_g * k_g) / (4.0f * k_pi * std::pow(1.0f + k_g * k_g - 2.0f * k_g * towards, 1.5f));
+                (1.0f - k_g * k_g) / (4.0f * k_pi * Math::pow(1.0f + k_g * k_g - 2.0f * k_g * towards, 1.5f));
             CHECK(centre(draw(scene, looking({}, {0.0f, 0.0f, 1.0f}))) ==
-                  doctest::Approx(0.5f * k_lux * per_nit * phase * (1.0f - std::exp(-1.0f))).epsilon(0.02));
+                  doctest::Approx(0.5f * k_lux * per_nit * phase * (1.0f - Math::exp(-1.0f))).epsilon(0.02).scale(0.0));
         }
     }
 
@@ -228,7 +232,49 @@ TEST_SUITE("Fog")
         add_fog(scene, 0.05f, 0.2f, 0.0f);
         const float to_floor = depth_of(0.05f, 0.2f, 5.0f, -k_slope, 0.0f, 5.0f / k_slope);
         const float to_sky   = 0.05f / (0.2f * k_slope);
-        CHECK(centre(draw(scene, camera)) == doctest::Approx(clear * std::exp(-to_floor - to_sky)).epsilon(0.02));
+        CHECK(centre(draw(scene, camera)) ==
+              doctest::Approx(clear * Math::exp(-to_floor - to_sky)).epsilon(0.02).scale(0.0));
+    }
+
+    TEST_CASE("air_in_shadow_scatters_no_sunlight")
+    {
+        const FlatSky flat;
+        const float   per_nit = clear_sky() / (k_grey * k_nits);
+        Scene         scene;
+        add_sky(scene, 0.0f);
+        add_box(scene, {0.0f, 0.0f, 20.5f}, {40.0f, 40.0f, 1.0f}, 0.0f);
+        add_fog(scene, 0.05f, 0.0f, 0.5f);
+        Entity sun      = scene.create_entity("sun");
+        auto&  light    = sun.add_component<DirectionalLightComponent>();
+        light.intensity = k_lux;
+        IgnisTests::aim(sun, {0.0f, -1.0f, 0.0f});
+        // What the air between two distances along the view sends, all of it lit.
+        const float phase = 1.0f / (4.0f * k_pi);
+        const auto  lit   = [&](float from, float to)
+        { return 0.5f * k_lux * per_nit * phase * (Math::exp(-0.05f * from) - Math::exp(-0.05f * to)); };
+        const CameraData camera = looking({}, {0.0f, 0.0f, 1.0f});
+        CHECK(centre(draw(scene, camera)) == doctest::Approx(lit(0.0f, 20.0f)).epsilon(0.02).scale(0.0));
+
+        // A roof out of sight over the nearer half of the way.
+        add_box(scene, {0.0f, 6.0f, 5.0f}, {30.0f, 0.5f, 10.0f}, 0.5f);
+        CHECK(centre(draw(scene, camera)) == doctest::Approx(lit(10.0f, 20.0f)).epsilon(0.06).scale(0.0));
+    }
+
+    TEST_CASE("the_far_fog_carries_on_from_the_near_one")
+    {
+        const FlatSky flat;
+        const float   sky = clear_sky();
+        Scene         scene;
+        add_sky(scene);
+        add_box(scene, {0.0f, 0.0f, 100.5f}, {200.0f, 200.0f, 1.0f}, 0.0f);
+        FogComponent&    fog    = add_fog(scene, 0.01f, 0.0f, 0.5f);
+        const CameraData camera = looking({}, {0.0f, 0.0f, 1.0f});
+        for (const float reach : {16.0f, 64.0f, 512.0f})
+        {
+            fog.volumetric_distance = reach;
+            CHECK(centre(draw(scene, camera)) ==
+                  doctest::Approx(sky * 0.5f * (1.0f - Math::exp(-1.0f))).epsilon(0.02).scale(0.0));
+        }
     }
 
     TEST_CASE("no_density_is_no_fog")
@@ -261,8 +307,8 @@ TEST_SUITE("Fog")
         size_t              apart    = 0;
         for (size_t i = 0; i < forward.size(); ++i)
         {
-            changed += std::abs(forward[i] - clear[i]) > 0.02f * clear[i] ? 1 : 0;
-            apart += std::abs(forward[i] - deferred[i]) > 0.02f * std::max(forward[i], 0.01f) ? 1 : 0;
+            changed += Math::abs(forward[i] - clear[i]) > 0.02f * clear[i] ? 1 : 0;
+            apart += Math::abs(forward[i] - deferred[i]) > 0.02f * Math::max(forward[i], 0.01f) ? 1 : 0;
         }
         CHECK(changed > forward.size() / 3);
         CHECK(apart < forward.size() / 100);

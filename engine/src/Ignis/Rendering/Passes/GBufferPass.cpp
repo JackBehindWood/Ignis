@@ -8,7 +8,7 @@ namespace Ignis
 {
 
 GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHandle color, RGTextureHandle depth,
-                                const DrawHandles& draws, RGTextureHandle aerial_transmittance)
+                                const DrawHandles& draws, RGTextureHandle aerial_transmittance, RGTextureHandle fog)
 {
     ViewState&               state  = view.state();
     const RenderTargetLayout layout = Renderer::get_gbuffer_layout();
@@ -30,13 +30,17 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
     {
         builder.read_texture(aerial_transmittance);
     }
+    if (fog.is_valid())
+    {
+        builder.read_texture(fog);
+    }
     builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_render_target(1, gbuffer.albedo_metallic, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.write_render_target(2, gbuffer.normal_roughness, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_render_target(3, gbuffer.occlusion, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 0.0f}));
     builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});
     builder.add_pass("GBuffer", RGPassType::Graphics,
-                     [&view, &state, aerial_transmittance](const RGResources& resources, GRICommandList& cmd)
+                     [&view, &state, aerial_transmittance, fog](const RGResources& resources, GRICommandList& cmd)
                      {
                          if (state.fwd_batches.empty() || !state.frame_buffers().entity_data ||
                              !state.frame_buffers().visible_indices || !bind_scene_geometry(cmd))
@@ -63,6 +67,8 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
                                  // Emissive is dimmed by the air here, as the lighting pass cannot reach it.
                                  GRITexture2D* air = resources.try_get(aerial_transmittance);
                                  binder->texture("g_aerial_transmittance", air ? air : Renderer::get_black_volume());
+                                 GRITexture2D* froxels = resources.try_get(fog);
+                                 binder->texture("g_fog_volume", froxels ? froxels : Renderer::get_black_volume());
                              }
                              cmd.set_front_face(batch.mirrored);
                              binder->uniform_buffer("g_material", batch.material->get_params_buffer()

@@ -17,6 +17,7 @@ struct LightingHandles
     RGBufferHandle        clusters;   // the light lists, when the view uses them
     ScreenLightingHandles screen;
     RGTextureHandle       contact; // the sun's contact shadows, when they are traced
+    RGTextureHandle       fog;     // the froxels, when there is fog
 };
 
 // Declares that the next pass reads them.
@@ -48,6 +49,7 @@ struct SkyDraw
     Optional<AtmosphereParams> air;
     AtmosphereHandles          atmosphere;
     GPUFog                     fog{}; // in the frame the camera looks up the maps in
+    RGTextureHandle            fog_volume;
 };
 SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHandles& lighting);
 void    draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommandList& cmd);

@@ -86,7 +86,7 @@ void write_hdr(const Path& file, const Picture& picture)
         if (largest > 0.0f)
         {
             int         exponent = 0;
-            const float scale    = std::frexp(largest, &exponent) * 256.0f / largest;
+            const float scale    = Math::frexp(largest, &exponent) * 256.0f / largest;
             for (int c = 0; c < 3; ++c)
             {
                 rgbe[c] = static_cast<char>(static_cast<uint8_t>(p[c] * scale));
@@ -99,7 +99,7 @@ void write_hdr(const Path& file, const Picture& picture)
 
 float degrees_between(Math::Vec3f a, Math::Vec3f b)
 {
-    return Math::degrees(std::acos(Math::clamp(Math::dot(a, b), -1.0f, 1.0f)));
+    return Math::degrees(Math::acos(Math::clamp(Math::dot(a, b), -1.0f, 1.0f)));
 }
 
 } // namespace

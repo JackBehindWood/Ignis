@@ -75,7 +75,7 @@ public:
     // Fills the pixels at the far plane. `encoded` targets are LDR and take the tonemapped result.
     static void draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
                          const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded,
-                         const GPUFog& fog = {});
+                         const GPUFog& fog = {}, GRITexture2D* fog_volume = nullptr);
     // Draws a lat-long view of one mip of an environment cube into an RGBA8 target.
     static void draw_environment_preview(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
                                          GRITexture2D* cube, float mip, float exposure);

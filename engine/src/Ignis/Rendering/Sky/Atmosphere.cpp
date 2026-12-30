@@ -43,12 +43,6 @@ LightHandles import_light(RGBuilder& builder, const EnvironmentMaps& maps)
             builder.import_texture("sky_prefilter", maps.prefilter->get_texture())};
 }
 
-void bind_uniform(ShaderBinder& binder, const char* name, const void* data, uint32_t size)
-{
-    const auto uniforms = Renderer::get_frame_allocator().allocate(data, size);
-    binder.uniform_buffer(name, uniforms.buffer, uniforms.offset);
-}
-
 GRITexture2DPtr make_table(uint32_t width, uint32_t height)
 {
     GRITexture2DDesc desc;
@@ -377,7 +371,7 @@ AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& sta
 
 void draw_atmosphere_sky(GRICommandList& cmd, const AtmospherePipelines& pipelines, const AtmosphereParams& air,
                          const SkyCamera& camera, GRITexture2D* sky_view, GRITexture2D* transmittance,
-                         GRITexture2D* irradiance, const GPUFog& fog)
+                         GRITexture2D* irradiance, GRITexture2D* fog_volume, const GPUFog& fog)
 {
     if (!pipelines.sky)
     {
@@ -393,6 +387,7 @@ void draw_atmosphere_sky(GRICommandList& cmd, const AtmospherePipelines& pipelin
     const auto haze = Renderer::get_frame_allocator().allocate(&fog, sizeof(fog));
     binder.uniform_buffer("g_fog", haze.buffer, haze.offset);
     binder.texture("g_irradiance", irradiance);
+    binder.texture("g_fog_volume", fog_volume ? fog_volume : Renderer::get_black_volume());
     cmd.draw_primitives(3);
 }
 

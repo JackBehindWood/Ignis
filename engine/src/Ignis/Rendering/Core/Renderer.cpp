@@ -446,6 +446,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         atmosphere.sky = s_material_factory.get_or_create(air_vs, air_ps, "", get_scene_layout(), ds, {}, {});
     }
     s_global_cache.set_atmosphere_pipelines(std::move(atmosphere));
+    s_global_cache.set_fog_pipelines({compute("fog/inject.hlsl"), compute("fog/integrate.hlsl")});
 
     s_global_cache.set_pyramid_pipelines(
         {compute("screen/pyramid.hlsl", "CSDepthBase"), compute("screen/pyramid.hlsl", "CSDepthDown"),
@@ -550,11 +551,13 @@ void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment
     binder.texture("g_ltc_amplitude", s_ltc_amplitude.get());
     binder.texture("g_aerial_scattering", s_black_volume.get());
     binder.texture("g_aerial_transmittance", s_black_volume.get());
+    binder.texture("g_fog_volume", s_black_volume.get());
     bind_no_screen_lighting(binder);
 }
 
 void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
-                        const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded, const GPUFog& fog)
+                        const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded, const GPUFog& fog,
+                        GRITexture2D* fog_volume)
 {
     const SharedPtr<Material> material = s_global_cache.get_sky_material(encoded);
     if (!material || !environment)
@@ -570,6 +573,7 @@ void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uni
     const FrameUniformAllocator::Allocation haze = uniforms.allocate(&fog, sizeof(fog));
     binder.uniform_buffer("g_fog", haze.buffer, haze.offset);
     binder.texture("g_irradiance", environment.irradiance->get_texture());
+    binder.texture("g_fog_volume", fog_volume ? fog_volume : s_black_volume.get());
     cmd.draw_primitives(3);
 }
 
