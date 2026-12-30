@@ -8,7 +8,8 @@
 namespace Ignis
 {
 
-RGTextureHandle add_colour_resolve(SceneView& view, float exposure, RGBuilder& builder, RGTextureHandle color)
+RGTextureHandle add_colour_resolve(SceneView& view, float exposure, RGBuilder& builder, RGTextureHandle color,
+                                   const SharedPtr<Material>& material)
 {
     ViewState&            state = view.state();
     const RGTextureDesc   desc{state.width, state.height, GRIPixelFormat::RGBA16Float};
@@ -16,10 +17,8 @@ RGTextureHandle add_colour_resolve(SceneView& view, float exposure, RGBuilder& b
     builder.read_texture(color);
     builder.write_render_target(0, flat, {GRILoadAction::DontCare, GRIStoreAction::Store, {}});
     builder.add_pass("ColourResolve", RGPassType::Graphics,
-                     [color, exposure](const RGResources& resources, GRICommandList& cmd)
+                     [color, exposure, material](const RGResources& resources, GRICommandList& cmd)
                      {
-                         const SharedPtr<Material> material =
-                             Renderer::get_global_cache().get_colour_resolve_material();
                          if (!material)
                          {
                              return;

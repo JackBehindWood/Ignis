@@ -9,7 +9,6 @@
 #include "Ignis/Rendering/Passes/DepthPrePass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
-#include "Ignis/Rendering/Passes/ColourResolvePass.h"
 #include "Ignis/Rendering/PostProcess/ExposurePass.h"
 #include "Ignis/Rendering/PostProcess/PostPasses.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
@@ -147,33 +146,27 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         m_forward.add_lighting(view, rs, builder, inputs, geometry);
     }
 
-    // Debug views hold display colours, which must not be read back as light.
-    if (state.screen && rs.screen.reads_lit_colour() && !state.temporal && view.scene_debug_mode() == 0)
-    {
-        const RGTextureHandle flat =
-            state.samples > 1 ? add_colour_resolve(view, std::exp2(state.develop.exposure), builder, color) : color;
-        add_colour_history(view, builder, flat, lit.current);
-    }
-
     SceneRenderHandles handles{color, depth};
-    if (request.flat_image)
+    if (request.flat_image_depth)
     {
-        if (state.samples > 1)
+        if (!flat_depth.is_valid())
         {
-            if (!flat_depth.is_valid())
-            {
-                flat_depth = add_depth_resolve(view, builder, depth);
-            }
-            images.color = add_colour_resolve(view, std::exp2(state.develop.exposure), builder, color);
+            flat_depth = add_depth_resolve(view, builder, depth);
         }
         images.flat_depth = flat_depth;
-        handles           = {color, flat_depth, inputs.draws, inputs.gpu_visible};
+        handles.depth     = flat_depth;
     }
     if (request.motion && !state.screen)
     {
         blackboard.add<MotionHandles>() = add_motion_pass(view, builder, flat_depth);
     }
     record_modules(RecordPoint::Image, context);
+
+    // Debug views hold display colours, which must not be read back as light. An accumulated frame is its own history.
+    if (state.screen && rs.screen.reads_lit_colour() && !state.temporal && view.scene_debug_mode() == 0)
+    {
+        add_colour_history(view, builder, images.color, lit.current);
+    }
     record_modules(RecordPoint::Debug, context);
     handles.color = images.color;
     if (state.temporal || state.screen)
@@ -190,19 +183,11 @@ SceneRenderHandles SceneRenderer::render_post(SceneView& view, const SceneRender
     ViewState&      state = view.state();
     RGTextureHandle color = scene.color;
     RGTextureHandle depth = scene.depth;
-    // An accumulated frame is already single sampled. Any other is resolved here, before it is developed.
-    // A screen debug view's colours are single sampled already.
-    const bool debug_colours = (view.screen_debug_mode() != 0 && state.screen) || view.debug_mode == k_atlas_debug_mode;
+    // An accumulated frame has single sampled depth already.
     if (!state.temporal && state.samples > 1)
     {
         depth = builder.import_texture("scene_depth_resolved", state.resolved_depth_rt.get());
         add_farthest_depth_resolve(builder, scene.depth, depth);
-        // Debug views hold display colours, which average evenly.
-        const float exposure = view.replaces_image() ? 0.0f : std::exp2(state.develop.exposure);
-        if (!debug_colours)
-        {
-            color = add_colour_resolve(view, exposure, builder, scene.color);
-        }
     }
     const RGTextureHandle ldr      = builder.import_texture("scene_ldr", state.ldr_rt.get());
     const RGBufferHandle  exposure = add_exposure_passes(view, builder, color);

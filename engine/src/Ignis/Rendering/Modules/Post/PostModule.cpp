@@ -2,6 +2,8 @@
 #include "PostModule.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
+#include "Ignis/Rendering/Resources/GlobalEngineCache.h"
+#include "Ignis/Rendering/Shaders/ShaderCache.h"
 #include "Ignis/Rendering/Modules/Post/BloomPass.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/Modules/Post/WhiteBalance.h"
@@ -31,6 +33,18 @@ struct PostParams
 
 } // namespace
 
+void PostModule::create_pipelines(PipelineContext& context)
+{
+    for (uint32_t up = 0; up < m_bloom.size(); ++up)
+    {
+        ShaderCompilerOptions options;
+        options.defines = {{"IG_UP", up != 0 ? "1" : "0"}};
+        m_bloom[up] =
+            context.fullscreen("modules/post/bloom.hlsl", options,
+                               RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown));
+    }
+}
+
 void PostModule::develop(DevelopContext& context)
 {
     SceneView&          view     = context.view;
@@ -41,7 +55,7 @@ void PostModule::develop(DevelopContext& context)
     RGTextureHandle bloom;
     if (!view.replaces_image() && settings.bloom && (settings.bloom_intensity > 0.0f || shown == 1))
     {
-        bloom = add_bloom_passes(view, context.builder, context.color);
+        bloom = add_bloom_passes(view, context.builder, context.color, m_bloom);
     }
 
     const Math::Vec3f cones = white_balance_scale(settings.temperature, settings.tint);

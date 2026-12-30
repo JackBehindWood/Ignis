@@ -50,6 +50,14 @@ void Renderer::init(const RendererConfig& config)
     }
 }
 
+uint32_t Renderer::get_scene_samples()
+{
+    const RenderModuleId resolve = s_modules.provider(s_modules.role<ResolveRole>());
+    return s_config.shading_path == ShadingPath::Deferred || !resolve.is_valid()
+               ? 1u
+               : s_modules.get(resolve).scene_samples(s_config.msaa_samples);
+}
+
 void Renderer::set_msaa_samples(uint32_t samples)
 {
     samples = samples >= 4 ? 4u : (samples >= 2 ? 2u : 1u);
@@ -266,25 +274,6 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         raster.cull_mode = GRICullMode::None;
         return s_material_factory.get_or_create(vs, ps, "", targets, ds, raster, {});
     };
-    if (samples > 1)
-    {
-        ShaderCompilerOptions opts;
-        opts.defines = {{"IG_SAMPLES", std::to_string(samples)}};
-        s_global_cache.set_colour_resolve_material(
-            fullscreen(engine_shaders_root / "post" / "colour_resolve.hlsl", opts,
-                       RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown)));
-    }
-    for (uint32_t debug_view = 0; debug_view < 3; ++debug_view)
-    {
-        RenderTargetLayout targets = RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown);
-        targets.colors[1]          = GRIPixelFormat::R16Float;
-        targets.colors[2]          = debug_view != 0 ? GRIPixelFormat::RGBA16Float : GRIPixelFormat::Unknown;
-        targets.num_colors         = debug_view != 0 ? 3 : 2;
-        ShaderCompilerOptions opts;
-        opts.defines = {{"IG_DEBUG_VIEW", std::to_string(debug_view)}};
-        s_global_cache.set_temporal_material(debug_view,
-                                             fullscreen(engine_shaders_root / "post" / "temporal.hlsl", opts, targets));
-    }
     {
         Array<__fp16, 8 * 4> texels{};
         for (uint32_t i = 0; i < 8; ++i)
@@ -301,14 +290,6 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         desc.initial_data      = texels.data();
         desc.initial_data_size = sizeof(texels);
         s_global_cache.set_identity_lut(RenderSystem::get_gri()->create_texture2d(desc));
-    }
-    for (const bool up : {false, true})
-    {
-        ShaderCompilerOptions opts;
-        opts.defines = {{"IG_UP", up ? "1" : "0"}};
-        s_global_cache.set_bloom_material(
-            up, fullscreen(engine_shaders_root / "post" / "bloom.hlsl", opts,
-                           RenderTargetLayout::single(GRIPixelFormat::RGBA16Float, GRIPixelFormat::Unknown)));
     }
     for (const bool passthrough : {false, true})
     {
@@ -505,7 +486,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     };
     s_global_cache.set_exposure_pipelines(engine_compute("histogram.hlsl"), engine_compute("adapt_exposure.hlsl"));
 
-    PipelineContext context{engine_shaders_root};
+    PipelineContext context{engine_shaders_root, get_scene_samples()};
     for (const RenderModuleId id : s_modules.order())
     {
         if (s_modules.is_enabled(id))

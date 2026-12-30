@@ -44,10 +44,10 @@ void add_level(RGBuilder& builder, const char* name, SharedPtr<Material> materia
 
 } // namespace
 
-RGTextureHandle add_bloom_passes(SceneView& view, RGBuilder& builder, RGTextureHandle color)
+RGTextureHandle add_bloom_passes(SceneView& view, RGBuilder& builder, RGTextureHandle color,
+                                 const BloomMaterials& materials)
 {
-    const ViewState&         state = view.state();
-    const GlobalEngineCache& cache = Renderer::get_global_cache();
+    const ViewState& state = view.state();
 
     Vector<RGTextureDesc>   sizes;
     Vector<RGTextureHandle> down;
@@ -68,14 +68,14 @@ RGTextureHandle add_bloom_passes(SceneView& view, RGBuilder& builder, RGTextureH
     for (size_t i = 0; i < sizes.size(); ++i)
     {
         down.push_back(builder.create_texture("bloom_down", sizes[i]));
-        add_level(builder, "BloomDown", cache.get_bloom_material(false), source, {}, down[i],
+        add_level(builder, "BloomDown", materials[0], source, {}, down[i],
                   {i == 0 ? 1.0f : 0.0f, exposure, 0.0f, 0.0f});
         source = down[i];
     }
     for (size_t i = sizes.size() - 1; i-- > 0;)
     {
         const RGTextureHandle up = builder.create_texture("bloom_up", sizes[i]);
-        add_level(builder, "BloomUp", cache.get_bloom_material(true), source, down[i], up,
+        add_level(builder, "BloomUp", materials[1], source, down[i], up,
                   {0.0f, exposure, state.post.bloom_scatter, 0.0f});
         source = up;
     }

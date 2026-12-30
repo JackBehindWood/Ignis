@@ -38,7 +38,7 @@ float exposure_factor(const ViewState& state)
 
 RGTextureHandle add_temporal_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder, RGTextureHandle color,
                                   RGTextureHandle depth, const MotionHandles& motion,
-                                  const RGHistoryTextureHandles& history)
+                                  const RGHistoryTextureHandles& history, const TemporalMaterials& materials)
 {
     ViewState& state = view.state();
 
@@ -99,10 +99,8 @@ RGTextureHandle add_temporal_pass(SceneView& view, const RenderScene& rs, RGBuil
 
     builder.add_pass("Temporal", RGPassType::Graphics,
                      [params, color, depth, motion, previous = history.previous, previous_depth = depths.previous,
-                      debug_view](const RGResources& resources, GRICommandList& cmd)
+                      debug_view, material = materials[debug_view]](const RGResources& resources, GRICommandList& cmd)
                      {
-                         const SharedPtr<Material> material =
-                             Renderer::get_global_cache().get_temporal_material(debug_view);
                          if (!material)
                          {
                              return;

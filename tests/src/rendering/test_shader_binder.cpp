@@ -60,9 +60,9 @@ Vector<MergedPipelineReflection> all_layouts()
     const Path editor = engine / ".." / ".." / "editor" / "resources" / "shaders";
 
     Vector<Path> graphics;
-    for (const char* file :
-         {"geometry/pbr.hlsl", "geometry/error.hlsl", "geometry/selection_mask.hlsl", "sky/sky.hlsl",
-          "post/develop.hlsl", "post/output.hlsl", "post/bloom.hlsl", "post/depth_resolve.hlsl", "ibl/preview.hlsl"})
+    for (const char* file : {"geometry/pbr.hlsl", "geometry/error.hlsl", "geometry/selection_mask.hlsl", "sky/sky.hlsl",
+                             "post/develop.hlsl", "post/output.hlsl", "modules/post/bloom.hlsl",
+                             "post/depth_resolve.hlsl", "ibl/preview.hlsl"})
     {
         graphics.push_back(engine / file);
     }

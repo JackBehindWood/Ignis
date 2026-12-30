@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Rendering/Modules/Post/BloomPass.h"
 #include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/Modules/Roles.h"
 
@@ -13,7 +14,11 @@ public:
     static constexpr StringView k_name = "post";
     using Provides                     = TypeList<PostRole>;
 
+    void create_pipelines(PipelineContext& context) override;
     void develop(DevelopContext& context) override;
+
+private:
+    BloomMaterials m_bloom;
 };
 
 } // namespace Ignis

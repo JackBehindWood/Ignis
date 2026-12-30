@@ -42,6 +42,11 @@ public:
     {
     }
     virtual UniquePtr<ModuleViewState> create_view_state() const;
+    // Asked of the anti-aliasing provider: how many samples the scene draws with, given how many are wanted.
+    virtual uint32_t scene_samples(uint32_t wanted) const
+    {
+        return 1;
+    }
     // Before any prepare: what this view has to produce, its exposure and jitter.
     virtual void configure(ViewRequest&)
     {

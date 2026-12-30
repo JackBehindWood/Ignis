@@ -120,16 +120,6 @@ public:
         SharedLock lock(m_mutex);
         return m_output[passthrough];
     }
-    SharedPtr<Material> get_bloom_material(bool up) const
-    {
-        SharedLock lock(m_mutex);
-        return m_bloom[up];
-    }
-    void set_bloom_material(bool up, SharedPtr<Material> material)
-    {
-        UniqueLock lock(m_mutex);
-        m_bloom[up] = std::move(material);
-    }
 
     // A 3D table that leaves every colour as it is, for when a scene has none.
     GRITexture2DPtr get_identity_lut() const
@@ -246,27 +236,7 @@ public:
         m_depth_resolve[farthest] = std::move(material);
     }
 
-    SharedPtr<Material> get_colour_resolve_material() const
-    {
-        SharedLock lock(m_mutex);
-        return m_colour_resolve;
-    }
-    void set_colour_resolve_material(SharedPtr<Material> material)
-    {
-        UniqueLock lock(m_mutex);
-        m_colour_resolve = std::move(material);
-    }
     // 0 accumulates; 1 and 2 also write the motion and rejection debug pictures.
-    SharedPtr<Material> get_temporal_material(uint32_t debug_view) const
-    {
-        SharedLock lock(m_mutex);
-        return m_temporal[debug_view];
-    }
-    void set_temporal_material(uint32_t debug_view, SharedPtr<Material> material)
-    {
-        UniqueLock lock(m_mutex);
-        m_temporal[debug_view] = std::move(material);
-    }
     SharedPtr<Material> get_deferred_lighting_material() const
     {
         SharedLock lock(m_mutex);
@@ -411,8 +381,6 @@ public:
         m_develop[1][1].reset();
         m_output[0].reset();
         m_output[1].reset();
-        m_bloom[0].reset();
-        m_bloom[1].reset();
         m_identity_lut.reset();
         m_pbr_vs.reset();
         m_pbr_ps.reset();
@@ -449,7 +417,6 @@ private:
     SharedPtr<Material>                                    m_sky_encoded_material;
     SharedPtr<Material>                                    m_develop[2][2];
     SharedPtr<Material>                                    m_output[2];
-    SharedPtr<Material>                                    m_bloom[2];
     GRITexture2DPtr                                        m_identity_lut;
     SharedPtr<RenderShader>                                m_pbr_vs;
     SharedPtr<RenderShader>                                m_pbr_ps;
@@ -464,8 +431,6 @@ private:
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_shadow_clear[2];
-    SharedPtr<Material>                                    m_colour_resolve;
-    SharedPtr<Material>                                    m_temporal[3];
     SharedPtr<RenderShader>                                m_error_vs;
     SharedPtr<RenderShader>                                m_error_ps;
     SharedPtr<ComputePipelineEntry>                        m_cull;
