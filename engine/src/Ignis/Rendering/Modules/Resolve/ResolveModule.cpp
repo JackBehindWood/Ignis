@@ -32,6 +32,15 @@ void ResolveModule::create_pipelines(PipelineContext& context)
         options.defines        = {{"IG_DEBUG_VIEW", std::to_string(debug_view)}};
         m_temporal[debug_view] = context.fullscreen("modules/resolve/temporal.hlsl", options, targets);
     }
+    for (uint32_t pass = 0; pass < m_smaa.passes.size(); ++pass)
+    {
+        const GRIPixelFormat format = pass == 0 || pass == 3 ? GRIPixelFormat::RGBA16Float : GRIPixelFormat::RGBA8Unorm;
+        ShaderCompilerOptions options;
+        options.defines     = {{"IG_SMAA_PASS", std::to_string(pass)}};
+        m_smaa.passes[pass] = context.fullscreen("modules/resolve/smaa.hlsl", options,
+                                                 RenderTargetLayout::single(format, GRIPixelFormat::Unknown));
+    }
+    create_smaa_tables(m_smaa);
 }
 
 void ResolveModule::configure(ViewRequest& request)
@@ -64,6 +73,10 @@ void ResolveModule::record(RecordPoint point, RecordContext& context)
         images.color = add_temporal_pass(view, context.scene, context.builder, images.color, images.flat_depth,
                                          *context.blackboard.find<MotionHandles>(),
                                          *context.blackboard.find<RGHistoryTextureHandles>(), m_temporal);
+    }
+    if (view.smaa && view.scene_debug_mode() == 0)
+    {
+        images.color = add_smaa(view, Math::exp2(state.develop.exposure), context.builder, images.color, m_smaa);
     }
 }
 

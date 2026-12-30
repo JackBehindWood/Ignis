@@ -20,6 +20,7 @@ void read_render_settings(const YamlReader& reader, RenderSettings& out)
     out.shading_path = reader.get_nested<String>(k_map, "shading_path", "") == k_deferred ? ShadingPath::Deferred
                                                                                           : ShadingPath::ForwardPlus;
     out.temporal_aa  = reader.get_nested<bool>(k_map, "temporal_aa", out.temporal_aa);
+    out.smaa         = reader.get_nested<bool>(k_map, "smaa", out.smaa);
     out.sharpness    = reader.get_nested<float>(k_map, "sharpness", out.sharpness);
     out.disabled_modules = reader.get_sequence(k_disabled);
     const String screen  = reader.get_nested<String>(k_map, "screen_quality", "");
@@ -50,6 +51,7 @@ void write_render_settings(YamlWriter& writer, const RenderSettings& settings)
         .set("target_fps", settings.target_fps)
         .set("shading_path", String(settings.shading_path == ShadingPath::Deferred ? k_deferred : "forward_plus"))
         .set("temporal_aa", settings.temporal_aa)
+        .set("smaa", settings.smaa)
         .set("sharpness", settings.sharpness)
         .set("screen_quality", String(k_qualities[static_cast<uint8_t>(settings.screen_quality)]))
         .set("shadow_quality", String(k_qualities[static_cast<uint8_t>(settings.shadow_quality)]))

@@ -54,6 +54,7 @@ public:
     bool     screen_reuse      = true; // of neighbours' reflection rays; off to measure a pixel's own
     // Jitters the camera and accumulates over frames. Off in the debug views.
     bool temporal_aa = false;
+    bool smaa        = false;
     // Of the accumulated image, 0 to 1.
     float sharpness = 0.5f;
     // Noise of one code value against banding. Off by default, so renders compare exactly.

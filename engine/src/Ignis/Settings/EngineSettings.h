@@ -43,6 +43,7 @@ struct RenderSettings
     ShadingPath       shading_path       = ShadingPath::ForwardPlus;
     bool              temporal_aa        = true; // the editor viewport; other views decide for themselves
     float             sharpness          = 0.5f; // of an accumulated frame, 0 to 1
+    bool              smaa               = false;
     ScreenQuality     screen_quality     = ScreenQuality::High;
     ShadowQuality     shadow_quality     = ShadowQuality::High;
     VolumetricQuality volumetric_quality = VolumetricQuality::High;

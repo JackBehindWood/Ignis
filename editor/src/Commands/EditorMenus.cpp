@@ -68,6 +68,7 @@ void register_editor_menus(MenuRegistry& menus)
         menus.add("MenuBar/AntiAliasing", "msaa", action_id(name));
     }
     menus.add("MenuBar/AntiAliasing", "temporal", action_id("View.TemporalAA"));
+    menus.add("MenuBar/AntiAliasing", "temporal", action_id("View.SMAA"));
 
     menus.add_submenu("MenuBar/View", "render", "MenuBar/Quality", "Quality", ImExt::Icon::Gauge);
     const auto quality = [&](const char* menu, const char* heading, ImExt::Icon icon, const char* low, const char* high,

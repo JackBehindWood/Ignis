@@ -300,6 +300,51 @@ TEST_SUITE("Modules")
         CHECK(Renderer::get_scene_samples() == samples);
     }
 
+    TEST_CASE("smaa_softens_edges_and_leaves_flat_areas_alone")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {}, {1.0f, 1.0f, 1.0f});
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+        const CameraData camera = IgnisTests::look_from({1.5f, 2.0f, -3.0f});
+
+        const uint32_t samples = Renderer::get_config().msaa_samples;
+        Renderer::set_msaa_samples(1);
+        SceneExtractor extractor;
+        SceneRenderer  renderer;
+        SceneView      view;
+        extractor.prepare(scene);
+        view.resize(128, 128);
+        const auto draw = [&](bool smaa)
+        {
+            view.smaa = smaa;
+            Renderer::begin_frame(nullptr);
+            RGBuilder builder;
+            renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+            builder.execute(RenderSystem::get_command_list());
+            Renderer::end_frame();
+            IgnisTests::Image image;
+            image.size = 128;
+            RenderSystem::get_gri()->read_texture_sync(view.get_output(), 0, 0, image.bgra);
+            return image;
+        };
+        const IgnisTests::Image hard = draw(false);
+        const IgnisTests::Image soft = draw(true);
+        Renderer::set_msaa_samples(samples);
+
+        size_t changed = 0;
+        for (size_t i = 0; i < hard.bgra.size(); ++i)
+        {
+            changed += std::abs(int(hard.bgra[i]) - int(soft.bgra[i])) > 2 ? 1 : 0;
+        }
+        CHECK(changed > 50);
+        CHECK(changed < hard.bgra.size() / 20);
+        // The empty corner has no edge.
+        CHECK(std::abs(soft.at(-0.9f, 0.9f).x - hard.at(-0.9f, 0.9f).x) <= 1.0f);
+    }
+
     TEST_CASE("modules_are_turned_off_by_name_and_back_on")
     {
         IgnisTests::init_gpu();

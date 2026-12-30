@@ -130,6 +130,7 @@ void MaterialPreviewPanel::render()
     }
     const RenderSettings& rendering = EngineSettingsManager::get().settings().rendering;
     m_view.temporal_aa              = rendering.temporal_aa;
+    m_view.smaa                     = rendering.smaa;
     m_view.sharpness                = rendering.sharpness;
     m_view.dither                   = true;
 

@@ -443,6 +443,16 @@ void register_editor_actions(SceneEditorContext& context)
              EngineSettingsManager::get().apply(settings);
          },
          .checked = [] { return EngineSettingsManager::get().settings().rendering.temporal_aa; }});
+    add({.name  = "View.SMAA",
+         .label = "SMAA",
+         .run =
+             []
+         {
+             EngineSettings settings = EngineSettingsManager::get().settings();
+             settings.rendering.smaa = !settings.rendering.smaa;
+             EngineSettingsManager::get().apply(settings);
+         },
+         .checked = [] { return EngineSettingsManager::get().settings().rendering.smaa; }});
 
     // Turns the editor camera where it stands. The faces are CameraSnap's.
     const auto look = [&](const char* name, const char* label, int32_t face)

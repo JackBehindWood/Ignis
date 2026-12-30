@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Ignis/Rendering/Modules/RenderModule.h"
+#include "Ignis/Rendering/Modules/Resolve/SmaaPass.h"
 #include "Ignis/Rendering/Modules/Resolve/TemporalPass.h"
 #include "Ignis/Rendering/Modules/Roles.h"
 
@@ -11,7 +12,7 @@ namespace Ignis
 inline constexpr uint32_t k_first_temporal_debug_mode = 15;
 inline constexpr uint32_t k_last_temporal_debug_mode  = 16;
 
-// Anti-aliasing: multisampling under forward+, and the temporal accumulation.
+// Anti-aliasing: multisampling under forward+, the temporal accumulation and SMAA.
 class ResolveModule final : public RenderModule
 {
 public:
@@ -35,6 +36,7 @@ public:
 private:
     SharedPtr<Material> m_colour_resolve;
     TemporalMaterials   m_temporal;
+    SmaaPipelines       m_smaa;
 };
 
 } // namespace Ignis

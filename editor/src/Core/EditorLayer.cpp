@@ -129,6 +129,7 @@ void EditorLayer::update(Timestep ts)
     Renderer::set_shading_path(rendering.shading_path);
     Renderer::set_disabled_modules(rendering.disabled_modules);
     m_viewport.view.temporal_aa        = rendering.temporal_aa;
+    m_viewport.view.smaa               = rendering.smaa;
     m_viewport.view.sharpness          = rendering.sharpness;
     m_viewport.view.screen_quality     = rendering.screen_quality;
     m_viewport.view.shadow_quality     = rendering.shadow_quality;

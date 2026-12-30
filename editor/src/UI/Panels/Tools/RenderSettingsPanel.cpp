@@ -135,6 +135,7 @@ void draw_render_settings(SceneEditorContext& context)
             ImGui::TextDisabled("Deferred draws one sample");
         }
         toggle(actions, "Temporal", "View.TemporalAA", "Accumulates over frames, in this viewport");
+        toggle(actions, "SMAA", "View.SMAA", "Smooths the edges of one frame, without history");
         float sharpness = settings.sharpness;
         ImGui::BeginDisabled(!settings.temporal_aa);
         ImGui::AlignTextToFramePadding();
