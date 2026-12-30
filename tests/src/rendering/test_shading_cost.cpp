@@ -146,6 +146,7 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
     Vector<float>                       totals;
     Vector<float>                       walls;
     Vector<float>                       cpu;
+    Vector<String>                      order; // passes as they ran
     RGBuilder                           builder;
     for (int i = 0; i < k_frames; ++i)
     {
@@ -177,8 +178,13 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
         {
             if (per_pass)
             {
-                const int n = ++seen[timing.name];
-                passes[n > 1 ? timing.name + " " + std::to_string(n) : timing.name].push_back(timing.milliseconds);
+                const int    n    = ++seen[timing.name];
+                const String name = n > 1 ? timing.name + " " + std::to_string(n) : timing.name;
+                if (!passes.contains(name))
+                {
+                    order.push_back(name);
+                }
+                passes[name].push_back(timing.milliseconds);
             }
         }
         totals.push_back(RenderSystem::get_gri()->get_frame_milliseconds());
@@ -194,9 +200,9 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
     RenderSystem::get_gri()->set_isolated_pass_timing(false);
     String line = String(label) + " lights=" + std::to_string(lights) + " frame=" + std::to_string(median(walls)) +
                   " gpu=" + std::to_string(median(totals)) + " cpu=" + std::to_string(median(cpu));
-    for (auto& [name, values] : passes)
+    for (const String& name : order)
     {
-        line += " | " + name + " " + std::to_string(median(values));
+        line += " | " + name + " " + std::to_string(median(passes[name]));
     }
     MESSAGE(line);
 }

@@ -36,10 +36,16 @@ inline void init_gpu()
         // Test binaries run in parallel processes, so each needs its own cache.
         static const struct ScratchCache
         {
-            Ignis::Path dir = make_temp_dir(("shader_cache_" + std::to_string(getpid())).c_str());
+            // IG_SHADER_DUMP names a folder that keeps what was compiled, for comparing builds.
+            const char* dump = std::getenv("IG_SHADER_DUMP");
+            Ignis::Path dir =
+                dump ? Ignis::Path(dump) : make_temp_dir(("shader_cache_" + std::to_string(getpid())).c_str());
             ~ScratchCache()
             {
-                Ignis::Filesystem::remove_all(dir);
+                if (!dump)
+                {
+                    Ignis::Filesystem::remove_all(dir);
+                }
             }
         } s_cache;
         Ignis::ShaderCache::get().set_engine_cache_root(s_cache.dir);
