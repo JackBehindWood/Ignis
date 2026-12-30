@@ -580,3 +580,21 @@ scene:
           id: 7002000000000000020
         NameComponent:
           name: Block 800 m
+    - components:
+        TransformComponent:
+          position: [5, 4.5, -1]
+          rotation: [0, 0, 0, 1]
+          scale: [1, 1, 1]
+        SpotLightComponent:
+          color: [0.4, 0.6, 1]
+          intensity: 1256637.1
+          radius: 14
+          inner_cone_angle: 18
+          outer_cone_angle: 28
+          cast_shadows: true
+          source_radius: 0.05
+          volumetric_intensity: 1
+        IDComponent:
+          id: 7002000000000000100
+        NameComponent:
+          name: Spot Lamp

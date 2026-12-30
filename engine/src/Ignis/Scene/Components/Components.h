@@ -183,7 +183,7 @@ IG_CLASS(Component, Category = "Scene")
 struct FogComponent
 {
     IG_PROPERTY(Edit, Save, Min = 0, Max = 10, Tooltip = "How much light a metre takes, at the entity's height")
-    float density = 0.02f;
+    float density = 0.005f;
 
     IG_PROPERTY(Edit, Save, DisplayName = "Height Falloff", Min = 0, Max = 10,
                 Tooltip = "How fast it thins going up; 0 is the same everywhere")
