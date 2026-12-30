@@ -60,6 +60,7 @@ void Scene::update(float ts)
     auto view = m_registry.view<ScriptComponent>();
     for (auto [handle, sc] : view.each())
     {
+        // TODO: we should make this branchless
         if (sc.instance)
         {
             sc.instance->update(ts);

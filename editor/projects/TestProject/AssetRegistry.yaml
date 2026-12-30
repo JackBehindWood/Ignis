@@ -1,7 +1,8 @@
 assets:
+  - {id: 6001000000000000002, type: material, path: materials/glass.mat}
+  - {id: 10002140842012234035, type: material, path: materials/material.mat}
   - {id: 4117696099324355901, type: material, path: materials/test_mat.mat}
   - {id: 12814604949716847823, type: material, path: materials/test_mesh.mat}
   - {id: 15738855534018023743, type: mesh, path: meshes/test_mesh.obj}
-  - {id: 2491057734857734507, type: texture, path: textures/test_texture.png}
   - {id: 6001000000000000001, type: texture, path: textures/checker.tga}
-  - {id: 6001000000000000002, type: material, path: materials/glass.mat}
+  - {id: 2491057734857734507, type: texture, path: textures/test_texture.png}

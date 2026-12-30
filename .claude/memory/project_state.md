@@ -54,6 +54,7 @@ Observer-pattern project dispatch (`IProjectObserver`/`ProjectContext`), mode-aw
 ## Completed but Pre-Baseline
 - Initial renderer scaffolding (pass 1 – pre-RenderGraph)
 - Initial scene system and scene renderer
+- Step 14b (modules): Atmosphere, Bounce, Shadow, Resolve, Post on a module registry and role slots; conformance tests; docs `renderer/modules.md`. GPU cost matches sub-step 0. Open: module toggles not clicked in the live editor; SMAA next.
 
 ## Upcoming
 - Multithreading, after Renderer V2: dedicated render thread, possibly a separate editor/GUI thread; own design

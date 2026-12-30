@@ -52,10 +52,29 @@ Each: failing test first, `forge boundaries check`, `forge compile`, targeted te
 
 - [x] 0 Baseline: timings, MSL of pbr and deferred, sorted pass lists, goldens
 - [x] 1 Graph: RGEvent, blackboard, binding set, hazards per resource, pass merging; measure
-- [ ] 2 Module interface, roles, registry, virtual includes, boundary rules
-- [ ] 3 Shadow; measure, compare, report
-- [ ] 4 Bounce
-- [ ] 5 Sky: 5a atmosphere and environment, 5b aerial and fog
-- [ ] 6 Resolve
-- [ ] 7 Post
+- [x] 2 Module interface, roles, registry, virtual includes, boundary rules
+- [x] 3 Shadow (473 pass, pass lists same, no cost; quality setting and view state still core)
+  - first slice: move Shadows/ to Lighting/; slots/Shadow.hlsl (filter_shadow, directional_shadow) with stand-in fixed 3x3, no blend; shaders/shadow/Shadow.hlsl = PCSS + blend; DefaultModules.cpp + Renderer owns the registry, sets the composition before warm-up
+  - then: pipeline rebuild on toggle, contact and atlas view into the module, Shadow boundary rules
+- [ ] 4 Bounce (indirect slot and recording committed; passes, pipelines, view state still to move)
+  - asked by the probes planning session: indirect_light(SurfaceData) with weighted diffuse and specular; indirect_in_air; shadow slot per light from shadow_index (local, point, air tap behind it); ShadowRole 4 buffer spaces; module shader defines; publish pass independent bindings in prepare; record point order in modules.md
+- [ ] 5 Sky (media slot committed): 5a atmosphere and environment, 5b aerial and fog
+  - Jack (mid build): HDRI sky and its sky light stay core; the module is atmosphere, aerial, fog, later clouds. sky.hlsl fog over the HDRI goes through the media slot.
+- [ ] 6 Resolve (toggle committed; passes still in core)
+- [ ] 7 Post (toggle committed; passes still in core)
 - [ ] 8 Editor UI, conformance suite, docs, validation, cost, screenshot
+
+## 14b: what core still holds for a module (audit, Jack wants these moved without asking)
+- [ ] Bounce: ScreenInputs (+ inputs.hlsl), ScreenEffectSettings, screen_* frame fields, denoise history; needs module asking core for motion/depth
+- [ ] Sky: FogPass, shaders/fog, Fog.h, fog history and frame constants; HDRI sky stays core
+- [ ] Sky: Atmosphere.{h,cpp} and settings in RenderScene (SceneSettings); then rename Rendering/Sky to Environment
+- [ ] Shadow: quality, contact length; debug view numbers in SceneView registered by module
+- [ ] include/Atmosphere.hlsl, Fog.hlsl, Reprojection.hlsl, ScreenNoise.hlsl, Shadows.hlsl: check owners
+
+## Sub-step 8
+- [x] include probe log level
+- [x] modules declare debug views
+- [x] engine.cfg disabled modules + View > Modules
+- [x] greyed debug views, Add Component marks, inspector note
+- [x] docs, screenshot, conformance suite
+- [x] Metal validation, GPU timing (editor closed)
