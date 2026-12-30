@@ -36,7 +36,7 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 
 - [x] 0 Benchmark rows and before numbers (M3 Debug 1440p 1x+TAA, pass ms: ForwardScene 4.32, DeferredLighting 3.17, ForwardOverlay 0.29, GBuffer 0.73, SkyView 0.056)
 - [x] 1 Writable 3D textures in GRI and graph
-- [ ] 2 Aerial volume and apply_media, both paths, emissive; measure
+- [x] 2 Aerial volume and apply_media, both paths, emissive; measured +0.21 ms forward+, +0.17 deferred (volume 0.016)
 - [ ] 3 Scale field, inspector, debug view, lab (checkpoint A)
 - [ ] 4 Environment registry
 - [ ] 5 Tint, sun extraction, sunless bake (checkpoint B)

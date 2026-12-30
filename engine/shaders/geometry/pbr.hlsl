@@ -127,8 +127,13 @@ GBufferOutput PSMain(PixelIn input)
 #endif
 
     // The lighting pass adds to the colour, so only a plain frame puts emissive there.
+    // The lighting pass adds what the air puts in; what it takes away from emissive is taken here.
     float3 colour = g_frame.debug_mode == DEBUG_MODE_NONE ? surface.emissive * g_frame.pre_exposure
-                                                               : float3(0.0, 0.0, 0.0);
+                                                          : float3(0.0, 0.0, 0.0);
+    if (any(colour > 0.0))
+    {
+        colour *= media_transmittance(input.world_pos);
+    }
     float3 debug_colour;
     if (material_debug_view(surface, debug_colour))
     {

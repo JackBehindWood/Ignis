@@ -389,6 +389,14 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     shadow_desc.format = GRIPixelFormat::Depth32Float;
     s_no_shadow        = RenderSystem::get_gri()->create_texture2d(shadow_desc);
 
+    // Stands in for a volume; nothing reads it, but the binding has to be three dimensional.
+    static constexpr uint32_t k_black_volume[2] = {0, 0};
+    GRITexture2DDesc          volume_desc       = black_desc;
+    volume_desc.depth                           = 2;
+    volume_desc.initial_data                    = k_black_volume;
+    volume_desc.initial_data_size               = sizeof(k_black_volume);
+    s_black_volume                              = RenderSystem::get_gri()->create_texture2d(volume_desc);
+
     const auto ltc_table = [](const uint16_t* texels)
     {
         GRITexture2DDesc desc;
@@ -423,6 +431,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     atmosphere.downsample    = compute("sky/downsample.hlsl");
     atmosphere.irradiance    = compute("ibl/irradiance.hlsl");
     atmosphere.prefilter     = compute("ibl/prefilter.hlsl", "CSPrefilter");
+    atmosphere.aerial        = compute("sky/aerial.hlsl");
 
     const Path              air_sky = engine_shaders_root / "sky" / "atmosphere_sky.hlsl";
     ShaderCompilerOptions   air_opts;
@@ -492,6 +501,7 @@ void Renderer::shutdown()
     s_black_cube.reset();
     s_black_texture.reset();
     s_no_shadow.reset();
+    s_black_volume.reset();
     s_ltc_matrix.reset();
     s_ltc_amplitude.reset();
     s_default_material_params.reset();
@@ -537,6 +547,8 @@ void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment
     binder.texture("g_shadow_local", s_no_shadow.get());
     binder.texture("g_ltc_matrix", s_ltc_matrix.get());
     binder.texture("g_ltc_amplitude", s_ltc_amplitude.get());
+    binder.texture("g_aerial_scattering", s_black_volume.get());
+    binder.texture("g_aerial_transmittance", s_black_volume.get());
     bind_no_screen_lighting(binder);
 }
 

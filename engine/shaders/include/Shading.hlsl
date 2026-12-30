@@ -5,6 +5,7 @@
 #include "Lights.hlsl"
 #include "Shadows.hlsl"
 #include "Ltc.hlsl"
+#include "Media.hlsl"
 
 struct SurfaceData
 {
@@ -480,6 +481,10 @@ float3 shade_surface(SurfaceData s)
     }
 
     float3 colour = ambient + direct.diffuse + direct.specular + s.emissive * g_frame.pre_exposure;
+    if (g_frame.debug_mode == DEBUG_MODE_NONE)
+    {
+        colour = apply_media(colour, s.world_pos);
+    }
     if (g_frame.encode_output != 0 || lighting_only)
     {
         colour = linear_to_srgb(aces_filmic(colour * exp2(g_frame.exposure)));

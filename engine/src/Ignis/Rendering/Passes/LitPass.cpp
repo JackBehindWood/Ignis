@@ -19,8 +19,9 @@ void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
         }
     }
     const AtmosphereHandles& air = lighting.atmosphere;
-    for (const RGTextureHandle texture : {lighting.contact, lighting.shadows.cascades, lighting.shadows.local,
-                                          air.sky_view, air.transmittance, air.radiance, air.irradiance, air.prefilter})
+    for (const RGTextureHandle texture :
+         {lighting.contact, lighting.shadows.cascades, lighting.shadows.local, air.sky_view, air.transmittance,
+          air.radiance, air.irradiance, air.prefilter, air.aerial_scattering, air.aerial_transmittance})
     {
         if (texture.is_valid())
         {
@@ -71,6 +72,11 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
     if (GRITexture2D* atlas = resources.try_get(lighting.shadows.local))
     {
         binder.texture("g_shadow_local", atlas);
+    }
+    if (GRITexture2D* scattering = resources.try_get(lighting.atmosphere.aerial_scattering))
+    {
+        binder.texture("g_aerial_scattering", scattering);
+        binder.texture("g_aerial_transmittance", resources.get(lighting.atmosphere.aerial_transmittance));
     }
     bind_screen_lighting(binder, resources, lighting.screen);
     if (GRITexture2D* contact = resources.try_get(lighting.contact))

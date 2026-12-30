@@ -58,7 +58,8 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     if (rs.atmosphere)
     {
         inputs.lighting.atmosphere = add_atmosphere_passes(
-            builder, state.atmosphere, Renderer::get_global_cache().get_atmosphere_pipelines(), *rs.atmosphere);
+            builder, state.atmosphere, Renderer::get_global_cache().get_atmosphere_pipelines(), *rs.atmosphere,
+            rs.sky_camera, state.atmosphere.aerial_range * rs.aerial_scale * 0.001f);
     }
     else
     {

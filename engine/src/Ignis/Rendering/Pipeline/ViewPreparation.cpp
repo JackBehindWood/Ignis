@@ -16,6 +16,25 @@ namespace Ignis
 namespace
 {
 
+// World metres the air volumes reach: the far plane's corners, as far as the sky's scale lets the last slice stand.
+float aerial_range(const RenderScene& rs)
+{
+    const Math::Mat4f& projection = rs.camera.projection;
+    // An orthographic camera's rays do not spread from a point.
+    if (!rs.atmosphere || rs.aerial_scale <= 0.0f || projection.m[15] != 0.0f)
+    {
+        return 0.0f;
+    }
+    const float longest = k_aerial_max_range * 1000.0f / rs.aerial_scale;
+    if (projection.m[10] == 0.0f)
+    {
+        return longest;
+    }
+    const float x = 1.0f / projection.m[0];
+    const float y = 1.0f / projection.m[5];
+    return Math::min(std::abs(projection.m[14] / projection.m[10]) * std::sqrt(1.0f + x * x + y * y), longest);
+}
+
 constexpr float k_temporal_mip_bias = -0.5f;
 
 void ensure_gpu_buffers(ViewState& state)
@@ -487,6 +506,9 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.screen_direct_occlusion = state.screen ? Math::clamp(rs.screen.ao_direct, 0.0f, 1.0f) : 0.0f;
     fd.screen_gi               = state.screen && rs.screen.gi ? 1.0f : 0.0f;
     fd.sample_count            = state.samples;
+
+    state.atmosphere.aerial_range = aerial_range(rs);
+    fd.aerial_inverse_range       = state.atmosphere.aerial_range > 0.0f ? 1.0f / state.atmosphere.aerial_range : 0.0f;
 
     state.shadow_batches.clear();
     state.shadow_draws.clear();

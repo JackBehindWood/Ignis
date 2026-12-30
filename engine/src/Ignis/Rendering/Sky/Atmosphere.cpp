@@ -70,6 +70,51 @@ void bind_params(ShaderBinder& binder, const AtmosphereParams& air)
     binder.uniform_buffer("g_air", uniforms.buffer, uniforms.offset);
 }
 
+GRITexture2DPtr make_volume()
+{
+    GRITexture2DDesc desc;
+    desc.width = desc.height = desc.depth = k_aerial_size;
+    desc.format                           = GRIPixelFormat::RGBA16Float;
+    desc.allow_unordered_access           = true;
+    return RenderSystem::get_gri()->create_texture2d(desc);
+}
+
+void add_aerial_pass(RGBuilder& builder, AtmosphereState& state, const AtmospherePipelines& pipelines,
+                     const AtmosphereParams& air, const SkyCamera& camera, float range, AtmosphereHandles& handles)
+{
+    if (!state.aerial_scattering)
+    {
+        state.aerial_scattering    = make_volume();
+        state.aerial_transmittance = make_volume();
+    }
+    handles.aerial_scattering    = builder.import_texture("aerial_scattering", state.aerial_scattering.get());
+    handles.aerial_transmittance = builder.import_texture("aerial_transmittance", state.aerial_transmittance.get());
+
+    struct View
+    {
+        Math::Vec4f forward, right, up, range;
+    };
+    const View view{camera.forward, camera.right, camera.up, {range, 0.0f, 0.0f, 0.0f}};
+
+    builder.read_storage_texture(handles.transmittance);
+    builder.read_storage_texture(handles.multiscatter);
+    builder.write_storage_texture(handles.aerial_scattering);
+    builder.write_storage_texture(handles.aerial_transmittance);
+    builder.add_compute_pass(
+        "AtmosphereAerial",
+        [air, view, pipeline = pipelines.aerial, handles](const RGResources& resources, GRICommandList& cmd)
+        {
+            ShaderBinder binder(cmd, *pipeline);
+            bind_params(binder, air);
+            bind_uniform(binder, "g_aerial", &view, sizeof(view));
+            binder.storage_texture("g_transmittance", resources.get(handles.transmittance));
+            binder.storage_texture("g_multiscatter", resources.get(handles.multiscatter));
+            binder.storage_texture("g_scattering", resources.get(handles.aerial_scattering));
+            binder.storage_texture("g_kept", resources.get(handles.aerial_transmittance));
+            cmd.dispatch(k_aerial_size / 8, k_aerial_size / 8, 1);
+        });
+}
+
 void add_light_stage(RGBuilder& builder, uint32_t stage, const AtmospherePipelines& pipelines,
                      const AtmosphereParams& air, RGTextureHandle sky_view, const LightHandles& light)
 {
@@ -210,10 +255,11 @@ Math::Vec3f sun_tint(const AtmosphereParams& air, const Math::Vec3f& toward_sun)
 }
 
 AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& state,
-                                        const AtmospherePipelines& pipelines, const AtmosphereParams& air)
+                                        const AtmospherePipelines& pipelines, const AtmosphereParams& air,
+                                        const SkyCamera& camera, float range)
 {
     if (!pipelines.transmittance || !pipelines.multiscatter || !pipelines.sky_view || !pipelines.capture ||
-        !pipelines.downsample || !pipelines.irradiance || !pipelines.prefilter)
+        !pipelines.downsample || !pipelines.irradiance || !pipelines.prefilter || !pipelines.aerial)
     {
         return {};
     }
@@ -280,6 +326,10 @@ AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& sta
             binder.storage_texture("g_output", resources.get(handles.sky_view));
             cmd.dispatch(192 / 8, (108 + 7) / 8, 1);
         });
+    if (range > 0.0f)
+    {
+        add_aerial_pass(builder, state, pipelines, air, camera, range, handles);
+    }
 
     // The camera's altitude is left out, so flying does not rebuild the light.
     const uint64_t light_key = hash_of(&air.sun_direction, sizeof(air.sun_direction),

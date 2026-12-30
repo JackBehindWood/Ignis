@@ -60,7 +60,13 @@ struct AtmospherePipelines
     SharedPtr<ComputePipelineEntry> downsample;
     SharedPtr<ComputePipelineEntry> irradiance;
     SharedPtr<ComputePipelineEntry> prefilter;
+    SharedPtr<ComputePipelineEntry> aerial;
 };
+
+// The columns and rows of the air volumes over the screen, and their slices along each ray.
+inline constexpr uint32_t k_aerial_size = 32;
+// Kilometres beyond which the last slice stands for the rest.
+inline constexpr float k_aerial_max_range = 128.0f;
 
 // Capture and mips, irradiance, then one prefilter mip each.
 inline constexpr uint32_t k_sky_light_stages = 7;
@@ -72,6 +78,11 @@ struct AtmosphereState
     GRITexture2DPtr multiscatter;
     GRITexture2DPtr sky_view;
     uint64_t        table_key = 0;
+
+    // The air between the camera and the scene, in columns over the screen and slices along each ray.
+    GRITexture2DPtr aerial_scattering; // for a sun of one
+    GRITexture2DPtr aerial_transmittance;
+    float           aerial_range = 0.0f; // world metres the last slice reaches; zero when there is none
 
     // The sky light, built a stage a frame into the set that is not in use.
     EnvironmentMaps light[2];
@@ -101,11 +112,16 @@ struct AtmosphereHandles
     RGTextureHandle radiance;
     RGTextureHandle irradiance;
     RGTextureHandle prefilter;
+    // Invalid without aerial perspective.
+    RGTextureHandle aerial_scattering;
+    RGTextureHandle aerial_transmittance;
 };
 
-// Records the passes for whatever the state has not computed for these parameters yet.
+// Records the passes for whatever the state has not computed for these parameters yet. The air volumes follow the
+// camera, so they are made every time: `range` is the kilometres they reach, zero for none.
 AtmosphereHandles add_atmosphere_passes(RGBuilder& builder, AtmosphereState& state,
-                                        const AtmospherePipelines& pipelines, const AtmosphereParams& air);
+                                        const AtmospherePipelines& pipelines, const AtmosphereParams& air,
+                                        const SkyCamera& camera, float range);
 
 // Draws the sky and the sun's disc behind the scene, into the current pass.
 void draw_atmosphere_sky(GRICommandList& cmd, const AtmospherePipelines& pipelines, const AtmosphereParams& air,

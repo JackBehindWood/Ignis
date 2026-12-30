@@ -22,10 +22,8 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     float3 direction  = float3(sine * cos_azimuth, mu, sine * sqrt(saturate(1.0 - cos_azimuth * cos_azimuth)));
     float3 origin     = float3(0.0, r, 0.0);
     float  cos_theta  = dot(direction, sun);
-    float  g          = g_air.mie_anisotropy;
-    float  rayleigh_p = 3.0 / (16.0 * k_pi) * (1.0 + cos_theta * cos_theta);
-    float  mie_p      = 3.0 / (8.0 * k_pi) * ((1.0 - g * g) * (1.0 + cos_theta * cos_theta))
-                  / ((2.0 + g * g) * pow(abs(1.0 + g * g - 2.0 * g * cos_theta), 1.5));
+    float  rayleigh_p = rayleigh_phase(cos_theta);
+    float  mie_p      = mie_phase(cos_theta, g_air.mie_anisotropy);
 
     bool   ground     = hits_ground(r, mu);
     float  step       = (ground ? distance_to_ground(r, mu) : distance_to_top(r, mu)) / k_steps;

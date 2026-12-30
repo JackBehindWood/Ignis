@@ -40,6 +40,18 @@ Medium sample_medium(Atmosphere air, float altitude)
     return m;
 }
 
+float rayleigh_phase(float cos_theta)
+{
+    return 3.0 / (16.0 * k_pi) * (1.0 + cos_theta * cos_theta);
+}
+
+// Cornette-Shanks.
+float mie_phase(float cos_theta, float g)
+{
+    return 3.0 / (8.0 * k_pi) * ((1.0 - g * g) * (1.0 + cos_theta * cos_theta))
+           / ((2.0 + g * g) * pow(abs(1.0 + g * g - 2.0 * g * cos_theta), 1.5));
+}
+
 bool hits_ground(float r, float mu)
 {
     return mu < 0.0 && r * r * (mu * mu - 1.0) + k_ground_radius * k_ground_radius >= 0.0;

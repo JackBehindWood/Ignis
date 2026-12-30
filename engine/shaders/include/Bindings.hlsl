@@ -77,6 +77,7 @@ struct FrameUniforms
     float            screen_gi;
     uint             shadow_frame;   // moves the shadow filters' noise; still without accumulation
     uint             shadow_quality; // 0 low, 1 high, 2 ultra
+    float            aerial_inverse_range; // one over the metres the air volumes reach; zero without them
 };
 ConstantBuffer<FrameUniforms> g_frame : register(b0, space1);
 

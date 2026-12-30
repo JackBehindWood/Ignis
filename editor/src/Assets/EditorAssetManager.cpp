@@ -113,8 +113,8 @@ uint64_t EditorAssetManager::bake_shader_hash() const
     {
         for (const auto& entry : Filesystem::directory_iterator(m_engine_shaders / folder))
         {
-            // The atmosphere is computed live; its model has no part in a bake.
-            if (entry.path().filename() != "Atmosphere.hlsl")
+            // The atmosphere and what stands in the air are computed live; they have no part in a bake.
+            if (entry.path().filename() != "Atmosphere.hlsl" && entry.path().filename() != "Media.hlsl")
             {
                 sources.push_back(entry.path());
             }

@@ -161,6 +161,10 @@ struct SkyComponent
 
     IG_PROPERTY(Edit, Save, DisplayName = "Sun Disc (degrees)", Min = 0, Max = 10)
     float sun_disc_angle = 0.545f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Distance Scale", Min = 0, Max = 10000,
+                Tooltip = "Air between the camera and the scene; 1 is physical, 0 is none")
+    float aerial_perspective_scale = 1.0f;
 };
 
 // The curve that brings the scene's light into the display's range.

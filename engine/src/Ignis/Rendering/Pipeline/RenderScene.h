@@ -113,7 +113,8 @@ struct RenderScene
     GRITexture2DPtr            colour_lut; // 3D, for the graded image; none when the scene has no table
     Math::Vec3f                sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
     Optional<AtmosphereParams> atmosphere;
-    Vector<MovedProxy>         moved; // visible ones
+    float                      aerial_scale = 1.0f; // of the air between camera and scene; zero for none
+    Vector<MovedProxy>         moved;               // visible ones
     uint64_t                   scene_revision = 0;
     PostSettings               post;
     ScreenEffectSettings       screen;

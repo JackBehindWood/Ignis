@@ -385,6 +385,30 @@ TEST_SUITE("Deferred")
         CHECK(degrees > 0.0f);
     }
 
+    TEST_CASE("both_paths_put_the_same_air_in_front_of_everything")
+    {
+        IgnisTests::init_renderer();
+        const Lighting  lighting;
+        const Materials materials;
+        Scene           scene;
+        build_scene(scene, materials);
+        add_emissive(scene);
+        settle_materials({materials.masked, materials.blended});
+        for (auto [handle, sky] : scene.registry().view<SkyComponent>().each())
+        {
+            sky.type                     = SkyType::Atmosphere;
+            sky.aerial_perspective_scale = 0.0f;
+        }
+        const Frame clear = render_path(scene, Case{}.camera, ShadingPath::ForwardPlus, 0, true);
+        for (auto [handle, sky] : scene.registry().view<SkyComponent>().each())
+        {
+            sky.aerial_perspective_scale = 2000.0f;
+        }
+        const Frame hazy = render_path(scene, Case{}.camera, ShadingPath::ForwardPlus, 0, true);
+        CHECK(compare(clear, hazy).share > 0.2f);
+        check_parity({"air", &scene});
+    }
+
     TEST_CASE("both_paths_light_the_golden_scenes_the_same")
     {
         IgnisTests::init_renderer();

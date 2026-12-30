@@ -595,7 +595,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         AtmosphereParams    air =
             make_atmosphere_params({settings.ground_albedo, settings.rayleigh_scale, settings.mie_scale,
                                     settings.mie_anisotropy, settings.ozone_scale, settings.sun_disc_angle});
-        air.camera_altitude = Math::max(camera.position.y, 0.0f) * 0.001f;
+        air.camera_altitude  = Math::max(camera.position.y, 0.0f) * 0.001f;
+        m_scene.aerial_scale = Math::max(settings.aerial_perspective_scale, 0.0f);
         // The tables hold a sun of one, so its brightness and colour change without baking them again.
         air.sun_illuminance  = {1.0f, 1.0f, 1.0f};
         m_scene.sky_radiance = Math::Vec3f::zero();

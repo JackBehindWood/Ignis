@@ -34,6 +34,7 @@ struct GPUFrameData
     float       screen_gi               = 0.0f;               // bounced light is on
     uint32_t    shadow_frame            = 0;                  // moves the shadow filters' noise
     uint32_t    shadow_quality          = 0;                  // ShadowQuality
+    float       aerial_inverse_range    = 0.0f;               // one over the metres the air volumes reach
 };
 static_assert(offsetof(GPUFrameData, cascade_ends) == 112); // a float4 in FrameUniforms
 static_assert(offsetof(GPUFrameData, cluster_depth_plane) == 144);

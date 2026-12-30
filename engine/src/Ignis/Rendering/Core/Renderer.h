@@ -88,6 +88,11 @@ public:
         return s_default_material_params.get();
     }
 
+    static GRITexture2D* get_black_volume()
+    {
+        return s_black_volume.get();
+    }
+
     // Evict a cached GPU resource by opaque cache key (derived from AssetID by the caller).
     static void evict(uint64_t key);
 
@@ -130,6 +135,7 @@ private:
     inline static GRITexture2DPtr       s_black_cube;
     inline static GRITexture2DPtr       s_black_texture;
     inline static GRITexture2DPtr       s_no_shadow;
+    inline static GRITexture2DPtr       s_black_volume;
     inline static GRITexture2DPtr       s_ltc_matrix;
     inline static GRITexture2DPtr       s_ltc_amplitude;
     inline static GRIBufferPtr          s_default_material_params;

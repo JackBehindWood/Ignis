@@ -13,7 +13,8 @@ GeometryHandles DeferredPipeline::add_geometry(SceneView& view, RGBuilder& build
 
     // No depth pre-pass: Apple GPUs hide surfaces themselves, and it measured slower.
     GeometryHandles geometry;
-    geometry.gbuffer = add_gbuffer_pass(view, builder, color, depth, draws);
+    geometry.gbuffer =
+        add_gbuffer_pass(view, builder, color, depth, draws, inputs.lighting.atmosphere.aerial_transmittance);
     if (view.state().screen)
     {
         geometry.normal = geometry.gbuffer.normal_roughness;
