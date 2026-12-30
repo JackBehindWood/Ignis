@@ -25,15 +25,13 @@ struct GPUFrameData
     float       cascade_ends[4] = {};           // view depth where each cascade stops
     Math::Vec3f camera_forward;
     uint32_t    num_cascades = 0;
-    Math::Vec4f cluster_depth_plane;            // dot with a world position gives its view depth
-    float       cluster_params[4] = {};         // where slicing starts, its scale, enabled, orthographic
-    Math::Mat4f cluster_view_projection;        // view_projection without jitter, which the light lists are built with
-    float       mip_bias                = 0.0f; // for material textures
-    Math::Vec3f sky_scale               = {1.0f, 1.0f, 1.0f}; // the sky's maps to scene radiance, pre-exposed
-    float       screen_direct_occlusion = 0.0f;               // how much screen occlusion darkens direct light
-    float       screen_gi               = 0.0f;               // bounced light is on
-    uint32_t    shadow_frame            = 0;                  // moves the shadow filters' noise
-    uint32_t    shadow_quality          = 0;                  // ShadowQuality
+    Math::Vec4f cluster_depth_plane;     // dot with a world position gives its view depth
+    float       cluster_params[4] = {};  // where slicing starts, its scale, enabled, orthographic
+    Math::Mat4f cluster_view_projection; // view_projection without jitter, which the light lists are built with
+    float       mip_bias       = 0.0f;   // for material textures
+    Math::Vec3f sky_scale      = {1.0f, 1.0f, 1.0f}; // the sky's maps to scene radiance, pre-exposed
+    uint32_t    shadow_frame   = 0;                  // moves the shadow filters' noise
+    uint32_t    shadow_quality = 0;                  // ShadowQuality
 };
 static_assert(offsetof(GPUFrameData, cascade_ends) == 112); // a float4 in FrameUniforms
 static_assert(offsetof(GPUFrameData, cluster_depth_plane) == 144);

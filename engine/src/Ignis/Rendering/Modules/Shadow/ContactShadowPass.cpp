@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "ContactShadowPass.h"
+#include "Ignis/Rendering/Modules/Shadow/ContactShadowSettings.h"
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/Pipeline/Jitter.h"
@@ -52,7 +53,7 @@ RGTextureHandle add_contact_shadow_pass(SceneView& view, const RenderScene& rs, 
         if (light.type == LightType::Directional && light.shadow_index >= 0)
         {
             const Math::Vec3f toward = (light.direction * -1.0f).normalized();
-            params.sun               = {toward.x, toward.y, toward.z, rs.contact_length};
+            params.sun               = {toward.x, toward.y, toward.z, rs.settings.get<ContactShadowSettings>().length};
             break;
         }
     }

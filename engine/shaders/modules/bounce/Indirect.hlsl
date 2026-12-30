@@ -4,9 +4,18 @@ Texture2D<float4>   g_screen_bent     : register(t12, space2); // bent normal; a
 Texture2D<float4>   g_screen_specular : register(t13, space2); // reflected light by how sure, and how sure
 Texture2D<float>    g_screen_depth    : register(t14, space2); // view depth of the surface they describe
 
+struct ScreenSettings
+{
+    float direct_occlusion;
+    float gi;
+};
+ConstantBuffer<ScreenSettings> g_screen : register(b0, IG_INDIRECT_SPACE0);
+
 ScreenLight screen_light(float3 world_pos, float3 normal, uint2 pixel_of)
 {
     ScreenLight light;
+    light.gi               = g_screen.gi != 0.0;
+    light.direct_occlusion = g_screen.direct_occlusion;
     light.found      = false;
     light.visibility = 1.0;
     light.bent       = normal;

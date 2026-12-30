@@ -129,7 +129,7 @@ void draw_lit_batches(SceneView& view, const RGResources& resources, GRICommandL
             // A blended surface has the screen data of what is behind it.
             if (batch.material->is_transparent())
             {
-                Renderer::bind_no_screen_lighting(*binder);
+                Renderer::bind_unseen(*binder);
             }
             GRIBuffer* params = batch.material->get_params_buffer() ? batch.material->get_params_buffer()
                                                                     : Renderer::get_default_material_params();

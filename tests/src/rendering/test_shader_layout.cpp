@@ -103,8 +103,6 @@ TEST_SUITE("ShaderLayout")
             MEMBER(GPUFrameData, cluster_view_projection),
             MEMBER(GPUFrameData, mip_bias),
             MEMBER(GPUFrameData, sky_scale),
-            MEMBER(GPUFrameData, screen_direct_occlusion),
-            MEMBER(GPUFrameData, screen_gi),
             MEMBER(GPUFrameData, shadow_frame),
             MEMBER(GPUFrameData, shadow_quality),
         };

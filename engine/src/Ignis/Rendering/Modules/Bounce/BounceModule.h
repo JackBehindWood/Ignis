@@ -19,6 +19,8 @@ public:
     using After                        = TypeList<ShadowRole, ResolveRole>;
 
     void create_pipelines(PipelineContext& context) override;
+    void bind_neutral(ShaderBinder& binder) const override;
+    void bind_unseen(ShaderBinder& binder) const override;
     void configure(ViewRequest& request) override;
     void prepare(PrepareContext& context) override;
     void record(RecordPoint point, RecordContext& context) override;

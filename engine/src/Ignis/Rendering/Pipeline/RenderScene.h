@@ -106,7 +106,6 @@ struct RenderScene
     CameraData              camera;
     Vector<DrawProxy>       caster_proxies; // everything that casts shadows, seen or not
     float                   shadow_distance = 60.0f;
-    float                   contact_length  = 0.2f; // of the sun's contact shadows; zero for none
     bool                    has_sky         = false;
     SkyCamera               sky_camera;
     String                  environment_key;                   // the photographed sky, as the scene names it

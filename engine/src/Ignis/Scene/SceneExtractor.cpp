@@ -13,6 +13,7 @@
 #include "Ignis/Rendering/Modules/Atmosphere/SkySettings.h"
 #include "Ignis/Rendering/Modules/Bounce/ScreenEffectSettings.h"
 #include "Ignis/Rendering/Modules/Post/PostSettings.h"
+#include "Ignis/Rendering/Modules/Shadow/ContactShadowSettings.h"
 #include "Ignis/Scene/MaterialResolver.h"
 #include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
 #include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
@@ -275,8 +276,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     {
         ShadowSettingsComponent shadow_settings{};
 
-        m_scene.shadow_distance = shadow_settings.distance;
-        m_scene.contact_length  = shadow_settings.contact_length;
+        m_scene.shadow_distance                             = shadow_settings.distance;
+        m_scene.settings.of<ContactShadowSettings>().length = shadow_settings.contact_length;
     }
     m_scene.cull_proxies.clear();
     m_vis_scratch.clear();
@@ -607,7 +608,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
           [&](const ShadowSettingsComponent& c)
           {
               m_scene.shadow_distance = c.distance;
-              m_scene.contact_length  = c.contact_shadows ? Math::clamp(c.contact_length, 0.0f, 0.3f) : 0.0f;
+              m_scene.settings.of<ContactShadowSettings>().length =
+                  c.contact_shadows ? Math::clamp(c.contact_length, 0.0f, 0.3f) : 0.0f;
           });
 
     m_scene.has_sky = !skies.empty();

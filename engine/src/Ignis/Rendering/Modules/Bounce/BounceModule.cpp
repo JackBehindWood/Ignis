@@ -1,5 +1,7 @@
 #include "igpch.h"
 #include "BounceModule.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Passes/LitPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
@@ -15,6 +17,19 @@
 
 namespace Ignis
 {
+
+namespace
+{
+
+// As ScreenSettings in Indirect.hlsl.
+struct ScreenConstants
+{
+    float direct_occlusion = 0.0f; // how much screen occlusion darkens direct light
+    float gi               = 0.0f; // bounced light is on
+    float padding[2]       = {};
+};
+
+} // namespace
 
 void BounceModule::create_pipelines(PipelineContext& context)
 {
@@ -65,9 +80,6 @@ void BounceModule::prepare(PrepareContext& context)
         bounce.ambient_history.invalidate();
         bounce.reflection_history.invalidate();
     }
-    const ScreenEffectSettings& settings  = context.scene.settings.get<ScreenEffectSettings>();
-    context.frame.screen_direct_occlusion = state.needs.surfaces ? Math::clamp(settings.ao_direct, 0.0f, 1.0f) : 0.0f;
-    context.frame.screen_gi               = state.needs.surfaces && settings.gi ? 1.0f : 0.0f;
 }
 
 void BounceModule::record(RecordPoint point, RecordContext& context)
@@ -133,6 +145,27 @@ void BounceModule::record(RecordPoint point, RecordContext& context)
     bindings.add("g_screen_bent", out.bent);
     bindings.add("g_screen_specular", out.specular);
     bindings.add("g_screen_depth", out.view_depth);
+
+    const ScreenConstants constants{Math::clamp(effects.ao_direct, 0.0f, 1.0f), effects.gi ? 1.0f : 0.0f};
+    const FrameUniformAllocator::Allocation block =
+        Renderer::get_frame_allocator().allocate(&constants, sizeof(constants));
+    bindings.add("g_screen", block.buffer, block.offset);
+}
+
+void BounceModule::bind_neutral(ShaderBinder& binder) const
+{
+    const ScreenConstants clear{};
+    bind_uniform(binder, "g_screen", &clear, sizeof(clear));
+    bind_unseen(binder);
+}
+
+void BounceModule::bind_unseen(ShaderBinder& binder) const
+{
+    // Black's zero alpha says there is no data.
+    for (const char* name : {"g_screen_indirect", "g_screen_bent", "g_screen_specular", "g_screen_depth"})
+    {
+        binder.texture(name, Renderer::get_black_texture());
+    }
 }
 
 } // namespace Ignis

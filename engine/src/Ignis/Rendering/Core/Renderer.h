@@ -76,7 +76,8 @@ public:
     static void bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment);
     // What each module binds where none of its work is published.
     static void bind_neutrals(ShaderBinder& binder);
-    static void bind_no_screen_lighting(ShaderBinder& binder);
+    // For a blended surface, whose pixel holds the screen data of what lies behind it.
+    static void bind_unseen(ShaderBinder& binder);
     // Fills the pixels at the far plane. `encoded` targets are LDR and take the tonemapped result.
     static void draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,
                          const EnvironmentMaps& environment, const SkyCamera& camera, bool encoded);
@@ -94,6 +95,10 @@ public:
         return s_default_material_params.get();
     }
 
+    static GRITexture2D* get_black_texture()
+    {
+        return s_black_texture.get();
+    }
     static GRITexture2D* get_black_volume()
     {
         return s_black_volume.get();

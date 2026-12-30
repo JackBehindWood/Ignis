@@ -84,7 +84,13 @@ public:
     virtual void develop(DevelopContext&)
     {
     }
-    virtual void bind_neutral(ShaderBinder&) const
+    // What it binds where none of its work is published.
+    virtual void bind_neutral(ShaderBinder& binder) const
+    {
+        bind_unseen(binder);
+    }
+    // Its screen space results for a surface the depth buffer does not hold.
+    virtual void bind_unseen(ShaderBinder&) const
     {
     }
 };

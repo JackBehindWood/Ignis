@@ -1,5 +1,8 @@
 #include "igpch.h"
 #include "ShadowModule.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/Modules/Shadow/ContactShadowSettings.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Passes/ShadowPass.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
@@ -18,8 +21,8 @@ namespace
 bool wants_contact(const SceneView& view, const RenderScene& rs)
 {
     const uint32_t shown = view.scene_debug_mode();
-    return view.screen_effects && view.shadow_quality != ShadowQuality::Low && rs.contact_length > 0.0f &&
-           (shown == 0 || shown == k_shadow_debug_mode) &&
+    return view.screen_effects && view.shadow_quality != ShadowQuality::Low &&
+           rs.settings.get<ContactShadowSettings>().length > 0.0f && (shown == 0 || shown == k_shadow_debug_mode) &&
            std::any_of(rs.lights.begin(), rs.lights.end(), [](const GPULightData& light)
                        { return light.type == LightType::Directional && light.shadow_index >= 0; });
 }
@@ -30,6 +33,11 @@ void ShadowModule::create_pipelines(PipelineContext& context)
 {
     m_contact     = context.compute("modules/shadow/contact.hlsl");
     m_atlas_debug = context.compute("modules/shadow/atlas_debug.hlsl");
+}
+
+void ShadowModule::bind_unseen(ShaderBinder& binder) const
+{
+    binder.texture("g_contact", Renderer::get_black_texture());
 }
 
 void ShadowModule::configure(ViewRequest& request)

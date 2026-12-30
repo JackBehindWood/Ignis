@@ -220,6 +220,8 @@ float3 sky_direction(float3 d)
 struct ScreenLight
 {
     bool   found;
+    bool   gi;               // bounced light is among what follows
+    float  direct_occlusion; // how much the occlusion darkens direct light
     float  visibility; // how much of the sky around it is in the open
     float3 bent;       // the mean open direction
     float3 bounce;     // light other surfaces send it
@@ -340,12 +342,12 @@ float3 shade_surface(SurfaceData s)
     if (screen.found)
     {
         // Bright creases fill themselves, which the bounced light already does when it is on.
-        float3 around      = g_frame.screen_gi != 0.0 ? screen.visibility.xxx
+        float3 around      = screen.gi ? screen.visibility.xxx
                                                       : multi_bounce(screen.visibility, s.albedo);
         diffuse_occlusion  = min(diffuse_occlusion, around);
         specular_occlusion = min(specular_occlusion,
                                  specular_visibility(screen, s.normal, reflect(-V, s.normal), s.roughness));
-        float direct_occlusion = lerp(1.0, screen.visibility, g_frame.screen_direct_occlusion);
+        float direct_occlusion = lerp(1.0, screen.visibility, screen.direct_occlusion);
         direct.diffuse *= direct_occlusion;
         direct.specular *= direct_occlusion;
     }

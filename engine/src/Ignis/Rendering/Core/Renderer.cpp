@@ -505,14 +505,15 @@ void Renderer::end_frame()
     s_frame_alloc.end_frame();
 }
 
-void Renderer::bind_no_screen_lighting(ShaderBinder& binder)
+void Renderer::bind_unseen(ShaderBinder& binder)
 {
-    // No screen space data: black's zero alpha says so.
-    binder.texture("g_screen_indirect", s_black_texture.get());
-    binder.texture("g_screen_bent", s_black_texture.get());
-    binder.texture("g_screen_specular", s_black_texture.get());
-    binder.texture("g_screen_depth", s_black_texture.get());
-    binder.texture("g_contact", s_black_texture.get());
+    for (const RenderModuleId id : s_modules.order())
+    {
+        if (s_modules.is_enabled(id))
+        {
+            s_modules.get(id).bind_unseen(binder);
+        }
+    }
 }
 
 void Renderer::bind_neutrals(ShaderBinder& binder)
@@ -538,7 +539,6 @@ void Renderer::bind_ibl(ShaderBinder& binder, const EnvironmentMaps& environment
     binder.texture("g_ltc_matrix", s_ltc_matrix.get());
     binder.texture("g_ltc_amplitude", s_ltc_amplitude.get());
     bind_neutrals(binder);
-    bind_no_screen_lighting(binder);
 }
 
 void Renderer::draw_sky(GRICommandListBase& cmd_list, FrameUniformAllocator& uniforms,

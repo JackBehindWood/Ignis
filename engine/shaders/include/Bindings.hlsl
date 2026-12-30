@@ -77,8 +77,6 @@ struct FrameUniforms
     float4x4         cluster_view_projection;
     float            mip_bias;
     float3           sky_scale;
-    float            screen_direct_occlusion;
-    float            screen_gi;
     uint             shadow_frame;   // moves the shadow filters' noise; still without accumulation
     uint             shadow_quality; // 0 low, 1 high, 2 ultra
 };
