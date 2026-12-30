@@ -6,10 +6,12 @@
 #include "Ignis/Rendering/Passes/LitPass.h"
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
-#include "Ignis/Rendering/ScreenSpace/Denoiser.h"
+#include "Ignis/Rendering/Modules/Bounce/Denoiser.h"
 #include "Ignis/Rendering/ScreenSpace/Reprojection.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenTargets.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+
+#include "Ignis/Rendering/Modules/Bounce/BouncePipelines.h"
 
 namespace Ignis
 {
@@ -50,13 +52,14 @@ void bind_params(ShaderBinder& binder, const AmbientParams& params)
 } // namespace
 
 ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                                       const ScreenInputs& inputs, RGTextureHandle velocity, RGTextureHandle colour,
+                                       const BouncePipelines& owned, const ScreenInputs& inputs,
+                                       RGTextureHandle velocity, RGTextureHandle colour,
                                        const LightingHandles& lighting)
 {
     ViewState&             state    = view.state();
     const uint32_t         width    = state.width;
     const uint32_t         height   = state.height;
-    const AmbientPipelines pipeline = Renderer::get_global_cache().get_ambient_pipelines();
+    const AmbientPipelines pipeline = owned.ambient;
 
     AmbientParams params{};
     params.inverse_view_projection = inverse_view_projection_at_camera(rs.camera, state.jitter);
@@ -131,8 +134,8 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
                              });
 
     const DenoisedSignals filtered =
-        view.screen_filter ? add_denoise_passes(view, rs, builder, march, inputs, velocity, state.ambient_history,
-                                                params.offset, DenoiseKind::Ambient)
+        view.screen_filter ? add_denoise_passes(view, rs, builder, owned, march, inputs, velocity,
+                                                state.ambient_history, params.offset, DenoiseKind::Ambient)
                            : march;
 
     out.meta = filtered.meta;

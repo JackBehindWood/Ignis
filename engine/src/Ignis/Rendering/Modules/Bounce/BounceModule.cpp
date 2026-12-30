@@ -7,13 +7,25 @@
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
-#include "Ignis/Rendering/ScreenSpace/AmbientPass.h"
+#include "Ignis/Rendering/Modules/Bounce/AmbientPass.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
-#include "Ignis/Rendering/ScreenSpace/ReflectionPass.h"
-#include "Ignis/Rendering/ScreenSpace/ScreenDebug.h"
+#include "Ignis/Rendering/Modules/Bounce/ReflectionPass.h"
+#include "Ignis/Rendering/Modules/Bounce/ScreenDebug.h"
 
 namespace Ignis
 {
+
+void BounceModule::create_pipelines(PipelineContext& context)
+{
+    m_pipelines.ambient     = {context.compute("modules/bounce/ambient.hlsl", "CSAmbientMarch"),
+                               context.compute("modules/bounce/ambient.hlsl", "CSAmbientUpsample")};
+    m_pipelines.denoise     = {context.compute("modules/bounce/denoise.hlsl", "CSDenoiseTemporal"),
+                               context.compute("modules/bounce/denoise.hlsl", "CSDenoiseSpatial")};
+    m_pipelines.reflections = {context.compute("modules/bounce/reflect.hlsl", "CSReflectTrace"),
+                               context.compute("modules/bounce/reflect.hlsl", "CSReflectResolve"),
+                               context.compute("modules/bounce/reflect.hlsl", "CSReflectUpsample")};
+    m_pipelines.debug       = context.compute("modules/bounce/debug.hlsl", "CSScreenDebug");
+}
 
 void BounceModule::record(RecordPoint point, RecordContext& context)
 {
@@ -30,7 +42,7 @@ void BounceModule::record(RecordPoint point, RecordContext& context)
     if (point == RecordPoint::Debug && view.screen_debug_mode() != 0)
     {
         context.blackboard.find<SurfaceImages>()->color =
-            add_screen_debug_pass(view, builder, *screen, context.blackboard.add<ScreenLightingHandles>());
+            add_screen_debug_pass(view, builder, m_pipelines, *screen, context.blackboard.add<ScreenLightingHandles>());
         return;
     }
     if (point != RecordPoint::AfterGeometry)
@@ -55,11 +67,11 @@ void BounceModule::record(RecordPoint point, RecordContext& context)
     }
     if (rs.screen.ambient_occlusion || rs.screen.gi)
     {
-        out = add_ambient_pass(view, rs, builder, *screen, motion.velocity, colour, lighting);
+        out = add_ambient_pass(view, rs, builder, m_pipelines, *screen, motion.velocity, colour, lighting);
     }
     if (rs.screen.reflections)
     {
-        add_reflection_pass(view, rs, builder, *screen, motion.velocity, closest, colour, out, lighting);
+        add_reflection_pass(view, rs, builder, m_pipelines, *screen, motion.velocity, closest, colour, out, lighting);
     }
 
     RGBindingSet& bindings = context.blackboard.add<Published<IndirectRole>>().bindings;

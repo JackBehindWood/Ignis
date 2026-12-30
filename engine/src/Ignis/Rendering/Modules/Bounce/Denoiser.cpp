@@ -7,6 +7,8 @@
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Rendering/ScreenSpace/Reprojection.h"
 
+#include "Ignis/Rendering/Modules/Bounce/BouncePipelines.h"
+
 namespace Ignis
 {
 
@@ -40,11 +42,12 @@ void bind_params(ShaderBinder& binder, const DenoiseParams& params)
 } // namespace
 
 DenoisedSignals add_denoise_passes(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                                   const DenoisedSignals& traced, const ScreenInputs& inputs, RGTextureHandle velocity,
-                                   DenoiserHistory& history, const uint32_t (&offset)[2], DenoiseKind kind)
+                                   const BouncePipelines& owned, const DenoisedSignals& traced,
+                                   const ScreenInputs& inputs, RGTextureHandle velocity, DenoiserHistory& history,
+                                   const uint32_t (&offset)[2], DenoiseKind kind)
 {
     ViewState&             state     = view.state();
-    const DenoisePipelines pipelines = Renderer::get_global_cache().get_denoise_pipelines();
+    const DenoisePipelines pipelines = owned.denoise;
 
     DenoiseParams params{};
     params.inverse_view_projection   = inverse_view_projection_at_camera(rs.camera, state.jitter);

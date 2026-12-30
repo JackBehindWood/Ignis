@@ -7,9 +7,11 @@
 #include "Ignis/Rendering/Pipeline/Jitter.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
-#include "Ignis/Rendering/ScreenSpace/Denoiser.h"
+#include "Ignis/Rendering/Modules/Bounce/Denoiser.h"
 #include "Ignis/Rendering/ScreenSpace/Reprojection.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenTargets.h"
+
+#include "Ignis/Rendering/Modules/Bounce/BouncePipelines.h"
 
 namespace Ignis
 {
@@ -94,12 +96,12 @@ void add_reflect_pass(RGBuilder& builder, const char* name, SharedPtr<ComputePip
 
 } // namespace
 
-void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder, const ScreenInputs& inputs,
-                         RGTextureHandle velocity, RGTextureHandle depth_pyramid, RGTextureHandle colour,
-                         ScreenLightingHandles& screen, const LightingHandles& lighting)
+void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder, const BouncePipelines& owned,
+                         const ScreenInputs& inputs, RGTextureHandle velocity, RGTextureHandle depth_pyramid,
+                         RGTextureHandle colour, ScreenLightingHandles& screen, const LightingHandles& lighting)
 {
     ViewState&                state     = view.state();
-    const ReflectionPipelines pipelines = Renderer::get_global_cache().get_reflection_pipelines();
+    const ReflectionPipelines pipelines = owned.reflections;
     const uint32_t            width     = state.width;
     const uint32_t            height    = state.height;
 
@@ -155,8 +157,8 @@ void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& buil
                      {{{"g_resolved", resolved.open}, {"g_length", resolved.bounce}}}, params.half_size[0],
                      params.half_size[1]);
     const DenoisedSignals filtered =
-        view.screen_filter ? add_denoise_passes(view, rs, builder, resolved, inputs, velocity, state.reflection_history,
-                                                params.offset, DenoiseKind::Reflections)
+        view.screen_filter ? add_denoise_passes(view, rs, builder, owned, resolved, inputs, velocity,
+                                                state.reflection_history, params.offset, DenoiseKind::Reflections)
                            : resolved;
 
     if (!screen.meta.is_valid())

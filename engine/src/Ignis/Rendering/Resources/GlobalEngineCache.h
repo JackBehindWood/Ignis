@@ -304,42 +304,6 @@ public:
         return m_pyramids;
     }
 
-    void set_ambient_pipelines(AmbientPipelines pipelines)
-    {
-        m_ambient = std::move(pipelines);
-    }
-    const AmbientPipelines& get_ambient_pipelines() const
-    {
-        return m_ambient;
-    }
-
-    void set_denoise_pipelines(DenoisePipelines pipelines)
-    {
-        m_denoise = std::move(pipelines);
-    }
-    const DenoisePipelines& get_denoise_pipelines() const
-    {
-        return m_denoise;
-    }
-
-    void set_reflection_pipelines(ReflectionPipelines pipelines)
-    {
-        m_reflections = std::move(pipelines);
-    }
-    const ReflectionPipelines& get_reflection_pipelines() const
-    {
-        return m_reflections;
-    }
-
-    void set_screen_debug_pipeline(SharedPtr<ComputePipelineEntry> pipeline)
-    {
-        m_screen_debug = std::move(pipeline);
-    }
-    SharedPtr<ComputePipelineEntry> get_screen_debug_pipeline() const
-    {
-        return m_screen_debug;
-    }
-
     void set_cull_pipeline(SharedPtr<ComputePipelineEntry> entry)
     {
         UniqueLock lock(m_mutex);
@@ -460,11 +424,7 @@ public:
         m_prepass_ps[0].reset();
         m_prepass_ps[1].reset();
         m_screen_inputs.reset();
-        m_pyramids    = {};
-        m_ambient     = {};
-        m_denoise     = {};
-        m_reflections = {};
-        m_screen_debug.reset();
+        m_pyramids = {};
         m_error_vs.reset();
         m_error_ps.reset();
         m_cull.reset();
@@ -501,10 +461,6 @@ private:
     SharedPtr<RenderShader>                                m_prepass_ps[2];
     SharedPtr<Material>                                    m_screen_inputs;
     PyramidPipelines                                       m_pyramids;
-    AmbientPipelines                                       m_ambient;
-    DenoisePipelines                                       m_denoise;
-    ReflectionPipelines                                    m_reflections;
-    SharedPtr<ComputePipelineEntry>                        m_screen_debug;
     Pair<SharedPtr<RenderShader>, SharedPtr<RenderShader>> m_motion_shaders[3];
     SharedPtr<Material>                                    m_depth_resolve[2];
     SharedPtr<Material>                                    m_shadow_clear[2];

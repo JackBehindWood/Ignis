@@ -5,6 +5,8 @@
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
+#include "Ignis/Rendering/Modules/Bounce/BouncePipelines.h"
+
 namespace Ignis
 {
 
@@ -23,8 +25,8 @@ struct DebugParams
 
 } // namespace
 
-RGTextureHandle add_screen_debug_pass(SceneView& view, RGBuilder& builder, const ScreenInputs& inputs,
-                                      const ScreenLightingHandles& screen)
+RGTextureHandle add_screen_debug_pass(SceneView& view, RGBuilder& builder, const BouncePipelines& owned,
+                                      const ScreenInputs& inputs, const ScreenLightingHandles& screen)
 {
     const ViewState& state = view.state();
     // The history shown is the occlusion's where it ran, else the reflections'.
@@ -56,25 +58,24 @@ RGTextureHandle add_screen_debug_pass(SceneView& view, RGBuilder& builder, const
         builder.read_storage_texture(texture);
     }
     builder.write_storage_texture(out);
-    builder.add_compute_pass("ScreenDebug",
-                             [params, reads, out, pipeline = Renderer::get_global_cache().get_screen_debug_pipeline()](
-                                 const RGResources& resources, GRICommandList& cmd)
-                             {
-                                 if (!pipeline)
-                                 {
-                                     return;
-                                 }
-                                 ShaderBinder binder(cmd, *pipeline);
-                                 const auto   uniforms =
-                                     Renderer::get_frame_allocator().allocate(&params, sizeof(params));
-                                 binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
-                                 for (const auto& [name, texture] : reads)
-                                 {
-                                     binder.storage_texture(name, resources.get(texture));
-                                 }
-                                 binder.storage_texture("g_out", resources.get(out));
-                                 cmd.dispatch((params.size[0] + 7) / 8, (params.size[1] + 7) / 8, 1);
-                             });
+    builder.add_compute_pass(
+        "ScreenDebug",
+        [params, reads, out, pipeline = owned.debug](const RGResources& resources, GRICommandList& cmd)
+        {
+            if (!pipeline)
+            {
+                return;
+            }
+            ShaderBinder binder(cmd, *pipeline);
+            const auto   uniforms = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
+            binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
+            for (const auto& [name, texture] : reads)
+            {
+                binder.storage_texture(name, resources.get(texture));
+            }
+            binder.storage_texture("g_out", resources.get(out));
+            cmd.dispatch((params.size[0] + 7) / 8, (params.size[1] + 7) / 8, 1);
+        });
     return out;
 }
 
