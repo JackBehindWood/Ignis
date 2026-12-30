@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "DefaultModules.h"
+#include "Ignis/Rendering/Bounce/BounceModule.h"
 #include "Ignis/Rendering/Modules/ModuleRegistry.h"
 #include "Ignis/Rendering/Shadow/ShadowModule.h"
 
@@ -8,6 +9,7 @@ namespace Ignis
 
 void register_default_modules(ModuleRegistry& registry)
 {
+    registry.add<BounceModule>();
     registry.add<ShadowModule>();
 }
 

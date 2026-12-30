@@ -17,3 +17,8 @@ float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L,
     }
     return cascade_shadow(cascade, world_pos, N, L, pixel);
 }
+
+float contact_visibility(float3 world_pos, uint2 pixel)
+{
+    return 1.0;
+}

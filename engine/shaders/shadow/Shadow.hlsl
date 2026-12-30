@@ -132,3 +132,34 @@ float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L,
     }
     return lit;
 }
+
+Texture2D<float2>   g_contact         : register(t15, space2); // sun past what is on screen, its view depth; 1x1: none
+
+// How much of the sun the march on screen lets through; all of it where none was made for this surface.
+float contact_visibility(float3 world_pos, uint2 pixel)
+{
+    uint2 size;
+    g_contact.GetDimensions(size.x, size.y);
+    if (size.x <= 1)
+    {
+        return 1.0;
+    }
+    // Made at half size: the four texels around the pixel that are of this surface, by nearness. At a silhouette none
+    // may be, and then nothing is shown.
+    float depth = dot(g_frame.cluster_depth_plane.xyz, world_pos) + g_frame.cluster_depth_plane.w;
+    float2 at     = float2(pixel) * 0.5 - 0.25;
+    int2   first  = int2(floor(at));
+    float2 along  = at - float2(first);
+    float  sum    = 0.0;
+    float  weight = 0.0;
+    for (uint i = 0; i < 4; ++i)
+    {
+        int2   corner = int2(i & 1, i >> 1);
+        float2 found  = g_contact.Load(int3(clamp(first + corner, int2(0, 0), int2(size) - 1), 0));
+        float2 near_  = lerp(1.0 - along, along, float2(corner));
+        float  w      = abs(found.y - depth) < 0.02 * depth ? near_.x * near_.y + 1e-3 : 0.0;
+        sum += found.x * w;
+        weight += w;
+    }
+    return weight > 0.0 ? sum / weight : 1.0;
+}

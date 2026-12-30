@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "Ignis/Rendering/Bounce/BounceModule.h"
 #include "Ignis/Rendering/Shadow/ShadowModule.h"
 #include "Ignis/Rendering/Modules/ModuleRegistry.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
@@ -201,5 +202,26 @@ TEST_SUITE("Modules")
         Renderer::set_module_enabled(shadow, false);
         CHECK_FALSE(with_and_without_contact());
         Renderer::set_module_enabled(shadow, true);
+    }
+
+    TEST_CASE("without_the_bounce_module_screen_effects_change_nothing")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.3f, 0.0f}, {0.6f, 0.6f, 0.6f});
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+        const CameraData        camera = IgnisTests::look_from({0.0f, 2.0f, -3.0f});
+        const IgnisTests::Image plain  = IgnisTests::render(scene, camera, 128);
+        // No sky lights this scene, so the occlusion has to show on the sun.
+        scene.create_entity("occlusion").add_component<AmbientOcclusionComponent>().direct_light = 1.0f;
+
+        const RenderModuleId bounce = Renderer::get_modules().find<BounceModule>();
+        CHECK(IgnisTests::render(scene, camera, 128).bgra != plain.bgra);
+        Renderer::set_module_enabled(bounce, false);
+        CHECK(IgnisTests::render(scene, camera, 128).bgra == plain.bgra);
+        Renderer::set_module_enabled(bounce, true);
     }
 }

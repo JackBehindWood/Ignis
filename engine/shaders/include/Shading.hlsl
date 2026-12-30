@@ -59,39 +59,10 @@ void shade_light(inout Lighting sum, SurfaceData s, float3 radiance, float3 V, f
     sum.specular += D * Vis * F * NdotL * radiance;
 }
 
-// How much of the sun the march on screen lets through; all of it where none was made for this surface.
-float contact_shadow(SurfaceData s)
-{
-    uint2 size;
-    g_contact.GetDimensions(size.x, size.y);
-    if (size.x <= 1)
-    {
-        return 1.0;
-    }
-    // Made at half size: the four texels around the pixel that are of this surface, by nearness. At a silhouette none
-    // may be, and then nothing is shown.
-    float depth = dot(g_frame.cluster_depth_plane.xyz, s.world_pos) + g_frame.cluster_depth_plane.w;
-    float2 at     = float2(s.pixel) * 0.5 - 0.25;
-    int2   first  = int2(floor(at));
-    float2 along  = at - float2(first);
-    float  sum    = 0.0;
-    float  weight = 0.0;
-    for (uint i = 0; i < 4; ++i)
-    {
-        int2   corner = int2(i & 1, i >> 1);
-        float2 found  = g_contact.Load(int3(clamp(first + corner, int2(0, 0), int2(size) - 1), 0));
-        float2 near_  = lerp(1.0 - along, along, float2(corner));
-        float  w      = abs(found.y - depth) < 0.02 * depth ? near_.x * near_.y + 1e-3 : 0.0;
-        sum += found.x * w;
-        weight += w;
-    }
-    return weight > 0.0 ? sum / weight : 1.0;
-}
-
 float sun_shadow(SurfaceData s, int shadow_index, float3 L)
 {
     float lit = directional_shadow(shadow_index, s.world_pos, s.normal, L, s.pixel);
-    return lit > 0.0 ? min(lit, contact_shadow(s)) : lit;
+    return lit > 0.0 ? min(lit, contact_visibility(s.world_pos, s.pixel)) : lit;
 }
 
 void shade_directional(inout Lighting sum, SurfaceData s, float3 V, float3 F0)
@@ -255,60 +226,8 @@ struct ScreenLight
     float4 reflected;  // what a traced reflection found, by how sure it is, and how sure
 };
 
-ScreenLight screen_light(SurfaceData s)
-{
-    ScreenLight light;
-    light.found      = false;
-    light.visibility = 1.0;
-    light.bent       = s.normal;
-    light.bounce     = float3(0.0, 0.0, 0.0);
-
-    light.reflected  = float4(0.0, 0.0, 0.0, 0.0);
-
-    // 1x1 and zero where a view has no screen data.
-    uint2 size;
-    g_screen_depth.GetDimensions(size.x, size.y);
-    int2 pixel = int2(min(s.pixel, size - 1));
-    if (g_frame.sample_count > 1 && size.x > 1)
-    {
-        // The data is of each pixel's closest sample. At a silhouette take a neighbour of this surface, or nothing.
-        float  depth      = dot(g_frame.cluster_depth_plane.xyz, s.world_pos) + g_frame.cluster_depth_plane.w;
-        int2   offsets[5] = { int2(0, 0), int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };
-        bool   matched    = false;
-        for (uint i = 0; i < 5 && !matched; ++i)
-        {
-            int2 q = clamp(pixel + offsets[i], int2(0, 0), int2(size) - 1);
-            if (abs(g_screen_depth.Load(int3(q, 0)) - depth) < 0.02 * depth)
-            {
-                pixel   = q;
-                matched = true;
-            }
-        }
-        if (!matched)
-        {
-            return light;
-        }
-    }
-
-    uint2 specular_size;
-    g_screen_specular.GetDimensions(specular_size.x, specular_size.y);
-    light.reflected = g_screen_specular.Load(int3(min(uint2(pixel), specular_size - 1), 0));
-
-    uint2 bent_size;
-    g_screen_bent.GetDimensions(bent_size.x, bent_size.y);
-    int2   texel = int2(min(uint2(pixel), bent_size - 1));
-    float4 bent  = g_screen_bent.Load(int3(texel, 0));
-    if (bent.a == 0.0)
-    {
-        return light;
-    }
-    float4 indirect  = g_screen_indirect.Load(int3(texel, 0));
-    light.found      = true;
-    light.visibility = indirect.a;
-    light.bent       = normalize(bent.xyz * 2.0 - 1.0);
-    light.bounce     = indirect.rgb;
-    return light;
-}
+// The indirect slot: what the bounce provider knows about a surface, or nothing without one.
+#include "slots/Indirect.hlsl"
 
 // How much of one cone, of half angle `a`, another of half angle `b` covers when their axes are `d` apart.
 float cone_overlap(float a, float b, float d)
@@ -404,7 +323,7 @@ float3 shade_surface(SurfaceData s)
     static const float k_max_prefilter_mip = 4.0;
     float3 F_ibl       = F_SchlickRoughness(NdotV, F0, s.roughness);
     float3 kD_ibl      = (1.0 - F_ibl) * (1.0 - s.metallic);
-    ScreenLight screen = screen_light(s);
+    ScreenLight screen = screen_light(s.world_pos, s.normal, s.pixel);
     float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, sky_direction(screen.bent)).rgb * g_frame.sky_scale;
     irradiance         = fog_over_sky_light(irradiance, s.world_pos, screen.bent);
     float3 diffuse_ibl = kD_ibl * s.albedo * irradiance;
