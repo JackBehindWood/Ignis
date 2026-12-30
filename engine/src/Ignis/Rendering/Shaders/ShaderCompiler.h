@@ -24,6 +24,9 @@ struct ShaderStageOutput
     Vector<ShaderDependency> dependencies;
 };
 
+// A define with this prefix is not passed on: it names an include and gives the file that answers it.
+inline constexpr StringView k_include_define = "include:";
+
 struct ShaderCompilerOptions
 {
     struct StageEntry

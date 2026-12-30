@@ -106,6 +106,8 @@ public:
     void set_cache_root(const Path& dir);
     void set_engine_cache_root(const Path& dir);
     void set_engine_include_dir(const Path& dir);
+    // Defines added to every shader asked for from now on: what the renderer modules compose shaders from.
+    void set_composition(Vector<Pair<String, String>> composition);
     // Shaders under these directories are project independent and always cache in the engine cache root.
     void        add_engine_source_dir(const Path& dir);
     const Path& cache_root() const
@@ -178,6 +180,7 @@ private:
     Path                               m_cache_root;
     Path                               m_engine_cache_root;
     Path                               m_engine_include_dir;
+    Vector<Pair<String, String>>       m_composition;
     Vector<Path>                       m_engine_source_dirs;
     mutable SharedMutex                m_mutex;
     UnorderedMap<uint64_t, CacheEntry> m_memory;
@@ -202,6 +205,7 @@ private:
     static bool                    dependencies_current(const Vector<ShaderDependency>& dependencies);
     static void                    hash_dependencies(Vector<ShaderStageOutput>& stages);
 
+    Request                 composed(Request request) const;
     SharedPtr<RenderShader> get_shader(const Request& request, GRIShaderStage stage);
     SharedPtr<RenderShader> get_shader_async(const Request& request, GRIShaderStage stage);
     SharedPtr<RenderShader> find_current(uint64_t stage_key, uint64_t variant_hash) const;

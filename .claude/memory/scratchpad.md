@@ -46,3 +46,16 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 - [x] 9 Temporal reprojection
 - [x] 10 SSR and GI unfog, quality levels
 - [ ] 11 UI, lab, validation, cost, docs, screenshot (checkpoint C)
+
+## Step 14b: renderer modules (design.md "step 14b")
+Each: failing test first, `forge boundaries check`, `forge compile`, targeted tests -j 1, commit by file name. Builds in the background, no waiting. Ask before GPU timing.
+
+- [x] 0 Baseline: timings, MSL of pbr and deferred, sorted pass lists, goldens
+- [x] 1 Graph: RGEvent, blackboard, binding set, hazards per resource, pass merging; measure
+- [ ] 2 Module interface, roles, registry, virtual includes, boundary rules
+- [ ] 3 Shadow; measure, compare, report
+- [ ] 4 Bounce
+- [ ] 5 Sky: 5a atmosphere and environment, 5b aerial and fog
+- [ ] 6 Resolve
+- [ ] 7 Post
+- [ ] 8 Editor UI, conformance suite, docs, validation, cost, screenshot

@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "HlslSpirvCompiler.h"
+#include <Ignis/Rendering/Shaders/ShaderCompiler.h>
 
 #if !defined(IG_PLATFORM_WINDOWS)
 #include <dxc/WinAdapter.h>
@@ -56,8 +57,10 @@ static String wchar_to_utf8(const wchar_t* wstr)
 class IgnisIncludeHandler : public IDxcIncludeHandler
 {
 public:
-    IgnisIncludeHandler(CComPtr<IDxcUtils> utils, const Vector<Path>& include_dirs, Vector<Path>& included_files)
+    IgnisIncludeHandler(CComPtr<IDxcUtils> utils, const Vector<Path>& include_dirs,
+                        const Vector<Pair<String, Path>>& overrides, Vector<Path>& included_files)
         : m_utils(std::move(utils)),
+          m_overrides(overrides),
           m_include_dirs(include_dirs),
           m_included_files(included_files)
     {
@@ -79,28 +82,22 @@ public:
             path = path.substr(2);
         }
 
+        // An overridden name is answered by its file, however DXC has prefixed it with the includer's directory.
+        for (const auto& [name, file] : m_overrides)
+        {
+            if (path == name || path.ends_with("/" + name))
+            {
+                return load(file, include_source);
+            }
+        }
+
         // Relative disk resolution — first matching directory wins.
         for (const Path& dir : m_include_dirs)
         {
             const Path full_path = dir / path;
             if (Filesystem::exists(full_path))
             {
-                BinaryReader reader(full_path);
-                if (reader.is_open())
-                {
-                    const size_t size = reader.get_size();
-                    Vector<char> buf(size);
-                    reader.read_bytes(buf.data(), size);
-
-                    CComPtr<IDxcBlobEncoding> blob;
-                    HRESULT hr = m_utils->CreateBlob(buf.data(), static_cast<UINT32>(size), DXC_CP_UTF8, &blob);
-                    if (SUCCEEDED(hr))
-                    {
-                        *include_source = blob.Detach();
-                        m_included_files.push_back(full_path);
-                    }
-                    return hr;
-                }
+                return load(full_path, include_source);
             }
         }
 
@@ -128,9 +125,32 @@ public:
     }
 
 private:
-    CComPtr<IDxcUtils>  m_utils;
-    const Vector<Path>& m_include_dirs;
-    Vector<Path>&       m_included_files;
+    HRESULT load(const Path& file, IDxcBlob** include_source)
+    {
+        BinaryReader reader(file);
+        if (!reader.is_open())
+        {
+            IG_CORE_ERROR("HlslSpirvCompiler: cannot read include '{}'", file.string());
+            return E_FAIL;
+        }
+        const size_t size = reader.get_size();
+        Vector<char> buf(size);
+        reader.read_bytes(buf.data(), size);
+
+        CComPtr<IDxcBlobEncoding> blob;
+        const HRESULT             hr = m_utils->CreateBlob(buf.data(), static_cast<UINT32>(size), DXC_CP_UTF8, &blob);
+        if (SUCCEEDED(hr))
+        {
+            *include_source = blob.Detach();
+            m_included_files.push_back(file);
+        }
+        return hr;
+    }
+
+    CComPtr<IDxcUtils>                m_utils;
+    const Vector<Pair<String, Path>>& m_overrides;
+    const Vector<Path>&               m_include_dirs;
+    Vector<Path>&                     m_included_files;
 };
 
 } // anonymous namespace
@@ -182,8 +202,14 @@ Vector<uint32_t> HlslSpirvCompiler::compile_to_target(const String& source, cons
 
     Vector<std::wstring> define_strs;
     define_strs.reserve(defines.size());
+    Vector<Pair<String, Path>> overrides;
     for (const auto& d : defines)
     {
+        if (d.first.starts_with(k_include_define))
+        {
+            overrides.push_back({d.first.substr(k_include_define.size()), Path(d.second)});
+            continue;
+        }
         std::wstring w(d.first.begin(), d.first.end());
         if (!d.second.empty())
         {
@@ -221,7 +247,7 @@ Vector<uint32_t> HlslSpirvCompiler::compile_to_target(const String& source, cons
     DxcBuffer source_buf = {source_blob->GetBufferPointer(), source_blob->GetBufferSize(), DXC_CP_ACP};
 
     m_included_files.clear();
-    IgnisIncludeHandler include_handler(dxc_utils, m_include_dirs, m_included_files);
+    IgnisIncludeHandler include_handler(dxc_utils, m_include_dirs, overrides, m_included_files);
 
     CComPtr<IDxcResult> result;
     HRESULT hr = dxc_compiler->Compile(&source_buf, args.data(), static_cast<UINT32>(args.size()), &include_handler,

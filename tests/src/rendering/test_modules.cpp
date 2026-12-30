@@ -1,0 +1,152 @@
+#include "igpch.h"
+#include "doctest/doctest.h"
+#include "../support/gpu.h"
+#include "Ignis/Rendering/Modules/ModuleRegistry.h"
+#include "Ignis/Rendering/Shaders/ShaderCache.h"
+
+using namespace Ignis;
+
+namespace
+{
+
+constexpr const char* k_slot_user = R"(
+#include "slots/Test.hlsl"
+RWStructuredBuffer<float> g_out : register(u0);
+[numthreads(1, 1, 1)] void CSMain() { g_out[0] = slot_value(); }
+)";
+
+SharedPtr<RenderShader> compile_with_slot(const Path& file)
+{
+    ShaderCompilerOptions opts;
+    opts.stages[0] = {GRIShaderStage::Compute};
+    opts.count     = 1;
+    opts.defines   = {{"include:slots/Test.hlsl", file.string()}};
+    return ShaderCache::get().get_or_compile(k_slot_user, "_slot", GRIShaderStage::Compute, opts);
+}
+
+Path write_slot(const char* name, const char* body)
+{
+    const Path file = Filesystem::temp_directory_path() / "ignis_slot_test" / name;
+    Filesystem::create_directories(file.parent_path());
+    std::ofstream(file) << body;
+    return file;
+}
+
+// Modules as a plugin would write them.
+struct Lights final : RenderModule
+{
+    static constexpr StringView k_name = "lights";
+    using Provides                     = TypeList<ShadowRole>;
+};
+struct OtherLights final : RenderModule
+{
+    static constexpr StringView k_name = "other_lights";
+    using Provides                     = TypeList<ShadowRole>;
+};
+struct Air final : RenderModule
+{
+    static constexpr StringView k_name = "air";
+    using Provides                     = TypeList<MediaRole>;
+    using After                        = TypeList<ShadowRole>;
+};
+struct CloudRole
+{
+    static constexpr RoleShader k_shader{"Cloud.hlsl", 2, 1};
+};
+struct Clouds final : RenderModule
+{
+    static constexpr StringView k_name = "clouds";
+    using Provides                     = TypeList<CloudRole>;
+};
+
+String value_of(const Vector<Pair<String, String>>& defines, const String& name)
+{
+    for (const auto& [key, value] : defines)
+    {
+        if (key == name)
+        {
+            return value;
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+TEST_SUITE("Modules")
+{
+    TEST_CASE("an_included_slot_is_whatever_the_composition_says")
+    {
+        IgnisTests::init_renderer();
+        const Path stand_in = write_slot("StandIn.hlsl", "float slot_value() { return 0.0; }\n");
+        const Path provider = write_slot(
+            "Provider.hlsl",
+            "Texture2D<float> g_slot : register(t32);\nfloat slot_value() { return g_slot.Load(int3(0, 0, 0)); }\n");
+
+        const SharedPtr<RenderShader> plain    = compile_with_slot(stand_in);
+        const SharedPtr<RenderShader> provided = compile_with_slot(provider);
+        REQUIRE(plain);
+        REQUIRE(provided);
+        CHECK(provided->get_reflection().separate_images.size() == plain->get_reflection().separate_images.size() + 1);
+    }
+
+    TEST_CASE("modules_record_after_what_they_follow_and_otherwise_by_name")
+    {
+        ModuleRegistry       registry;
+        const RenderModuleId air    = registry.add<Air>();
+        const RenderModuleId other  = registry.add<OtherLights>();
+        const RenderModuleId clouds = registry.add<Clouds>();
+        const RenderModuleId lights = registry.add<Lights>();
+        CHECK(registry.order() == Vector<RenderModuleId>{clouds, lights, other, air});
+        CHECK(registry.find<Lights>() == lights);
+    }
+
+    TEST_CASE("one_enabled_module_answers_for_a_role")
+    {
+        ModuleRegistry     registry;
+        const RenderRoleId shadow = registry.role<ShadowRole>();
+        CHECK_FALSE(registry.provider(shadow).is_valid());
+
+        const RenderModuleId other  = registry.add<OtherLights>();
+        const RenderModuleId lights = registry.add<Lights>();
+        CHECK(registry.provider(shadow) == lights);
+        registry.select(other);
+        CHECK(registry.provider(shadow) == other);
+        registry.set_enabled(other, false);
+        CHECK(registry.provider(shadow) == lights);
+        registry.remove(lights);
+        CHECK_FALSE(registry.provider(shadow).is_valid());
+        CHECK_FALSE(registry.find<Lights>().is_valid());
+    }
+
+    TEST_CASE("a_slot_is_answered_by_the_provider_and_by_the_stand_in_without_one")
+    {
+        ModuleRegistry       registry;
+        const RenderModuleId air  = registry.add<Air>();
+        const auto           with = registry.composition("shaders");
+        CHECK(value_of(with, "include:slots/Media.hlsl") == "shaders/air/Media.hlsl");
+        CHECK(value_of(with, "include:slots/Shadow.hlsl") == "shaders/slots/Shadow.hlsl");
+
+        registry.set_enabled(air, false);
+        CHECK(value_of(registry.composition("shaders"), "include:slots/Media.hlsl") == "shaders/slots/Media.hlsl");
+    }
+
+    TEST_CASE("registers_are_handed_out_in_role_name_order_without_overlap")
+    {
+        ModuleRegistry first;
+        first.add<Air>();
+        first.add<Clouds>();
+        ModuleRegistry second;
+        second.add<Clouds>();
+        second.add<Air>();
+
+        const auto defines = first.composition("shaders");
+        CHECK(value_of(defines, "IG_CLOUD_T0") == "t32");
+        CHECK(value_of(defines, "IG_MEDIA_T0") == "t34");
+        CHECK(value_of(defines, "IG_SHADOW_T0") == "t42");
+        CHECK(value_of(defines, "IG_CLOUD_SPACE0") == "space4");
+        CHECK(value_of(defines, "IG_MEDIA_SPACE0") == "space5");
+        CHECK(value_of(defines, "IG_SHADOW_SPACE0") == "space7");
+        CHECK(second.composition("shaders") == defines);
+    }
+}

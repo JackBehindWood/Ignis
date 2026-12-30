@@ -800,28 +800,41 @@ uint64_t ShaderCache::failure_stamp(uint64_t variant_hash, const Path& source_pa
 
 // ---------------------------------------------------------------------------
 
+void ShaderCache::set_composition(Vector<Pair<String, String>> composition)
+{
+    UniqueLock<SharedMutex> lock(m_mutex);
+    m_composition = std::move(composition);
+}
+
+ShaderCache::Request ShaderCache::composed(Request request) const
+{
+    SharedLock<SharedMutex> lock(m_mutex);
+    request.opts.defines.insert(request.opts.defines.end(), m_composition.begin(), m_composition.end());
+    return request;
+}
+
 SharedPtr<RenderShader> ShaderCache::get_or_compile(const Path& source_path, GRIShaderStage stage,
                                                     const ShaderCompilerOptions& opts)
 {
-    return get_shader({source_path, {}, false, opts}, stage);
+    return get_shader(composed({source_path, {}, false, opts}), stage);
 }
 
 SharedPtr<RenderShader> ShaderCache::get_or_compile(const String& source_text, const String& virtual_name,
                                                     GRIShaderStage stage, const ShaderCompilerOptions& opts)
 {
-    return get_shader({Path(virtual_name), source_text, true, opts}, stage);
+    return get_shader(composed({Path(virtual_name), source_text, true, opts}), stage);
 }
 
 SharedPtr<RenderShader> ShaderCache::get_or_compile_async(const Path& source_path, GRIShaderStage stage,
                                                           const ShaderCompilerOptions& opts)
 {
-    return get_shader_async({source_path, {}, false, opts}, stage);
+    return get_shader_async(composed({source_path, {}, false, opts}), stage);
 }
 
 SharedPtr<RenderShader> ShaderCache::get_or_compile_async(const String& source_text, const String& virtual_name,
                                                           GRIShaderStage stage, const ShaderCompilerOptions& opts)
 {
-    return get_shader_async({Path(virtual_name), source_text, true, opts}, stage);
+    return get_shader_async(composed({Path(virtual_name), source_text, true, opts}), stage);
 }
 
 SharedPtr<RenderShader> ShaderCache::get_shader(const Request& request, GRIShaderStage stage)
