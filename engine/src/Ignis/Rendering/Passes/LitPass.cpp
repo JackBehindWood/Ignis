@@ -152,7 +152,8 @@ SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHand
     camera.forward.x -= camera.right.x * jitter.x + camera.up.x * jitter.y;
     camera.forward.y -= camera.right.y * jitter.x + camera.up.y * jitter.y;
     camera.forward.z -= camera.right.z * jitter.x + camera.up.z * jitter.y;
-    return {&view, rs.has_sky && view.scene_debug_mode() == 0, scene_environment(view, rs, lighting), camera};
+    return {&view, rs.has_sky && view.sky_behind && view.scene_debug_mode() == 0, scene_environment(view, rs, lighting),
+            camera};
 }
 
 void draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommandList& cmd)

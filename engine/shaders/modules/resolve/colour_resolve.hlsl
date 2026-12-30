@@ -20,12 +20,15 @@ float4 PSMain(float4 position : SV_POSITION) : SV_TARGET
 {
     float3 sum   = float3(0.0, 0.0, 0.0);
     float  total = 0.0;
+    float  alpha = 0.0; // below one only where a capture saw sky
     for (int i = 0; i < IG_SAMPLES; ++i)
     {
-        float3 colour = g_hdr.Load(int2(position.xy), i).rgb;
+        float4 texel  = g_hdr.Load(int2(position.xy), i);
+        float3 colour = texel.rgb;
+        alpha += texel.a;
         float  weight = 1.0 / (1.0 + dot(colour, float3(0.2126, 0.7152, 0.0722)) * g_resolve.exposure);
         sum += colour * weight;
         total += weight;
     }
-    return float4(sum / total, 1.0);
+    return float4(sum / total, alpha / float(IG_SAMPLES));
 }

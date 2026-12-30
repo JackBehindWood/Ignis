@@ -41,6 +41,8 @@ public:
     uint32_t debug_mode = 0;
     // Off shades every light for every surface: the same image, slower.
     bool clustered_lights = true;
+    // Off leaves the far plane transparent black, for captures that keep the sky live.
+    bool sky_behind = true;
     // Off leaves out the scene's screen space effects.
     bool              screen_effects     = true;
     ScreenQuality     screen_quality     = ScreenQuality::High;

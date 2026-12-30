@@ -1,0 +1,136 @@
+#include "igpch.h"
+#include "SceneCapture.h"
+#include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/Modules/Contexts.h"
+#include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+
+namespace Ignis
+{
+
+namespace
+{
+constexpr uint32_t k_prefilter_samples = 256;
+constexpr float    k_near              = 0.05f;
+
+struct Face
+{
+    Math::Vec3f forward;
+    Math::Vec3f up;
+};
+
+// In the cube's face order.
+const Face k_faces[6] = {
+    {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}},  {{-1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}},
+    {{0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, -1.0f}}, {{0.0f, -1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}},
+    {{0.0f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f}},  {{0.0f, 0.0f, -1.0f}, {0.0f, 1.0f, 0.0f}},
+};
+} // namespace
+
+void SceneCapture::create_resources(uint32_t size)
+{
+    if (!m_radiance || m_radiance->get_width() != size)
+    {
+        GRITexture2DDesc desc;
+        desc.width = desc.height    = size;
+        desc.num_mip_levels         = static_cast<uint32_t>(std::bit_width(size));
+        desc.format                 = GRIPixelFormat::RGBA16Float;
+        desc.allow_unordered_access = true;
+        m_radiance                  = RenderSystem::get_gri()->create_cubemap(desc);
+        m_view.resize(size, size);
+    }
+    const PipelineContext context{Renderer::get_config().engine_shaders, 1};
+    if (!m_prefilter)
+    {
+        m_prefilter = context.compute("ibl/prefilter.hlsl", "CSPrefilter");
+    }
+    if (!m_face)
+    {
+        m_face = context.compute("capture/face.hlsl");
+    }
+}
+
+void SceneCapture::capture(Scene& scene, const Math::Vec3f& position, GRITexture2D* cubes, uint32_t cube)
+{
+    const uint32_t size = cubes->get_width();
+    create_resources(size);
+    if (!m_face || !m_prefilter)
+    {
+        return;
+    }
+    m_view.screen_effects = false;
+    m_view.sky_behind     = false;
+    m_extractor.prepare(scene);
+
+    const Math::Mat4f projection = Math::perspective_reversed(Math::radians(90.0f), 1.0f, k_near, k_depth_range);
+    for (uint32_t face = 0; face < 6; ++face)
+    {
+        const CameraData camera = CameraData::from_matrices(
+            Math::look_at(position, position + k_faces[face].forward, k_faces[face].up), projection, position);
+        Renderer::begin_frame(nullptr);
+        RGBuilder                builder;
+        const SceneRenderHandles drawn = m_renderer.render_scene(m_view, m_extractor.extract(scene, camera), builder);
+        const RGTextureHandle    radiance = builder.import_texture("capture_radiance", m_radiance.get());
+        builder.read_texture(drawn.color);
+        builder.write_storage_texture(radiance);
+        const Math::Mat4f view_projection = camera.view_projection;
+        builder.add_compute_pass(
+            "CaptureFace",
+            [pipeline = m_face, color = drawn.color, radiance, view_projection, face, size,
+             scale = 1.0f / m_view.state().pre_exposure](const RGResources& resources, GRICommandList& cmd)
+            {
+                const struct
+                {
+                    Math::Mat4f view_projection;
+                    uint32_t    face, size;
+                    float       scale;
+                    uint32_t    pad;
+                } params = {view_projection, face, size, scale, 0};
+                ShaderBinder binder(cmd, *pipeline);
+                bind_uniform(binder, "g_params", &params, sizeof(params));
+                binder.storage_texture("g_color", resources.get(color), 0, k_all_array_slices);
+                binder.storage_texture("g_output", resources.get(radiance), 0, face);
+                cmd.dispatch((size + 7) / 8, (size + 7) / 8, 1);
+            });
+        builder.execute(RenderSystem::get_command_list());
+        Renderer::end_frame();
+    }
+    RenderSystem::get_gri()->generate_mips(m_radiance.get());
+
+    Renderer::begin_frame(nullptr);
+    RGBuilder             builder;
+    const RGTextureHandle radiance = builder.import_texture("capture_radiance", m_radiance.get());
+    const RGTextureHandle target   = builder.import_texture("capture_prefiltered", cubes);
+    builder.read_texture(radiance);
+    builder.write_storage_texture(target);
+    builder.add_compute_pass(
+        "CapturePrefilter",
+        [pipeline = m_prefilter, radiance, target, size, cube,
+         mips     = cubes->get_mip_count()](const RGResources& resources, GRICommandList& cmd)
+        {
+            ShaderBinder binder(cmd, *pipeline);
+            binder.storage_texture("g_env_cube", resources.get(radiance), 0, k_all_array_slices);
+            for (uint32_t mip = 0; mip < mips; ++mip)
+            {
+                const uint32_t mip_size  = size >> mip;
+                const float    roughness = mips > 1 ? static_cast<float>(mip) / static_cast<float>(mips - 1) : 0.0f;
+                for (uint32_t face = 0; face < 6; ++face)
+                {
+                    const struct
+                    {
+                        uint32_t face_index, mip_size;
+                        float    roughness;
+                        uint32_t num_samples, env_res, pad[3];
+                    } params = {face, mip_size, roughness, k_prefilter_samples, size, {}};
+                    bind_uniform(binder, "g_params", &params, sizeof(params));
+                    binder.storage_texture("g_output", resources.get(target), mip, cube * 6 + face);
+                    cmd.dispatch((mip_size + 7) / 8, (mip_size + 7) / 8, 1);
+                }
+            }
+        });
+    builder.execute(RenderSystem::get_command_list());
+    Renderer::end_frame();
+}
+
+} // namespace Ignis

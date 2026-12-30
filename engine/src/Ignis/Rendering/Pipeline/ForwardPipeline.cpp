@@ -35,7 +35,8 @@ void ForwardPipeline::add_lighting(SceneView& view, const RenderScene& rs, RGBui
     builder.read_texture(depth);
     read_lighting(builder, lighting);
     read_draws(builder, draws);
-    builder.write_render_target(0, color, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
+    builder.write_render_target(0, color,
+                                RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, view.sky_behind ? 1.0f : 0.0f}));
     builder.write_depth_stencil(depth, {GRILoadAction::Load, GRIStoreAction::Store, k_far_depth});
     builder.add_pass(
         "ForwardScene", RGPassType::Graphics,

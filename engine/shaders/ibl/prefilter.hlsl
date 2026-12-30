@@ -25,7 +25,7 @@ void CSPrefilter(uint3 id : SV_DispatchThreadID)
     float3 V           = N;
     float  roughness   = g_params.roughness;
     float  total_weight = 0.0;
-    float3 prefiltered  = 0.0;
+    float4 prefiltered  = 0.0; // alpha: how much of the lobe saw something, in a scene capture
 
     for (uint i = 0; i < g_params.num_samples; ++i)
     {
@@ -44,9 +44,9 @@ void CSPrefilter(uint3 id : SV_DispatchThreadID)
         float omegaP = 4.0 * PI / (6.0 * float(g_params.env_res) * float(g_params.env_res));
         float mip    = roughness == 0.0 ? 0.0 : 0.5 * log2(omegaS / omegaP) + 1.0;
 
-        prefiltered  += g_env_cube.SampleLevel(g_ibl_sampler, L, mip).rgb * NdotL;
+        prefiltered  += g_env_cube.SampleLevel(g_ibl_sampler, L, mip) * NdotL;
         total_weight += NdotL;
     }
 
-    g_output[id.xy] = float4(prefiltered / max(total_weight, 1e-4), 1.0);
+    g_output[id.xy] = prefiltered / max(total_weight, 1e-4);
 }
