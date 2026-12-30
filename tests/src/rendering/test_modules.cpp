@@ -299,4 +299,22 @@ TEST_SUITE("Modules")
         Renderer::set_module_enabled(resolve, true);
         CHECK(Renderer::get_scene_samples() == samples);
     }
+
+    TEST_CASE("modules_are_turned_off_by_name_and_back_on")
+    {
+        IgnisTests::init_gpu();
+        const ModuleRegistry& modules = Renderer::get_modules();
+        const RenderModuleId  air     = modules.find<AtmosphereModule>();
+
+        Renderer::set_disabled_modules({"atmosphere", "a_plugin_not_loaded"});
+        CHECK_FALSE(modules.is_enabled(air));
+        CHECK(modules.is_enabled(modules.find<ShadowModule>()));
+        CHECK(modules.debug_view(k_fog_debug_mode) == nullptr);
+        CHECK(modules.debug_view_owner(k_fog_debug_mode) == air);
+
+        Renderer::set_disabled_modules({});
+        CHECK(modules.is_enabled(air));
+        REQUIRE(modules.debug_view(k_fog_debug_mode));
+        CHECK(modules.debug_view(k_fog_debug_mode)->in_scene);
+    }
 }

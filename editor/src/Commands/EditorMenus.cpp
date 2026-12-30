@@ -80,6 +80,12 @@ void register_editor_menus(MenuRegistry& menus)
     {
         menus.add("MenuBar/View", "antialiasing", action_id(name));
     }
+    for (const char* name : {"View.Module.Shadow", "View.Module.Atmosphere", "View.Module.Bounce",
+                             "View.Module.Resolve", "View.Module.Post"})
+    {
+        menus.add("MenuBar/Modules", "modules", action_id(name));
+    }
+    menus.add_submenu("MenuBar/View", "modules", "MenuBar/Modules", "Modules");
     for (const char* name : k_debug_view_names)
     {
         menus.add("MenuBar/View", "debug", action_id(name));

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Ignis/Foundation/Foundation.h>
+
 namespace Ignis
 {
 // Both light surfaces with the same clusters and shading function.
@@ -44,6 +46,8 @@ struct RenderSettings
     ScreenQuality     screen_quality     = ScreenQuality::High;
     ShadowQuality     shadow_quality     = ShadowQuality::High;
     VolumetricQuality volumetric_quality = VolumetricQuality::High;
+    // Renderer modules by name. One that is not registered keeps its place in the file.
+    Vector<String> disabled_modules;
 };
 
 struct EngineSettings

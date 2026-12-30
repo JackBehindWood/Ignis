@@ -94,6 +94,26 @@ void Renderer::set_module_enabled(RenderModuleId id, bool enabled)
     rebuild_scene_pipelines();
 }
 
+void Renderer::set_disabled_modules(const Vector<String>& names)
+{
+    bool changed = false;
+    for (const RenderModuleId id : s_modules.order())
+    {
+        const bool enabled = std::find(names.begin(), names.end(), s_modules.name(id)) == names.end();
+        if (s_modules.is_enabled(id) != enabled)
+        {
+            s_modules.set_enabled(id, enabled);
+            changed = true;
+        }
+    }
+    // Once for all of them: every pipeline is built again.
+    if (changed)
+    {
+        compose_shaders();
+        rebuild_scene_pipelines();
+    }
+}
+
 void Renderer::compose_shaders()
 {
     ShaderCache::get().set_composition(s_modules.composition(s_config.engine_shaders));

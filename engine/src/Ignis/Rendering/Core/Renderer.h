@@ -41,6 +41,8 @@ public:
     }
     // Like the shading path: only between frames, and every pipeline is built again.
     static void set_module_enabled(RenderModuleId id, bool enabled);
+    // Every module is on but these; names nothing is registered under are ignored.
+    static void set_disabled_modules(const Vector<String>& names);
     // Changes whenever the path or sample count does, so views drop what they accumulated.
     static uint32_t get_pipeline_generation()
     {

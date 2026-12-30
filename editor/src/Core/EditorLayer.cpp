@@ -125,6 +125,7 @@ void EditorLayer::update(Timestep ts)
     const RenderSettings& rendering = EngineSettingsManager::get().settings().rendering;
     Renderer::set_msaa_samples(rendering.msaa_samples);
     Renderer::set_shading_path(rendering.shading_path);
+    Renderer::set_disabled_modules(rendering.disabled_modules);
     m_viewport.view.temporal_aa        = rendering.temporal_aa;
     m_viewport.view.sharpness          = rendering.sharpness;
     m_viewport.view.screen_quality     = rendering.screen_quality;
