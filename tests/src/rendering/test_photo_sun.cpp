@@ -124,15 +124,15 @@ TEST_SUITE("PhotoSun")
             CHECK(degrees_between(sun->direction, direction) < 0.5f);
 
             const Math::Vec3f added = whole.total() - Picture(sky).total();
-            CHECK(sun->irradiance.x == doctest::Approx(added.x).epsilon(0.02));
-            CHECK(sun->irradiance.y == doctest::Approx(added.y).epsilon(0.02));
-            CHECK(sun->irradiance.z == doctest::Approx(added.z).epsilon(0.02));
+            CHECK(sun->irradiance.x == doctest::Approx(added.x).epsilon(0.02).scale(0.0));
+            CHECK(sun->irradiance.y == doctest::Approx(added.y).epsilon(0.02).scale(0.0));
+            CHECK(sun->irradiance.z == doctest::Approx(added.z).epsilon(0.02).scale(0.0));
 
             // What is left and the sun together are what there was.
             const Math::Vec3f after = picture.total();
-            CHECK(after.x + sun->irradiance.x == doctest::Approx(before.x).epsilon(0.001));
-            CHECK(after.z + sun->irradiance.z == doctest::Approx(before.z).epsilon(0.001));
-            CHECK(after.x == doctest::Approx(Picture(sky).total().x).epsilon(0.02));
+            CHECK(after.x + sun->irradiance.x == doctest::Approx(before.x).epsilon(0.001).scale(0.0));
+            CHECK(after.z + sun->irradiance.z == doctest::Approx(before.z).epsilon(0.001).scale(0.0));
+            CHECK(after.x == doctest::Approx(Picture(sky).total().x).epsilon(0.02).scale(0.0));
         }
     }
 
@@ -182,7 +182,11 @@ TEST_SUITE("PhotoSun")
         CHECK(degrees_between(sunless.sun->direction, up) < 0.5f);
         // Seen still, lighting no more: a face up gathers the sky around the sun and nothing else.
         CHECK(centre(sunless.env_cube, k_environment_size, k_up) > 1000.0f);
-        CHECK(centre(sunless.irradiance_cube, k_irradiance_size, k_up) == doctest::Approx(0.5f).epsilon(0.05));
+        // As the same sky bakes with nothing painted on it.
+        write_hdr(file, Picture({0.5f, 0.5f, 0.5f}));
+        const IBLBakeResult even = baker.bake_environment(file);
+        CHECK(centre(sunless.irradiance_cube, k_irradiance_size, k_up) ==
+              doctest::Approx(centre(even.irradiance_cube, k_irradiance_size, k_up)).epsilon(0.01).scale(0.0));
     }
 
     TEST_CASE("the_light_follows_the_photographed_sun_as_the_sky_turns")

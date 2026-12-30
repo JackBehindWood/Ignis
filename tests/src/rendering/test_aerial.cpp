@@ -206,9 +206,9 @@ TEST_SUITE("Aerial")
                 const float       distance = range * static_cast<float>(z + 1) / k_slices;
                 const Math::Vec3f cpu      = path_transmittance(air.params, column_direction(10, y), distance);
                 const Math::Vec3f gpu      = volume_texel(air.state().aerial_transmittance.get(), 10, y, z);
-                CHECK(gpu.x == doctest::Approx(cpu.x).epsilon(0.03));
-                CHECK(gpu.y == doctest::Approx(cpu.y).epsilon(0.03));
-                CHECK(gpu.z == doctest::Approx(cpu.z).epsilon(0.03));
+                CHECK(gpu.x == doctest::Approx(cpu.x).epsilon(0.03).scale(0.0));
+                CHECK(gpu.y == doctest::Approx(cpu.y).epsilon(0.03).scale(0.0));
+                CHECK(gpu.z == doctest::Approx(cpu.z).epsilon(0.03).scale(0.0));
             }
         }
     }
@@ -230,9 +230,9 @@ TEST_SUITE("Aerial")
                 const Math::Vec3f cpu =
                     scattered(air.params, air.state().multiscatter.get(), column_direction(x, 12), distance);
                 const Math::Vec3f gpu = volume_texel(air.state().aerial_scattering.get(), x, 12, z);
-                CHECK(gpu.x == doctest::Approx(cpu.x).epsilon(0.06));
-                CHECK(gpu.y == doctest::Approx(cpu.y).epsilon(0.06));
-                CHECK(gpu.z == doctest::Approx(cpu.z).epsilon(0.06));
+                CHECK(gpu.x == doctest::Approx(cpu.x).epsilon(0.06).scale(0.0));
+                CHECK(gpu.y == doctest::Approx(cpu.y).epsilon(0.06).scale(0.0));
+                CHECK(gpu.z == doctest::Approx(cpu.z).epsilon(0.06).scale(0.0));
             }
         }
         // The sun is to the right, and haze scatters forward.
