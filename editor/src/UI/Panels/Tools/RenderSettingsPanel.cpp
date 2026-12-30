@@ -12,8 +12,8 @@ namespace Ignis
 namespace
 {
 
-constexpr ImVec4 k_accent    = {0.38f, 0.52f, 0.67f, 1.00f};
-constexpr float  k_max_width = 420.0f;
+constexpr ImVec4 k_accent = {0.38f, 0.52f, 0.67f, 1.00f};
+constexpr float  k_width  = 440.0f;
 
 struct Choice
 {
@@ -119,7 +119,7 @@ void draw_render_settings(SceneEditorContext& context)
 {
     const ActionRegistry& actions  = context.actions;
     const RenderSettings& settings = EngineSettingsManager::get().settings().rendering;
-    const float           width    = std::min(ImGui::GetContentRegionAvail().x, k_max_width);
+    const float           width    = ImGui::GetContentRegionAvail().x;
 
     heading(width, ImExt::Icon::Shading, "Shading");
     segmented(actions, width, {{"Forward+", "View.Shading.ForwardPlus"}, {"Deferred", "View.Shading.Deferred"}});
@@ -195,6 +195,13 @@ void draw_render_settings(SceneEditorContext& context)
         toggle(actions, "Lock exposure", "View.LockExposure", "Holds auto exposure where it is");
         ImGui::PopID();
     }
+}
+
+void RenderSettingsPanel::push_window_style()
+{
+    const float room = ImGui::GetMainViewport()->Size.y * 0.9f;
+    ImGui::SetNextWindowSizeConstraints({k_width, 0.0f}, {FLT_MAX, room});
+    ImGui::SetNextWindowSize({k_width, 0.0f}, ImGuiCond_Appearing);
 }
 
 void RenderSettingsPanel::draw()

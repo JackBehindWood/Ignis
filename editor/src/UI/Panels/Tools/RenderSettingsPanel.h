@@ -21,6 +21,8 @@ public:
     }
 
     void draw() override;
+    // Opens as wide as its rows and tall enough for all of them.
+    void push_window_style() override;
 
 private:
     SceneEditorContext& m_context;
