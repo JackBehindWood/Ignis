@@ -464,6 +464,17 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
                          std::tie(b.buffer_id, b.slot.first_index, b.depth_pso_id);
               });
 
+    m_scene.probes.clear();
+    for (auto [e, probe, transform] : scene.registry().view<ReflectionProbeComponent, TransformComponent>().each())
+    {
+        const Math::Vec3f half = {0.5f * Math::abs(transform.scale.x), 0.5f * Math::abs(transform.scale.y),
+                                  0.5f * Math::abs(transform.scale.z)};
+        m_scene.probes.push_back({light_key(scene, e), transform.position, transform.rotation, half,
+                                  probe.blend_distance, probe.intensity, probe.priority, probe.box_projection});
+    }
+    std::stable_sort(m_scene.probes.begin(), m_scene.probes.end(),
+                     [](const ReflectionProbe& a, const ReflectionProbe& b) { return a.priority > b.priority; });
+
     // Gather lights.
     GPUFrameData fd{};
     fd.view_projection  = camera.view_projection;

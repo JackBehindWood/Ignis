@@ -204,6 +204,33 @@ Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspe
         circle(origin, {1, 0, 0}, {0, 0, 1}, source, true);
         circle(origin, {0, 1, 0}, {0, 0, 1}, source, true);
     }
+    if (entity.has_component<ReflectionProbeComponent>())
+    {
+        const float       blend = entity.get_component<ReflectionProbeComponent>().blend_distance;
+        const Math::Vec3f half  = {0.5f * Math::abs(transform.scale.x), 0.5f * Math::abs(transform.scale.y),
+                                   0.5f * Math::abs(transform.scale.z)};
+        // The box, and inside it where the probe has faded in.
+        const auto box = [&](const Math::Vec3f& h, bool inner)
+        {
+            const auto corner = [&](int i)
+            {
+                return origin +
+                       transform.rotation.rotate({(i & 1) ? h.x : -h.x, (i & 2) ? h.y : -h.y, (i & 4) ? h.z : -h.z});
+            };
+            for (int i = 0; i < 8; ++i)
+            {
+                for (int axis = 1; axis < 8; axis <<= 1)
+                {
+                    if (!(i & axis))
+                    {
+                        lines.push_back({corner(i), corner(i | axis), inner});
+                    }
+                }
+            }
+        };
+        box(half, false);
+        box({Math::max(half.x - blend, 0.0f), Math::max(half.y - blend, 0.0f), Math::max(half.z - blend, 0.0f)}, true);
+    }
     if (entity.has_component<RectLightComponent>())
     {
         const Math::Vec3f x = cone_side(transform, 0) * (0.5f * Math::abs(transform.scale.x));

@@ -73,4 +73,21 @@ TEST_SUITE("Capture")
         check_capture();
         Renderer::set_shading_path(ShadingPath::ForwardPlus);
     }
+
+    TEST_CASE("probes_are_extracted_by_priority_with_their_box")
+    {
+        IgnisTests::init_gpu();
+        Scene scene;
+        for (int32_t priority : {0, 5})
+        {
+            Entity probe                                             = scene.create_entity("probe");
+            probe.add_component<ReflectionProbeComponent>().priority = priority;
+            probe.get_component<TransformComponent>().scale          = {4.0f, -2.0f, 6.0f};
+        }
+        SceneExtractor     extractor;
+        const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, 5.0f}));
+        REQUIRE(rs.probes.size() == 2);
+        CHECK(rs.probes[0].priority == 5);
+        CHECK(rs.probes[0].half_extents.y == 1.0f);
+    }
 }

@@ -489,4 +489,23 @@ struct RectLightComponent
     float volumetric_intensity = 1.0f;
 };
 
+// What surfaces inside its box reflect: a picture taken from its position. The box is the transform's, scale its size.
+IG_CLASS(Component, Category = "Lighting")
+struct ReflectionProbeComponent
+{
+    IG_PROPERTY(Edit, Save, DisplayName = "Blend (m)", Min = 0, Max = 20,
+                Tooltip = "How far inside the box the probe fades in")
+    float blend_distance = 0.5f;
+
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 100, Tooltip = "Higher goes first where boxes overlap")
+    int32_t priority = 0;
+
+    IG_PROPERTY(Edit, Save, Min = 0, Max = 4)
+    float intensity = 1.0f;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Box Projection",
+                Tooltip = "Reflections meet the walls of the box, as in a room")
+    bool box_projection = true;
+};
+
 } // namespace Ignis

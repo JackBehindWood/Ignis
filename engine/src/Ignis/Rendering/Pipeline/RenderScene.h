@@ -93,6 +93,18 @@ struct MovedProxy
     Math::Mat4f previous_world;
 };
 
+struct ReflectionProbe
+{
+    uint64_t    key; // its entity, from frame to frame
+    Math::Vec3f position;
+    Math::Quatf rotation;
+    Math::Vec3f half_extents;
+    float       blend_distance;
+    float       intensity;
+    int32_t     priority;
+    bool        box_projection;
+};
+
 struct RenderScene
 {
     Vector<GPUInstanceData> instance_data; // indexed by DrawProxy::entity_index
@@ -105,6 +117,7 @@ struct RenderScene
     Math::Frustum           frustum;        // camera frustum for GPU cull pass
     CameraData              camera;
     Vector<DrawProxy>       caster_proxies; // everything that casts shadows, seen or not
+    Vector<ReflectionProbe> probes;         // highest priority first
     float                   shadow_distance = 60.0f;
     bool                    has_sky         = false;
     SkyCamera               sky_camera;
