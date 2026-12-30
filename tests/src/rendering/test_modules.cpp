@@ -3,6 +3,7 @@
 #include "../support/scene.h"
 #include "Ignis/Rendering/Bounce/BounceModule.h"
 #include "Ignis/Rendering/Shadow/ShadowModule.h"
+#include "Ignis/Rendering/Sky/SkyModule.h"
 #include "Ignis/Rendering/Modules/ModuleRegistry.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
@@ -223,5 +224,27 @@ TEST_SUITE("Modules")
         Renderer::set_module_enabled(bounce, false);
         CHECK(IgnisTests::render(scene, camera, 128).bgra == plain.bgra);
         Renderer::set_module_enabled(bounce, true);
+    }
+
+    TEST_CASE("without_the_sky_module_surfaces_are_seen_through_clear_air")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {40.0f, 0.2f, 40.0f});
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+        // Only the floor is in view.
+        const CameraData        camera = IgnisTests::look_from({0.0f, 8.0f, -1.0f});
+        const IgnisTests::Image clear  = IgnisTests::render(scene, camera, 128);
+        Entity                  fog    = scene.create_entity("fog");
+        fog.add_component<TransformComponent>();
+        fog.add_component<FogComponent>().density = 0.2f;
+
+        const RenderModuleId sky = Renderer::get_modules().find<SkyModule>();
+        CHECK(IgnisTests::render(scene, camera, 128).bgra != clear.bgra);
+        Renderer::set_module_enabled(sky, false);
+        CHECK(IgnisTests::render(scene, camera, 128).bgra == clear.bgra);
+        Renderer::set_module_enabled(sky, true);
     }
 }

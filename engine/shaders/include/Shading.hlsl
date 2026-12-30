@@ -298,7 +298,7 @@ float3 shade_surface(SurfaceData s)
     }
     if (g_frame.debug_mode == DEBUG_MODE_FOG)
     {
-        float3 glow = fog_shows() ? fog_to_point(s.world_pos, true).inscatter : float3(0.0, 0.0, 0.0);
+        float3 glow = fog_glow(s.world_pos);
         return linear_to_srgb(aces_filmic(glow * exp2(g_frame.exposure)));
     }
     bool lighting_only = g_frame.debug_mode == DEBUG_MODE_LIGHTING_ONLY;
