@@ -13,7 +13,7 @@ GRITexture2D* RenderGraphResourcePool::acquire(const GRITexture2DDesc& desc, uin
     {
         if (e.desc.width != desc.width || e.desc.height != desc.height || e.desc.format != desc.format ||
             e.desc.num_mip_levels != desc.num_mip_levels || e.desc.sample_count != desc.sample_count ||
-            e.desc.allow_unordered_access != desc.allow_unordered_access)
+            e.desc.allow_unordered_access != desc.allow_unordered_access || e.desc.depth != desc.depth)
         {
             continue;
         }

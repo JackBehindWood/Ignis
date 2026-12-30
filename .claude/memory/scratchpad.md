@@ -35,7 +35,7 @@ Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tes
 Each: test seen to fail, `forge boundaries check`, `forge compile`, targeted tests -j 1, commit. Ask before GPU timing. Never commit Jack's editor changes.
 
 - [x] 0 Benchmark rows and before numbers (M3 Debug 1440p 1x+TAA, pass ms: ForwardScene 4.32, DeferredLighting 3.17, ForwardOverlay 0.29, GBuffer 0.73, SkyView 0.056)
-- [ ] 1 Writable 3D textures in GRI and graph
+- [x] 1 Writable 3D textures in GRI and graph
 - [ ] 2 Aerial volume and apply_media, both paths, emissive; measure
 - [ ] 3 Scale field, inspector, debug view, lab (checkpoint A)
 - [ ] 4 Environment registry

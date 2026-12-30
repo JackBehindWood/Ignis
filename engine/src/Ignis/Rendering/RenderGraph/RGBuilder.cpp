@@ -73,7 +73,7 @@ RGHistoryTextureHandles RGBuilder::import_history(const char* name, RGHistoryTex
     const RGTextureDesc& old = history.m_desc;
     if (!history.m_textures[0] || old.width != desc.width || old.height != desc.height || old.format != desc.format ||
         old.num_mip_levels != desc.num_mip_levels || old.sample_count != desc.sample_count ||
-        old.allow_unordered_access != desc.allow_unordered_access)
+        old.allow_unordered_access != desc.allow_unordered_access || old.depth != desc.depth)
     {
         for (GRITexture2DPtr& texture : history.m_textures)
         {

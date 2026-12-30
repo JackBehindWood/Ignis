@@ -110,7 +110,12 @@ MetalTexture2D::MetalTexture2D(MetalDevice* device, const GRITexture2DDesc& desc
     {
         tex_desc->setTextureType(MTL::TextureType3D);
         tex_desc->setDepth(desc.depth);
-        tex_desc->setUsage(MTL::TextureUsageShaderRead);
+        MTL::TextureUsage usage = MTL::TextureUsageShaderRead;
+        if (desc.allow_unordered_access)
+        {
+            usage |= MTL::TextureUsageShaderWrite;
+        }
+        tex_desc->setUsage(usage);
         m_texture = m_device.get_device()->newTexture(tex_desc);
         if (desc.initial_data)
         {
@@ -185,7 +190,10 @@ void MetalTexture2D::bind_storage(MTL::ComputeCommandEncoder* encoder, uint32_t 
                                   uint32_t array_slice) const
 {
     const bool is_plain_2d = m_texture->textureType() == MTL::TextureType2D;
-    if (array_slice == k_all_array_slices || (is_plain_2d && mip_level == 0 && array_slice == 0))
+    const bool is_volume   = m_texture->textureType() == MTL::TextureType3D;
+    IG_CORE_ASSERT(!is_volume || (mip_level == 0 && (array_slice == 0 || array_slice == k_all_array_slices)),
+                   "A volume binds whole");
+    if (is_volume || array_slice == k_all_array_slices || (is_plain_2d && mip_level == 0 && array_slice == 0))
     {
         encoder->setTexture(m_texture, slot);
         return;
@@ -268,7 +276,10 @@ void MetalGRI::read_texture_sync(GRITexture2D* tex, uint32_t face, uint32_t mip,
     MTL::CommandBuffer*      blit_cb = m_device->compute_queue().get_queue()->commandBuffer();
     MTL::BlitCommandEncoder* enc     = blit_cb->blitCommandEncoder();
 
-    enc->copyFromTexture(mtl->get_texture(), face, mip, MTL::Origin{0, 0, 0}, MTL::Size{w, h, 1}, staging,
+    // A volume has no faces; the argument picks its depth slice.
+    const bool volume = mtl->get_texture()->textureType() == MTL::TextureType3D;
+    enc->copyFromTexture(mtl->get_texture(), volume ? 0 : face, mip, MTL::Origin{0, 0, volume ? face : 0},
+                         MTL::Size{w, h, 1}, staging,
                          /*destinationOffset=*/0,
                          /*destinationBytesPerRow=*/pitch,
                          /*destinationBytesPerImage=*/0);

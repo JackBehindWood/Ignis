@@ -36,6 +36,7 @@ struct RGTextureDesc
     uint32_t       num_mip_levels         = 1;
     uint32_t       sample_count           = 1;
     bool           allow_unordered_access = false;
+    uint32_t       depth                  = 1; // > 1: a 3D texture
 };
 
 inline GRITexture2DDesc to_gri_desc(const RGTextureDesc& desc)
@@ -47,6 +48,7 @@ inline GRITexture2DDesc to_gri_desc(const RGTextureDesc& desc)
     out.num_mip_levels         = desc.num_mip_levels;
     out.sample_count           = desc.sample_count;
     out.allow_unordered_access = desc.allow_unordered_access;
+    out.depth                  = desc.depth;
     return out;
 }
 
