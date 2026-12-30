@@ -13,6 +13,14 @@ class LuxModule final : public RenderModule
 public:
     static constexpr StringView k_name = "lux";
     using Provides                     = TypeList<WorldLightRole>;
+    // What the probes alone reflect.
+    static constexpr uint32_t k_probe_view = 30;
+
+    std::span<const DebugView> debug_views() const override
+    {
+        static constexpr DebugView k_views[] = {{.mode = k_probe_view, .in_scene = true}};
+        return k_views;
+    }
 
     void create_pipelines(PipelineContext& context) override;
     void record(RecordPoint point, RecordContext& context) override;

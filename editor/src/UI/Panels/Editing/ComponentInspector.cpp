@@ -174,6 +174,20 @@ void draw_sky(const Section& s)
     }
 }
 
+void draw_probe_bake(SceneEditorContext& context, Entity entity)
+{
+    const SharedPtr<const ProbeCubes>& baked = context.scene->probe_cubes();
+    if (!baked || !baked->index.contains(static_cast<uint64_t>(entity.get_component<IDComponent>().id)))
+    {
+        ImGui::TextDisabled("Not baked: it reflects nothing yet.");
+    }
+    if (ImGui::Button("Bake all probes"))
+    {
+        context.bake_probes_requested = true;
+    }
+    ImGui::TextDisabled("Bake again after moving the probe or what is around it.");
+}
+
 SectionDrawer section_drawer(const TypeInfo& type)
 {
     static const UnorderedMap<const TypeInfo*, SectionDrawer> s_drawers = {
@@ -455,6 +469,10 @@ void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, Comma
                 InspectorUI::end_property_table();
             }
             ImGui::PopItemWidth();
+            if (is_type<ReflectionProbeComponent>(type))
+            {
+                draw_probe_bake(m_context, entity);
+            }
         }
         m_edits.track(entity, type, std::move(before));
     }

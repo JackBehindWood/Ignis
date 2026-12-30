@@ -3,3 +3,8 @@ float4 local_reflection(float3 world_pos, float3 R, float roughness)
 {
     return float4(0.0, 0.0, 0.0, 0.0);
 }
+
+float4 world_light_debug(float3 world_pos, float3 N)
+{
+    return float4(0.0, 0.0, 0.0, 0.0);
+}

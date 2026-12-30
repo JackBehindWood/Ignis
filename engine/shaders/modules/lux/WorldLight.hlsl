@@ -55,3 +55,20 @@ float4 local_reflection(float3 world_pos, float3 R, float roughness)
     }
     return sum;
 }
+
+// As LuxModule::k_probe_view.
+#define DEBUG_MODE_PROBES 30
+
+// Every surface as a perfect mirror of the probes; grey where they leave the environment to show.
+float4 world_light_debug(float3 world_pos, float3 N)
+{
+    if (g_frame.debug_mode != DEBUG_MODE_PROBES)
+    {
+        return float4(0.0, 0.0, 0.0, 0.0);
+    }
+    float3 V      = normalize(g_frame.camera_world_pos - world_pos);
+    float4 seen   = local_reflection(world_pos, reflect(-V, N), 0.0);
+    float3 shown  = linear_to_srgb(aces_filmic(seen.rgb * g_frame.pre_exposure * exp2(g_frame.exposure)));
+    float  grey   = 0.1 + 0.2 * saturate(dot(N, V));
+    return float4(shown + grey * saturate(1.0 - seen.a), 1.0);
+}

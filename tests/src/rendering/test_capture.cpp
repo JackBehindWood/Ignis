@@ -117,6 +117,8 @@ TEST_SUITE("Capture")
         SceneCapture capture;
         capture.bake(scene, 32);
         CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x > 150.0f);
+        // The probe view alone, on the same mirror.
+        CHECK(IgnisTests::render(scene, camera, 64, 30).at(0.0f, 0.0f).x > 150.0f);
         Renderer::set_disabled_modules({"lux"});
         CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x < 10.0f);
         Renderer::set_disabled_modules({});

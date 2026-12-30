@@ -305,6 +305,12 @@ float3 shade_surface(SurfaceData s)
         float3 glow = fog_glow(s.world_pos);
         return linear_to_srgb(aces_filmic(glow * exp2(g_frame.exposure)));
     }
+    // A debug view of the world light provider's, when it is the one chosen.
+    float4 world_view = world_light_debug(s.world_pos, s.normal);
+    if (world_view.a > 0.0)
+    {
+        return world_view.rgb;
+    }
     bool lighting_only = g_frame.debug_mode == DEBUG_MODE_LIGHTING_ONLY;
     if (lighting_only)
     {

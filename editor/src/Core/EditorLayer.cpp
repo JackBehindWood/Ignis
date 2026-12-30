@@ -224,6 +224,14 @@ void EditorLayer::render()
     const OverlayMaterials materials{cache.get_material(EditorMaterial::Grid).get(),
                                      cache.get_material(EditorMaterial::SelectionOutline).get()};
 
+    // The capture draws frames of its own, so it goes before this one begins.
+    if (m_context.bake_probes_requested)
+    {
+        m_context.bake_probes_requested = false;
+        m_probe_capture.bake(m_play.scene());
+        m_viewport.view.reset_history();
+    }
+
     // A screenshot takes this frame without its overlays.
     const bool capture   = m_context.screenshot_requested;
     m_viewport.show_grid = m_context.show_grid;

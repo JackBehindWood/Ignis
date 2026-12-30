@@ -56,9 +56,10 @@ struct SceneEditorContext
     Optional<ViewPose>    view_request{}; // the editor camera moves here
     Optional<int32_t>     snap_request{}; // a CameraSnap face for the editor camera
     MaterialTarget        material_editor_target{};
-    bool                  show_grid            = true;
-    bool                  clean_view           = false; // hides every overlay; the choices below it return with it off
-    bool                  screenshot_requested = false;
+    bool                  show_grid             = true;
+    bool                  clean_view            = false; // hides every overlay; the choices below it return with it off
+    bool                  screenshot_requested  = false;
+    bool                  bake_probes_requested = false; // done between frames
     CameraBookmarks       bookmarks{};
     Optional<uint32_t>    bookmark_request{}; // the slot the editor camera is saved to
 

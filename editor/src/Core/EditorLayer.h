@@ -3,6 +3,7 @@
 #include <Ignis.h>
 #include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 #include "Editing/EditorView.h"
+#include <Ignis/Scene/SceneCapture.h>
 #include "Editing/PlaySession.h"
 #include "Editing/SceneEditorContext.h"
 
@@ -20,6 +21,7 @@ private:
     Scene              m_active_scene;
     EditorView         m_viewport;
     SceneRenderer      m_scene_renderer;
+    SceneCapture       m_probe_capture;
     EditorSceneOverlay m_overlay;
     RGBuilder          m_builder;
     PlaySession        m_play{m_active_scene};

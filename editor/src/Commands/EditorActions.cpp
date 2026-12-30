@@ -182,6 +182,11 @@ void register_editor_actions(SceneEditorContext& context)
          .run           = [c] { c->screenshot_requested = true; },
          .enabled       = [] { return ProjectManager::get().is_open(); }});
 
+    add({.name    = "Scene.BakeProbes",
+         .label   = "Bake Reflection Probes",
+         .run     = [c] { c->bake_probes_requested = true; },
+         .enabled = [c] { return !c->scene->registry().view<ReflectionProbeComponent>().empty(); }});
+
     static constexpr const char* k_recall_names[] = {"View.Bookmark.Go1", "View.Bookmark.Go2", "View.Bookmark.Go3",
                                                      "View.Bookmark.Go4"};
     static constexpr const char* k_save_names[] = {"View.Bookmark.Save1", "View.Bookmark.Save2", "View.Bookmark.Save3",
@@ -298,7 +303,8 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Shadow visibility",
                                                      "Shadow atlas",
                                                      "Aerial perspective",
-                                                     "Fog"};
+                                                     "Fog",
+                                                     "Probe reflections"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     add({.name  = "View.RenderSettings",
          .label = "Render Settings...",
