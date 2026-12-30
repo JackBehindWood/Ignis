@@ -20,15 +20,15 @@ void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
     }
     const AtmosphereHandles& air = lighting.atmosphere;
     for (const RGTextureHandle texture :
-         {lighting.contact, lighting.fog, lighting.shadows.cascades, lighting.shadows.local, air.sky_view,
-          air.transmittance, air.radiance, air.irradiance, air.prefilter, air.aerial_scattering,
-          air.aerial_transmittance})
+         {lighting.fog, lighting.shadows.cascades, lighting.shadows.local, air.sky_view, air.transmittance,
+          air.radiance, air.irradiance, air.prefilter, air.aerial_scattering, air.aerial_transmittance})
     {
         if (texture.is_valid())
         {
             builder.read_texture(texture);
         }
     }
+    builder.read(lighting.shadow);
     if (lighting.clusters.is_valid())
     {
         builder.read_storage_buffer(lighting.clusters);
@@ -84,9 +84,12 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
         binder.texture("g_fog_volume", froxels);
     }
     bind_screen_lighting(binder, resources, lighting.screen);
-    if (GRITexture2D* contact = resources.try_get(lighting.contact))
+    for (const RGBinding& binding : lighting.shadow)
     {
-        binder.texture("g_contact", contact);
+        if (GRITexture2D* texture = resources.try_get(binding.texture))
+        {
+            binder.texture(binding.name, texture);
+        }
     }
 }
 

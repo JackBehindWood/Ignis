@@ -4,9 +4,8 @@
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Passes/FogPass.h"
-#include "Ignis/Rendering/Passes/ContactShadowPass.h"
+#include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Passes/CullPass.h"
-#include "Ignis/Rendering/Passes/ShadowAtlasDebugPass.h"
 #include "Ignis/Rendering/Passes/DepthPrePass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
@@ -22,6 +21,29 @@
 
 namespace Ignis
 {
+
+namespace
+{
+
+template <typename Fn>
+void for_each_module(Fn&& fn)
+{
+    const ModuleRegistry& modules = Renderer::get_modules();
+    for (const RenderModuleId id : modules.order())
+    {
+        if (modules.is_enabled(id))
+        {
+            fn(modules.get(id));
+        }
+    }
+}
+
+void record_modules(RecordPoint point, RecordContext& context)
+{
+    for_each_module([&](RenderModule& module) { module.record(point, context); });
+}
+
+} // namespace
 
 SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScene& rs, RGBuilder& builder)
 {
@@ -49,13 +71,22 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         has_draws ? builder.import_buffer("draw_args", state.frame_buffers().draw_args.get(), k_indirect_dynamic)
                   : RGBufferHandle{};
 
+    RGBlackboard& blackboard = state.blackboard;
+    blackboard.clear();
+    SurfaceImages& images = blackboard.add<SurfaceImages>();
+    images.color          = color;
+    ViewRequest request{view, rs};
+    for_each_module([&](RenderModule& module) { module.configure(request); });
+    RecordContext context{view, rs, builder, blackboard};
+
     PipelineInputs inputs;
-    inputs.color             = color;
-    inputs.depth             = depth;
-    inputs.draws             = {vis_h, draw_args_h};
-    inputs.gpu_visible       = add_cull_pass(view, builder, entity_count);
-    inputs.lighting.shadows  = add_shadow_passes(view, builder, inputs.draws);
-    inputs.lighting.clusters = add_light_cluster_pass(view, builder);
+    inputs.color                    = color;
+    inputs.depth                    = depth;
+    inputs.draws                    = {vis_h, draw_args_h};
+    inputs.gpu_visible              = add_cull_pass(view, builder, entity_count);
+    inputs.lighting.shadows         = add_shadow_passes(view, builder, inputs.draws);
+    blackboard.add<ShadowAtlases>() = inputs.lighting.shadows;
+    inputs.lighting.clusters        = add_light_cluster_pass(view, builder);
     if (rs.atmosphere)
     {
         inputs.lighting.atmosphere = add_atmosphere_passes(
@@ -110,13 +141,18 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     }
     // Single sampled, for what reads depth as one value a pixel; made when first needed.
     RGTextureHandle flat_depth = state.screen ? screen.depth : state.samples == 1 ? depth : RGTextureHandle{};
-    if (state.contact)
+    if (request.flat_depth)
     {
         if (!flat_depth.is_valid())
         {
             flat_depth = add_depth_resolve(view, builder, depth);
         }
-        inputs.lighting.contact = add_contact_shadow_pass(view, rs, builder, flat_depth);
+        images.flat_depth = flat_depth;
+    }
+    record_modules(RecordPoint::AfterGeometry, context);
+    if (const auto* shadow = blackboard.find<Published<ShadowRole>>())
+    {
+        inputs.lighting.shadow = shadow->bindings;
     }
     if (deferred)
     {
@@ -158,10 +194,9 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     {
         handles.color = add_screen_debug_pass(view, builder, screen, inputs.lighting.screen);
     }
-    if (view.debug_mode == k_atlas_debug_mode)
-    {
-        handles.color = add_shadow_atlas_debug_pass(view, builder, inputs.lighting.shadows);
-    }
+    images.color = handles.color;
+    record_modules(RecordPoint::Debug, context);
+    handles.color = images.color;
     if (state.temporal || state.screen)
     {
         state.previous_view_projection = rs.camera.view_projection;

@@ -2,6 +2,7 @@
 
 #include "Ignis/Rendering/Passes/PassCommon.h"
 #include "Ignis/Rendering/Passes/ShadowPass.h"
+#include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Sky/Atmosphere.h"
 
@@ -16,8 +17,8 @@ struct LightingHandles
     AtmosphereHandles     atmosphere; // when the scene has one
     RGBufferHandle        clusters;   // the light lists, when the view uses them
     ScreenLightingHandles screen;
-    RGTextureHandle       contact; // the sun's contact shadows, when they are traced
-    RGTextureHandle       fog;     // the froxels, when there is fog
+    RGBindingSet          shadow; // what the shadow module published
+    RGTextureHandle       fog;    // the froxels, when there is fog
 };
 
 // Declares that the next pass reads them.

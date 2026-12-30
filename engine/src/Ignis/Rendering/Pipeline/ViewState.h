@@ -10,6 +10,7 @@
 #include "Ignis/Rendering/GRI/GRIResource.h"
 #include "Ignis/Rendering/Resources/Material.h"
 #include "Ignis/Rendering/RenderGraph/RGHistory.h"
+#include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
 
 namespace Ignis
 {
@@ -81,6 +82,8 @@ struct DenoiserHistory
 
 struct ViewState
 {
+    RGBlackboard blackboard; // what this view's passes and modules hand on
+
     // Rewritten every frame, so each frame in flight has its own set; sized by the constants in RenderScene.h.
     struct FrameBuffers
     {
@@ -124,13 +127,12 @@ struct ViewState
     GRITexture2DPtr         velocity_rt;      // uv motion, the previous view depth, written
     GRITexture2DPtr         reactive_rt;
     bool                    screen = false;
-    bool                 contact = false; // whether contact shadows are traced // this frame runs screen space effects
-    ScreenEffectSettings screen_settings;
-    GRITexture2DPtr      screen_normal_rt; // normal and roughness as the G-buffer packs them
-    GRITexture2DPtr      screen_depth_rt;  // one sample of a multisampled depth
-    DenoiserHistory      ambient_history;
-    DenoiserHistory      reflection_history;
-    GRITexture2DPtr      screen_specular_rt;
+    ScreenEffectSettings    screen_settings;
+    GRITexture2DPtr         screen_normal_rt; // normal and roughness as the G-buffer packs them
+    GRITexture2DPtr         screen_depth_rt;  // one sample of a multisampled depth
+    DenoiserHistory         ambient_history;
+    DenoiserHistory         reflection_history;
+    GRITexture2DPtr         screen_specular_rt;
 
     GRITexture2DPtr screen_indirect_rt;
     GRITexture2DPtr screen_bent_rt;

@@ -1,5 +1,6 @@
 #include "igpch.h"
-#include "ShadowAtlasDebugPass.h"
+#include "AtlasDebugPass.h"
+#include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
@@ -30,7 +31,8 @@ struct AtlasParams
 
 } // namespace
 
-RGTextureHandle add_shadow_atlas_debug_pass(SceneView& view, RGBuilder& builder, const ShadowAtlases& atlases)
+RGTextureHandle add_shadow_atlas_debug_pass(SceneView& view, RGBuilder& builder, const ComputePipelineEntry& pipeline,
+                                            const ShadowAtlases& atlases)
 {
     const ViewState& state = view.state();
 
@@ -59,23 +61,22 @@ RGTextureHandle add_shadow_atlas_debug_pass(SceneView& view, RGBuilder& builder,
         builder.read_storage_texture(cascades);
     }
     builder.write_storage_texture(out);
-    builder.add_compute_pass("ShadowAtlasDebug",
-                             [params, local, cascades, out](const RGResources& resources, GRICommandList& cmd)
-                             {
-                                 const auto pipeline = Renderer::get_global_cache().get_atlas_debug_pipeline();
-                                 if (!pipeline || !params.present)
-                                 {
-                                     return;
-                                 }
-                                 ShaderBinder binder(cmd, *pipeline);
-                                 const auto   uniforms =
-                                     Renderer::get_frame_allocator().allocate(&params, sizeof(params));
-                                 binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
-                                 binder.storage_texture("g_local", resources.get(local));
-                                 binder.storage_texture("g_cascades", resources.get(cascades));
-                                 binder.storage_texture("g_out", resources.get(out));
-                                 cmd.dispatch((params.size[0] + 7) / 8, (params.size[1] + 7) / 8, 1);
-                             });
+    builder.add_compute_pass(
+        "ShadowAtlasDebug",
+        [&pipeline, params, local, cascades, out](const RGResources& resources, GRICommandList& cmd)
+        {
+            if (!params.present)
+            {
+                return;
+            }
+            ShaderBinder binder(cmd, pipeline);
+            const auto   uniforms = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
+            binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
+            binder.storage_texture("g_local", resources.get(local));
+            binder.storage_texture("g_cascades", resources.get(cascades));
+            binder.storage_texture("g_out", resources.get(out));
+            cmd.dispatch((params.size[0] + 7) / 8, (params.size[1] + 7) / 8, 1);
+        });
     return out;
 }
 

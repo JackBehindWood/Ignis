@@ -173,4 +173,33 @@ TEST_SUITE("Modules")
         CHECK(soft.bgra != basic.bgra);
         CHECK(soft.bgra == again.bgra);
     }
+
+    TEST_CASE("contact_shadows_belong_to_the_shadow_module")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.3f, 0.0f}, {0.6f, 0.6f, 0.6f});
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.5f, -0.6f, 0.4f});
+        auto& settings          = scene.create_entity("settings").add_component<ShadowSettingsComponent>();
+        settings.contact_length = 1.0f;
+        const CameraData camera = IgnisTests::look_from({0.0f, 2.0f, -3.0f});
+
+        const auto with_and_without_contact = [&]
+        {
+            settings.contact_shadows      = true;
+            const IgnisTests::Image with  = IgnisTests::render(scene, camera, 128);
+            settings.contact_shadows      = false;
+            const IgnisTests::Image plain = IgnisTests::render(scene, camera, 128);
+            return with.bgra != plain.bgra;
+        };
+
+        const RenderModuleId shadow = Renderer::get_modules().find<ShadowModule>();
+        CHECK(with_and_without_contact());
+        Renderer::set_module_enabled(shadow, false);
+        CHECK_FALSE(with_and_without_contact());
+        Renderer::set_module_enabled(shadow, true);
+    }
 }

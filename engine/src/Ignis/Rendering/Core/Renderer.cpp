@@ -3,6 +3,7 @@
 #include "Ignis/Math/MeshVertex.h"
 #include "Renderer.h"
 #include "Ignis/Rendering/DefaultModules.h"
+#include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 
 #include "Ignis/Rendering/Core/RenderSystem.h"
@@ -477,8 +478,6 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     s_global_cache.set_reflection_pipelines({compute("screen/reflect.hlsl", "CSReflectTrace"),
                                              compute("screen/reflect.hlsl", "CSReflectResolve"),
                                              compute("screen/reflect.hlsl", "CSReflectUpsample")});
-    s_global_cache.set_contact_pipeline(compute("shadows/contact.hlsl"));
-    s_global_cache.set_atlas_debug_pipeline(compute("shadows/atlas_debug.hlsl"));
     s_global_cache.set_screen_debug_pipeline(compute("screen/debug.hlsl", "CSScreenDebug"));
 
     ShaderCompilerOptions cull_opts;
@@ -510,6 +509,15 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
         return shader ? s_material_factory.get_or_create_compute(shader) : nullptr;
     };
     s_global_cache.set_exposure_pipelines(engine_compute("histogram.hlsl"), engine_compute("adapt_exposure.hlsl"));
+
+    PipelineContext context{engine_shaders_root};
+    for (const RenderModuleId id : s_modules.order())
+    {
+        if (s_modules.is_enabled(id))
+        {
+            s_modules.get(id).create_pipelines(context);
+        }
+    }
 }
 
 void Renderer::shutdown()

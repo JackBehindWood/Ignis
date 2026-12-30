@@ -509,11 +509,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     // The material and direct light views show nothing the effects change.
     const uint32_t shown = view.scene_debug_mode();
     state.screen         = view.screen_effects && rs.screen.any() && (shown == 0 || shown >= 9);
-    const bool sunlit    = std::any_of(rs.lights.begin(), rs.lights.end(), [](const GPULightData& light)
-                                       { return light.type == LightType::Directional && light.shadow_index >= 0; });
-    state.contact     = view.screen_effects && view.shadow_quality != ShadowQuality::Low && rs.contact_length > 0.0f &&
-                        sunlit && (shown == 0 || shown == k_shadow_debug_mode);
-    state.frame_index = Renderer::get_frame_allocator().get_frame_index();
+    state.frame_index    = Renderer::get_frame_allocator().get_frame_index();
     state.scene_revision = rs.scene_revision;
     update_history(state, rs);
     prepare_exposure(view);

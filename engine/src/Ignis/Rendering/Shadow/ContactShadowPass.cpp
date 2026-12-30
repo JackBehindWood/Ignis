@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "ContactShadowPass.h"
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
+#include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/Pipeline/Jitter.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
@@ -31,7 +32,7 @@ struct ContactParams
 } // namespace
 
 RGTextureHandle add_contact_shadow_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                                        RGTextureHandle depth)
+                                        const ComputePipelineEntry& pipeline, RGTextureHandle depth)
 {
     const ViewState& state = view.state();
 
@@ -77,14 +78,9 @@ RGTextureHandle add_contact_shadow_pass(SceneView& view, const RenderScene& rs, 
     builder.read_storage_texture(depth);
     builder.write_storage_texture(out);
     builder.add_compute_pass("ContactShadows",
-                             [params, depth, out](const RGResources& resources, GRICommandList& cmd)
+                             [&pipeline, params, depth, out](const RGResources& resources, GRICommandList& cmd)
                              {
-                                 const auto pipeline = Renderer::get_global_cache().get_contact_pipeline();
-                                 if (!pipeline)
-                                 {
-                                     return;
-                                 }
-                                 ShaderBinder binder(cmd, *pipeline);
+                                 ShaderBinder binder(cmd, pipeline);
                                  const auto   uniforms =
                                      Renderer::get_frame_allocator().allocate(&params, sizeof(params));
                                  binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
