@@ -39,6 +39,15 @@ public:
     {
         return s_modules;
     }
+    // A module beyond the default ones, as a plugin adds it. Like the shading path: only between frames.
+    template <RenderModuleType T>
+    static RenderModuleId add_module()
+    {
+        const RenderModuleId id = s_modules.add<T>();
+        modules_changed();
+        return id;
+    }
+    static void remove_module(RenderModuleId id);
     // Like the shading path: only between frames, and every pipeline is built again.
     static void set_module_enabled(RenderModuleId id, bool enabled);
     // Every module is on but these; names nothing is registered under are ignored.
@@ -138,6 +147,7 @@ private:
     // Every scene pipeline depends on the sample count and the path.
     static void rebuild_scene_pipelines();
     static void compose_shaders();
+    static void modules_changed();
 
     inline static RendererConfig        s_config;
     inline static ModuleRegistry        s_modules;

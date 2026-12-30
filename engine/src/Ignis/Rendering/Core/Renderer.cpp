@@ -90,8 +90,13 @@ void Renderer::set_module_enabled(RenderModuleId id, bool enabled)
         return;
     }
     s_modules.set_enabled(id, enabled);
-    compose_shaders();
-    rebuild_scene_pipelines();
+    modules_changed();
+}
+
+void Renderer::remove_module(RenderModuleId id)
+{
+    s_modules.remove(id);
+    modules_changed();
 }
 
 void Renderer::set_disabled_modules(const Vector<String>& names)
@@ -109,9 +114,14 @@ void Renderer::set_disabled_modules(const Vector<String>& names)
     // Once for all of them: every pipeline is built again.
     if (changed)
     {
-        compose_shaders();
-        rebuild_scene_pipelines();
+        modules_changed();
     }
+}
+
+void Renderer::modules_changed()
+{
+    compose_shaders();
+    rebuild_scene_pipelines();
 }
 
 void Renderer::compose_shaders()

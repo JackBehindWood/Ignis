@@ -69,6 +69,18 @@ public:
 
     virtual ~RenderModule() = default;
 
+    // Never reused, unlike the address: views keep their state for a module under it.
+    uint32_t instance() const
+    {
+        return m_instance;
+    }
+
+    // Where the slot headers it provides are, when that is not modules/<name> under the engine's shaders.
+    virtual Path shader_dir() const
+    {
+        return {};
+    }
+
     virtual void create_pipelines(PipelineContext&)
     {
     }
@@ -108,6 +120,10 @@ public:
     virtual void bind_unseen(ShaderBinder&) const
     {
     }
+
+private:
+    static inline uint32_t s_instances = 0;
+    const uint32_t         m_instance  = s_instances++;
 };
 
 } // namespace Ignis

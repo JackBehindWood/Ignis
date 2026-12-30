@@ -61,13 +61,13 @@ struct ExposureStats
 
 struct ViewState
 {
-    UnorderedMap<const RenderModule*, UniquePtr<ModuleViewState>> module_states;
+    UnorderedMap<uint32_t, UniquePtr<ModuleViewState>> module_states; // by RenderModule::instance
 
     // The module's own state for this view, made on first use.
     template <typename State>
     State& state_of(const RenderModule& module)
     {
-        UniquePtr<ModuleViewState>& slot = module_states[&module];
+        UniquePtr<ModuleViewState>& slot = module_states[module.instance()];
         if (!slot)
         {
             slot = create_unique<State>();
