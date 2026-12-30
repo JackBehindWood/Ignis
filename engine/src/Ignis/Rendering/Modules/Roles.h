@@ -30,6 +30,7 @@ struct ResolveRole
 };
 struct PostRole
 {
+    static constexpr RoleShader k_shader{"Post.hlsl", 4, 1};
 };
 
 } // namespace Ignis

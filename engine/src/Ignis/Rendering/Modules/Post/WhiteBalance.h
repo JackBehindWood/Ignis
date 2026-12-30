@@ -16,7 +16,7 @@ inline Math::Vec3f white_point_cones(float temperature, float tint)
             0.0030f * X + 0.0136f + 0.9834f * Z};
 }
 
-// What Grading.hlsl scales the cone responses by; both run from -1 to 1, and positive temperature warms.
+// What Post.hlsl scales the cone responses by; both run from -1 to 1, and positive temperature warms.
 inline Math::Vec3f white_balance_scale(float temperature, float tint)
 {
     if (temperature == 0.0f && tint == 0.0f)

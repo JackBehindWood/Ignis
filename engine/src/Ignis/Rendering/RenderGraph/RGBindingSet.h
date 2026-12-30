@@ -5,6 +5,11 @@
 
 namespace Ignis
 {
+class GRIBuffer;
+}
+
+namespace Ignis
+{
 
 // A graph resource under the name shaders read it by. The name must outlive the set.
 struct RGBinding
@@ -12,6 +17,8 @@ struct RGBinding
     const char*     name = nullptr;
     RGTextureHandle texture;
     RGBufferHandle  buffer;
+    GRIBuffer*      constants = nullptr; // written this frame, no dependency of the graph
+    uint32_t        offset    = 0;
 };
 
 // What a stage publishes for others to read without knowing what it is.
@@ -34,6 +41,11 @@ public:
         {
             push({name, {}, buffer});
         }
+    }
+
+    void add(const char* name, GRIBuffer* constants, uint32_t offset)
+    {
+        push({name, {}, {}, constants, offset});
     }
 
     const RGBinding* begin() const

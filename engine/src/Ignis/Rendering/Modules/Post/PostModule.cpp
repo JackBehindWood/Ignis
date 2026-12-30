@@ -1,20 +1,69 @@
 #include "igpch.h"
 #include "PostModule.h"
+#include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Modules/Post/BloomPass.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
+#include "Ignis/Rendering/Modules/Post/WhiteBalance.h"
+#include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
 namespace Ignis
 {
 
+namespace
+{
+
+struct PostParams
+{
+    float       bloom;
+    float       vignette;
+    float       contrast;
+    float       saturation;
+    Math::Vec3f cone_scale;
+    float       lut_strength;
+    Math::Vec3f lift;
+    float       dither;
+    Math::Vec3f gamma;
+    float       shown;
+    Math::Vec3f gain;
+    float       _pad;
+};
+
+} // namespace
+
 void PostModule::develop(DevelopContext& context)
 {
-    const PostSettings& settings = context.view.state().post;
-    if (!context.view.replaces_image() && settings.bloom &&
-        (settings.bloom_intensity > 0.0f || context.view.post_debug_mode() == 1))
+    SceneView&          view     = context.view;
+    const ViewState&    state    = view.state();
+    const PostSettings& settings = state.post;
+    const uint32_t      shown    = view.post_debug_mode();
+
+    RGTextureHandle bloom;
+    if (!view.replaces_image() && settings.bloom && (settings.bloom_intensity > 0.0f || shown == 1))
     {
-        context.published.add("g_bloom", add_bloom_passes(context.view, context.builder, context.color));
+        bloom = add_bloom_passes(view, context.builder, context.color);
     }
+
+    const Math::Vec3f cones = white_balance_scale(settings.temperature, settings.tint);
+    PostParams        params{};
+    params.bloom        = settings.bloom ? settings.bloom_intensity : 0.0f;
+    params.vignette     = settings.vignette;
+    params.contrast     = settings.contrast;
+    params.saturation   = settings.saturation;
+    params.cone_scale   = cones;
+    params.lut_strength = state.colour_lut && shown == 0 ? settings.lut_strength : 0.0f;
+    params.lift         = settings.lift;
+    params.dither       = view.dither && shown != 2 ? 1.0f : 0.0f;
+    params.gamma        = settings.gamma;
+    params.shown        = shown == 1 ? 1.0f : 0.0f;
+    params.gain         = settings.gain;
+    const auto uniforms = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
+
+    // A shader that names a texture needs one bound, used or not.
+    const GRITexture2DPtr lut = state.colour_lut ? state.colour_lut : Renderer::get_global_cache().get_identity_lut();
+    context.published.add("g_post", uniforms.buffer, uniforms.offset);
+    context.published.add("g_bloom", bloom.is_valid() ? bloom : context.color);
+    context.published.add("g_lut", context.builder.import_texture("colour_lut", lut.get()));
 }
 
 } // namespace Ignis

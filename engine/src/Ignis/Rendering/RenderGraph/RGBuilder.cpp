@@ -138,7 +138,7 @@ void RGBuilder::read(const RGBindingSet& set)
         {
             read_texture(binding.texture);
         }
-        else
+        else if (binding.buffer.is_valid())
         {
             read_storage_buffer(binding.buffer);
         }
