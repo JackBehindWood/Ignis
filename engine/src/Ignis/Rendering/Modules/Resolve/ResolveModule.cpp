@@ -56,7 +56,7 @@ void ResolveModule::record(RecordPoint point, RecordContext& context)
     {
         // Scene debug views hold display colours, which average evenly. The others replace the image later, and the
         // lit frame under them is still read back.
-        const float exposure = view.scene_debug_mode() != 0 ? 0.0f : std::exp2(state.develop.exposure);
+        const float exposure = view.scene_debug_mode() != 0 ? 0.0f : Math::exp2(state.develop.exposure);
         images.color         = add_colour_resolve(view, exposure, context.builder, images.color, m_colour_resolve);
     }
     if (state.temporal)

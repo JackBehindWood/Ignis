@@ -3,7 +3,6 @@
 #include "Ignis/Asset/AssetColourLut.h"
 #include "Ignis/Asset/AssetManager.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
-#include <numbers>
 #include "Components/Components.h"
 #include "Ignis/Asset/AssetManager.h"
 #include "Ignis/Asset/AssetMesh.h"
@@ -196,7 +195,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.position     = scene.registry().get<TransformComponent>(e).position;
         gl.radius       = lc.radius;
         gl.color        = lc.color;
-        gl.intensity    = lc.intensity / (4.0f * std::numbers::pi_v<float>); // lumens to candela
+        gl.intensity    = lc.intensity / (4.0f * static_cast<float>(Math::pi)); // lumens to candela
         gl.volumetric   = lc.volumetric_intensity;
         gl.shadow_index = lc.cast_shadows ? 0 : -1;
         add(e, gl, lc.source_radius);
@@ -210,7 +209,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.position                  = tc.position;
         gl.radius                    = lc.radius;
         gl.color                     = lc.color;
-        gl.intensity                 = lc.intensity / std::numbers::pi_v<float>;
+        gl.intensity                 = lc.intensity / static_cast<float>(Math::pi);
         gl.volumetric                = lc.volumetric_intensity;
         gl.direction                 = tc.light_direction();
 
@@ -237,7 +236,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.position     = tc.position;
         gl.radius       = lc.radius;
         gl.color        = lc.color;
-        gl.intensity    = lc.intensity / std::numbers::pi_v<float>; // over its area in the shader: nits
+        gl.intensity    = lc.intensity / static_cast<float>(Math::pi); // over its area in the shader: nits
         gl.volumetric   = lc.volumetric_intensity;
         gl.direction    = tc.rotation.rotate({1.0f, 0.0f, 0.0f}) * half_x;
         gl.angle_scale  = v.x;
@@ -245,7 +244,7 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
         gl.edge_z       = v.z;
         gl.shadow_index = lc.cast_shadows ? 0 : -1;
         // The disc of the same area.
-        add(e, gl, Math::sqrt(4.0f * half_x * half_z / std::numbers::pi_v<float>));
+        add(e, gl, Math::sqrt(4.0f * half_x * half_z / static_cast<float>(Math::pi)));
     }
 
     std::stable_sort(m_light_scratch.begin(), m_light_scratch.end(), [](const RankedLight& a, const RankedLight& b)

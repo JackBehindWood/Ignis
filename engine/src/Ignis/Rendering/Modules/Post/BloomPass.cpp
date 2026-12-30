@@ -63,7 +63,7 @@ RGTextureHandle add_bloom_passes(SceneView& view, RGBuilder& builder, RGTextureH
         return {};
     }
 
-    const float     exposure = std::exp2(state.develop.exposure);
+    const float     exposure = Math::exp2(state.develop.exposure);
     RGTextureHandle source   = color;
     for (size_t i = 0; i < sizes.size(); ++i)
     {

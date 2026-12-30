@@ -29,10 +29,10 @@ Vector<float> make_procedural_sky(uint32_t width, uint32_t height)
             const Vec3f dir     = {Math::cos(elevation) * Math::cos(azimuth), up,
                                    Math::cos(elevation) * Math::sin(azimuth)};
 
-            Vec3f       colour    = up >= 0.0f ? mix(k_horizon, k_zenith, std::sqrt(up))
-                                               : mix(k_horizon, k_ground, std::min(1.0f, -up * 12.0f));
-            const float alignment = std::max(0.0f, Math::dot(dir, sun_dir));
-            colour = colour + k_sun * (std::pow(alignment, 2000.0f) * 20.0f + std::pow(alignment, 64.0f) * 0.35f);
+            Vec3f       colour    = up >= 0.0f ? mix(k_horizon, k_zenith, Math::sqrt(up))
+                                               : mix(k_horizon, k_ground, Math::min(1.0f, -up * 12.0f));
+            const float alignment = Math::max(0.0f, Math::dot(dir, sun_dir));
+            colour = colour + k_sun * (Math::pow(alignment, 2000.0f) * 20.0f + Math::pow(alignment, 64.0f) * 0.35f);
 
             *out++ = colour.x;
             *out++ = colour.y;

@@ -138,8 +138,8 @@ void add_reflection_pass(SceneView& view, BounceViewState& bounce, const RenderS
     params.max_roughness             = Math::clamp(effects.ssr_max_roughness, 0.05f, 1.0f);
     params.distance                  = Math::max(effects.ssr_distance, 0.1f);
     params.thickness                 = Math::max(effects.ssr_thickness, 0.01f);
-    params.most                      = k_brightest / std::exp2(state.develop.exposure);
-    params.pixel_scale               = std::abs(rs.camera.projection.m[5]) * 0.5f * static_cast<float>(height);
+    params.most                      = k_brightest / Math::exp2(state.develop.exposure);
+    params.pixel_scale               = Math::abs(rs.camera.projection.m[5]) * 0.5f * static_cast<float>(height);
 
     const RGTextureDesc   half{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
     const RGTextureHandle rays = builder.create_texture("reflect_rays", half);

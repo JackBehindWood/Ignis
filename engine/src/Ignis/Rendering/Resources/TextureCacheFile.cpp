@@ -81,8 +81,8 @@ Vector<GRITexture2DPtr> load_textures(const Path& file, uint64_t key, const Vect
             for (uint32_t face = 0; face < face_count(desc); ++face)
             {
                 const uint32_t size   = r.read_u32();
-                const uint32_t width  = std::max(1u, desc.width >> mip);
-                const uint32_t height = std::max(1u, desc.height >> mip);
+                const uint32_t width  = Math::max(1u, desc.width >> mip);
+                const uint32_t height = Math::max(1u, desc.height >> mip);
                 if (!r.good() || size != width * height * bytes_per_texel(desc.format))
                 {
                     return {};

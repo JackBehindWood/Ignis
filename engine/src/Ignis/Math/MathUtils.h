@@ -48,6 +48,12 @@ T exp2(T value)
 }
 
 template <typename T>
+T log(T value)
+{
+    return std::log(value);
+}
+
+template <typename T>
 T log2(T value)
 {
     return std::log2(value);

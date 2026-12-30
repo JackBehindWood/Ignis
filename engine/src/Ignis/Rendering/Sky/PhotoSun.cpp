@@ -1,15 +1,13 @@
 #include "igpch.h"
 #include "PhotoSun.h"
 
-#include <numbers>
-
 namespace Ignis
 {
 
 namespace
 {
 
-constexpr float    k_pi           = std::numbers::pi_v<float>;
+constexpr float    k_pi           = static_cast<float>(Math::pi);
 constexpr float    k_stands_out   = 64.0f; // times the median, or there is no sun
 constexpr float    k_above_median = 16.0f; // where the sun ends
 constexpr float    k_of_peak      = 0.02f; // likewise, for a very bright one

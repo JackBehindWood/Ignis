@@ -138,7 +138,7 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
         {
             const float part    = static_cast<float>(c + 1) / k_shadow_cascades;
             const float uniform = near_z + (far_z - near_z) * part;
-            const float log     = near_z * std::pow(far_z / near_z, part);
+            const float log     = near_z * Math::pow(far_z / near_z, part);
             const float end     = uniform + (log - uniform) * k_split_lambda;
 
             float      texel_size = 0.0f;
@@ -215,11 +215,11 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
         const uint32_t    faces  = rect ? faces_towards(facing) : spot ? 1u : 63u;
         const float       margin = rect ? k_rect_margin * grant->size : k_point_margin;
         // A little over 45 degrees, so the filter has texels past a face's edge.
-        float half_angle = std::atan(1.0f + 2.0f * margin / grant->size);
+        float half_angle = Math::atan(1.0f + 2.0f * margin / grant->size);
         if (spot)
         {
             const float cos_outer = -light.angle_offset / light.angle_scale;
-            half_angle            = Math::min(std::acos(Math::clamp(cos_outer, -1.0f, 1.0f)), Math::radians(85.0f));
+            half_angle            = Math::min(Math::acos(Math::clamp(cos_outer, -1.0f, 1.0f)), Math::radians(85.0f));
         }
 
         light.shadow_index = static_cast<int32_t>(data.size());
@@ -246,7 +246,7 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
             ++tile;
             view.size = grant->size;
             store(data.emplace_back(), view,
-                  {2.0f * std::tan(half_angle) / grant->size, 1.0f, grant->fade, spot ? k_spot_filter : margin},
+                  {2.0f * Math::tan(half_angle) / grant->size, 1.0f, grant->fade, spot ? k_spot_filter : margin},
                   {k_local_near, view.range, sources[i].size, 0.0f}, k_shadow_atlas);
             view.fade = grant->fade;
             views.push_back(view);

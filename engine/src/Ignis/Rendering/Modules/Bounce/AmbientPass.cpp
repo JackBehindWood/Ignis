@@ -66,7 +66,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, BounceViewState& bounce,
     params.inverse_view_projection = inverse_view_projection_at_camera(rs.camera, state.jitter);
     const Math::Mat4f& v           = rs.camera.view;
     const bool         perspective = rs.camera.projection.m[11] != 0.0f;
-    params.camera_right   = {v.m[0], v.m[4], v.m[8], std::abs(rs.camera.projection.m[5]) * 0.5f * float(height)};
+    params.camera_right   = {v.m[0], v.m[4], v.m[8], Math::abs(rs.camera.projection.m[5]) * 0.5f * float(height)};
     params.camera_up      = {v.m[1], v.m[5], v.m[9], perspective ? 0.0f : 1.0f};
     params.camera_forward = {v.m[2], v.m[6], v.m[10],
                              Math::max(effects.gi ? effects.gi_distance : effects.ao_radius, 0.01f)};
@@ -82,7 +82,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, BounceViewState& bounce,
     // With bounced light, what a surface blocks of the sky is what it sends back, so it all has to be blocked.
     params.intensity                 = effects.ambient_occlusion ? Math::clamp(effects.ao_intensity, 0.0f, 1.0f) : 1.0f;
     params.bounce                    = effects.gi ? 1 : 0;
-    params.most                      = k_brightest / std::exp2(state.develop.exposure);
+    params.most                      = k_brightest / Math::exp2(state.develop.exposure);
     params.bounce_intensity          = Math::clamp(effects.gi_intensity, 0.0f, 1.0f);
     const ReprojectionConstants last = make_reprojection(state, rs.camera);
     params.reprojection              = last.reprojection;

@@ -27,33 +27,33 @@ Math::Vec3f transmittance_to_space(const AtmosphereParams& air, float altitude, 
     {
         return Math::Vec3f::zero();
     }
-    const float length = -b + std::sqrt(std::max(0.0f, b * b - r * r + k_top_radius * k_top_radius));
+    const float length = -b + Math::sqrt(Math::max(0.0f, b * b - r * r + k_top_radius * k_top_radius));
     const float step   = length / k_steps;
 
     float rayleigh = 0.0f, mie = 0.0f, ozone = 0.0f;
     for (int i = 0; i < k_steps; ++i)
     {
         const float t = (static_cast<float>(i) + 0.5f) * step;
-        const float h = std::sqrt(r * r + t * t + 2.0f * b * t) - k_ground_radius;
-        rayleigh += std::exp(-h / 8.0f) * step;
-        mie += std::exp(-h / 1.2f) * step;
-        ozone += std::max(0.0f, 1.0f - std::abs(h - 25.0f) / 15.0f) * step;
+        const float h = Math::sqrt(r * r + t * t + 2.0f * b * t) - k_ground_radius;
+        rayleigh += Math::exp(-h / 8.0f) * step;
+        mie += Math::exp(-h / 1.2f) * step;
+        ozone += Math::max(0.0f, 1.0f - Math::abs(h - 25.0f) / 15.0f) * step;
     }
     const float       haze  = (air.mie_scattering + air.mie_absorption) * mie;
     const Math::Vec3f depth = air.rayleigh_scattering * rayleigh + air.ozone_absorption * ozone;
-    return {std::exp(-depth.x - haze), std::exp(-depth.y - haze), std::exp(-depth.z - haze)};
+    return {Math::exp(-depth.x - haze), Math::exp(-depth.y - haze), Math::exp(-depth.z - haze)};
 }
 
 Math::Vec3f sun_tint(const AtmosphereParams& air, const Math::Vec3f& toward_sun)
 {
-    const float size    = std::max(std::sin(air.sun_angular_radius), 1e-4f);
+    const float size    = Math::max(Math::sin(air.sun_angular_radius), 1e-4f);
     const float t       = Math::clamp((toward_sun.y + size) / (2.0f * size), 0.0f, 1.0f);
     const float visible = t * t * (3.0f - 2.0f * t);
     if (visible <= 0.0f)
     {
         return Math::Vec3f::zero();
     }
-    return transmittance_to_space(air, 0.0f, std::max(toward_sun.y, 0.0f)) * visible;
+    return transmittance_to_space(air, 0.0f, Math::max(toward_sun.y, 0.0f)) * visible;
 }
 
 } // namespace Ignis

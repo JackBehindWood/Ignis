@@ -68,7 +68,7 @@ void prepare_light_clusters(ViewState& state, const CameraData& camera, GPUFrame
     {
         const float far_z = Math::max(furthest, 2.0f * k_first_slice_end);
         params[0]         = k_first_slice_end;
-        params[1]         = (k_cluster_slices - 1) / std::log(far_z / k_first_slice_end);
+        params[1]         = (k_cluster_slices - 1) / Math::log(far_z / k_first_slice_end);
     }
     params[2] = 1.0f;
     params[3] = orthographic ? 1.0f : 0.0f;

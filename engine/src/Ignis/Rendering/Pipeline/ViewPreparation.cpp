@@ -484,9 +484,9 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     update_history(state, rs);
     prepare_exposure(view);
     // Light is scaled by a power of two near the exposure before it is stored, so night and noon both fit 16 bits.
-    const int   stops  = static_cast<int>(std::floor(state.develop.exposure)) + view.pre_exposure_shift;
+    const int   stops  = static_cast<int>(Math::floor(state.develop.exposure)) + view.pre_exposure_shift;
     const float pre_ev = static_cast<float>(stops);
-    state.pre_exposure = std::exp2(pre_ev);
+    state.pre_exposure = Math::exp2(pre_ev);
     state.develop.exposure -= pre_ev;
     state.sky_scale = rs.sky_radiance * state.pre_exposure;
     fd.exposure     = state.develop.exposure;

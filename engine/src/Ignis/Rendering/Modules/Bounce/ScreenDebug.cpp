@@ -41,7 +41,7 @@ RGTextureHandle add_screen_debug_pass(SceneView& view, BounceViewState& bounce, 
     params.found     = (screen.bent.is_valid() ? 1u : 0u) | (screen.specular.is_valid() ? 2u : 0u) |
                        (screen.meta.is_valid() ? 4u : 0u);
     params.scale     = grid.scale;
-    params.exposure  = std::exp2(state.develop.exposure); // what is left after pre-exposure
+    params.exposure  = Math::exp2(state.develop.exposure); // what is left after pre-exposure
     params.offset[0] = grid.offset[0];
     params.offset[1] = grid.offset[1];
 

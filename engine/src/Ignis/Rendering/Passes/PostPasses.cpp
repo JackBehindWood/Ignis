@@ -76,7 +76,7 @@ void add_post_passes(SceneView& view, RGBuilder& builder, RGTextureHandle color,
                              static_cast<float>(state.develop.tonemapper),
                              static_cast<float>(state.develop.agx_look),
                              state.adapting ? 1.0f : 0.0f,
-                             std::log2(state.pre_exposure),
+                             Math::log2(state.pre_exposure),
                              shown == 2 ? 1.0f : 0.0f};
     add_image_pass(builder, "Develop", cache.get_develop_material(passthrough, sharpen), "g_hdr", color, developed,
                    develop, exposure, published);
