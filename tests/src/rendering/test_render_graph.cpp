@@ -3,6 +3,9 @@
 #include "../support/gpu.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/RenderGraph/RGBarrier.h"
+#include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
+#include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
@@ -113,6 +116,88 @@ HistoryFrame run_history_frame(RGHistoryTexture& history, const Material& copy, 
 
 TEST_SUITE("RenderGraph")
 {
+    TEST_CASE("a_hazard_is_found_however_far_back_the_last_access_was")
+    {
+        IgnisTests::init_renderer();
+        const GRITexture2DPtr a = make_output();
+        const GRITexture2DPtr b = make_output();
+        RGHazardTracker       tracker;
+        Vector<RGBarrier>     out;
+        tracker.access(a.get(), GRIAccessFlags::ComputeWrite, 0, out);
+        tracker.access(b.get(), GRIAccessFlags::ComputeWrite, 1, out);
+        CHECK(out.empty());
+
+        tracker.access(a.get(), GRIAccessFlags::ComputeRead, 2, out);
+        REQUIRE(out.size() == 1);
+        CHECK(out[0].producer == 0);
+        CHECK(out[0].consumer == 2);
+
+        // Reading again waits for the write again; reading never waits for reading.
+        tracker.access(a.get(), GRIAccessFlags::GraphicsShaderRead, 3, out);
+        REQUIRE(out.size() == 2);
+        CHECK(out[1].producer == 0);
+
+        // A write waits for the last read, and the next one for that write.
+        tracker.access(a.get(), GRIAccessFlags::ComputeWrite, 4, out);
+        REQUIRE(out.size() == 3);
+        CHECK(out[2].producer == 3);
+        tracker.access(a.get(), GRIAccessFlags::ComputeWrite, 5, out);
+        REQUIRE(out.size() == 4);
+        CHECK(out[3].producer == 4);
+    }
+
+    TEST_CASE("a_blackboard_hands_back_what_was_put_on_it_until_cleared")
+    {
+        struct Entry
+        {
+            int value = 0;
+        };
+        RGBlackboard board;
+        CHECK(board.find<Entry>() == nullptr);
+        board.add<Entry>().value = 3;
+        REQUIRE(board.find<Entry>());
+        CHECK(board.add<Entry>().value == 3);
+        board.clear();
+        CHECK(board.find<Entry>() == nullptr);
+        CHECK(board.add<Entry>().value == 0);
+    }
+
+    TEST_CASE("a_binding_set_leaves_out_what_was_never_made")
+    {
+        RGBindingSet set;
+        set.add("g_missing", RGTextureHandle{});
+        set.add("g_present", RGTextureHandle{3});
+        REQUIRE(set.size() == 1);
+        CHECK(String(set.begin()->name) == "g_present");
+    }
+
+    TEST_CASE("a_pass_is_timed_under_the_scopes_it_was_added_in")
+    {
+        IgnisTests::init_renderer();
+        const SharedPtr<Material> copy   = copy_material();
+        const GRITexture2DPtr     output = make_output();
+
+        GRICommandList& cmd = RenderSystem::get_command_list();
+        cmd.begin_frame();
+        RGBuilder builder;
+        {
+            IG_RG_EVENT_SCOPE(builder, "Outer");
+            IG_RG_EVENT_SCOPE(builder, "Inner");
+            add_chain(builder, *copy, {1.0f, 0.0f, 0.0f, 1.0f}, output.get());
+        }
+        builder.execute(cmd);
+        cmd.end_frame();
+        RenderSystem::submit();
+        RenderSystem::get_gri()->wait_for_frames(0);
+
+        const Vector<GRIPassTiming>& timings = RenderSystem::get_gri()->get_pass_timings();
+        REQUIRE_FALSE(timings.empty());
+        for (const GRIPassTiming& timing : timings)
+        {
+            CHECK(timing.event == "Outer/Inner");
+        }
+    }
+
     TEST_CASE("interleaved_chains_do_not_share_a_live_transient")
     {
         IgnisTests::init_renderer();

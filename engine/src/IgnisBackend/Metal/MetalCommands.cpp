@@ -76,7 +76,7 @@ int32_t MetalCommandContext::time_encoder()
     {
         return -1;
     }
-    m_frame.passes.push_back(m_group);
+    m_frame.passes.push_back({m_group, 0.0f, m_event});
     return static_cast<int32_t>(m_frame.passes.size() - 1) * 2;
 }
 
@@ -101,8 +101,9 @@ void MetalCommandContext::retire(Frame& frame)
                 const uint64_t end   = stamps[i * 2 + 1].timestamp;
                 if (begin != MTL::CounterErrorValue && end != MTL::CounterErrorValue && end >= begin)
                 {
-                    m_pass_timings.push_back(
-                        {frame.passes[i], static_cast<float>(static_cast<double>(end - begin) * ns_per_tick * 1e-6)});
+                    m_pass_timings.push_back({frame.passes[i].name,
+                                              static_cast<float>(static_cast<double>(end - begin) * ns_per_tick * 1e-6),
+                                              frame.passes[i].event});
                 }
             }
         }
@@ -148,8 +149,9 @@ void MetalCommandContext::begin_frame()
     m_command_buffer = new MetalCommandBuffer(m_device.graphics_queue().get_queue()->commandBuffer());
 
     wait_for_frames(UINT32_MAX); // only collects what has already finished
-    m_isolate       = m_isolate_next;
-    m_group_depth   = 0;
+    m_isolate     = m_isolate_next;
+    m_group_depth = 0;
+    m_event.clear();
     m_frame         = {};
     m_frame.samples = m_isolate ? nullptr : acquire_samples();
 }
@@ -207,7 +209,7 @@ void MetalCommandContext::submit_isolated_pass()
     buffer->retain();
     buffer->commit();
     buffer->waitUntilCompleted();
-    m_frame.isolated.push_back({m_group, gpu_milliseconds(*buffer)});
+    m_frame.isolated.push_back({m_group, gpu_milliseconds(*buffer), m_event});
     buffer->release();
     delete m_command_buffer;
     m_command_buffer = new MetalCommandBuffer(m_device.graphics_queue().get_queue()->commandBuffer());
@@ -225,13 +227,14 @@ void MetalCommandContext::push_debug_group(const char* name)
         }
         return;
     }
-    const NS::String* label = NS::String::string(name, NS::UTF8StringEncoding);
+    const String      path  = m_event.empty() ? String(name) : m_event + "/" + name;
+    const NS::String* label = NS::String::string(path.c_str(), NS::UTF8StringEncoding);
     if (m_compute_encoder)
     {
         // Chained compute passes share an encoder and so one timing.
         if (m_frame.samples && !m_frame.passes.empty())
         {
-            String& timed = m_frame.passes.back();
+            String& timed = m_frame.passes.back().name;
             timed += timed.empty() ? name : String(" + ") + name;
         }
         m_compute_encoder->get()->pushDebugGroup(label);
@@ -259,6 +262,11 @@ void MetalCommandContext::pop_debug_group()
     }
     m_group.clear();
     m_command_buffer->get_buffer()->popDebugGroup();
+}
+
+void MetalCommandContext::set_pass_event(const char* path)
+{
+    m_event = path;
 }
 
 void MetalCommandContext::begin_render_pass(const GRIRenderPassInfo& info, const Vector<GRIBuffer*>& storage_buffers,

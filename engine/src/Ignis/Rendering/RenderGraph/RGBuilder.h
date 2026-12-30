@@ -1,6 +1,8 @@
 #pragma once
 
 #include "RGResource.h"
+#include "RGBindingSet.h"
+#include "RGEvent.h"
 #include "RGPass.h"
 #include "RGResources.h"
 #include "RGHistory.h"
@@ -37,7 +39,13 @@ public:
     RGHistoryTextureHandles import_history(const char* name, RGHistoryTexture& history, const RGTextureDesc& desc);
     RGHistoryBufferHandles  import_history(const char* name, RGHistoryBuffer& history, const RGBufferDesc& desc);
 
+    // Scopes of the passes added until the matching pop; see RGEventScope.
+    void push_event(const char* name);
+    void pop_event();
+
     // --- Stateful Dependency Bindings ---
+    // Declares that the next pass reads everything in the set.
+    void read(const RGBindingSet& set);
     void read_texture(RGTextureHandle h);
     void write_render_target(uint32_t slot, RGTextureHandle h, const RGColorAttachmentDesc& desc = {});
     void write_depth_stencil(RGTextureHandle h, const RGDepthAttachmentDesc& desc = {});
@@ -123,7 +131,10 @@ private:
         commit_pass(name, pass, type);
     }
 
-    RenderGraph m_graph;
+    RenderGraph    m_graph;
+    String         m_event; // the open scopes, "Outer/Inner"
+    Vector<size_t> m_event_marks;
+    const char*    m_event_path = ""; // m_event in the graph's arena
 
     // The histories imported into this graph, to advance those it wrote.
     Vector<Pair<RGHistory*, RGTextureHandle>> m_texture_histories;

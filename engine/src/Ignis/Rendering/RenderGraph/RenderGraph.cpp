@@ -15,7 +15,7 @@ static constexpr uint64_t fnv1a_64(const char* data, size_t size)
     return h;
 }
 
-// Phase 3.5 helpers — map virtual resource access to GRIAccessFlags.
+// Barrier helpers — map virtual resource access to GRIAccessFlags.
 
 static GRIAccessFlags get_buffer_access(const RGPassBase& pass, uint16_t bid, GRIBufferUsage usage)
 {
@@ -99,19 +99,6 @@ static GRIAccessFlags get_texture_access(const RGPassBase& pass, uint16_t tid)
         }
     }
     return GRIAccessFlags::None;
-}
-
-static bool is_hazard(GRIAccessFlags a, GRIAccessFlags b)
-{
-    if (a == GRIAccessFlags::None || b == GRIAccessFlags::None)
-    {
-        return false;
-    }
-    const bool a_write = has_flag(a, GRIAccessFlags::ComputeWrite) || has_flag(a, GRIAccessFlags::RenderTarget) ||
-                         has_flag(a, GRIAccessFlags::DepthStencilWrite);
-    const bool b_write = has_flag(b, GRIAccessFlags::ComputeWrite) || has_flag(b, GRIAccessFlags::RenderTarget) ||
-                         has_flag(b, GRIAccessFlags::DepthStencilWrite);
-    return a_write || b_write;
 }
 
 RenderGraph::RenderGraph(size_t arena_size)
@@ -655,174 +642,59 @@ void RenderGraph::compile()
         m_resolved_buf[i] = m_buffers[i].physical;
     }
 
-    // Phase 3.5: Hazard injection.
-    // Walk adjacent non-culled pass pairs and insert GRIBarriers for any shared physical
-    // resource that transitions between incompatible access modes (RAW, WAR, WAW).
+    // Phase 7: what each pass waits for, following every physical resource through the execution order. Aliased
+    // transients share a pointer, so handing memory on is covered too.
     {
-        const size_t sorted_count = m_sorted_passes.size();
-        m_sorted_barriers.assign(sorted_count, Vector<RGBarrier>{});
-
-        // Helper: push a barrier into slot [si], deduplicating on physical resource.
-        auto push_barrier = [&](size_t si, GRIResource* phys, GRIAccessFlags old_a, GRIAccessFlags new_a)
+        m_sorted_barriers.assign(m_sorted_passes.size(), Vector<RGBarrier>{});
+        RGHazardTracker  tracker;
+        Vector<uint16_t> buffers;
+        Vector<uint16_t> textures;
+        const auto       once = [](Vector<uint16_t>& ids, uint16_t id)
         {
-            for (const RGBarrier& bx : m_sorted_barriers[si])
+            if (id != k_rg_invalid_id && std::find(ids.begin(), ids.end(), id) == ids.end())
             {
-                if (bx.resource == phys)
-                {
-                    return;
-                }
+                ids.push_back(id);
             }
-            m_sorted_barriers[si].push_back({phys, old_a, new_a});
         };
 
-        // Phase 3.5a: Direct hazards between adjacent sorted pass pairs.
-        for (size_t si = 1; si < sorted_count; ++si)
+        for (uint16_t si = 0; si < static_cast<uint16_t>(m_sorted_passes.size()); ++si)
         {
-            const uint16_t    a_idx = m_sorted_passes[si - 1];
-            const uint16_t    b_idx = m_sorted_passes[si];
-            const RGPassBase& passA = *m_passes[a_idx];
-            const RGPassBase& passB = *m_passes[b_idx];
-
-            auto check_buf = [&](uint16_t bid)
+            const RGPassBase& pass = *m_passes[m_sorted_passes[si]];
+            buffers.clear();
+            textures.clear();
+            for (const auto* ids :
+                 {&pass.storage_buffer_reads, &pass.storage_buffer_writes, &pass.buffer_reads, &pass.buffer_writes})
             {
-                if (bid == k_rg_invalid_id)
+                for (uint16_t id : *ids)
                 {
-                    return;
+                    once(buffers, id);
                 }
-                GRIBuffer* phys = m_resolved_buf[bid];
-                if (!phys)
-                {
-                    return;
-                }
-                const GRIBufferUsage usage = m_buffers[bid].desc.usage;
-                const GRIAccessFlags acc_a = get_buffer_access(passA, bid, usage);
-                const GRIAccessFlags acc_b = get_buffer_access(passB, bid, usage);
-                if (!is_hazard(acc_a, acc_b))
-                {
-                    return;
-                }
-                push_barrier(si, phys, acc_a, acc_b);
-            };
-
-            auto check_tex = [&](uint16_t tid)
-            {
-                if (tid == k_rg_invalid_id)
-                {
-                    return;
-                }
-                GRITexture2D* phys = m_resolved_tex[tid];
-                if (!phys)
-                {
-                    return;
-                }
-                const GRIAccessFlags acc_a = get_texture_access(passA, tid);
-                const GRIAccessFlags acc_b = get_texture_access(passB, tid);
-                if (!is_hazard(acc_a, acc_b))
-                {
-                    return;
-                }
-                push_barrier(si, phys, acc_a, acc_b);
-            };
-
-            for (uint16_t bid : passA.storage_buffer_reads)
-            {
-                check_buf(bid);
             }
-            for (uint16_t bid : passA.storage_buffer_writes)
+            for (const auto* ids :
+                 {&pass.storage_texture_reads, &pass.storage_texture_writes, &pass.texture_reads, &pass.texture_writes})
             {
-                check_buf(bid);
+                for (uint16_t id : *ids)
+                {
+                    once(textures, id);
+                }
             }
-            for (uint16_t bid : passA.buffer_reads)
+            for (uint32_t slot = 0; slot < pass.num_color_slots; ++slot)
             {
-                check_buf(bid);
+                once(textures, pass.color_slots[slot].texture_id);
             }
-            for (uint16_t bid : passA.buffer_writes)
+            if (pass.has_depth)
             {
-                check_buf(bid);
+                once(textures, pass.depth_slot.texture_id);
             }
 
-            for (uint16_t tid : passA.storage_texture_reads)
+            for (uint16_t id : buffers)
             {
-                check_tex(tid);
+                tracker.access(m_resolved_buf[id], get_buffer_access(pass, id, m_buffers[id].desc.usage), si,
+                               m_sorted_barriers[si]);
             }
-            for (uint16_t tid : passA.storage_texture_writes)
+            for (uint16_t id : textures)
             {
-                check_tex(tid);
-            }
-            for (uint16_t tid : passA.texture_reads)
-            {
-                check_tex(tid);
-            }
-            for (uint16_t tid : passA.texture_writes)
-            {
-                check_tex(tid);
-            }
-            for (uint32_t s = 0; s < passA.num_color_slots; ++s)
-            {
-                check_tex(passA.color_slots[s].texture_id);
-            }
-            if (passA.has_depth)
-            {
-                check_tex(passA.depth_slot.texture_id);
-            }
-        }
-
-        // Phase 3.5b: Aliased resource transition safety.
-        // Two transient virtual buffers that share a physical allocation (non-overlapping
-        // lifetimes) require an explicit barrier so the second owner's encoder cannot
-        // observe stale writes from the first owner's encoder.
-        {
-            struct AliasEntry
-            {
-                uint16_t vb_id;
-                uint16_t first_pass;
-                uint16_t last_pass;
-            };
-            UnorderedMap<GRIBuffer*, Vector<AliasEntry>> alias_map;
-
-            for (uint16_t i = 0; i < (uint16_t)m_buffers.size(); ++i)
-            {
-                const RGInternal::VirtualBuffer& vb = m_buffers[i];
-                if (!vb.physical || vb.is_imported || !vb.allow_aliasing)
-                {
-                    continue;
-                }
-                if (vb.first_used_pass == k_rg_invalid_id)
-                {
-                    continue;
-                }
-                alias_map[vb.physical].push_back({i, vb.first_used_pass, vb.last_used_pass});
-            }
-
-            for (auto& [phys, entries] : alias_map)
-            {
-                if (entries.size() < 2)
-                {
-                    continue;
-                }
-                std::sort(entries.begin(), entries.end(),
-                          [](const AliasEntry& x, const AliasEntry& y) { return x.first_pass < y.first_pass; });
-
-                for (size_t e = 0; e + 1 < entries.size(); ++e)
-                {
-                    const AliasEntry& ea = entries[e];
-                    const AliasEntry& eb = entries[e + 1];
-                    IG_CORE_ASSERT(ea.last_pass < eb.first_pass,
-                                   "RenderGraph: aliased buffers have overlapping lifetimes");
-
-                    const GRIBufferUsage usage_a = m_buffers[ea.vb_id].desc.usage;
-                    const GRIBufferUsage usage_b = m_buffers[eb.vb_id].desc.usage;
-                    const GRIAccessFlags acc_a =
-                        get_buffer_access(*m_passes[m_sorted_passes[ea.last_pass]], ea.vb_id, usage_a);
-                    const GRIAccessFlags acc_b =
-                        get_buffer_access(*m_passes[m_sorted_passes[eb.first_pass]], eb.vb_id, usage_b);
-                    if (acc_a == GRIAccessFlags::None || acc_b == GRIAccessFlags::None)
-                    {
-                        continue;
-                    }
-
-                    push_barrier(eb.first_pass, phys, acc_a, acc_b);
-                }
+                tracker.access(m_resolved_tex[id], get_texture_access(pass, id), si, m_sorted_barriers[si]);
             }
         }
     }

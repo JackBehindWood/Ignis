@@ -36,6 +36,11 @@ namespace Ignis
 		INTERNAL_DECORATOR(push_debug_group)(name);
 	}
 
+	void GRICommandSetPassEvent::execute(GRICommandListBase& cmd_list)
+	{
+		INTERNAL_DECORATOR(set_pass_event)(path);
+	}
+
 	void GRICommandPopDebugGroup::execute(GRICommandListBase& cmd_list)
 	{
 		INTERNAL_DECORATOR(pop_debug_group)();

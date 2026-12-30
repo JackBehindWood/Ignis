@@ -7,6 +7,7 @@
 #include "RGResource.h"
 #include "RGPass.h"
 #include "RGPool.h"
+#include "RGBarrier.h"
 
 namespace Ignis
 {
@@ -22,19 +23,12 @@ public:
     explicit RenderGraph(size_t arena_size = 64 * 1024);
     ~RenderGraph();
 
-    void        reset();
-    const char* intern_string(const char* src);
-
-    struct RGBarrier
-    {
-        GRIResource*   resource;
-        GRIAccessFlags old_access;
-        GRIAccessFlags new_access;
-    };
+    void reset();
 
 private:
-    void compile();
-    void fold_pass_into_fingerprint(const RGPassBase& pass, const char* name);
+    const char* intern_string(const char* src);
+    void        compile();
+    void        fold_pass_into_fingerprint(const RGPassBase& pass, const char* name);
 
     RGTextureHandle                   register_texture(RGInternal::VirtualTexture&& vt);
     RGInternal::VirtualTexture&       get_virtual_texture(uint16_t id);

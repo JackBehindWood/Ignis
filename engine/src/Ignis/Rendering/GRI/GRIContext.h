@@ -29,6 +29,8 @@ public:
 
     virtual void push_debug_group(const char* name) = 0;
     virtual void pop_debug_group()                  = 0;
+    // The scopes of the passes that follow, for their timings and captures. Empty for none.
+    virtual void set_pass_event(const char* path) = 0;
 
     virtual void set_vertex_buffer(GRIBuffer* buffer, uint32_t offset, uint32_t buffer_index)                      = 0;
     virtual void set_index_buffer(GRIBuffer* buffer, GRIIndexFormat format, uint32_t offset)                       = 0;

@@ -20,6 +20,7 @@ struct RGPassBase
 {
     RGPassType  pass_type       = RGPassType::Graphics;
     const char* name            = nullptr;
+    const char* event           = ""; // the scopes it was added in
     bool        is_culled       = false;
     uint32_t    num_color_slots = 0;
     bool        has_depth       = false;

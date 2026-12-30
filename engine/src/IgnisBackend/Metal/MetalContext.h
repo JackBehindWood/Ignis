@@ -32,8 +32,8 @@ private:
     {
         MTL::CommandBuffer*       buffer  = nullptr; // retained
         MTL::CounterSampleBuffer* samples = nullptr; // two timestamps per encoder; null when unsupported
-        Vector<String>            passes;
-        Vector<GRIPassTiming>     isolated; // passes already run on buffers of their own
+        Vector<GRIPassTiming>     passes;            // the time is filled in when the frame retires
+        Vector<GRIPassTiming>     isolated;          // passes already run on buffers of their own
     };
 
     static constexpr uint32_t k_max_timed_encoders = 64;
@@ -45,6 +45,7 @@ private:
     MTL::Timestamp                    m_cpu_epoch  = 0;
     MTL::Timestamp                    m_gpu_epoch  = 0;
     String                            m_group;
+    String                            m_event;
     Vector<GRIPassTiming>             m_pass_timings;
     float                             m_frame_milliseconds = 0.0f;
     bool                              m_isolate_next       = false;
@@ -104,6 +105,7 @@ public:
 
     virtual void push_debug_group(const char* name) override;
     virtual void pop_debug_group() override;
+    virtual void set_pass_event(const char* path) override;
 
     virtual void begin_drawing_viewport(GRIViewport* viewport, GRITexture2D* render_target) override;
 

@@ -208,6 +208,16 @@ GRICOMMAND_MACRO(GRICommandEndComputePass)
     void execute(GRICommandListBase & cmd_list);
 };
 
+GRICOMMAND_MACRO(GRICommandSetPassEvent)
+{
+    const char* path;
+    GRICommandSetPassEvent(const char* path)
+        : path(path)
+    {
+    }
+    void execute(GRICommandListBase & cmd_list);
+};
+
 GRICOMMAND_MACRO(GRICommandPushDebugGroup)
 {
     const char* name;
@@ -543,6 +553,12 @@ public:
     {
         const char* copy = static_cast<const char*>(alloc_copy(name, static_cast<int64_t>(strlen(name)) + 1, 1));
         ALLOC_COMMAND(GRICommandPushDebugGroup)(copy);
+    }
+
+    inline void set_pass_event(const char* path)
+    {
+        const char* copy = static_cast<const char*>(alloc_copy(path, static_cast<int64_t>(strlen(path)) + 1, 1));
+        ALLOC_COMMAND(GRICommandSetPassEvent)(copy);
     }
 
     inline void pop_debug_group()

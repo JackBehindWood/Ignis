@@ -110,7 +110,40 @@ RGHistoryBufferHandles RGBuilder::import_history(const char* name, RGHistoryBuff
     return handles;
 }
 
+void RGBuilder::push_event(const char* name)
+{
+    m_event_marks.push_back(m_event.size());
+    if (!m_event.empty())
+    {
+        m_event += '/';
+    }
+    m_event += name;
+    m_event_path = m_graph.intern_string(m_event.c_str());
+}
+
+void RGBuilder::pop_event()
+{
+    IG_CORE_ASSERT(!m_event_marks.empty(), "pop_event without a push");
+    m_event.resize(m_event_marks.back());
+    m_event_marks.pop_back();
+    m_event_path = m_event.empty() ? "" : m_graph.intern_string(m_event.c_str());
+}
+
 // --- Stateful Dependency Bindings ---
+void RGBuilder::read(const RGBindingSet& set)
+{
+    for (const RGBinding& binding : set)
+    {
+        if (binding.texture.is_valid())
+        {
+            read_texture(binding.texture);
+        }
+        else
+        {
+            read_storage_buffer(binding.buffer);
+        }
+    }
+}
 
 void RGBuilder::read_texture(RGTextureHandle h)
 {
@@ -202,10 +235,16 @@ void RGBuilder::read_storage_texture(RGTextureHandle h)
 
 // Returns true if every barrier in the slot is WAW (ComputeWrite → ComputeWrite).
 // An empty barrier list is trivially WAW — no hazard, encoder may remain open.
-static bool all_barriers_waw(const Vector<RenderGraph::RGBarrier>& barriers)
+// Only what the pass just before it made decides whether two passes can share an encoder: anything older is either
+// behind an encoder boundary already, or earlier in the same serial encoder.
+static bool all_barriers_waw(const Vector<RGBarrier>& barriers, size_t previous)
 {
-    for (const RenderGraph::RGBarrier& b : barriers)
+    for (const RGBarrier& b : barriers)
     {
+        if (b.producer != previous)
+        {
+            continue;
+        }
         if (!has_flag(b.old_access, GRIAccessFlags::ComputeWrite) ||
             !has_flag(b.new_access, GRIAccessFlags::ComputeWrite))
         {
@@ -221,6 +260,7 @@ void RGBuilder::execute(GRICommandList& cmd)
 
     const size_t pass_count         = m_graph.m_sorted_passes.size();
     bool         compute_chain_open = false;
+    size_t       chain_start        = 0;
 
     for (size_t si = 0; si < pass_count; ++si)
     {
@@ -228,9 +268,14 @@ void RGBuilder::execute(GRICommandList& cmd)
         // WAW barriers fire while the compute encoder is still open (intra-encoder path).
         // All other barriers find the encoder already closed (no-op for encoder management;
         // Metal's endEncoding from end_compute_pass already provided coherence).
-        for (const RenderGraph::RGBarrier& b : m_graph.m_sorted_barriers[si])
+        for (const RGBarrier& b : m_graph.m_sorted_barriers[si])
         {
-            cmd.memory_barrier(b.resource, b.old_access, b.new_access);
+            const bool in_chain =
+                compute_chain_open && b.producer >= chain_start && has_flag(b.old_access, GRIAccessFlags::ComputeWrite);
+            if (b.producer + 1 == si || in_chain)
+            {
+                cmd.memory_barrier(b.resource, b.old_access, b.new_access);
+            }
         }
 
         const uint16_t idx  = m_graph.m_sorted_passes[si];
@@ -293,7 +338,7 @@ void RGBuilder::execute(GRICommandList& cmd)
                     {
                         break;
                     }
-                    if (!all_barriers_waw(m_graph.m_sorted_barriers[csi + 1]))
+                    if (!all_barriers_waw(m_graph.m_sorted_barriers[csi + 1], csi))
                     {
                         break;
                     }
@@ -301,8 +346,10 @@ void RGBuilder::execute(GRICommandList& cmd)
 
                 cmd.begin_compute_pass(std::move(chain_bufs), std::move(chain_texs));
                 compute_chain_open = true;
+                chain_start        = si;
             }
 
+            cmd.set_pass_event(pass.event);
             cmd.push_debug_group(pass.name);
             pass.run_execute(RGResources(pass, m_graph.m_resolved_tex, m_graph.m_resolved_buf), cmd);
             cmd.pop_debug_group();
@@ -312,8 +359,8 @@ void RGBuilder::execute(GRICommandList& cmd)
             if (si + 1 < pass_count)
             {
                 const RGPassBase& next_pass = *m_graph.m_passes[m_graph.m_sorted_passes[si + 1]];
-                keep_chain =
-                    next_pass.pass_type == RGPassType::Compute && all_barriers_waw(m_graph.m_sorted_barriers[si + 1]);
+                keep_chain                  = next_pass.pass_type == RGPassType::Compute &&
+                                              all_barriers_waw(m_graph.m_sorted_barriers[si + 1], si);
             }
 
             if (!keep_chain)
@@ -377,6 +424,7 @@ void RGBuilder::execute(GRICommandList& cmd)
             }
 
             GRIRenderPassInfo info = m_graph.build_pass_info(pass);
+            cmd.set_pass_event(pass.event);
             cmd.push_debug_group(pass.name);
             cmd.begin_render_pass(info, std::move(res_bufs), std::move(res_texs));
             pass.run_execute(RGResources(pass, m_graph.m_resolved_tex, m_graph.m_resolved_buf), cmd);
@@ -386,6 +434,8 @@ void RGBuilder::execute(GRICommandList& cmd)
     }
 
     IG_CORE_ASSERT(!compute_chain_open, "RenderGraph: compute chain still open at end of frame");
+    IG_CORE_ASSERT(m_event_marks.empty(), "RenderGraph: an event scope is still open");
+    cmd.set_pass_event("");
 
     for (const auto& [history, handle] : m_texture_histories)
     {
@@ -417,6 +467,7 @@ void RGBuilder::commit_pass(const char* name, RGPassBase* pass, RGPassType type)
 {
     pass->pass_type              = type;
     pass->name                   = m_graph.intern_string(name);
+    pass->event                  = m_event_path;
     pass->texture_reads          = std::move(m_current_deps.texture_reads);
     pass->buffer_reads           = std::move(m_current_deps.buffer_reads);
     pass->texture_writes         = std::move(m_current_deps.texture_writes);

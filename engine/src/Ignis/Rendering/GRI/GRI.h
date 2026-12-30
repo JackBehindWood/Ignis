@@ -8,6 +8,7 @@ struct GRIPassTiming
 {
     String name;
     float  milliseconds = 0.0f;
+    String event; // the scopes the pass was recorded in, "Outer/Inner"
 };
 
 class GRI
