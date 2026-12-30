@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Ignis/Core/Base.h>
+
 namespace Ignis
 {
 
@@ -21,6 +23,4 @@ private:
 
 } // namespace Ignis
 
-#define IG_RG_CONCAT_INNER(a, b) a##b
-#define IG_RG_CONCAT(a, b) IG_RG_CONCAT_INNER(a, b)
-#define IG_RG_EVENT_SCOPE(builder, name) const ::Ignis::RGEventScope IG_RG_CONCAT(ig_rg_event_, __LINE__)(builder, name)
+#define IG_RG_EVENT_SCOPE(builder, name) const ::Ignis::RGEventScope IG_CONCAT(ig_rg_event_, __LINE__)(builder, name)

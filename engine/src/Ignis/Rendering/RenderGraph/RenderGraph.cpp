@@ -658,7 +658,7 @@ void RenderGraph::compile()
     // transients share a pointer, so handing memory on is covered too.
     {
         m_sorted_barriers.assign(m_sorted_passes.size(), Vector<RGBarrier>{});
-        RGHazardTracker  tracker;
+        m_hazards.reset();
         Vector<uint16_t> buffers;
         Vector<uint16_t> textures;
         const auto       once = [](Vector<uint16_t>& ids, uint16_t id)
@@ -701,12 +701,12 @@ void RenderGraph::compile()
 
             for (uint16_t id : buffers)
             {
-                tracker.access(m_resolved_buf[id], get_buffer_access(pass, id, m_buffers[id].desc.usage), si,
-                               m_sorted_barriers[si]);
+                m_hazards.access(m_resolved_buf[id], get_buffer_access(pass, id, m_buffers[id].desc.usage), si,
+                                 m_sorted_barriers[si]);
             }
             for (uint16_t id : textures)
             {
-                tracker.access(m_resolved_tex[id], get_texture_access(pass, id), si, m_sorted_barriers[si]);
+                m_hazards.access(m_resolved_tex[id], get_texture_access(pass, id), si, m_sorted_barriers[si]);
             }
         }
     }

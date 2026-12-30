@@ -21,6 +21,9 @@
 
 #define IG_EXPAND_MACRO(x) x
 #define IG_STRINGIFY_MACRO(x) #x
+// Through a second macro, so that arguments such as __LINE__ are expanded before they are joined.
+#define IG_CONCAT_INNER(a, b) a##b
+#define IG_CONCAT(a, b) IG_CONCAT_INNER(a, b)
 
 #define BIT(x) (1 << x)
 

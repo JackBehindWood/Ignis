@@ -59,6 +59,7 @@ private:
 
     RenderGraphResourcePool m_pool;
     TopologyCache           m_topo_cache;
+    RGHazardTracker         m_hazards;
 };
 
 } // namespace Ignis

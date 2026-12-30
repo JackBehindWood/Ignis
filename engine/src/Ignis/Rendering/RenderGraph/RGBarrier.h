@@ -23,6 +23,11 @@ class RGHazardTracker
 public:
     // Appends to `out` what this access of the pass has to wait for.
     void access(GRIResource* resource, GRIAccessFlags flags, uint16_t pass, Vector<RGBarrier>& out);
+    // Forgets every access, keeping the storage for the next frame.
+    void reset()
+    {
+        m_states.clear();
+    }
 
 private:
     struct State

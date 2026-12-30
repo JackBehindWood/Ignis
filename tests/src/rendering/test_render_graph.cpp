@@ -144,6 +144,10 @@ TEST_SUITE("RenderGraph")
         tracker.access(a.get(), GRIAccessFlags::ComputeWrite, 5, out);
         REQUIRE(out.size() == 4);
         CHECK(out[3].producer == 4);
+
+        tracker.reset();
+        tracker.access(a.get(), GRIAccessFlags::ComputeRead, 0, out);
+        CHECK(out.size() == 4);
     }
 
     TEST_CASE("a_blackboard_hands_back_what_was_put_on_it_until_cleared")

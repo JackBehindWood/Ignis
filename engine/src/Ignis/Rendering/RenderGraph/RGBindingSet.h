@@ -57,6 +57,9 @@ private:
     void push(const RGBinding& binding)
     {
         IG_CORE_ASSERT(m_count < k_capacity, "RGBindingSet is full");
+        IG_CORE_ASSERT(std::none_of(begin(), end(),
+                                    [&](const RGBinding& other) { return StringView(other.name) == binding.name; }),
+                       "RGBindingSet: two resources under one name");
         m_bindings[m_count++] = binding;
     }
 
