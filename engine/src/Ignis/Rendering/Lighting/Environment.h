@@ -2,7 +2,7 @@
 
 #include "Ignis/Math/Math.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
-#include "Ignis/Rendering/Sky/PhotoSun.h"
+#include "Ignis/Rendering/Lighting/PhotoSun.h"
 
 namespace Ignis
 {

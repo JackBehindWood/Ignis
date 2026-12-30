@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
-#include "Ignis/Rendering/Sky/PhotoSun.h"
+#include "Ignis/Rendering/Lighting/PhotoSun.h"
 #include "Assets/IBLBaker.h"
 
 #include <numbers>

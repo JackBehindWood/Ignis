@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
-#include "Ignis/Rendering/Sky/ProceduralSky.h"
+#include "Ignis/Rendering/Lighting/ProceduralSky.h"
 #include "Ignis/Rendering/Resources/TextureCacheFile.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"

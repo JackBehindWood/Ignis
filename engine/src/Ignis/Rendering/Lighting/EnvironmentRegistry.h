@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Ignis/Rendering/Sky/Environment.h"
+#include "Ignis/Rendering/Lighting/Environment.h"
 
 #include <algorithm>
 

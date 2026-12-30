@@ -3,7 +3,7 @@
 #include "Ignis/Asset/AssetManager.h"
 #include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Rendering/Resources/RenderTexture2D.h>
-#include <Ignis/Rendering/Sky/ProceduralSky.h>
+#include <Ignis/Rendering/Lighting/ProceduralSky.h>
 #include <Ignis/Rendering/Resources/TextureCacheFile.h>
 #include <Ignis/Scene/MaterialTextures.h>
 #include <yaml-cpp/yaml.h>

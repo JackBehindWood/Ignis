@@ -1,8 +1,8 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
-#include "Ignis/Rendering/ShadowMaps/Shadows.h"
-#include "Ignis/Rendering/ShadowMaps/ShadowAtlas.h"
+#include "Ignis/Rendering/Lighting/Shadows.h"
+#include "Ignis/Rendering/Lighting/ShadowAtlas.h"
 #include "Ignis/Rendering/Pipeline/ViewState.h"
 
 using namespace Ignis;

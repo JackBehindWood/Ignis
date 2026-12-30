@@ -5,7 +5,7 @@
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
-#include "Ignis/Rendering/ShadowMaps/Shadows.h"
+#include "Ignis/Rendering/Lighting/Shadows.h"
 
 namespace Ignis
 {

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Ignis/Rendering/Core/PipelineEntry.h"
-#include "Ignis/Rendering/Sky/Environment.h"
-#include "Ignis/Rendering/Sky/EnvironmentRegistry.h"
+#include "Ignis/Rendering/Lighting/Environment.h"
+#include "Ignis/Rendering/Lighting/EnvironmentRegistry.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/Resources/Material.h"

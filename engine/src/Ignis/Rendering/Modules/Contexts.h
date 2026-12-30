@@ -3,7 +3,7 @@
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
-#include "Ignis/Rendering/Sky/Environment.h"
+#include "Ignis/Rendering/Lighting/Environment.h"
 
 namespace Ignis
 {

@@ -34,10 +34,13 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     asset.must_not_include(rendering, scene, events, inputs, ui, because="assets hold CPU data only")
     rendering.must_not_include(asset, scene, inputs, ui, because="the renderer knows no game data")
     spec.forbid([core, asset, rendering, backends], scene, because="the scene sits on top")
-    lower = [spec.module(f"Ignis/Rendering/{name}") for name in ("Core", "Resources", "Sky", "GRI", "RenderGraph", "Shaders", "Lighting")]
+    lower = [spec.module(f"Ignis/Rendering/{name}") for name in ("Core", "Resources", "GRI", "RenderGraph", "Shaders")]
+    # Light and environment data lies under the pipelines; the shadow views are built from a whole scene.
+    lower.append(spec.files("lighting", "Ignis/Rendering/Lighting/{Light,Ltc,Environment,PhotoSun,ProceduralSky}*"))
     interface = spec.files("module-interface", "Ignis/Rendering/Modules/{RenderModule,Roles,Contexts,ModuleRegistry}.{h,cpp}")
     modules = [spec.module(f"Ignis/Rendering/Modules/{name}") for name in ("Shadow", "Atmosphere", "Bounce", "Resolve", "Post")]
-    upper = [spec.module(f"Ignis/Rendering/{name}") for name in ("Pipeline", "ShadowMaps", "Passes")]
+    upper = [spec.module(f"Ignis/Rendering/{name}") for name in ("Pipeline", "Passes")]
+    upper.append(spec.files("shadow-maps", "Ignis/Rendering/Lighting/Shadow*"))
     spec.forbid(lower, upper, because="pipelines are built on these, not the other way round")
     spec.forbid([interface, *lower, *upper], modules, because="the core draws without any module")
     spec.forbid(interface, upper, because="modules are built on the interface, not the other way round")

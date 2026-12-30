@@ -2,8 +2,8 @@
 
 #include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
-#include "Ignis/Rendering/ShadowMaps/Shadows.h"
-#include "Ignis/Rendering/ShadowMaps/ShadowCache.h"
+#include "Ignis/Rendering/Lighting/Shadows.h"
+#include "Ignis/Rendering/Lighting/ShadowCache.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/Pipeline/DevelopSettings.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
