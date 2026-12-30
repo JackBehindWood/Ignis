@@ -410,6 +410,10 @@ float3 shade_surface(SurfaceData s)
     {
         return shadow_visibility(s).xxx;
     }
+    if (g_frame.debug_mode == DEBUG_MODE_AERIAL)
+    {
+        return linear_to_srgb(aces_filmic(media_to(s.world_pos).inscatter * exp2(g_frame.exposure)));
+    }
     bool lighting_only = g_frame.debug_mode == DEBUG_MODE_LIGHTING_ONLY;
     if (lighting_only)
     {

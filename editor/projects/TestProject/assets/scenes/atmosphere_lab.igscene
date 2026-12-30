@@ -7,7 +7,7 @@ scene:
             projection: Perspective
             fov: 60
             near_clip: 0.1
-            far_clip: 500
+            far_clip: 2000
             ortho_size: 10
           is_primary: true
         TransformComponent:
@@ -33,6 +33,7 @@ scene:
           mie_anisotropy: 0.8
           ozone_scale: 1
           sun_disc_angle: 0.545
+          aerial_perspective_scale: 1
         IDComponent:
           id: 7002000000000000002
         NameComponent:
@@ -481,3 +482,90 @@ scene:
           id: 7002000000000000017
         NameComponent:
           name: White Block
+    - components:
+        TransformComponent:
+          position: [-14, 5, 40]
+          rotation: [0, 0, 0, 1]
+          scale: [6, 10, 6]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.12, 0.12, 0.12, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.9
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000018
+        NameComponent:
+          name: Block 50 m
+    - components:
+        TransformComponent:
+          position: [30, 20, 190]
+          rotation: [0, 0, 0, 1]
+          scale: [24, 40, 24]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.12, 0.12, 0.12, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.9
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000019
+        NameComponent:
+          name: Block 200 m
+    - components:
+        TransformComponent:
+          position: [-160, 80, 780]
+          rotation: [0, 0, 0, 1]
+          scale: [100, 160, 100]
+        MeshRendererComponent:
+          mesh_id: 17084123711453265923
+          category: 0
+          materials:
+            []
+          is_visible: true
+        MaterialComponent:
+          material_id: 0
+          albedo_colour: [0.12, 0.12, 0.12, 1]
+          emissive_colour: [0, 0, 0, 0]
+          alpha_cutoff: 0
+          emissive_intensity: 10000
+          roughness_factor: 0.9
+          metallic_factor: 0
+          albedo_tex: 0
+          normal_tex: 0
+          roughness_tex: 0
+          metallic_tex: 0
+          ao_tex: 0
+          emissive_tex: 0
+        IDComponent:
+          id: 7002000000000000020
+        NameComponent:
+          name: Block 800 m

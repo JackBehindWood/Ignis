@@ -104,6 +104,17 @@ TEST_SUITE("LabScene")
         CHECK(toward.z > 0.8f);
         CHECK(toward.x < 0.0f);
 
+        // Blocks far enough off for the air to show on them.
+        float furthest = 0.0f;
+        for (const auto [entity, transform, mesh] :
+             scene.registry().view<const TransformComponent, const MeshRendererComponent>().each())
+        {
+            furthest = std::max(furthest, transform.position.z);
+        }
+        CHECK(furthest > 500.0f);
+        const auto cameras = scene.registry().view<const CameraComponent>();
+        CHECK(cameras.get<const CameraComponent>(cameras.front()).camera.far_clip() > 1.2f * furthest);
+
         const Path out = IgnisTests::make_temp_dir("atmosphere_lab") / "out.igscene";
         SceneSerializer{}.serialize(scene, out);
         CHECK(without_carriage_returns(BinaryReader(out).read_all_text()) ==

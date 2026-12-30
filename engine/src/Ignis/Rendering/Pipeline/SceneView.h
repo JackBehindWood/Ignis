@@ -12,6 +12,7 @@ inline constexpr uint32_t k_first_temporal_debug_mode = 15;
 // A view of the scene again, after those of the passes that follow it.
 inline constexpr uint32_t k_shadow_debug_mode = 26;
 inline constexpr uint32_t k_atlas_debug_mode  = 27; // the shadow atlases
+inline constexpr uint32_t k_aerial_debug_mode = 28; // the light the air adds
 
 // Debug views of the post passes: the scene is drawn and accumulated as usual, and Develop shows something else.
 inline constexpr uint32_t k_bloom_debug_mode     = 17;
@@ -114,7 +115,8 @@ public:
     // The debug view the scene's own passes draw.
     uint32_t scene_debug_mode() const
     {
-        return debug_mode >= k_first_temporal_debug_mode && debug_mode != k_shadow_debug_mode ? 0 : debug_mode;
+        const bool of_the_scene = debug_mode == k_shadow_debug_mode || debug_mode == k_aerial_debug_mode;
+        return debug_mode >= k_first_temporal_debug_mode && !of_the_scene ? 0 : debug_mode;
     }
 
 private:

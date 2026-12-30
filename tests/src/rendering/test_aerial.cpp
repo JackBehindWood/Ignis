@@ -274,6 +274,18 @@ TEST_SUITE("Aerial")
         CHECK(wall_at(1.0f, 2.0f).z <= 2.0f);
     }
 
+    TEST_CASE("the_air_view_shows_only_what_the_air_adds")
+    {
+        Air air(1000.0f, {0.0f, 0.6f, -1.0f});
+        IgnisTests::add_shape(air.scene, PrimitiveShape::Cube, {0.0f, 1.0f, 40.0f}, {10.0f, 10.0f, 1.0f});
+        const Math::Vec3f lit  = air.frame().at(0.0f, 0.0f);
+        air.view.debug_mode    = k_aerial_debug_mode;
+        const Math::Vec3f far_ = air.frame().at(0.0f, 0.0f);
+        CHECK(far_.z > 20.0f);
+        CHECK(far_.z > far_.x);
+        CHECK(apart(far_, lit) > 10);
+    }
+
     TEST_CASE("the_pre_exposure_cancels_out")
     {
         Air air(1000.0f);

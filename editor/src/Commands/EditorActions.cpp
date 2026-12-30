@@ -291,7 +291,8 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "History length",
                                                      "Normals and roughness",
                                                      "Shadow visibility",
-                                                     "Shadow atlas"};
+                                                     "Shadow atlas",
+                                                     "Aerial perspective"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     add({.name    = "View.PostEffects",
          .label   = "Post effects",

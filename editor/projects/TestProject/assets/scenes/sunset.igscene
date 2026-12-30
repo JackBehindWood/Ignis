@@ -35,6 +35,7 @@ scene:
           mie_anisotropy: 0.8
           ozone_scale: 1
           sun_disc_angle: 0.545
+          aerial_perspective_scale: 1
         IDComponent:
           id: 12428327099019255246
         NameComponent:
