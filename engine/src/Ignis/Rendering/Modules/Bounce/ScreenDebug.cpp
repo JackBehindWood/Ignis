@@ -6,6 +6,7 @@
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
 #include "Ignis/Rendering/Modules/Bounce/BouncePipelines.h"
+#include "Ignis/Rendering/Modules/Bounce/BounceModule.h"
 
 namespace Ignis
 {
@@ -37,7 +38,7 @@ RGTextureHandle add_screen_debug_pass(SceneView& view, BounceViewState& bounce, 
     DebugParams params{};
     params.size[0]   = state.width;
     params.size[1]   = state.height;
-    params.mode      = view.screen_debug_mode();
+    params.mode      = screen_debug_mode(view.debug_mode);
     params.found     = (screen.bent.is_valid() ? 1u : 0u) | (screen.specular.is_valid() ? 2u : 0u) |
                        (screen.meta.is_valid() ? 4u : 0u);
     params.scale     = grid.scale;

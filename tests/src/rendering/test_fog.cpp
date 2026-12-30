@@ -4,6 +4,7 @@
 
 #include <numbers>
 #include "../support/atmosphere.h"
+#include "Ignis/Rendering/Modules/Atmosphere/AtmosphereModule.h"
 
 using namespace Ignis;
 

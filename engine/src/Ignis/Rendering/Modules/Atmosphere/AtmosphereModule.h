@@ -12,6 +12,9 @@ namespace Ignis
 struct AtmosphereViewState;
 struct SkySettings;
 
+inline constexpr uint32_t k_aerial_debug_mode = 28; // the light the air adds
+inline constexpr uint32_t k_fog_debug_mode    = 29; // the light the fog adds
+
 class AtmosphereModule final : public RenderModule
 {
 public:
@@ -19,7 +22,13 @@ public:
     using Provides                     = TypeList<MediaRole>;
     using After                        = TypeList<ShadowRole>;
 
-    void create_pipelines(PipelineContext& context) override;
+    void                       create_pipelines(PipelineContext& context) override;
+    std::span<const DebugView> debug_views() const override
+    {
+        static constexpr DebugView k_views[] = {{.mode = k_aerial_debug_mode, .in_scene = true},
+                                                {.mode = k_fog_debug_mode, .in_scene = true}};
+        return k_views;
+    }
     void prepare(PrepareContext& context) override;
     void record(RecordPoint point, RecordContext& context) override;
     bool draw_background(SceneView& view, const SkyDraw& sky, const RGResources& resources,

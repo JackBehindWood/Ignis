@@ -65,6 +65,14 @@ public:
     }
 
     RenderModule& get(RenderModuleId id) const;
+    const String& name(RenderModuleId id) const
+    {
+        return m_modules[id.value].name;
+    }
+    // The module that declares a debug view, enabled or not; invalid for the core's own.
+    RenderModuleId debug_view_owner(uint32_t mode) const;
+    // As its enabled owner declares it; none otherwise.
+    const DebugView* debug_view(uint32_t mode) const;
     // Every registered module, each after the providers of the roles it follows.
     const Vector<RenderModuleId>& order() const
     {

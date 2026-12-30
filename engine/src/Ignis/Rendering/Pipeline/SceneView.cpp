@@ -53,6 +53,26 @@ void SceneView::resize(uint32_t w, uint32_t h)
     m_state.depth_rt          = RenderSystem::get_gri()->create_texture2d(depth_desc);
 }
 
+uint32_t SceneView::post_debug_mode() const
+{
+    if (debug_mode == k_luminance_debug_mode)
+    {
+        return 2;
+    }
+    const DebugView* view = Renderer::get_modules().debug_view(debug_mode);
+    return view ? view->develop_view : 0;
+}
+
+uint32_t SceneView::scene_debug_mode() const
+{
+    if (debug_mode < k_first_pass_debug_mode || debug_mode == k_shadow_debug_mode)
+    {
+        return debug_mode;
+    }
+    const DebugView* view = Renderer::get_modules().debug_view(debug_mode);
+    return view && view->in_scene ? debug_mode : 0;
+}
+
 void SceneView::bind_frame(ShaderBinder& binder) const
 {
     binder.uniform_buffer("g_frame", m_state.overlay_frame.buffer, m_state.overlay_frame.offset);

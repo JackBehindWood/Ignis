@@ -7,6 +7,10 @@
 namespace Ignis
 {
 
+// The accumulation itself: motion, then rejection.
+inline constexpr uint32_t k_first_temporal_debug_mode = 15;
+inline constexpr uint32_t k_last_temporal_debug_mode  = 16;
+
 // Anti-aliasing: multisampling under forward+, and the temporal accumulation.
 class ResolveModule final : public RenderModule
 {
@@ -18,7 +22,13 @@ public:
     {
         return wanted;
     }
-    void create_pipelines(PipelineContext& context) override;
+    void                       create_pipelines(PipelineContext& context) override;
+    std::span<const DebugView> debug_views() const override
+    {
+        static constexpr DebugView k_views[] = {{.mode = k_first_temporal_debug_mode},
+                                                {.mode = k_last_temporal_debug_mode}};
+        return k_views;
+    }
     void configure(ViewRequest& request) override;
     void record(RecordPoint point, RecordContext& context) override;
 

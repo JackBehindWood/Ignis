@@ -96,7 +96,7 @@ void BounceModule::record(RecordPoint point, RecordContext& context)
         return;
     }
 
-    if (point == RecordPoint::Debug && view.screen_debug_mode() != 0)
+    if (point == RecordPoint::Debug && screen_debug_mode(view.debug_mode) != 0)
     {
         context.blackboard.find<SurfaceImages>()->color = add_screen_debug_pass(
             view, bounce, builder, m_pipelines, *screen, context.blackboard.add<ScreenLightingHandles>());

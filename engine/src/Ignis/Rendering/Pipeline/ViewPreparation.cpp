@@ -528,7 +528,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     {
         // Counted either way: a count of zero starts every history over.
         const Math::Vec2f jitter = jitter_ndc(state.jitter_frame++, state.width, state.height);
-        if (!state.needs.surfaces || view.screen_debug_mode() == 0)
+        const DebugView*  shown  = Renderer::get_modules().debug_view(view.debug_mode);
+        if (!state.needs.surfaces || !shown || !shown->over_resolved)
         {
             state.jitter       = jitter;
             fd.view_projection = offset_clip(rs.camera.view_projection, state.jitter);

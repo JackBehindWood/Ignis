@@ -5,6 +5,7 @@
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
 #include "Ignis/Rendering/Pipeline/Jitter.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+#include "Ignis/Rendering/Modules/Resolve/ResolveModule.h"
 
 namespace Ignis
 {
@@ -48,7 +49,7 @@ RGTextureHandle add_temporal_pass(SceneView& view, const RenderScene& rs, RGBuil
     const RGHistoryTextureHandles depths = builder.import_history("taa_depth", state.depth_history, depth_desc);
 
     const bool shows_accumulation =
-        view.debug_mode >= k_first_temporal_debug_mode && view.debug_mode < k_bloom_debug_mode;
+        view.debug_mode >= k_first_temporal_debug_mode && view.debug_mode <= k_last_temporal_debug_mode;
     const uint32_t  debug_view = shows_accumulation ? view.debug_mode - k_first_temporal_debug_mode + 1 : 0;
     RGTextureHandle debug;
 

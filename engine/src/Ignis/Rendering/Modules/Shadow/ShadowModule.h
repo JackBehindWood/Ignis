@@ -7,6 +7,8 @@
 namespace Ignis
 {
 
+inline constexpr uint32_t k_atlas_debug_mode = 27; // the shadow atlases
+
 // Soft and contact shadows over the core's shadow maps, and the view of its atlases.
 class ShadowModule final : public RenderModule
 {
@@ -14,7 +16,12 @@ public:
     static constexpr StringView k_name = "shadow";
     using Provides                     = TypeList<ShadowRole>;
 
-    void create_pipelines(PipelineContext& context) override;
+    void                       create_pipelines(PipelineContext& context) override;
+    std::span<const DebugView> debug_views() const override
+    {
+        static constexpr DebugView k_views[] = {{.mode = k_atlas_debug_mode}};
+        return k_views;
+    }
     void configure(ViewRequest& request) override;
     void bind_unseen(ShaderBinder& binder) const override;
     void record(RecordPoint point, RecordContext& context) override;

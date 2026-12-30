@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "../support/bounce.h"
+#include "Ignis/Rendering/Modules/Bounce/BounceModule.h"
 
 using namespace Ignis;
 
@@ -1514,7 +1515,7 @@ TEST_SUITE("ScreenSpace")
             }
             CHECK(filled > shown.size() / 4 / 50);
             // Light shown at the image's exposure, not blown out.
-            if (viewer.view.screen_debug_mode() == 3)
+            if (screen_debug_mode(viewer.view.debug_mode) == 3)
             {
                 uint32_t white = 0;
                 for (size_t i = 0; i < shown.size(); i += 4)

@@ -2,6 +2,7 @@
 #include "doctest/doctest.h"
 #include "../support/golden.h"
 #include "Ignis/Rendering/Pipeline/Jitter.h"
+#include "Ignis/Rendering/Modules/Resolve/ResolveModule.h"
 
 #include <cstdlib>
 #include <cstring>

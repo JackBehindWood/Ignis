@@ -3,6 +3,7 @@
 #include "../support/golden.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Asset/AssetManager.h"
+#include "Ignis/Rendering/Modules/Post/PostModule.h"
 
 #include <cstdlib>
 

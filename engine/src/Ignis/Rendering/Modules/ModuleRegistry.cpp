@@ -76,6 +76,38 @@ RenderModule& ModuleRegistry::get(RenderModuleId id) const
     return *m_modules[id.value].module;
 }
 
+RenderModuleId ModuleRegistry::debug_view_owner(uint32_t mode) const
+{
+    for (const RenderModuleId id : m_order)
+    {
+        for (const DebugView& view : m_modules[id.value].module->debug_views())
+        {
+            if (view.mode == mode)
+            {
+                return id;
+            }
+        }
+    }
+    return {};
+}
+
+const DebugView* ModuleRegistry::debug_view(uint32_t mode) const
+{
+    const RenderModuleId owner = debug_view_owner(mode);
+    if (!owner.is_valid() || !m_modules[owner.value].enabled)
+    {
+        return nullptr;
+    }
+    for (const DebugView& view : m_modules[owner.value].module->debug_views())
+    {
+        if (view.mode == mode)
+        {
+            return &view;
+        }
+    }
+    return nullptr;
+}
+
 void ModuleRegistry::set_enabled(RenderModuleId id, bool enabled)
 {
     m_modules[id.value].enabled = enabled;

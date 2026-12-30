@@ -7,20 +7,11 @@ namespace Ignis
 {
 class ShaderBinder;
 
-// Debug views from here on show the accumulation itself, so they keep it running: motion, then rejection.
-inline constexpr uint32_t k_first_temporal_debug_mode = 15;
-// A view of the scene again, after those of the passes that follow it.
-inline constexpr uint32_t k_shadow_debug_mode = 26;
-inline constexpr uint32_t k_atlas_debug_mode  = 27; // the shadow atlases
-inline constexpr uint32_t k_aerial_debug_mode = 28; // the light the air adds
-inline constexpr uint32_t k_fog_debug_mode    = 29; // the light the fog adds
-
-// Debug views of the post passes: the scene is drawn and accumulated as usual, and Develop shows something else.
-inline constexpr uint32_t k_bloom_debug_mode     = 17;
-inline constexpr uint32_t k_luminance_debug_mode = 18;
-// Debug views of the screen effects' results, drawn over a normally lit and accumulated frame.
-inline constexpr uint32_t k_first_screen_debug_mode = 19; // occlusion, bent normal, bounce, reflections,
-inline constexpr uint32_t k_last_screen_debug_mode  = 25; // confidence, history length, normals and roughness
+// Debug views below this are of the scene; from here on a pass after it shows them, over a lit and accumulated frame,
+// unless a module or the core says the scene's own passes do.
+inline constexpr uint32_t k_first_pass_debug_mode = 15;
+inline constexpr uint32_t k_luminance_debug_mode  = 18; // of the meter
+inline constexpr uint32_t k_shadow_debug_mode     = 26; // shadow visibility
 
 // Everything that differs per view or lives across its frames. A view is rendered at most once per frame.
 class SceneView
@@ -98,29 +89,10 @@ public:
     {
         return debug_mode != 0 && post_debug_mode() == 0;
     }
-    // 1 for bloom, 2 for luminance, 0 for neither.
-    uint32_t post_debug_mode() const
-    {
-        return debug_mode >= k_bloom_debug_mode && debug_mode <= k_luminance_debug_mode
-                   ? debug_mode - k_bloom_debug_mode + 1
-                   : 0;
-    }
-
-    // 1 to 7, in the order above, or 0.
-    uint32_t screen_debug_mode() const
-    {
-        return debug_mode >= k_first_screen_debug_mode && debug_mode <= k_last_screen_debug_mode
-                   ? debug_mode - k_first_screen_debug_mode + 1
-                   : 0;
-    }
-
+    // What the develop step shows of the post passes: a module's view, 2 for luminance, or 0.
+    uint32_t post_debug_mode() const;
     // The debug view the scene's own passes draw.
-    uint32_t scene_debug_mode() const
-    {
-        const bool of_the_scene =
-            debug_mode == k_shadow_debug_mode || debug_mode == k_aerial_debug_mode || debug_mode == k_fog_debug_mode;
-        return debug_mode >= k_first_temporal_debug_mode && !of_the_scene ? 0 : debug_mode;
-    }
+    uint32_t scene_debug_mode() const;
 
 private:
     ViewState m_state;

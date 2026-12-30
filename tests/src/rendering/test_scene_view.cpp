@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "Ignis/Rendering/Modules/Post/PostModule.h"
 
 using namespace Ignis;
 
@@ -105,6 +106,7 @@ TEST_SUITE("SceneView")
 
     TEST_CASE("only_the_post_views_count_as_post_views")
     {
+        IgnisTests::init_gpu(); // bloom is the post module's view, known once it is registered
         SceneView view;
         view.debug_mode = k_bloom_debug_mode;
         CHECK(view.post_debug_mode() == 1);

@@ -3,6 +3,7 @@
 #include "../support/scene.h"
 #include "../support/atmosphere.h"
 #include "Ignis/Rendering/Modules/Atmosphere/SkySettings.h"
+#include "Ignis/Rendering/Modules/Atmosphere/AtmosphereModule.h"
 
 using namespace Ignis;
 

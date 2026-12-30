@@ -2,6 +2,8 @@
 
 #include <Ignis/Foundation/Foundation.h>
 
+#include <span>
+
 namespace Ignis
 {
 
@@ -16,6 +18,15 @@ struct SkyDraw;
 class GRICommandList;
 class RGResources;
 class SceneView;
+
+// A view a module offers for debugging, under its SceneView::debug_mode number.
+struct DebugView
+{
+    uint32_t mode          = 0;
+    bool     in_scene      = false; // the scene's own passes draw it
+    bool     over_resolved = false; // drawn over the resolved image, which must not be jittered
+    uint32_t develop_view  = 0;     // what the develop step is to show of the post passes
+};
 
 // The moments of the core's own frame at which a module may add passes. The graph still decides when they run.
 enum class RecordPoint : uint8_t
@@ -83,6 +94,10 @@ public:
     }
     virtual void develop(DevelopContext&)
     {
+    }
+    virtual std::span<const DebugView> debug_views() const
+    {
+        return {};
     }
     // What it binds where none of its work is published.
     virtual void bind_neutral(ShaderBinder& binder) const

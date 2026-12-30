@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/Lighting/Shadows.h"
 #include "Ignis/Rendering/Lighting/ShadowAtlas.h"
 #include "Ignis/Rendering/Pipeline/ViewState.h"
+#include "Ignis/Rendering/Modules/Shadow/ShadowModule.h"
 
 using namespace Ignis;
 
