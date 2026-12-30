@@ -151,7 +151,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     if (state.screen && rs.screen.reads_lit_colour() && !state.temporal && view.scene_debug_mode() == 0)
     {
         const RGTextureHandle flat =
-            state.samples > 1 ? add_colour_resolve(view, std::exp2(state.post.exposure), builder, color) : color;
+            state.samples > 1 ? add_colour_resolve(view, std::exp2(state.develop.exposure), builder, color) : color;
         add_colour_history(view, builder, flat, lit.current);
     }
 
@@ -164,7 +164,7 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
             {
                 flat_depth = add_depth_resolve(view, builder, depth);
             }
-            images.color = add_colour_resolve(view, std::exp2(state.post.exposure), builder, color);
+            images.color = add_colour_resolve(view, std::exp2(state.develop.exposure), builder, color);
         }
         images.flat_depth = flat_depth;
         handles           = {color, flat_depth, inputs.draws, inputs.gpu_visible};
@@ -198,7 +198,7 @@ SceneRenderHandles SceneRenderer::render_post(SceneView& view, const SceneRender
         depth = builder.import_texture("scene_depth_resolved", state.resolved_depth_rt.get());
         add_farthest_depth_resolve(builder, scene.depth, depth);
         // Debug views hold display colours, which average evenly.
-        const float exposure = view.replaces_image() ? 0.0f : std::exp2(state.post.exposure);
+        const float exposure = view.replaces_image() ? 0.0f : std::exp2(state.develop.exposure);
         if (!debug_colours)
         {
             color = add_colour_resolve(view, exposure, builder, scene.color);
@@ -208,7 +208,7 @@ SceneRenderHandles SceneRenderer::render_post(SceneView& view, const SceneRender
     const RGBufferHandle  exposure = add_exposure_passes(view, builder, color);
     DevelopContext        develop{view, builder, color, {}};
     for_each_module([&](RenderModule& module) { module.develop(develop); });
-    add_post_passes(view, state.post, builder, color, exposure, develop.published, ldr);
+    add_post_passes(view, builder, color, exposure, develop.published, ldr);
     return {ldr, depth};
 }
 

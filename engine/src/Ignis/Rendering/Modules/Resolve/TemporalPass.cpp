@@ -31,7 +31,7 @@ struct TemporalParams
 
 float exposure_factor(const ViewState& state)
 {
-    return std::exp2(state.post.exposure);
+    return std::exp2(state.develop.exposure);
 }
 
 } // namespace

@@ -136,7 +136,7 @@ void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& buil
     params.max_roughness             = Math::clamp(rs.screen.ssr_max_roughness, 0.05f, 1.0f);
     params.distance                  = Math::max(rs.screen.ssr_distance, 0.1f);
     params.thickness                 = Math::max(rs.screen.ssr_thickness, 0.01f);
-    params.most                      = k_brightest / std::exp2(state.post.exposure);
+    params.most                      = k_brightest / std::exp2(state.develop.exposure);
     params.pixel_scale               = std::abs(rs.camera.projection.m[5]) * 0.5f * static_cast<float>(height);
 
     const RGTextureDesc   half{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};

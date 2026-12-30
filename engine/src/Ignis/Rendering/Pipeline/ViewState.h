@@ -5,6 +5,7 @@
 #include "Ignis/Rendering/ShadowMaps/Shadows.h"
 #include "Ignis/Rendering/ShadowMaps/ShadowCache.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
+#include "Ignis/Rendering/PostProcess/DevelopSettings.h"
 #include "Ignis/Rendering/PostProcess/PostSettings.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
@@ -168,10 +169,11 @@ struct ViewState
     uint32_t        samples              = 1;
     uint32_t        width                = 0;
     uint32_t        height               = 0;
-    float           pre_exposure         = 1.0f; // this frame's; post.exposure is what remains to be applied
+    float           pre_exposure         = 1.0f; // this frame's; develop.exposure is what remains to be applied
     float           history_pre_exposure = 1.0f; // the one the temporal history holds
     Math::Vec3f     sky_scale            = {1.0f, 1.0f, 1.0f};
     GPUFog          fog{}; // all zero without fog
+    DevelopSettings develop;
     PostSettings    post;
     ExposureStats   exposure_stats;
     GRITexture2DPtr colour_lut;

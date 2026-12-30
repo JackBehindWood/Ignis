@@ -7,6 +7,7 @@
 #include "Ignis/Rendering/Resources/RenderMesh.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Pipeline/FrameData.h"
+#include "Ignis/Rendering/PostProcess/DevelopSettings.h"
 #include "Ignis/Rendering/PostProcess/PostSettings.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
 
@@ -118,6 +119,7 @@ struct RenderScene
     Optional<FogSettings>      fog;
     Vector<MovedProxy>         moved; // visible ones
     uint64_t                   scene_revision = 0;
+    DevelopSettings            develop;
     PostSettings               post;
     ScreenEffectSettings       screen;
 };

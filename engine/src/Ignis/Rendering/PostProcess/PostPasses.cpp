@@ -63,8 +63,8 @@ void add_image_pass(RGBuilder& builder, const char* name, SharedPtr<Material> ma
 
 } // namespace
 
-void add_post_passes(SceneView& view, const PostSettings& settings, RGBuilder& builder, RGTextureHandle color,
-                     RGBufferHandle exposure, const RGBindingSet& published, RGTextureHandle target)
+void add_post_passes(SceneView& view, RGBuilder& builder, RGTextureHandle color, RGBufferHandle exposure,
+                     const RGBindingSet& published, RGTextureHandle target)
 {
     const ViewState&         state       = view.state();
     const GlobalEngineCache& cache       = Renderer::get_global_cache();
@@ -77,33 +77,33 @@ void add_post_passes(SceneView& view, const PostSettings& settings, RGBuilder& b
         sharpen ? builder.create_texture("developed", {state.width, state.height, GRIPixelFormat::RGBA16Float})
                 : target;
     // A shader that names a texture needs one bound, used or not.
-    const GRITexture2DPtr lut          = state.colour_lut ? state.colour_lut : cache.get_identity_lut();
-    const float           lut_strength = state.colour_lut && !passthrough && shown == 0 ? settings.lut_strength : 0.0f;
-    const Math::Vec3f     cones        = white_balance_scale(settings.temperature, settings.tint);
-    const PassParams      develop{settings.exposure,
-                                  shown == 2 ? 0.0f : dither,
-                                  static_cast<float>(settings.tonemapper),
-                                  static_cast<float>(settings.agx_look),
-                                  state.adapting ? 1.0f : 0.0f,
-                                  std::log2(state.pre_exposure),
-                                  settings.bloom ? settings.bloom_intensity : 0.0f,
-                                  settings.vignette,
-                                  cones.x,
-                                  cones.y,
-                                  cones.z,
-                                  settings.contrast,
-                                  settings.lift.x,
-                                  settings.lift.y,
-                                  settings.lift.z,
-                                  settings.saturation,
-                                  settings.gamma.x,
-                                  settings.gamma.y,
-                                  settings.gamma.z,
-                                  lut_strength,
-                                  settings.gain.x,
-                                  settings.gain.y,
-                                  settings.gain.z,
-                                  static_cast<float>(shown)};
+    const GRITexture2DPtr lut      = state.colour_lut ? state.colour_lut : cache.get_identity_lut();
+    const float       lut_strength = state.colour_lut && !passthrough && shown == 0 ? state.post.lut_strength : 0.0f;
+    const Math::Vec3f cones        = white_balance_scale(state.post.temperature, state.post.tint);
+    const PassParams  develop{state.develop.exposure,
+                              shown == 2 ? 0.0f : dither,
+                              static_cast<float>(state.develop.tonemapper),
+                              static_cast<float>(state.develop.agx_look),
+                              state.adapting ? 1.0f : 0.0f,
+                              std::log2(state.pre_exposure),
+                              state.post.bloom ? state.post.bloom_intensity : 0.0f,
+                              state.post.vignette,
+                              cones.x,
+                              cones.y,
+                              cones.z,
+                              state.post.contrast,
+                              state.post.lift.x,
+                              state.post.lift.y,
+                              state.post.lift.z,
+                              state.post.saturation,
+                              state.post.gamma.x,
+                              state.post.gamma.y,
+                              state.post.gamma.z,
+                              lut_strength,
+                              state.post.gain.x,
+                              state.post.gain.y,
+                              state.post.gain.z,
+                              static_cast<float>(shown)};
     add_image_pass(builder, "Develop", cache.get_develop_material(passthrough, sharpen), "g_hdr", color, developed,
                    develop, exposure, lut, published);
     if (sharpen)

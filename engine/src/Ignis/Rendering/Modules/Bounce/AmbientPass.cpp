@@ -81,7 +81,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
     // With bounced light, what a surface blocks of the sky is what it sends back, so it all has to be blocked.
     params.intensity        = rs.screen.ambient_occlusion ? Math::clamp(rs.screen.ao_intensity, 0.0f, 1.0f) : 1.0f;
     params.bounce           = rs.screen.gi ? 1 : 0;
-    params.most             = k_brightest / std::exp2(state.post.exposure);
+    params.most             = k_brightest / std::exp2(state.develop.exposure);
     params.bounce_intensity = Math::clamp(rs.screen.gi_intensity, 0.0f, 1.0f);
     const ReprojectionConstants last = make_reprojection(state, rs.camera);
     params.reprojection              = last.reprojection;

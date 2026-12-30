@@ -506,9 +506,10 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     add_punctual_lights(scene, camera);
     fd.num_punctual_lights = static_cast<uint32_t>(m_scene.lights.size()) - fd.num_directional_lights;
 
-    m_scene.post          = {};
-    m_scene.colour_lut    = nullptr;
-    m_scene.post.exposure = Photometry::exposure_from_ev100(Photometry::k_default_ev100);
+    m_scene.develop          = {};
+    m_scene.post             = {};
+    m_scene.colour_lut       = nullptr;
+    m_scene.develop.exposure = Photometry::exposure_from_ev100(Photometry::k_default_ev100);
     // Each part is the first of its kind in the scene; a part that is absent keeps the defaults.
     const auto first = [&](auto tag, const auto& take)
     {
@@ -547,16 +548,16 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     first(TypeTag<ExposureComponent>{},
           [&](const ExposureComponent& c)
           {
-              m_scene.post.exposure      = Photometry::exposure_from_ev100(c.ev100);
-              m_scene.post.auto_exposure = c.mode == ExposureMode::Auto;
-              m_scene.post.metering      = static_cast<uint32_t>(c.metering);
-              m_scene.post.compensation  = c.compensation;
-              m_scene.post.min_ev        = c.min_ev100;
-              m_scene.post.max_ev        = c.max_ev100;
-              m_scene.post.speed_up      = c.speed_up;
-              m_scene.post.speed_down    = c.speed_down;
-              m_scene.post.low_percent   = c.low_percentile;
-              m_scene.post.high_percent  = c.high_percentile;
+              m_scene.develop.exposure      = Photometry::exposure_from_ev100(c.ev100);
+              m_scene.develop.auto_exposure = c.mode == ExposureMode::Auto;
+              m_scene.develop.metering      = static_cast<uint32_t>(c.metering);
+              m_scene.develop.compensation  = c.compensation;
+              m_scene.develop.min_ev        = c.min_ev100;
+              m_scene.develop.max_ev        = c.max_ev100;
+              m_scene.develop.speed_up      = c.speed_up;
+              m_scene.develop.speed_down    = c.speed_down;
+              m_scene.develop.low_percent   = c.low_percentile;
+              m_scene.develop.high_percent  = c.high_percentile;
           });
     first(TypeTag<BloomComponent>{},
           [&](const BloomComponent& c)
@@ -568,8 +569,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     first(TypeTag<TonemapComponent>{},
           [&](const TonemapComponent& c)
           {
-              m_scene.post.tonemapper = static_cast<uint32_t>(c.tonemapper);
-              m_scene.post.agx_look   = static_cast<uint32_t>(c.agx_look);
+              m_scene.develop.tonemapper = static_cast<uint32_t>(c.tonemapper);
+              m_scene.develop.agx_look   = static_cast<uint32_t>(c.agx_look);
           });
     first(TypeTag<ColourGradingComponent>{},
           [&](const ColourGradingComponent& c)

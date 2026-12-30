@@ -64,7 +64,7 @@ void prepare_exposure(SceneView& view)
     }
 
     // The debug views show their own colours, which nothing exposes.
-    const bool adapting = state.post.auto_exposure && view.auto_exposure && !view.replaces_image();
+    const bool adapting = state.develop.auto_exposure && view.auto_exposure && !view.replaces_image();
     state.exposure_snaps =
         adapting && !view.lock_exposure &&
         (!state.adapting || state.exposure_cuts != state.cuts || state.exposure_revision != state.scene_revision);
@@ -80,7 +80,7 @@ void prepare_exposure(SceneView& view)
     RenderSystem::get_gri()->read_buffer(readback.get(), reached, sizeof(reached));
     if (reached[2] != 0.0f && !state.exposure_snaps)
     {
-        state.post.exposure          = reached[1];
+        state.develop.exposure       = reached[1];
         state.exposure_stats.valid   = true;
         state.exposure_stats.ev100   = reached[0];
         state.exposure_stats.metered = reached[3];
@@ -107,7 +107,7 @@ RGBufferHandle add_exposure_passes(SceneView& view, RGBuilder& builder, RGTextur
         return exposure;
     }
 
-    const GPUMeterParams meter_params{state.pre_exposure, static_cast<float>(state.post.metering), {}};
+    const GPUMeterParams meter_params{state.pre_exposure, static_cast<float>(state.develop.metering), {}};
     builder.read_texture(color);
     builder.write_storage_buffer(histogram);
     builder.add_compute_pass("Histogram",
@@ -123,17 +123,17 @@ RGBufferHandle add_exposure_passes(SceneView& view, RGBuilder& builder, RGTextur
                                  cmd.dispatch((width + 7u) / 8u, (height + 7u) / 8u, 1);
                              });
 
-    const PostSettings&  post = state.post;
-    const GPUAdaptParams adapt_params{state.exposure_snaps ? 1.0f : 0.0f,
-                                      view.lock_exposure ? 0.0f : Math::clamp(view.delta_time, 0.0f, 0.1f),
-                                      post.speed_up,
-                                      post.speed_down,
-                                      post.min_ev,
-                                      post.max_ev,
-                                      post.compensation,
-                                      post.low_percent / 100.0f,
-                                      post.high_percent / 100.0f,
-                                      {}};
+    const DevelopSettings& develop = state.develop;
+    const GPUAdaptParams   adapt_params{state.exposure_snaps ? 1.0f : 0.0f,
+                                        view.lock_exposure ? 0.0f : Math::clamp(view.delta_time, 0.0f, 0.1f),
+                                        develop.speed_up,
+                                        develop.speed_down,
+                                        develop.min_ev,
+                                        develop.max_ev,
+                                        develop.compensation,
+                                        develop.low_percent / 100.0f,
+                                        develop.high_percent / 100.0f,
+                                        {}};
     builder.read_storage_buffer(histogram);
     builder.write_storage_buffer(exposure);
     builder.write_storage_buffer(readback);

@@ -163,7 +163,7 @@ SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHand
     SkyCamera         camera = rs.sky_camera;
     const Math::Vec3f scale  = view.state().sky_scale;
     camera.scale             = {scale.x, scale.y, scale.z, 0.0f};
-    camera.right.w           = view.state().post.exposure;
+    camera.right.w           = view.state().develop.exposure;
     camera.forward.x -= camera.right.x * jitter.x + camera.up.x * jitter.y;
     camera.forward.y -= camera.right.y * jitter.x + camera.up.y * jitter.y;
     camera.forward.z -= camera.right.z * jitter.x + camera.up.z * jitter.y;

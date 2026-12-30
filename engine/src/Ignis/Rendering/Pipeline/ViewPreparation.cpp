@@ -484,25 +484,12 @@ void prepare_view(SceneView& view, const RenderScene& rs)
 
     GPUFrameData fd = rs.frame_data;
     fd.debug_mode   = view.scene_debug_mode();
+    state.develop   = rs.develop;
     state.post      = rs.post;
     if (!view.post_effects || !Renderer::get_modules().is_provided<PostRole>())
     {
-        PostSettings plain;
-        plain.exposure      = rs.post.exposure;
-        plain.auto_exposure = rs.post.auto_exposure;
-        plain.metering      = rs.post.metering;
-        plain.compensation  = rs.post.compensation;
-        plain.min_ev        = rs.post.min_ev;
-        plain.max_ev        = rs.post.max_ev;
-        plain.speed_up      = rs.post.speed_up;
-        plain.speed_down    = rs.post.speed_down;
-        plain.low_percent   = rs.post.low_percent;
-        plain.high_percent  = rs.post.high_percent;
-        plain.tonemapper    = rs.post.tonemapper;
-        plain.agx_look      = rs.post.agx_look;
-        plain.bloom         = false;
-        plain.lut_strength  = 0.0f;
-        state.post          = plain;
+        state.post              = {};
+        state.post.lut_strength = 0.0f;
     }
     state.colour_lut      = rs.colour_lut;
     state.screen_settings = rs.screen;
@@ -514,12 +501,12 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     update_history(state, rs);
     prepare_exposure(view);
     // Light is scaled by a power of two near the exposure before it is stored, so night and noon both fit 16 bits.
-    const int   stops  = static_cast<int>(std::floor(state.post.exposure)) + view.pre_exposure_shift;
+    const int   stops  = static_cast<int>(std::floor(state.develop.exposure)) + view.pre_exposure_shift;
     const float pre_ev = static_cast<float>(stops);
     state.pre_exposure = std::exp2(pre_ev);
-    state.post.exposure -= pre_ev;
+    state.develop.exposure -= pre_ev;
     state.sky_scale            = rs.sky_radiance * state.pre_exposure;
-    fd.exposure                = state.post.exposure;
+    fd.exposure                = state.develop.exposure;
     fd.pre_exposure            = state.pre_exposure;
     fd.sky_scale               = state.sky_scale;
     state.fog                  = fog_constants(rs, state, view.volumetric_quality);
