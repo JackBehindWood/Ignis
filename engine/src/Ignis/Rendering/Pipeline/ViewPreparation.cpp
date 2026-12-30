@@ -485,7 +485,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     GPUFrameData fd = rs.frame_data;
     fd.debug_mode   = view.scene_debug_mode();
     state.post      = rs.post;
-    if (!view.post_effects)
+    if (!view.post_effects || !Renderer::get_modules().is_provided<PostRole>())
     {
         PostSettings plain;
         plain.exposure      = rs.post.exposure;
@@ -552,7 +552,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.cluster_view_projection = rs.camera.view_projection;
     GPUFrameData overlay       = fd;
     state.jitter               = {0.0f, 0.0f};
-    state.temporal             = view.temporal_aa && view.scene_debug_mode() == 0;
+    state.temporal =
+        view.temporal_aa && view.scene_debug_mode() == 0 && Renderer::get_modules().is_provided<ResolveRole>();
     if (!state.temporal || !state.history_valid || state.debug_mode != view.debug_mode)
     {
         state.debug_mode   = view.debug_mode;

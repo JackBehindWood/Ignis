@@ -2,6 +2,8 @@
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include "Ignis/Rendering/Bounce/BounceModule.h"
+#include "Ignis/Rendering/Post/PostModule.h"
+#include "Ignis/Rendering/Resolve/ResolveModule.h"
 #include "Ignis/Rendering/Shadow/ShadowModule.h"
 #include "Ignis/Rendering/Sky/SkyModule.h"
 #include "Ignis/Rendering/Modules/ModuleRegistry.h"
@@ -246,5 +248,37 @@ TEST_SUITE("Modules")
         Renderer::set_module_enabled(sky, false);
         CHECK(IgnisTests::render(scene, camera, 128).bgra == clear.bgra);
         Renderer::set_module_enabled(sky, true);
+    }
+
+    TEST_CASE("without_the_post_module_the_picture_is_only_tonemapped")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        // The floor fills the view, so that the corners have something to darken.
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {40.0f, 0.2f, 40.0f});
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+        const CameraData        camera = IgnisTests::look_from({0.0f, 8.0f, -1.0f});
+        const IgnisTests::Image plain  = IgnisTests::render(scene, camera, 128);
+        scene.create_entity("vignette").add_component<VignetteComponent>().strength = 1.0f;
+
+        const RenderModuleId post = Renderer::get_modules().find<PostModule>();
+        CHECK(IgnisTests::render(scene, camera, 128).bgra != plain.bgra);
+        Renderer::set_module_enabled(post, false);
+        CHECK(IgnisTests::render(scene, camera, 128).bgra == plain.bgra);
+        Renderer::set_module_enabled(post, true);
+    }
+
+    TEST_CASE("without_the_resolve_module_the_scene_has_one_sample")
+    {
+        IgnisTests::init_renderer();
+        const uint32_t       samples = Renderer::get_scene_samples();
+        const RenderModuleId resolve = Renderer::get_modules().find<ResolveModule>();
+        REQUIRE(samples > 1);
+        Renderer::set_module_enabled(resolve, false);
+        CHECK(Renderer::get_scene_samples() == 1);
+        Renderer::set_module_enabled(resolve, true);
+        CHECK(Renderer::get_scene_samples() == samples);
     }
 }

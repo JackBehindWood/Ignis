@@ -37,11 +37,14 @@ void Renderer::init(const RendererConfig& config)
     s_config = config;
     s_frame_alloc.init(config.uniform_buffer_size);
     register_builtin_vertex_layouts();
+    if (s_modules.order().empty())
+    {
+        register_default_modules(s_modules);
+    }
     if (!config.engine_shaders.empty())
     {
         ShaderCache::get().set_engine_include_dir(config.engine_shaders / "include");
         ShaderCache::get().add_engine_source_dir(config.engine_shaders);
-        register_default_modules(s_modules);
         compose_shaders();
         warmup_system_shaders(config.engine_shaders);
     }

@@ -77,6 +77,19 @@ public:
     void select(RenderModuleId id);
     // The one enabled module that answers for the role; invalid when the stand-in does.
     RenderModuleId provider(RenderRoleId role) const;
+    // Whether any enabled module answers for the role.
+    template <typename Role>
+    bool is_provided() const
+    {
+        for (uint32_t i = 0; i < m_roles.size(); ++i)
+        {
+            if (m_roles[i].type == type_hash<Role>())
+            {
+                return provider({i}).is_valid();
+            }
+        }
+        return false;
+    }
 
     // The defines the shader cache composes shaders from: the file answering each slot header, which is the
     // provider's shaders/<name>/<header> or the stand-in, and the registers handed to each role.

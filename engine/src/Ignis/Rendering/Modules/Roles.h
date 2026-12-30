@@ -15,7 +15,7 @@ struct RoleShader
 
 struct ShadowRole
 {
-    static constexpr RoleShader k_shader{"Shadow.hlsl", 8, 1};
+    static constexpr RoleShader k_shader{"Shadow.hlsl", 8, 4};
 };
 struct MediaRole
 {

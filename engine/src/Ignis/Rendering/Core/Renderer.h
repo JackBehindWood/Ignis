@@ -49,7 +49,9 @@ public:
     }
     static uint32_t get_scene_samples()
     {
-        return s_config.shading_path == ShadingPath::Deferred ? 1u : s_config.msaa_samples;
+        return s_config.shading_path == ShadingPath::Deferred || !s_modules.is_provided<ResolveRole>()
+                   ? 1u
+                   : s_config.msaa_samples;
     }
 
     static void begin_frame(GRIViewport* viewport);

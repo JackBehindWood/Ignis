@@ -1,0 +1,17 @@
+#pragma once
+
+#include "Ignis/Rendering/Modules/RenderModule.h"
+#include "Ignis/Rendering/Modules/Roles.h"
+
+namespace Ignis
+{
+
+// What is done to the finished picture: metering, bloom, grading, lookup table, vignette and dither.
+class PostModule final : public RenderModule
+{
+public:
+    static constexpr StringView k_name = "post";
+    using Provides                     = TypeList<PostRole>;
+};
+
+} // namespace Ignis
