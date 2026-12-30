@@ -1,6 +1,7 @@
 #include <Ignis.h>
 #include "Commands/EditorMenus.h"
 #include "Commands/EditorActions.h"
+#include "Editing/EditorModules.h"
 
 namespace Ignis
 {
@@ -80,10 +81,9 @@ void register_editor_menus(MenuRegistry& menus)
     {
         menus.add("MenuBar/View", "antialiasing", action_id(name));
     }
-    for (const char* name : {"View.Module.Shadow", "View.Module.Atmosphere", "View.Module.Bounce",
-                             "View.Module.Resolve", "View.Module.Post"})
+    for (const EditorModule& module : k_editor_modules)
     {
-        menus.add("MenuBar/Modules", "modules", action_id(name));
+        menus.add("MenuBar/Modules", "modules", action_id(module.action));
     }
     menus.add_submenu("MenuBar/View", "modules", "MenuBar/Modules", "Modules");
     for (const char* name : k_debug_view_names)

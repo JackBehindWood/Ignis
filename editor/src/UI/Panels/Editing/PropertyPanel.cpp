@@ -3,6 +3,7 @@
 
 #include "Assets/EditorResourceCache.h"
 #include "Editing/ComponentList.h"
+#include "Editing/EditorModules.h"
 #include "Editing/SceneEditorContext.h"
 #include <Ignis/Reflection/TypeRegistry.h>
 
@@ -64,7 +65,9 @@ void PropertyPanel::draw_add_component_popup(SceneEditorContext* data, Entity* s
 
         auto draw_popup_item = [&](const Reflect::TypeInfo& type)
         {
-            if (ImGui::MenuItem(component_title(type).c_str()))
+            // It can still be added; it does nothing until its module is back on.
+            const EditorModule* off = module_off_for(type);
+            if (ImGui::MenuItem(component_title(type).c_str(), off ? "off" : nullptr))
             {
                 add_component(*data->scene, *selected, type, EditorResourceCache::get().get_fallback_mesh_id(),
                               data->dispatcher);

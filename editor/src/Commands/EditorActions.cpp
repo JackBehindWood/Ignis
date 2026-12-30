@@ -1,4 +1,5 @@
 #include <Ignis.h>
+#include "Editing/EditorModules.h"
 #include "Commands/CreateSkyCmd.h"
 #include "Commands/EditorActions.h"
 #include "Commands/AlignWithView.h"
@@ -10,11 +11,6 @@
 #include "Project/ProjectManager.h"
 #include "Project/ScriptManager.h"
 #include "Editing/SceneEditorContext.h"
-#include "Ignis/Rendering/Modules/Atmosphere/AtmosphereModule.h"
-#include "Ignis/Rendering/Modules/Bounce/BounceModule.h"
-#include "Ignis/Rendering/Modules/Post/PostModule.h"
-#include "Ignis/Rendering/Modules/Resolve/ResolveModule.h"
-#include "Ignis/Rendering/Modules/Shadow/ShadowModule.h"
 #include <Ignis/Core/FileDialog.h>
 #include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Settings/EngineSettingsManager.h>
@@ -332,39 +328,14 @@ void register_editor_actions(SceneEditorContext& context)
              .checked = [c, i] { return c->viewport.view.debug_mode == i; }});
     }
 
-    // Stored by name in the engine settings, which the editor layer applies before the next frame.
-    const auto module_toggle = [&]<typename Module>(const char* name, const char* label, std::type_identity<Module>)
+    // Stored in the engine settings, which the editor layer applies before the next frame.
+    for (const EditorModule& module : k_editor_modules)
     {
-        const auto disabled = []
-        {
-            const Vector<String>& names = EngineSettingsManager::get().settings().rendering.disabled_modules;
-            return std::find(names.begin(), names.end(), String(StringView(Module::k_name))) != names.end();
-        };
-        add({.name  = name,
-             .label = label,
-             .run =
-                 [disabled]
-             {
-                 EngineSettings  settings = EngineSettingsManager::get().settings();
-                 Vector<String>& names    = settings.rendering.disabled_modules;
-                 const String    module{StringView(Module::k_name)};
-                 if (disabled())
-                 {
-                     std::erase(names, module);
-                 }
-                 else
-                 {
-                     names.push_back(module);
-                 }
-                 EngineSettingsManager::get().apply(settings);
-             },
-             .checked = [disabled] { return !disabled(); }});
-    };
-    module_toggle("View.Module.Shadow", "Soft shadows", std::type_identity<ShadowModule>{});
-    module_toggle("View.Module.Atmosphere", "Atmosphere and fog", std::type_identity<AtmosphereModule>{});
-    module_toggle("View.Module.Bounce", "Screen space light", std::type_identity<BounceModule>{});
-    module_toggle("View.Module.Resolve", "Anti-aliasing", std::type_identity<ResolveModule>{});
-    module_toggle("View.Module.Post", "Post processing", std::type_identity<PostModule>{});
+        add({.name    = module.action,
+             .label   = module.label,
+             .run     = [&module] { toggle_module(module); },
+             .checked = [&module] { return !is_module_off(module); }});
+    }
 
     // The engine setting; the editor layer applies it before the next frame.
     const auto shading = [&](const char* name, const char* label, ShadingPath path)

@@ -7,6 +7,7 @@
 #include "UI/ImExt/Widgets.h"
 #include "UI/Panels/Editing/PostSections.h"
 #include "Commands/SceneCommands.h"
+#include "Editing/EditorModules.h"
 #include "Editing/AssetAssignment.h"
 #include "Editing/ComponentList.h"
 #include "Editing/ScriptAssignment.h"
@@ -437,6 +438,10 @@ void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, Comma
         Optional<String> before = snapshot_component(entity, type);
         if (open)
         {
+            if (const EditorModule* off = module_off_for(type))
+            {
+                ImGui::TextDisabled("%s is off (View > Modules)", off->label);
+            }
             void*                           component = type.component->get(entity);
             const InspectorUI::PropertyView view{m_filter, title, defaults_of(type)};
             ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.65f);
