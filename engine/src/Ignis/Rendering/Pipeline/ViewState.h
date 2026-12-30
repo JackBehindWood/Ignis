@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/ShadowMaps/Shadows.h"
@@ -83,6 +84,19 @@ struct DenoiserHistory
 
 struct ViewState
 {
+    UnorderedMap<const RenderModule*, UniquePtr<ModuleViewState>> module_states;
+
+    // The module's own state for this view, made on first use.
+    template <typename State>
+    State& state_of(const RenderModule& module)
+    {
+        UniquePtr<ModuleViewState>& slot = module_states[&module];
+        if (!slot)
+        {
+            slot = create_unique<State>();
+        }
+        return static_cast<State&>(*slot);
+    }
     RGBlackboard blackboard; // what this view's passes and modules hand on
 
     // Rewritten every frame, so each frame in flight has its own set; sized by the constants in RenderScene.h.
@@ -106,7 +120,6 @@ struct ViewState
     }
 
     FrameBuffers                      buffers[k_frames_in_flight];
-    AtmosphereState                   atmosphere;
     uint32_t                          frame_index = 0;
     FrameUniformAllocator::Allocation frame{};
     FrameUniformAllocator::Allocation overlay_frame{}; // the same without jitter

@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/Passes/ShadowPass.h"
 #include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
+#include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Sky/Atmosphere.h"
 
 namespace Ignis
@@ -13,12 +14,13 @@ class RGResources;
 // What every pass that shades surfaces reads.
 struct LightingHandles
 {
-    ShadowAtlases     shadows;
-    AtmosphereHandles atmosphere; // when the scene has one
-    RGBufferHandle    clusters;   // the light lists, when the view uses them
-    RGBindingSet      indirect;   // what the bounce provider published
-    RGBindingSet      shadow;     // what the shadow module published
-    RGTextureHandle   fog;        // the froxels, when there is fog
+    ShadowAtlases   shadows;
+    SceneSky        sky;      // when something other than the photograph is the sky
+    RGBindingSet    media;    // what the media provider published
+    RGBufferHandle  clusters; // the light lists, when the view uses them
+    RGBindingSet    indirect; // what the bounce provider published
+    RGBindingSet    shadow;   // what the shadow module published
+    RGTextureHandle fog;      // the froxels, when there is fog
 };
 
 // Declares that the next pass reads them.
@@ -54,13 +56,12 @@ void draw_lit_batches(SceneView& view, const RGResources& resources, GRICommandL
 // The sky behind whatever has been drawn, decided while recording.
 struct SkyDraw
 {
-    bool                       enabled = false;
-    EnvironmentMaps            environment;
-    SkyCamera                  camera;
-    Optional<AtmosphereParams> air;
-    AtmosphereHandles          atmosphere;
-    GPUFog                     fog{}; // in the frame the camera looks up the maps in
-    RGTextureHandle            fog_volume;
+    SceneView*      view    = nullptr;
+    bool            enabled = false;
+    EnvironmentMaps environment;
+    SkyCamera       camera;
+    GPUFog          fog{}; // in the frame the camera looks up the maps in
+    RGTextureHandle fog_volume;
 };
 SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHandles& lighting);
 void    draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommandList& cmd);

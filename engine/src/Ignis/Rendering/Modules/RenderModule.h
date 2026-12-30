@@ -12,6 +12,10 @@ struct ViewRequest;
 struct PrepareContext;
 struct RecordContext;
 struct DevelopContext;
+struct SkyDraw;
+class GRICommandList;
+class RGResources;
+class SceneView;
 
 // The moments of the core's own frame at which a module may add passes. The graph still decides when they run.
 enum class RecordPoint : uint8_t
@@ -28,6 +32,12 @@ struct TypeList
 {
 };
 
+// What a module keeps for one view between its frames.
+struct ModuleViewState
+{
+    virtual ~ModuleViewState() = default;
+};
+
 // A feature of the renderer that the core draws without. What it provides and follows are types, so that a new one
 // needs no change to the core: a module hides Provides and After with its own lists and names itself with k_name.
 class RenderModule
@@ -41,7 +51,6 @@ public:
     virtual void create_pipelines(PipelineContext&)
     {
     }
-    virtual UniquePtr<ModuleViewState> create_view_state() const;
     // Asked of the anti-aliasing provider: how many samples the scene draws with, given how many are wanted.
     virtual uint32_t scene_samples(uint32_t wanted) const
     {
@@ -57,6 +66,11 @@ public:
     virtual void record(RecordPoint, RecordContext&)
     {
     }
+    // Inside the pass that draws behind the scene. True when this drew, in place of the scene's photograph.
+    virtual bool draw_background(SceneView&, const SkyDraw&, const RGResources&, GRICommandList&) const
+    {
+        return false;
+    }
     virtual void develop(DevelopContext&)
     {
     }
@@ -64,15 +78,5 @@ public:
     {
     }
 };
-
-struct ModuleViewState
-{
-    virtual ~ModuleViewState() = default;
-};
-
-inline UniquePtr<ModuleViewState> RenderModule::create_view_state() const
-{
-    return nullptr;
-}
 
 } // namespace Ignis

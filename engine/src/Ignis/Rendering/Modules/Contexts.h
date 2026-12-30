@@ -2,6 +2,7 @@
 
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
+#include "Ignis/Rendering/Sky/Environment.h"
 
 namespace Ignis
 {
@@ -11,6 +12,7 @@ class RGBlackboard;
 class Material;
 class SceneView;
 struct RenderScene;
+struct GPUFrameData;
 struct RenderTargetLayout;
 struct ShaderCompilerOptions;
 
@@ -36,6 +38,13 @@ struct ViewRequest
     bool               motion           = false; // motion vectors at Image
 };
 
+struct PrepareContext
+{
+    SceneView&         view;
+    const RenderScene& scene;
+    GPUFrameData&      frame; // uploaded after every module has prepared
+};
+
 struct RecordContext
 {
     SceneView&         view;
@@ -58,6 +67,13 @@ struct SurfaceImages
 {
     RGTextureHandle color;
     RGTextureHandle flat_depth; // only when asked for
+};
+
+// On the view's blackboard: a sky other than the scene's photograph, which then lights the surfaces.
+struct SceneSky
+{
+    EnvironmentMaps environment;
+    RGBindingSet    reads; // what a pass that lights from it, or draws it, reads
 };
 
 // What the provider of a role hands to whoever shades.

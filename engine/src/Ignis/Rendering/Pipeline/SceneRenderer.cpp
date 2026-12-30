@@ -84,15 +84,14 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     inputs.lighting.shadows         = add_shadow_passes(view, builder, inputs.draws);
     blackboard.add<ShadowAtlases>() = inputs.lighting.shadows;
     inputs.lighting.clusters        = add_light_cluster_pass(view, builder);
-    if (rs.atmosphere)
+    record_modules(RecordPoint::BeforeGeometry, context);
+    if (const SceneSky* sky = blackboard.find<SceneSky>())
     {
-        inputs.lighting.atmosphere = add_atmosphere_passes(
-            builder, state.atmosphere, Renderer::get_global_cache().get_atmosphere_pipelines(), *rs.atmosphere,
-            rs.sky_camera, state.atmosphere.aerial_range * rs.aerial_scale * 0.001f);
+        inputs.lighting.sky = *sky;
     }
-    else
+    if (const auto* media = blackboard.find<Published<MediaRole>>())
     {
-        state.atmosphere.invalidate_light();
+        inputs.lighting.media = media->bindings;
     }
     if (state.fog.volume.x > 0.0f && (view.scene_debug_mode() == 0 || view.scene_debug_mode() == k_fog_debug_mode))
     {

@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "../support/atmosphere.h"
 
 using namespace Ignis;
 
@@ -57,7 +58,7 @@ struct Air
 
     const AtmosphereState& state()
     {
-        return view.state().atmosphere;
+        return IgnisTests::atmosphere_of(view);
     }
 };
 

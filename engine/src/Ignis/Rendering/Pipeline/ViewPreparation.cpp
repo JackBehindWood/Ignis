@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
 #include "ViewPreparation.h"
 #include "Ignis/Rendering/Core/Renderer.h"
+#include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Lighting/LightBuffers.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
@@ -15,25 +16,6 @@ namespace Ignis
 {
 namespace
 {
-
-// World metres the air volumes reach: the far plane's corners, as far as the sky's scale lets the last slice stand.
-float aerial_range(const RenderScene& rs)
-{
-    const Math::Mat4f& projection = rs.camera.projection;
-    // An orthographic camera's rays do not spread from a point.
-    if (!rs.atmosphere || rs.aerial_scale <= 0.0f || projection.m[15] != 0.0f)
-    {
-        return 0.0f;
-    }
-    const float longest = k_aerial_max_range * 1000.0f / rs.aerial_scale;
-    if (projection.m[10] == 0.0f)
-    {
-        return longest;
-    }
-    const float x = 1.0f / projection.m[0];
-    const float y = 1.0f / projection.m[5];
-    return Math::min(Math::abs(projection.m[14] / projection.m[10]) * Math::sqrt(1.0f + x * x + y * y), longest);
-}
 
 // None for an orthographic camera, whose rays do not spread from a point.
 GPUFog fog_constants(const RenderScene& rs, const ViewState& state, VolumetricQuality quality)
@@ -515,8 +497,15 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.screen_gi               = state.screen && rs.screen.gi ? 1.0f : 0.0f;
     fd.sample_count            = state.samples;
 
-    state.atmosphere.aerial_range = aerial_range(rs);
-    fd.aerial_inverse_range       = state.atmosphere.aerial_range > 0.0f ? 1.0f / state.atmosphere.aerial_range : 0.0f;
+    PrepareContext        preparing{view, rs, fd};
+    const ModuleRegistry& modules = Renderer::get_modules();
+    for (const RenderModuleId id : modules.order())
+    {
+        if (modules.is_enabled(id))
+        {
+            modules.get(id).prepare(preparing);
+        }
+    }
 
     state.shadow_batches.clear();
     state.shadow_draws.clear();

@@ -250,6 +250,24 @@ TEST_SUITE("Modules")
         Renderer::set_module_enabled(sky, true);
     }
 
+    TEST_CASE("without_the_sky_module_there_is_no_atmosphere")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        scene.create_entity("sky").add_component<SkyComponent>();
+        Entity sun = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.4f});
+        // Nothing but sky is in view.
+        const CameraData camera = IgnisTests::look_from({0.0f, 1.0f, -3.0f}, {0.0f, 4.0f, 0.0f});
+        CHECK(IgnisTests::render(scene, camera, 128).at(0.0f, 0.0f).z > 20.0f);
+
+        const RenderModuleId sky = Renderer::get_modules().find<SkyModule>();
+        Renderer::set_module_enabled(sky, false);
+        CHECK(IgnisTests::render(scene, camera, 128).at(0.0f, 0.0f).z < 5.0f);
+        Renderer::set_module_enabled(sky, true);
+    }
+
     TEST_CASE("without_the_post_module_the_picture_is_only_tonemapped")
     {
         IgnisTests::init_renderer();

@@ -427,29 +427,6 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
             ShaderCache::get().get_or_compile(engine_shaders_root / file, GRIShaderStage::Compute, opts);
         return shader ? s_material_factory.get_or_create_compute(shader) : nullptr;
     };
-    AtmospherePipelines atmosphere;
-    atmosphere.transmittance = compute("sky/transmittance.hlsl");
-    atmosphere.multiscatter  = compute("sky/multiscatter.hlsl");
-    atmosphere.sky_view      = compute("sky/sky_view.hlsl");
-    atmosphere.capture       = compute("sky/capture.hlsl");
-    atmosphere.downsample    = compute("sky/downsample.hlsl");
-    atmosphere.irradiance    = compute("ibl/irradiance.hlsl");
-    atmosphere.prefilter     = compute("ibl/prefilter.hlsl", "CSPrefilter");
-    atmosphere.aerial        = compute("sky/aerial.hlsl");
-
-    const Path              air_sky = engine_shaders_root / "sky" / "atmosphere_sky.hlsl";
-    ShaderCompilerOptions   air_opts;
-    SharedPtr<RenderShader> air_vs = ShaderCache::get().get_or_compile(air_sky, GRIShaderStage::Vertex, air_opts);
-    SharedPtr<RenderShader> air_ps = ShaderCache::get().get_or_compile(air_sky, GRIShaderStage::Pixel, air_opts);
-    if (air_vs && air_ps)
-    {
-        GRIDepthStencilDesc ds;
-        ds.depth_test  = true;
-        ds.depth_write = false;
-        ds.depth_func  = GRICompareFunc::GreaterEqual;
-        atmosphere.sky = s_material_factory.get_or_create(air_vs, air_ps, "", get_scene_layout(), ds, {}, {});
-    }
-    s_global_cache.set_atmosphere_pipelines(std::move(atmosphere));
     s_global_cache.set_fog_pipelines({compute("fog/inject.hlsl"), compute("fog/integrate.hlsl")});
 
     s_global_cache.set_pyramid_pipelines(

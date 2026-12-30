@@ -10,16 +10,15 @@ namespace Ignis
 
 void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
 {
-    const AtmosphereHandles& air = lighting.atmosphere;
-    for (const RGTextureHandle texture :
-         {lighting.fog, lighting.shadows.cascades, lighting.shadows.local, air.sky_view, air.transmittance,
-          air.radiance, air.irradiance, air.prefilter, air.aerial_scattering, air.aerial_transmittance})
+    for (const RGTextureHandle texture : {lighting.fog, lighting.shadows.cascades, lighting.shadows.local})
     {
         if (texture.is_valid())
         {
             builder.read_texture(texture);
         }
     }
+    builder.read(lighting.sky.reads);
+    builder.read(lighting.media);
     builder.read(lighting.shadow);
     builder.read(lighting.indirect);
     if (lighting.clusters.is_valid())
@@ -30,9 +29,9 @@ void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
 
 EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const LightingHandles& lighting)
 {
-    if (lighting.atmosphere.radiance.is_valid())
+    if (lighting.sky.environment)
     {
-        return view.state().atmosphere.environment();
+        return lighting.sky.environment;
     }
     return rs.has_sky ? Renderer::get_global_cache().get_scene_environment(rs.environment_key) : EnvironmentMaps{};
 }
@@ -52,16 +51,11 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
     {
         binder.texture("g_shadow_local", atlas);
     }
-    if (GRITexture2D* scattering = resources.try_get(lighting.atmosphere.aerial_scattering))
-    {
-        binder.texture("g_aerial_scattering", scattering);
-        binder.texture("g_aerial_transmittance", resources.get(lighting.atmosphere.aerial_transmittance));
-    }
     if (GRITexture2D* froxels = resources.try_get(lighting.fog))
     {
         binder.texture("g_fog_volume", froxels);
     }
-    for (const RGBindingSet* set : {&lighting.shadow, &lighting.indirect})
+    for (const RGBindingSet* set : {&lighting.media, &lighting.shadow, &lighting.indirect})
     {
         for (const RGBinding& binding : *set)
         {
@@ -76,10 +70,11 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
 MediaInputs read_media(RGBuilder& builder, SceneView& view, const RenderScene& rs, const LightingHandles& lighting)
 {
     MediaInputs media;
-    media.view                = &view;
-    media.lighting.atmosphere = lighting.atmosphere;
-    media.lighting.fog        = lighting.fog;
-    media.environment         = scene_environment(view, rs, lighting);
+    media.view           = &view;
+    media.lighting.sky   = lighting.sky;
+    media.lighting.media = lighting.media;
+    media.lighting.fog   = lighting.fog;
+    media.environment    = scene_environment(view, rs, lighting);
     read_lighting(builder, media.lighting);
     return media;
 }
@@ -178,12 +173,7 @@ SkyDraw make_sky_draw(SceneView& view, const RenderScene& rs, const LightingHand
         sun.x            = x * c - sun.z * n;
         sun.z            = x * n + sun.z * c;
     }
-    return {rs.has_sky && view.scene_debug_mode() == 0,
-            scene_environment(view, rs, lighting),
-            camera,
-            rs.atmosphere,
-            lighting.atmosphere,
-            fog,
+    return {&view,       rs.has_sky && view.scene_debug_mode() == 0, scene_environment(view, rs, lighting), camera, fog,
             lighting.fog};
 }
 
@@ -193,12 +183,13 @@ void draw_scene_sky(const SkyDraw& sky, const RGResources& resources, GRICommand
     {
         return;
     }
-    if (sky.air && sky.atmosphere.sky_view.is_valid())
+    const ModuleRegistry& modules = Renderer::get_modules();
+    for (const RenderModuleId id : modules.order())
     {
-        draw_atmosphere_sky(cmd, Renderer::get_global_cache().get_atmosphere_pipelines(), *sky.air, sky.camera,
-                            resources.get(sky.atmosphere.sky_view), resources.get(sky.atmosphere.transmittance),
-                            sky.environment.irradiance->get_texture(), resources.try_get(sky.fog_volume), sky.fog);
-        return;
+        if (modules.is_enabled(id) && modules.get(id).draw_background(*sky.view, sky, resources, cmd))
+        {
+            return;
+        }
     }
     Renderer::draw_sky(cmd, Renderer::get_frame_allocator(), sky.environment, sky.camera, false, sky.fog,
                        resources.try_get(sky.fog_volume));

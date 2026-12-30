@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "../support/atmosphere.h"
 
 using namespace Ignis;
 
@@ -190,10 +191,10 @@ TEST_SUITE("Atmosphere")
     {
         Tables                 tables;
         const AtmosphereParams air = make_atmosphere_params();
-        REQUIRE(tables.view.state().atmosphere.transmittance);
+        REQUIRE(IgnisTests::atmosphere_of(tables.view).transmittance);
 
         // The first texel is straight up from the ground, the last of its row is along the horizon.
-        GRITexture2D* table = tables.view.state().atmosphere.transmittance.get();
+        GRITexture2D* table = IgnisTests::atmosphere_of(tables.view).transmittance.get();
         for (const auto& [x, mu] : {std::pair<uint32_t, float>{0u, 1.0f}, {255u, 0.0f}})
         {
             const Math::Vec3f gpu = texel(table, 256, x, 0);
@@ -209,8 +210,8 @@ TEST_SUITE("Atmosphere")
         Tables dark({0.0f, 0.0f, 0.0f});
         Tables bright({1.0f, 1.0f, 1.0f});
         // Sun overhead, at the ground.
-        const Math::Vec3f low  = texel(dark.view.state().atmosphere.multiscatter.get(), 32, 31, 0);
-        const Math::Vec3f high = texel(bright.view.state().atmosphere.multiscatter.get(), 32, 31, 0);
+        const Math::Vec3f low  = texel(IgnisTests::atmosphere_of(dark.view).multiscatter.get(), 32, 31, 0);
+        const Math::Vec3f high = texel(IgnisTests::atmosphere_of(bright.view).multiscatter.get(), 32, 31, 0);
         CHECK(low.z > 0.0f);
         CHECK(high.z > low.z);
         CHECK(high.z < 1.0f);
@@ -261,10 +262,10 @@ TEST_SUITE("Atmosphere")
         const Math::Vec3f before = ball.frame();
         REQUIRE(before != want);
 
-        const GRITexture2D* first = ball.view.state().atmosphere.environment().irradiance->get_texture();
+        const GRITexture2D* first = IgnisTests::atmosphere_of(ball.view).environment().irradiance->get_texture();
         ball.frame();
-        CHECK(ball.view.state().atmosphere.environment().irradiance->get_texture() == first);
-        CHECK(ball.view.state().atmosphere.stage == 0);
+        CHECK(IgnisTests::atmosphere_of(ball.view).environment().irradiance->get_texture() == first);
+        CHECK(IgnisTests::atmosphere_of(ball.view).stage == 0);
 
         ball.move_sun(dusk);
         CHECK(ball.frame() == before);
@@ -273,7 +274,7 @@ TEST_SUITE("Atmosphere")
             ball.frame();
         }
         CHECK(ball.frame() == want);
-        CHECK(ball.view.state().atmosphere.stage == 0);
+        CHECK(IgnisTests::atmosphere_of(ball.view).stage == 0);
     }
 
     TEST_CASE("the_sun_is_the_ticked_light_and_otherwise_the_brightest")
