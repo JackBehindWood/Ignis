@@ -54,6 +54,7 @@ struct Section
     const TypeInfo&                  type;
     void*                            component;
     CommandDispatcher&               dispatcher;
+    ComponentEdits&                  edits;
     SceneEditorContext&              context;
     bool                             locked;
     const InspectorUI::PropertyView& view;
@@ -61,20 +62,56 @@ struct Section
 
 using SectionDrawer = void (*)(const Section&);
 
+// The light that stands in for a photographed sun, and the button that gives it the photo's brightness.
+void draw_photo_sun(const Section& s, const SkyComponent& sky)
+{
+    const EnvironmentMaps maps =
+        Renderer::get_global_cache().get_scene_environment(environment_name(sky.environment, true));
+    if (!maps.sun)
+    {
+        ImGui::TextDisabled("No sun found in this picture.");
+        return;
+    }
+    const entt::entity sun = find_atmosphere_sun(*s.context.scene);
+    if (sun == entt::null)
+    {
+        ImGui::TextDisabled("No sun: add a Directional Light.");
+        return;
+    }
+    Entity light{sun, s.context.scene};
+    ImGui::Text("Sun: %s", light.get_component<NameComponent>().name.c_str());
+    if (ImGui::SmallButton("Use the photo's sun brightness"))
+    {
+        const Math::Vec3f lux       = maps.sun->irradiance * sky.intensity;
+        const float       brightest = Math::max(lux.x, Math::max(lux.y, lux.z));
+        if (brightest > 0.0f)
+        {
+            const TypeInfo&  type      = Reflect::TypeOf<DirectionalLightComponent>::get();
+            Optional<String> before    = snapshot_component(light, type);
+            auto&            component = light.get_component<DirectionalLightComponent>();
+            component.color            = lux * (1.0f / brightest);
+            component.intensity        = brightest;
+            s.edits.track(light, type, std::move(before));
+        }
+    }
+}
+
 void draw_sky(const Section& s)
 {
     auto& sky = *static_cast<SkyComponent*>(s.component);
     if (InspectorUI::begin_property_table())
     {
         // The path is picked in IBL Studio, and the rest describes the atmosphere.
-        InspectorUI::draw_property_rows(
-            s.view, s.type, &sky,
-            [](const Reflect::Property& property, const void* object)
-            {
-                const std::string_view name = property.name;
-                return name == "type" ||
-                       (name != "environment" && static_cast<const SkyComponent*>(object)->type == SkyType::Atmosphere);
-            });
+        InspectorUI::draw_property_rows(s.view, s.type, &sky,
+                                        [](const Reflect::Property& property, const void* object)
+                                        {
+                                            const std::string_view name = property.name;
+                                            return name == "type" || name == "tint" ||
+                                                   (static_cast<const SkyComponent*>(object)->type == SkyType::HDRI
+                                                        ? name == "intensity" || name == "sun_from_sky"
+                                                        : name != "environment" && name != "intensity" &&
+                                                              name != "sun_from_sky");
+                                        });
         InspectorUI::end_property_table();
     }
     if (sky.type != SkyType::HDRI)
@@ -97,6 +134,10 @@ void draw_sky(const Section& s)
         sky.environment.clear();
     }
     ImGui::TextDisabled("Bake an .hdr in IBL Studio to change it.");
+    if (sky.sun_from_sky)
+    {
+        draw_photo_sun(s, sky);
+    }
 }
 
 SectionDrawer section_drawer(const TypeInfo& type)
@@ -359,7 +400,7 @@ void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, Comma
             ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.65f);
             if (const SectionDrawer drawer = section_drawer(type))
             {
-                drawer({entity, type, component, dispatcher, m_context, m_locked, view});
+                drawer({entity, type, component, dispatcher, m_edits, m_context, m_locked, view});
             }
             else if (InspectorUI::begin_property_table())
             {

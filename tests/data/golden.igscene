@@ -55,6 +55,8 @@ scene:
           ozone_scale: 1
           sun_disc_angle: 0.545
           aerial_perspective_scale: 1
+          tint: [0.9, 0.8, 0.7]
+          sun_from_sky: true
         ExposureComponent:
           mode: 1
           ev100: 14.524678

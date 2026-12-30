@@ -2,6 +2,7 @@
 
 #include "Ignis/Math/Math.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
+#include "Ignis/Rendering/Sky/PhotoSun.h"
 
 namespace Ignis
 {
@@ -12,6 +13,7 @@ struct EnvironmentMaps
     SharedPtr<RenderTexture2D> radiance;
     SharedPtr<RenderTexture2D> irradiance;
     SharedPtr<RenderTexture2D> prefilter;
+    Optional<PhotoSun>         sun; // left out of the two maps that light
 
     explicit operator bool() const
     {

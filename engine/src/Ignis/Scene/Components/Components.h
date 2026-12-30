@@ -165,6 +165,13 @@ struct SkyComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Distance Scale", Min = 0, Max = 10000,
                 Tooltip = "Air between the camera and the scene; 1 is physical, 0 is none")
     float aerial_perspective_scale = 1.0f;
+
+    IG_PROPERTY(Edit, Save, Colour, Tooltip = "Colours the sky, its light and the air; not the sun")
+    Math::Vec3f tint = Math::Vec3f(1.0f, 1.0f, 1.0f);
+
+    // HDRI: the sun light points where the picture's sun is, and the picture's light leaves it out.
+    IG_PROPERTY(Edit, Save, DisplayName = "Sun From Sky")
+    bool sun_from_sky = false;
 };
 
 // The curve that brings the scene's light into the display's range.

@@ -164,6 +164,38 @@ void EditorAssetManager::ensure_brdf_lut()
                                                       GRIPixelFormat::RG16Float));
 }
 
+namespace
+{
+
+uint64_t sunless_key(uint64_t key)
+{
+    return key ^ RuntimePathId::fnv1a("sunless-1");
+}
+
+// What a sunless bake took out: nothing, or a direction and what it sends.
+void write_photo_sun(const Path& file, const Optional<PhotoSun>& sun)
+{
+    Filesystem::create_directories(file.parent_path());
+    BinaryWriter out(file);
+    out.write_u32(sun ? 1u : 0u);
+    out << (sun ? *sun : PhotoSun{Math::Vec3f::zero(), Math::Vec3f::zero()});
+}
+
+bool read_photo_sun(const Path& file, Optional<PhotoSun>& sun)
+{
+    BinaryReader   in(file);
+    const uint32_t found = in.is_open() ? in.read_u32() : 0u;
+    PhotoSun       read{Math::Vec3f::zero(), Math::Vec3f::zero()};
+    if (!in.is_open() || in.read_chunk(&read, sizeof(read)) != sizeof(read))
+    {
+        return false;
+    }
+    sun = found != 0 ? Optional<PhotoSun>(read) : NullOpt;
+    return true;
+}
+
+} // namespace
+
 Optional<uint64_t> EditorAssetManager::environment_key(const String& sky) const
 {
     if (sky.empty())
@@ -205,6 +237,9 @@ void EditorAssetManager::prune_project_cache()
         if (const Optional<uint64_t> key = environment_key(sky))
         {
             wanted.push_back(environment_file(*key).filename());
+            const Path sunless = environment_file(sunless_key(*key)).filename();
+            wanted.push_back(sunless);
+            wanted.push_back(Path(sunless).replace_extension(".sun"));
         }
     }
 
@@ -214,7 +249,8 @@ void EditorAssetManager::prune_project_cache()
     for (const auto& entry : Filesystem::directory_iterator(directory, ec))
     {
         const Path name = entry.path().filename();
-        if (name.extension() == ".igtc" && std::ranges::find(wanted, name) == wanted.end())
+        if ((name.extension() == ".igtc" || name.extension() == ".sun") &&
+            std::ranges::find(wanted, name) == wanted.end())
         {
             stale.push_back(entry.path());
         }
@@ -225,7 +261,7 @@ void EditorAssetManager::prune_project_cache()
     }
 }
 
-EnvironmentMaps EditorAssetManager::load_environment(const String& sky)
+EnvironmentMaps EditorAssetManager::load_environment(const String& sky, bool sunless)
 {
     const auto cube = [](uint32_t size, uint32_t mips)
     {
@@ -247,10 +283,17 @@ EnvironmentMaps EditorAssetManager::load_environment(const String& sky)
         IG_ERROR("EditorAssetManager: sky not found: {0}", hdr.string());
         return {};
     }
-    const uint64_t key  = *found;
+    sunless             = sunless && !sky.empty();
+    const uint64_t key  = sunless ? sunless_key(*found) : *found;
     const Path     file = environment_file(key);
+    const Path     note = Path(file).replace_extension(".sun");
 
     Vector<GRITexture2DPtr> textures = load_textures(file, key, descs);
+    Optional<PhotoSun>      sun;
+    if (sunless && !read_photo_sun(note, sun))
+    {
+        textures.clear();
+    }
     if (textures.empty())
     {
         IBLBakeResult baked;
@@ -261,13 +304,18 @@ EnvironmentMaps EditorAssetManager::load_environment(const String& sky)
         }
         else
         {
-            baked = m_ibl_baker.bake_environment(hdr);
+            baked = m_ibl_baker.bake_environment(hdr, sunless);
         }
         if (!baked.env_cube || !baked.irradiance_cube || !baked.prefilter_cube)
         {
             return {};
         }
         textures = {std::move(baked.env_cube), std::move(baked.irradiance_cube), std::move(baked.prefilter_cube)};
+        sun      = baked.sun;
+        if (sunless)
+        {
+            write_photo_sun(note, sun);
+        }
         if (!save_textures(file, key, {textures[0].get(), textures[1].get(), textures[2].get()}, descs))
         {
             IG_WARN("EditorAssetManager: could not write '{}'", file.string());
@@ -279,7 +327,7 @@ EnvironmentMaps EditorAssetManager::load_environment(const String& sky)
         return create_shared<RenderTexture2D>(std::move(textures[i]), descs[i].width, descs[i].height,
                                               GRIPixelFormat::RGBA16Float);
     };
-    return {wrap(0), wrap(1), wrap(2)};
+    return {wrap(0), wrap(1), wrap(2), sun};
 }
 
 void EditorAssetManager::ensure_default_environment()
@@ -291,28 +339,34 @@ void EditorAssetManager::ensure_default_environment()
     }
 }
 
-bool EditorAssetManager::set_scene_environment(const String& sky)
+bool EditorAssetManager::set_scene_environment(const String& sky, bool sunless)
 {
-    m_scene_sky = sky;
-    if (!sky.empty() && Renderer::get_global_cache().environments().find(sky))
+    m_scene_sky = environment_name(sky, sunless);
+    if (!sky.empty() && Renderer::get_global_cache().environments().find(m_scene_sky))
     {
         return true;
     }
-    return reload_scene_environment(sky);
+    return install_environment(sky, sunless);
 }
 
 bool EditorAssetManager::reload_scene_environment(const String& sky)
 {
+    Renderer::get_global_cache().environments().erase(environment_name(sky, true));
+    m_scene_sky = sky;
+    return install_environment(sky, false);
+}
+
+bool EditorAssetManager::install_environment(const String& sky, bool sunless)
+{
     GlobalEngineCache& cache = Renderer::get_global_cache();
-    m_scene_sky              = sky;
     if (sky.empty())
     {
         cache.set_no_scene_environment();
         return true;
     }
-    const EnvironmentMaps maps = load_environment(sky);
+    const EnvironmentMaps maps = load_environment(sky, sunless);
     // Kept even on failure, so a bad file is not baked again every frame. The default stands in.
-    cache.environments().set(sky, maps ? maps : cache.get_default_environment());
+    cache.environments().set(environment_name(sky, sunless), maps ? maps : cache.get_default_environment());
     return static_cast<bool>(maps);
 }
 

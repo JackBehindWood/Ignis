@@ -12,10 +12,11 @@ namespace Ignis
 
 struct IBLBakeResult
 {
-    GRITexture2DPtr env_cube;        // 1024×1024×6 RGBA16F
-    GRITexture2DPtr irradiance_cube; // 32×32×6 RGBA16F
-    GRITexture2DPtr prefilter_cube;  // 256×256×6 RGBA16F, 5 mips
-    GRITexture2DPtr brdf_lut;        // 512×512 RG16F 2D
+    GRITexture2DPtr    env_cube;        // 1024×1024×6 RGBA16F
+    GRITexture2DPtr    irradiance_cube; // 32×32×6 RGBA16F
+    GRITexture2DPtr    prefilter_cube;  // 256×256×6 RGBA16F, 5 mips
+    GRITexture2DPtr    brdf_lut;        // 512×512 RG16F 2D
+    Optional<PhotoSun> sun;             // painted out of the light maps
 };
 
 inline constexpr uint32_t k_environment_size = 512;
@@ -29,7 +30,8 @@ class IBLBaker
 public:
     void init(const Path& engine_shaders);
 
-    IBLBakeResult   bake_environment(const Path& equirect_hdr_path);
+    // With `sunless`, the picture's sun lights nothing: it is drawn, and reported for a light to stand in.
+    IBLBakeResult   bake_environment(const Path& equirect_hdr_path, bool sunless = false);
     IBLBakeResult   bake_environment(const float* rgba, uint32_t width, uint32_t height);
     GRITexture2DPtr bake_brdf_lut();
 

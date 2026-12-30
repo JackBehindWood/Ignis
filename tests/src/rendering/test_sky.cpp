@@ -177,6 +177,38 @@ TEST_SUITE("Sky")
         cache.environments().clear();
     }
 
+    TEST_CASE("a_tint_colours_the_sky_and_its_light")
+    {
+        IgnisTests::init_renderer();
+        GlobalEngineCache& cache = Renderer::get_global_cache();
+        GRITexture2DDesc   desc;
+        desc.width = desc.height   = 4;
+        desc.format                = GRIPixelFormat::RGBA8Unorm;
+        desc.is_cubemap            = true;
+        GRITexture2DPtr       cube = RenderSystem::get_gri()->create_cubemap(desc);
+        const Vector<uint8_t> grey(16 * 4, 128);
+        for (uint32_t face = 0; face < 6; ++face)
+        {
+            RenderSystem::get_gri()->update_texture(cube.get(), face, 0, grey.data(), grey.size());
+        }
+        const auto maps = create_shared<RenderTexture2D>(cube, 4u, 4u, desc.format);
+        cache.set_scene_environment({maps, maps, maps});
+
+        Scene scene;
+        auto& sky                     = scene.create_entity("sky").add_component<SkyComponent>();
+        sky.type                      = SkyType::HDRI;
+        sky.tint                      = {1.0f, 0.25f, 0.0f};
+        Entity                  ball  = IgnisTests::add_shape(scene, PrimitiveShape::Sphere);
+        const IgnisTests::Image image = IgnisTests::render(scene, IgnisTests::look_from({0.0f, 0.0f, -3.0f}), 64);
+        for (const Math::Vec3f seen : {image.at(0.95f, 0.95f), image.at(0.0f, 0.0f)})
+        {
+            CHECK(seen.x > 40.0f);
+            CHECK(seen.y < seen.x - 20.0f);
+            CHECK(seen.z < 8.0f);
+        }
+        cache.set_scene_environment({});
+    }
+
     TEST_CASE("the_registry_keeps_skies_in_use_and_two_more")
     {
         EnvironmentRegistry registry;

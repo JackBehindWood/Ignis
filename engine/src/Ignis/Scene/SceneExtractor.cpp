@@ -479,7 +479,10 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         gl.shadow_index  = lc.cast_shadows ? 0 : -1;
     };
     // The atmosphere's sun leads, so the cap never drops it and it takes the cascades.
-    const entt::entity atmosphere_sun = has_atmosphere(scene) ? find_atmosphere_sun(scene) : entt::null;
+    const auto          skies          = scene.registry().view<SkyComponent>();
+    const SkyComponent* photo          = skies.empty() ? nullptr : &skies.get<SkyComponent>(skies.front());
+    const bool          photo_sun      = photo && photo->type == SkyType::HDRI && photo->sun_from_sky;
+    const entt::entity  atmosphere_sun = has_atmosphere(scene) || photo_sun ? find_atmosphere_sun(scene) : entt::null;
     if (atmosphere_sun != entt::null)
     {
         add_directional(atmosphere_sun);
@@ -581,8 +584,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
               m_scene.contact_length  = c.contact_shadows ? Math::clamp(c.contact_length, 0.0f, 0.3f) : 0.0f;
           });
 
-    const auto skies = scene.registry().view<SkyComponent>();
-    m_scene.has_sky  = !skies.empty();
+    m_scene.has_sky = !skies.empty();
     m_scene.environment_key.clear();
     if (m_scene.has_sky)
     {
@@ -590,7 +592,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         m_scene.sky_radiance    = {sky.intensity, sky.intensity, sky.intensity};
         if (sky.type == SkyType::HDRI)
         {
-            m_scene.environment_key = sky.environment;
+            m_scene.environment_key = environment_name(sky.environment, sky.sun_from_sky);
         }
     }
     m_scene.atmosphere.reset();
@@ -624,6 +626,12 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         }
         m_scene.atmosphere = air;
     }
+    if (m_scene.has_sky)
+    {
+        const Math::Vec3f tint = skies.get<SkyComponent>(skies.front()).tint;
+        Math::Vec3f&      sky  = m_scene.sky_radiance;
+        sky                    = {sky.x * tint.x, sky.y * tint.y, sky.z * tint.z};
+    }
     m_scene.sky_camera = SkyCamera::from_matrices(camera.view, camera.projection);
     SkyCamera& sky     = m_scene.sky_camera;
     if (m_scene.has_sky && !m_scene.atmosphere && scene.registry().all_of<TransformComponent>(skies.front()))
@@ -642,6 +650,18 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             const float az = axis->z;
             axis->x        = ax * c - az * n;
             axis->z        = ax * n + az * c;
+        }
+    }
+    // The light of a photographed sun comes from where the picture has it, turned with the sky.
+    if (photo_sun && atmosphere_sun != entt::null)
+    {
+        const EnvironmentMaps maps = Renderer::get_global_cache().get_scene_environment(m_scene.environment_key);
+        if (maps.sun)
+        {
+            const Math::Vec3f p              = maps.sun->direction;
+            const float       c              = fd.sky_rotation[0];
+            const float       n              = fd.sky_rotation[1];
+            m_scene.lights.front().direction = -Math::Vec3f{p.x * c + p.z * n, p.y, p.z * c - p.x * n};
         }
     }
     m_scene.frame_data = fd;

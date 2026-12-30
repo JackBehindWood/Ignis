@@ -38,8 +38,8 @@ public:
     void ensure_default_environment();
     // Makes the scene environment that of `sky` (relative to the asset folder; empty: procedural).
     // Cheap while `sky` stays the same. False if it could not be loaded.
-    bool set_scene_environment(const String& sky);
-    // The sky last asked for, for previews of it.
+    bool set_scene_environment(const String& sky, bool sunless = false);
+    // The name of the sky last asked for, for previews of it.
     const String& scene_sky() const
     {
         return m_scene_sky;
@@ -101,7 +101,8 @@ private:
     void set_project_root(const Path& root, const String& asset_source_dir = "assets");
 
     AssetID         import(const Path& absolute_source, AssetType type);
-    EnvironmentMaps load_environment(const String& sky);
+    EnvironmentMaps load_environment(const String& sky, bool sunless = false);
+    bool            install_environment(const String& sky, bool sunless);
     // Names a bake of `sky`; empty when its file is missing.
     Optional<uint64_t> environment_key(const String& sky) const;
     Path               environment_file(uint64_t key) const;

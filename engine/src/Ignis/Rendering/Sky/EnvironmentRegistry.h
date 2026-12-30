@@ -7,6 +7,12 @@
 namespace Ignis
 {
 
+// The name a sky's maps go by; those with the sun painted out of their light are others.
+inline String environment_name(const String& sky, bool sunless)
+{
+    return sunless && !sky.empty() ? sky + "|sunless" : sky;
+}
+
 // The maps of each photographed sky that has been loaded, by the name a scene gives it. An entry without maps is a
 // black sky. The unnamed one is what a host installs for a sky that names nothing.
 class EnvironmentRegistry

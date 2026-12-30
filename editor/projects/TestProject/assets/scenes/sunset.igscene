@@ -36,6 +36,8 @@ scene:
           ozone_scale: 1
           sun_disc_angle: 0.545
           aerial_perspective_scale: 1
+          tint: [1, 1, 1]
+          sun_from_sky: false
         IDComponent:
           id: 12428327099019255246
         NameComponent:

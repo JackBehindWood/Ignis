@@ -122,7 +122,7 @@ static Vector<__fp16> to_half(const float* values, size_t count)
     return out;
 }
 
-IBLBakeResult IBLBaker::bake_environment(const Path& equirect_hdr_path)
+IBLBakeResult IBLBaker::bake_environment(const Path& equirect_hdr_path, bool sunless)
 {
     int    w = 0, h = 0, channels = 0;
     float* hdr_data = stbi_loadf(equirect_hdr_path.string().c_str(), &w, &h, &channels, STBI_rgb_alpha);
@@ -131,7 +131,19 @@ IBLBakeResult IBLBaker::bake_environment(const Path& equirect_hdr_path)
         IG_CORE_ERROR("IBLBaker: failed to load HDR: {}", equirect_hdr_path.string());
         return {};
     }
-    IBLBakeResult result = bake_environment(hdr_data, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
+    const auto    width  = static_cast<uint32_t>(w);
+    const auto    height = static_cast<uint32_t>(h);
+    IBLBakeResult result = bake_environment(hdr_data, width, height);
+    if (sunless)
+    {
+        if (const Optional<PhotoSun> sun = take_photo_sun(hdr_data, width, height))
+        {
+            IBLBakeResult lit      = bake_environment(hdr_data, width, height);
+            result.irradiance_cube = std::move(lit.irradiance_cube);
+            result.prefilter_cube  = std::move(lit.prefilter_cube);
+            result.sun             = sun;
+        }
+    }
     stbi_image_free(hdr_data);
     return result;
 }

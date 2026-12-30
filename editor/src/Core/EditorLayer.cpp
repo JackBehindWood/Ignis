@@ -160,7 +160,7 @@ void EditorLayer::update(Timestep ts)
     {
         if (const SkyComponent& sky = skies.get<SkyComponent>(skies.front()); sky.type == SkyType::HDRI)
         {
-            EditorAssetManager::get().set_scene_environment(sky.environment);
+            EditorAssetManager::get().set_scene_environment(sky.environment, sky.sun_from_sky);
         }
     }
 
