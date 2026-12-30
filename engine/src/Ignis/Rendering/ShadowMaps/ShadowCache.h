@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Ignis/Rendering/Shadows/Shadows.h"
+#include "Ignis/Rendering/ShadowMaps/Shadows.h"
 
 #include <type_traits>
 

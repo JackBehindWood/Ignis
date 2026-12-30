@@ -2,8 +2,8 @@
 
 #include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
-#include "Ignis/Rendering/Shadows/Shadows.h"
-#include "Ignis/Rendering/Shadows/ShadowCache.h"
+#include "Ignis/Rendering/ShadowMaps/Shadows.h"
+#include "Ignis/Rendering/ShadowMaps/ShadowCache.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/PostProcess/PostSettings.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"

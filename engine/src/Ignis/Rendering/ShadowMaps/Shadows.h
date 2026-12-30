@@ -2,7 +2,7 @@
 
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/FrameData.h"
-#include "Ignis/Rendering/Shadows/ShadowAtlas.h"
+#include "Ignis/Rendering/ShadowMaps/ShadowAtlas.h"
 #include "Ignis/Math/Frustum.h"
 
 namespace Ignis
