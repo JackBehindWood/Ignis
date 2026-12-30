@@ -11,10 +11,7 @@
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Passes/TemporalPass.h"
 #include "Ignis/Rendering/PostProcess/PostPasses.h"
-#include "Ignis/Rendering/ScreenSpace/AmbientPass.h"
 #include "Ignis/Rendering/ScreenSpace/Pyramids.h"
-#include "Ignis/Rendering/ScreenSpace/ReflectionPass.h"
-#include "Ignis/Rendering/ScreenSpace/ScreenDebug.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
@@ -116,29 +113,13 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     }
     if (state.screen)
     {
-        screen = add_screen_inputs(view, builder, depth, geometry.normal);
-        motion = add_motion_pass(view, builder, screen.depth);
-        // Only reflections march the depth pyramid, and only they and bounce light read the last lit frame.
-        const RGTextureHandle closest =
-            rs.screen.reflections ? add_depth_pyramid(view, builder, screen.depth) : RGTextureHandle{};
-        RGTextureHandle colour;
-        if (rs.screen.reads_lit_colour())
-        {
-            // Read before this frame's lit colour replaces the pre-exposure it was stored at.
-            const float scale = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
-            colour            = add_colour_pyramid(view, builder, lit.previous, scale);
-        }
-        if (rs.screen.ambient_occlusion || rs.screen.gi)
-        {
-            inputs.lighting.screen =
-                add_ambient_pass(view, rs, builder, screen, motion.velocity, colour, inputs.lighting);
-        }
-        if (rs.screen.reflections)
-        {
-            add_reflection_pass(view, rs, builder, screen, motion.velocity, closest, colour, inputs.lighting.screen,
-                                inputs.lighting);
-        }
+        screen                          = add_screen_inputs(view, builder, depth, geometry.normal);
+        motion                          = add_motion_pass(view, builder, screen.depth);
+        blackboard.add<ScreenInputs>()  = screen;
+        blackboard.add<MotionHandles>() = motion;
     }
+    blackboard.add<RGHistoryTextureHandles>() = lit;
+    blackboard.add<LightingHandles>()         = inputs.lighting;
     // Single sampled, for what reads depth as one value a pixel; made when first needed.
     RGTextureHandle flat_depth = state.screen ? screen.depth : state.samples == 1 ? depth : RGTextureHandle{};
     if (request.flat_depth)
@@ -153,6 +134,10 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     if (const auto* shadow = blackboard.find<Published<ShadowRole>>())
     {
         inputs.lighting.shadow = shadow->bindings;
+    }
+    if (const auto* indirect = blackboard.find<Published<IndirectRole>>())
+    {
+        inputs.lighting.indirect = indirect->bindings;
     }
     if (deferred)
     {
@@ -189,10 +174,6 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         }
         const RGTextureHandle output = add_temporal_pass(view, rs, builder, flat_color, flat_depth, motion, lit);
         handles                      = {output, flat_depth, inputs.draws, inputs.gpu_visible};
-    }
-    if (view.screen_debug_mode() != 0 && state.screen)
-    {
-        handles.color = add_screen_debug_pass(view, builder, screen, inputs.lighting.screen);
     }
     images.color = handles.color;
     record_modules(RecordPoint::Debug, context);

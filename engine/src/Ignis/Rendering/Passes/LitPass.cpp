@@ -10,14 +10,6 @@ namespace Ignis
 
 void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
 {
-    for (const RGTextureHandle texture :
-         {lighting.screen.indirect, lighting.screen.bent, lighting.screen.view_depth, lighting.screen.specular})
-    {
-        if (texture.is_valid())
-        {
-            builder.read_texture(texture);
-        }
-    }
     const AtmosphereHandles& air = lighting.atmosphere;
     for (const RGTextureHandle texture :
          {lighting.fog, lighting.shadows.cascades, lighting.shadows.local, air.sky_view, air.transmittance,
@@ -29,6 +21,7 @@ void read_lighting(RGBuilder& builder, const LightingHandles& lighting)
         }
     }
     builder.read(lighting.shadow);
+    builder.read(lighting.indirect);
     if (lighting.clusters.is_valid())
     {
         builder.read_storage_buffer(lighting.clusters);
@@ -42,21 +35,6 @@ EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const 
         return view.state().atmosphere.environment();
     }
     return rs.has_sky ? Renderer::get_global_cache().get_scene_environment(rs.environment_key) : EnvironmentMaps{};
-}
-
-void bind_screen_lighting(ShaderBinder& binder, const RGResources& resources, const ScreenLightingHandles& screen)
-{
-    const auto bind = [&](const char* name, RGTextureHandle handle)
-    {
-        if (GRITexture2D* texture = resources.try_get(handle))
-        {
-            binder.texture(name, texture);
-        }
-    };
-    bind("g_screen_indirect", screen.indirect);
-    bind("g_screen_bent", screen.bent);
-    bind("g_screen_specular", screen.specular);
-    bind("g_screen_depth", screen.view_depth);
 }
 
 void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& resources, const LightingHandles& lighting,
@@ -83,12 +61,14 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
     {
         binder.texture("g_fog_volume", froxels);
     }
-    bind_screen_lighting(binder, resources, lighting.screen);
-    for (const RGBinding& binding : lighting.shadow)
+    for (const RGBindingSet* set : {&lighting.shadow, &lighting.indirect})
     {
-        if (GRITexture2D* texture = resources.try_get(binding.texture))
+        for (const RGBinding& binding : *set)
         {
-            binder.texture(binding.name, texture);
+            if (GRITexture2D* texture = resources.try_get(binding.texture))
+            {
+                binder.texture(binding.name, texture);
+            }
         }
     }
 }

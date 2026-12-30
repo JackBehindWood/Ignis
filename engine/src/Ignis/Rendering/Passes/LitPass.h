@@ -13,19 +13,18 @@ class RGResources;
 // What every pass that shades surfaces reads.
 struct LightingHandles
 {
-    ShadowAtlases         shadows;
-    AtmosphereHandles     atmosphere; // when the scene has one
-    RGBufferHandle        clusters;   // the light lists, when the view uses them
-    ScreenLightingHandles screen;
-    RGBindingSet          shadow; // what the shadow module published
-    RGTextureHandle       fog;    // the froxels, when there is fog
+    ShadowAtlases     shadows;
+    AtmosphereHandles atmosphere; // when the scene has one
+    RGBufferHandle    clusters;   // the light lists, when the view uses them
+    RGBindingSet      indirect;   // what the bounce provider published
+    RGBindingSet      shadow;     // what the shadow module published
+    RGTextureHandle   fog;        // the froxels, when there is fog
 };
 
 // Declares that the next pass reads them.
 void read_lighting(RGBuilder& builder, const LightingHandles& lighting);
 // The environment that lights the view's surfaces.
 EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const LightingHandles& lighting);
-void bind_screen_lighting(ShaderBinder& binder, const RGResources& resources, const ScreenLightingHandles& screen);
 // Binds the frame data, environment, lights, shadows and screen space results.
 void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& resources, const LightingHandles& lighting,
                    const EnvironmentMaps& environment);

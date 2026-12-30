@@ -13,6 +13,8 @@ public:
     static constexpr StringView k_name = "bounce";
     using Provides                     = TypeList<IndirectRole>;
     using After                        = TypeList<ShadowRole>;
+
+    void record(RecordPoint point, RecordContext& context) override;
 };
 
 } // namespace Ignis

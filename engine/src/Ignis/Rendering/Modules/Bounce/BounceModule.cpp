@@ -1,0 +1,72 @@
+#include "igpch.h"
+#include "BounceModule.h"
+#include "Ignis/Rendering/Modules/Contexts.h"
+#include "Ignis/Rendering/Passes/LitPass.h"
+#include "Ignis/Rendering/Passes/MotionPass.h"
+#include "Ignis/Rendering/Pipeline/RenderScene.h"
+#include "Ignis/Rendering/Pipeline/SceneView.h"
+#include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
+#include "Ignis/Rendering/RenderGraph/RGBuilder.h"
+#include "Ignis/Rendering/ScreenSpace/AmbientPass.h"
+#include "Ignis/Rendering/ScreenSpace/Pyramids.h"
+#include "Ignis/Rendering/ScreenSpace/ReflectionPass.h"
+#include "Ignis/Rendering/ScreenSpace/ScreenDebug.h"
+
+namespace Ignis
+{
+
+void BounceModule::record(RecordPoint point, RecordContext& context)
+{
+    SceneView&          view    = context.view;
+    const RenderScene&  rs      = context.scene;
+    RGBuilder&          builder = context.builder;
+    ViewState&          state   = view.state();
+    const ScreenInputs* screen  = context.blackboard.find<ScreenInputs>();
+    if (!state.screen || !screen)
+    {
+        return;
+    }
+
+    if (point == RecordPoint::Debug && view.screen_debug_mode() != 0)
+    {
+        context.blackboard.find<SurfaceImages>()->color =
+            add_screen_debug_pass(view, builder, *screen, context.blackboard.add<ScreenLightingHandles>());
+        return;
+    }
+    if (point != RecordPoint::AfterGeometry)
+    {
+        return;
+    }
+
+    const MotionHandles&           motion   = *context.blackboard.find<MotionHandles>();
+    const RGHistoryTextureHandles& lit      = *context.blackboard.find<RGHistoryTextureHandles>();
+    const LightingHandles&         lighting = *context.blackboard.find<LightingHandles>();
+    ScreenLightingHandles&         out      = context.blackboard.add<ScreenLightingHandles>();
+
+    // Only reflections march the depth pyramid, and only they and bounce light read the last lit frame.
+    const RGTextureHandle closest =
+        rs.screen.reflections ? add_depth_pyramid(view, builder, screen->depth) : RGTextureHandle{};
+    RGTextureHandle colour;
+    if (rs.screen.reads_lit_colour())
+    {
+        // Read before this frame's lit colour replaces the pre-exposure it was stored at.
+        const float scale = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
+        colour            = add_colour_pyramid(view, builder, lit.previous, scale);
+    }
+    if (rs.screen.ambient_occlusion || rs.screen.gi)
+    {
+        out = add_ambient_pass(view, rs, builder, *screen, motion.velocity, colour, lighting);
+    }
+    if (rs.screen.reflections)
+    {
+        add_reflection_pass(view, rs, builder, *screen, motion.velocity, closest, colour, out, lighting);
+    }
+
+    RGBindingSet& bindings = context.blackboard.add<Published<IndirectRole>>().bindings;
+    bindings.add("g_screen_indirect", out.indirect);
+    bindings.add("g_screen_bent", out.bent);
+    bindings.add("g_screen_specular", out.specular);
+    bindings.add("g_screen_depth", out.view_depth);
+}
+
+} // namespace Ignis
