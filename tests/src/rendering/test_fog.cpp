@@ -466,6 +466,41 @@ TEST_SUITE("Fog")
         CHECK(watcher.frame(dark.scene, dark.camera) < 0.03f * want);
     }
 
+    TEST_CASE("a_screen_reflection_is_not_fogged_twice")
+    {
+        const FlatSky flat;
+        const float   sky = clear_sky();
+        Scene         scene;
+        add_sky(scene);
+        scene.create_entity("ssr").add_component<ScreenSpaceReflectionsComponent>();
+        add_box(scene, {0.0f, -0.5f, 0.0f}, {20.0f, 1.0f, 20.0f}, 1.0f, 0.0f);
+        // A glowing wall the floor mirrors.
+        add_box(scene, {0.0f, 1.0f, 6.5f}, {8.0f, 2.0f, 1.0f}, 0.0f);
+        for (auto [handle, material, transform] : scene.registry().view<MaterialComponent, TransformComponent>().each())
+        {
+            if (transform.position.z > 1.0f)
+            {
+                material.emissive_colour = {1.0f, 1.0f, 1.0f, 1.0f};
+            }
+        }
+        const CameraData camera  = looking({0.0f, 1.0f, 0.0f}, Math::Vec3f{0.0f, -0.25f, 1.0f}.normalized());
+        const auto       settled = [&]
+        {
+            Watcher watcher;
+            float   seen = 0.0f;
+            for (int i = 0; i < 8; ++i)
+            {
+                seen = watcher.frame(scene, camera);
+            }
+            return seen;
+        };
+        const float clear = settled();
+        REQUIRE(clear > sky * 1.5f); // the wall, not the sky
+        add_fog(scene, 0.1f, 0.0f, 0.5f);
+        const float t = Math::exp(-0.1f * Math::Vec3f{0.0f, 1.0f, 4.0f}.length());
+        CHECK(settled() == doctest::Approx(clear * t + 0.5f * sky * (1.0f - t)).epsilon(0.04).scale(0.0));
+    }
+
     TEST_CASE("no_density_is_no_fog")
     {
         const FlatSky flat;

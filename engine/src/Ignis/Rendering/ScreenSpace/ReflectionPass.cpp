@@ -2,6 +2,7 @@
 #include "ReflectionPass.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/Passes/LitPass.h"
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
 #include "Ignis/Rendering/Pipeline/Jitter.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
@@ -46,7 +47,7 @@ using Bindings = Array<Pair<const char*, RGTextureHandle>, 8>;
 // One compute pass over `width` by `height`, its textures bound by name; unused entries are invalid.
 void add_reflect_pass(RGBuilder& builder, const char* name, SharedPtr<ComputePipelineEntry> pipeline,
                       const ReflectParams& params, const Bindings& reads, const Bindings& writes, uint32_t width,
-                      uint32_t height)
+                      uint32_t height, const MediaInputs& media = {})
 {
     for (const auto& [slot, texture] : reads)
     {
@@ -64,14 +65,18 @@ void add_reflect_pass(RGBuilder& builder, const char* name, SharedPtr<ComputePip
     }
     builder.add_compute_pass(
         name,
-        [pipeline, params, reads, writes, width, height](const RGResources& resources, GRICommandList& cmd)
+        [pipeline, params, reads, writes, width, height, media](const RGResources& resources, GRICommandList& cmd)
         {
             if (!pipeline)
             {
                 return;
             }
             ShaderBinder binder(cmd, *pipeline);
-            const auto   uniforms = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
+            if (media.view)
+            {
+                bind_media(binder, resources, media);
+            }
+            const auto uniforms = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
             binder.uniform_buffer("g_params", uniforms.buffer, uniforms.offset);
             for (const Bindings* bindings : {&reads, &writes})
             {
@@ -91,7 +96,7 @@ void add_reflect_pass(RGBuilder& builder, const char* name, SharedPtr<ComputePip
 
 void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder, const ScreenInputs& inputs,
                          RGTextureHandle velocity, RGTextureHandle depth_pyramid, RGTextureHandle colour,
-                         ScreenLightingHandles& screen)
+                         ScreenLightingHandles& screen, const LightingHandles& lighting)
 {
     ViewState&                state     = view.state();
     const ReflectionPipelines pipelines = Renderer::get_global_cache().get_reflection_pipelines();
@@ -137,13 +142,14 @@ void add_reflection_pass(SceneView& view, const RenderScene& rs, RGBuilder& buil
     const RGTextureHandle hits = builder.create_texture("reflect_hits", half);
     const DenoisedSignals resolved{builder.create_texture("reflect_resolved", half),
                                    builder.create_texture("reflect_length", half)};
+    const MediaInputs     media = read_media(builder, view, rs, lighting);
     add_reflect_pass(builder, "ReflectTrace", pipelines.trace, params,
                      {{{"g_depth", inputs.depth},
                        {"g_normal", inputs.normal},
                        {"g_pyramid", depth_pyramid},
                        {"g_colour", colour},
                        {"g_velocity", velocity}}},
-                     {{{"g_ray", rays}, {"g_hit", hits}}}, params.half_size[0], params.half_size[1]);
+                     {{{"g_ray", rays}, {"g_hit", hits}}}, params.half_size[0], params.half_size[1], media);
     add_reflect_pass(builder, "ReflectResolve", pipelines.resolve, params,
                      {{{"g_depth", inputs.depth}, {"g_normal", inputs.normal}, {"g_rays", rays}, {"g_hits", hits}}},
                      {{{"g_resolved", resolved.open}, {"g_length", resolved.bounce}}}, params.half_size[0],

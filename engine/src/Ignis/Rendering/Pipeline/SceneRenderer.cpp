@@ -99,11 +99,13 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         }
         if (rs.screen.ambient_occlusion || rs.screen.gi)
         {
-            inputs.lighting.screen = add_ambient_pass(view, rs, builder, screen, motion.velocity, colour);
+            inputs.lighting.screen =
+                add_ambient_pass(view, rs, builder, screen, motion.velocity, colour, inputs.lighting);
         }
         if (rs.screen.reflections)
         {
-            add_reflection_pass(view, rs, builder, screen, motion.velocity, closest, colour, inputs.lighting.screen);
+            add_reflection_pass(view, rs, builder, screen, motion.velocity, closest, colour, inputs.lighting.screen,
+                                inputs.lighting);
         }
     }
     // Single sampled, for what reads depth as one value a pixel; made when first needed.

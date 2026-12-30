@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
+#include "Ignis/Rendering/Passes/LitPass.h"
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/ScreenSpace/Denoiser.h"
@@ -49,7 +50,8 @@ void bind_params(ShaderBinder& binder, const AmbientParams& params)
 } // namespace
 
 ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, RGBuilder& builder,
-                                       const ScreenInputs& inputs, RGTextureHandle velocity, RGTextureHandle colour)
+                                       const ScreenInputs& inputs, RGTextureHandle velocity, RGTextureHandle colour,
+                                       const LightingHandles& lighting)
 {
     ViewState&             state    = view.state();
     const uint32_t         width    = state.width;
@@ -107,8 +109,9 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
     }
     builder.write_storage_texture(march.open);
     builder.write_storage_texture(march.bounce);
+    const MediaInputs media = read_media(builder, view, rs, lighting);
     builder.add_compute_pass("AmbientMarch",
-                             [params, inputs, velocity, lit, march,
+                             [params, inputs, velocity, lit, march, media,
                               march_with = pipeline.march](const RGResources& resources, GRICommandList& cmd)
                              {
                                  if (!march_with)
@@ -116,6 +119,7 @@ ScreenLightingHandles add_ambient_pass(SceneView& view, const RenderScene& rs, R
                                      return;
                                  }
                                  ShaderBinder binder(cmd, *march_with);
+                                 bind_media(binder, resources, media);
                                  bind_params(binder, params);
                                  binder.storage_texture("g_depth", resources.get(inputs.depth));
                                  binder.storage_texture("g_normal", resources.get(inputs.normal));

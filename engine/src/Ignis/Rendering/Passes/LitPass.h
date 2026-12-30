@@ -29,6 +29,17 @@ void bind_screen_lighting(ShaderBinder& binder, const RGResources& resources, co
 void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& resources, const LightingHandles& lighting,
                    const EnvironmentMaps& environment);
 
+// What a pass needs to take the air and fog back out of the last lit frame.
+struct MediaInputs
+{
+    SceneView*      view = nullptr;
+    LightingHandles lighting;
+    EnvironmentMaps environment;
+};
+// Declares that the next pass reads them.
+MediaInputs read_media(RGBuilder& builder, SceneView& view, const RenderScene& rs, const LightingHandles& lighting);
+void        bind_media(ShaderBinder& binder, const RGResources& resources, const MediaInputs& media);
+
 // The forward lit batches from first on whose material passes the filter.
 enum class LitBatches
 {

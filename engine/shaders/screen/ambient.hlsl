@@ -3,6 +3,8 @@
 // different one of each pixel's four every frame, and brought back with a filter that follows depth and normal.
 // Occlusion counts sectors of equal angle, which give the bent normal too. Bounced light counts a second set of equal
 // cosine weight, so that what a sample sends is a count of bits: an array of weights made this pass several times dearer.
+#include "Bindings.hlsl"
+#include "Media.hlsl"
 #include "Octahedral.hlsl"
 #include "Reprojection.hlsl"
 #include "ScreenNoise.hlsl"
@@ -30,7 +32,7 @@ struct AmbientParams
 };
 
 ConstantBuffer<AmbientParams> g_params : register(b0, space8);
-Texture2D<float>    g_depth : register(t0, space9);
+Texture2D<float>    g_depth : register(t22, space9);
 Texture2D<float4>   g_normal : register(t1, space9);
 RWTexture2D<float4> g_march : register(u2, space9); // bent normal, visibility
 Texture2D<float4>   g_traced : register(t3, space9);
@@ -61,6 +63,7 @@ float3 light_from(int2 q, float depth, float3 position, float level)
     uint2 size;
     g_colour.GetDimensions(mip, size.x, size.y, levels);
     float3 light = g_colour.Load(int3(min(uint2(uv * float2(size)), size - 1), mip)).rgb;
+    light        = remove_media(light, g_frame.camera_world_pos + position);
     // Held down as a whole, so a firefly keeps its hue.
     float brightest = max(light.r, max(light.g, light.b));
     return light * min(1.0, g_params.most / max(brightest, 1e-6));

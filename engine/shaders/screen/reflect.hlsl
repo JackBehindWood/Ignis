@@ -1,5 +1,7 @@
 // Screen space reflections (stochastic, Stachowiak 2015): one ray a traced pixel from the visible normals of the
 // surface's lobe (bounded, Eto and Tokuyoshi 2023), marched through the depth pyramid, then shared among neighbours.
+#include "Bindings.hlsl"
+#include "Media.hlsl"
 #include "Octahedral.hlsl"
 #include "Reprojection.hlsl"
 #include "ScreenNoise.hlsl"
@@ -29,7 +31,7 @@ struct ReflectParams
 };
 
 ConstantBuffer<ReflectParams> g_params : register(b0, space8);
-Texture2D<float>    g_depth : register(t0, space9);
+Texture2D<float>    g_depth : register(t22, space9);
 Texture2D<float4>   g_normal : register(t1, space9);
 Texture2D<float>    g_pyramid : register(t2, space9);
 Texture2D<float4>   g_colour : register(t3, space9);
@@ -243,6 +245,7 @@ void CSReflectTrace(uint3 id : SV_DispatchThreadID)
     uint2 size;
     g_colour.GetDimensions(mip, size.x, size.y, levels);
     float3 colour    = g_colour.Load(int3(min(uint2(uv * float2(size)), size - 1), mip)).rgb;
+    colour           = remove_media(colour, g_frame.camera_world_pos + H);
     float  brightest = max(colour.r, max(colour.g, colour.b));
     colour *= min(1.0, g_params.most / max(brightest, 1e-6));
 

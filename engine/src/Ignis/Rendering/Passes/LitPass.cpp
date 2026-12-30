@@ -90,6 +90,22 @@ void bind_lighting(ShaderBinder& binder, SceneView& view, const RGResources& res
     }
 }
 
+MediaInputs read_media(RGBuilder& builder, SceneView& view, const RenderScene& rs, const LightingHandles& lighting)
+{
+    MediaInputs media;
+    media.view                = &view;
+    media.lighting.atmosphere = lighting.atmosphere;
+    media.lighting.fog        = lighting.fog;
+    media.environment         = scene_environment(view, rs, lighting);
+    read_lighting(builder, media.lighting);
+    return media;
+}
+
+void bind_media(ShaderBinder& binder, const RGResources& resources, const MediaInputs& media)
+{
+    bind_lighting(binder, *media.view, resources, media.lighting, media.environment);
+}
+
 namespace
 {
 

@@ -112,6 +112,14 @@ Media media_to(float3 world_pos)
     return media;
 }
 
+// A colour of the lit frame as it left the surface, before the air and fog it was seen through.
+float3 remove_media(float3 colour, float3 world_pos)
+{
+    Media media = media_to(world_pos);
+    // Past this the fog holds too little of the surface to give it back.
+    return max(colour - media.inscatter, 0.0) / max(media.transmittance, 0.05);
+}
+
 // Sky light arriving at a surface from `dir`, through the fog above and around it.
 float3 fog_over_sky_light(float3 radiance, float3 world_pos, float3 dir)
 {
