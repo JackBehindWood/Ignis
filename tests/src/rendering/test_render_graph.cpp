@@ -198,6 +198,50 @@ TEST_SUITE("RenderGraph")
         }
     }
 
+    TEST_CASE("passes_on_the_same_targets_share_an_encoder")
+    {
+        IgnisTests::init_renderer();
+        const GRITexture2DPtr shared = make_output();
+        const GRITexture2DPtr other  = make_output();
+
+        const auto run = [&](const RGColorAttachmentDesc& second)
+        {
+            GRICommandList& cmd = RenderSystem::get_command_list();
+            cmd.begin_frame();
+            RGBuilder             builder;
+            const RGTextureHandle target = builder.import_texture("shared", shared.get());
+            const RGTextureHandle apart  = builder.import_texture("other", other.get());
+            builder.write_render_target(0, target, RGColorAttachmentDesc::clear({0.0f, 0.0f, 1.0f, 1.0f}));
+            builder.add_graphics_pass("First", [](const RGResources&, GRICommandList&) {});
+            builder.write_render_target(0, apart, RGColorAttachmentDesc::clear());
+            builder.add_graphics_pass("Apart", [](const RGResources&, GRICommandList&) {});
+            builder.write_render_target(0, target, second);
+            builder.add_graphics_pass("Second", [](const RGResources&, GRICommandList&) {});
+            builder.execute(cmd);
+            cmd.end_frame();
+            RenderSystem::submit();
+            RenderSystem::get_gri()->wait_for_frames(0);
+
+            Vector<String> names;
+            for (const GRIPassTiming& timing : RenderSystem::get_gri()->get_pass_timings())
+            {
+                names.push_back(timing.name);
+            }
+            return names;
+        };
+
+        Vector<uint8_t> pixels;
+        CHECK(run(RGColorAttachmentDesc::load()) == Vector<String>{"First + Second", "Apart"});
+        RenderSystem::get_gri()->read_texture_sync(shared.get(), 0, 0, pixels);
+        CHECK(pixels[0] == 0);
+        CHECK(pixels[2] == 255);
+
+        CHECK(run(RGColorAttachmentDesc::clear({0.0f, 1.0f, 0.0f, 1.0f})) ==
+              Vector<String>{"First", "Apart", "Second"});
+        RenderSystem::get_gri()->read_texture_sync(shared.get(), 0, 0, pixels);
+        CHECK(pixels[1] == 255);
+    }
+
     TEST_CASE("interleaved_chains_do_not_share_a_live_transient")
     {
         IgnisTests::init_renderer();

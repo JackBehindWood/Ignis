@@ -229,15 +229,22 @@ void MetalCommandContext::push_debug_group(const char* name)
     }
     const String      path  = m_event.empty() ? String(name) : m_event + "/" + name;
     const NS::String* label = NS::String::string(path.c_str(), NS::UTF8StringEncoding);
-    if (m_compute_encoder)
+    if (m_compute_encoder || m_render_encoder)
     {
-        // Chained compute passes share an encoder and so one timing.
+        // Passes that share an encoder share one timing.
         if (m_frame.samples && !m_frame.passes.empty())
         {
             String& timed = m_frame.passes.back().name;
             timed += timed.empty() ? name : String(" + ") + name;
         }
-        m_compute_encoder->get()->pushDebugGroup(label);
+        if (m_compute_encoder)
+        {
+            m_compute_encoder->get()->pushDebugGroup(label);
+        }
+        else
+        {
+            m_render_encoder->get()->pushDebugGroup(label);
+        }
         return;
     }
     IG_CORE_ASSERT(m_command_buffer, "push_debug_group called before begin_frame");
@@ -258,6 +265,11 @@ void MetalCommandContext::pop_debug_group()
     if (m_compute_encoder)
     {
         m_compute_encoder->get()->popDebugGroup();
+        return;
+    }
+    if (m_render_encoder)
+    {
+        m_render_encoder->get()->popDebugGroup();
         return;
     }
     m_group.clear();

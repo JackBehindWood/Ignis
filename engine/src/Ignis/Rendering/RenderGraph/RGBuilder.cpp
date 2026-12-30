@@ -254,6 +254,39 @@ static bool all_barriers_waw(const Vector<RGBarrier>& barriers, size_t previous)
     return true;
 }
 
+// Within one encoder only the targets themselves need no barrier: they are drawn and tested in order. Anything else
+// that waits for a pass of the group ends the group.
+static bool stays_in_encoder(const RGPassBase& next, const Vector<RGBarrier>& barriers, size_t start,
+                             const Vector<GRITexture2D*>& textures)
+{
+    for (const RGBarrier& barrier : barriers)
+    {
+        if (barrier.producer < start)
+        {
+            continue;
+        }
+        bool target = false;
+        for (uint32_t s = 0; s < next.num_color_slots; ++s)
+        {
+            const uint16_t id = next.color_slots[s].texture_id;
+            target |= id != k_rg_invalid_id && textures[id] == barrier.resource &&
+                      barrier.new_access == GRIAccessFlags::RenderTarget;
+        }
+        if (next.has_depth && textures[next.depth_slot.texture_id] == barrier.resource)
+        {
+            const uint16_t id = next.depth_slot.texture_id;
+            const bool     sampled =
+                std::find(next.texture_reads.begin(), next.texture_reads.end(), id) != next.texture_reads.end();
+            target |= !sampled;
+        }
+        if (!target)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 void RGBuilder::execute(GRICommandList& cmd)
 {
     m_graph.compile();
@@ -379,57 +412,90 @@ void RGBuilder::execute(GRICommandList& cmd)
                 compute_chain_open = false;
             }
 
+            size_t last = si;
+            while (!RenderSystem::get_gri()->is_isolated_pass_timing() && last + 1 < pass_count)
+            {
+                const RGPassBase& next = *m_graph.m_passes[m_graph.m_sorted_passes[last + 1]];
+                if (!continues_targets(pass, next) ||
+                    !stays_in_encoder(next, m_graph.m_sorted_barriers[last + 1], si, m_graph.m_resolved_tex))
+                {
+                    break;
+                }
+                ++last;
+            }
+
             // Assemble MetalPassResourceList: storage buffer/texture deps + IndirectBuffer reads.
             // begin_render_pass sweeps this list with useResource so Metal schedules all draws.
             Vector<GRIBuffer*>    res_bufs;
             Vector<GRITexture2D*> res_texs;
+            GRIRenderPassInfo     info = m_graph.build_pass_info(pass);
 
-            for (uint16_t bid : pass.storage_buffer_reads)
+            const auto add_buffer = [&](uint16_t bid)
             {
                 if (GRIBuffer* p = m_graph.m_resolved_buf[bid])
                 {
                     res_bufs.push_back(p);
                 }
-            }
-            for (uint16_t bid : pass.storage_buffer_writes)
+            };
+            const auto add_texture = [&](uint16_t tid)
             {
-                if (GRIBuffer* p = m_graph.m_resolved_buf[bid])
+                if (GRITexture2D* p = m_graph.m_resolved_tex[tid])
                 {
-                    res_bufs.push_back(p);
+                    res_texs.push_back(p);
                 }
-            }
-            for (uint16_t bid : pass.buffer_reads)
+            };
+
+            for (size_t k = si; k <= last; ++k)
             {
-                if (has_flag(m_graph.m_buffers[bid].desc.usage, GRIBufferUsage::IndirectBuffer))
+                const RGPassBase& member = *m_graph.m_passes[m_graph.m_sorted_passes[k]];
+                std::for_each(member.storage_buffer_reads.begin(), member.storage_buffer_reads.end(), add_buffer);
+                std::for_each(member.storage_buffer_writes.begin(), member.storage_buffer_writes.end(), add_buffer);
+                for (uint16_t bid : member.buffer_reads)
                 {
-                    if (GRIBuffer* p = m_graph.m_resolved_buf[bid])
+                    if (has_flag(m_graph.m_buffers[bid].desc.usage, GRIBufferUsage::IndirectBuffer))
                     {
-                        res_bufs.push_back(p);
+                        add_buffer(bid);
                     }
                 }
-            }
-            for (uint16_t tid : pass.storage_texture_reads)
-            {
-                if (GRITexture2D* p = m_graph.m_resolved_tex[tid])
+                std::for_each(member.storage_texture_reads.begin(), member.storage_texture_reads.end(), add_texture);
+                std::for_each(member.storage_texture_writes.begin(), member.storage_texture_writes.end(), add_texture);
+
+                // A target is kept if any pass of the group asked for it to be.
+                const GRIRenderPassInfo stored = m_graph.build_pass_info(member);
+                for (uint32_t c = 0; c < info.num_explicit_colour_targets; ++c)
                 {
-                    res_texs.push_back(p);
+                    if (stored.colour_targets[c].store_action != GRIStoreAction::DontCare)
+                    {
+                        info.colour_targets[c].store_action = stored.colour_targets[c].store_action;
+                    }
                 }
-            }
-            for (uint16_t tid : pass.storage_texture_writes)
-            {
-                if (GRITexture2D* p = m_graph.m_resolved_tex[tid])
+                if (stored.depth_stencil_target.store_action != GRIStoreAction::DontCare)
                 {
-                    res_texs.push_back(p);
+                    info.depth_stencil_target.store_action = stored.depth_stencil_target.store_action;
                 }
             }
 
-            GRIRenderPassInfo info = m_graph.build_pass_info(pass);
+            const GRITexture2D* target = pass.num_color_slots > 0 && pass.color_slots[0].texture_id != k_rg_invalid_id
+                                             ? info.colour_targets[0].render_target
+                                             : info.depth_stencil_target.depth_stencil_target;
+
             cmd.set_pass_event(pass.event);
             cmd.push_debug_group(pass.name);
             cmd.begin_render_pass(info, std::move(res_bufs), std::move(res_texs));
             pass.run_execute(RGResources(pass, m_graph.m_resolved_tex, m_graph.m_resolved_buf), cmd);
+            for (size_t k = si + 1; k <= last; ++k)
+            {
+                RGPassBase& member = *m_graph.m_passes[m_graph.m_sorted_passes[k]];
+                cmd.set_viewport(0, 0, target->get_width(), target->get_height());
+                cmd.set_depth_bias(0.0f, 0.0f, false);
+                cmd.set_pass_event(member.event);
+                cmd.push_debug_group(member.name);
+                member.run_execute(RGResources(member, m_graph.m_resolved_tex, m_graph.m_resolved_buf), cmd);
+                cmd.pop_debug_group();
+            }
             cmd.end_render_pass();
             cmd.pop_debug_group();
+            si = last;
         }
     }
 

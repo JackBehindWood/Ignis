@@ -37,6 +37,10 @@ public:
     {
         m_context.set_isolated_pass_timing(isolated);
     }
+    bool is_isolated_pass_timing() const override
+    {
+        return m_context.is_isolated_pass_timing();
+    }
 
     GRITexture2DPtr create_texture2d(const GRITexture2DDesc& desc) override;
     GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc) override;

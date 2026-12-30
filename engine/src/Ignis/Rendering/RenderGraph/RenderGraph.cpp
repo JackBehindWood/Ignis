@@ -492,8 +492,20 @@ void RenderGraph::compile()
         m_sorted_passes.reserve(live_count);
         while (!q.empty())
         {
-            uint16_t idx = q.front();
-            q.pop_front();
+            // A ready pass that can stay in the last one's encoder goes first; otherwise first in, first out.
+            auto next = q.begin();
+            if (!m_sorted_passes.empty())
+            {
+                const RGPassBase& last = *m_passes[m_sorted_passes.back()];
+                next =
+                    std::find_if(q.begin(), q.end(), [&](uint16_t i) { return continues_targets(last, *m_passes[i]); });
+                if (next == q.end())
+                {
+                    next = q.begin();
+                }
+            }
+            const uint16_t idx = *next;
+            q.erase(next);
             m_sorted_passes.push_back(idx);
             for (uint16_t succ : successors[idx])
             {

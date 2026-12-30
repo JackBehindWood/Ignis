@@ -36,6 +36,7 @@ public:
     // Submits and waits for every pass on its own, so that its time is its own. Far slower: for measuring. Takes
     // effect from the next frame.
     virtual void set_isolated_pass_timing(bool isolated) = 0;
+    virtual bool is_isolated_pass_timing() const         = 0;
 
     virtual GRITexture2DPtr create_texture2d(const GRITexture2DDesc& desc) = 0;
     virtual GRITexture2DPtr create_cubemap(const GRITexture2DDesc& desc)   = 0;

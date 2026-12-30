@@ -102,6 +102,10 @@ public:
     {
         m_isolate_next = isolated;
     }
+    bool is_isolated_pass_timing() const
+    {
+        return m_isolate_next;
+    }
 
     virtual void push_debug_group(const char* name) override;
     virtual void pop_debug_group() override;

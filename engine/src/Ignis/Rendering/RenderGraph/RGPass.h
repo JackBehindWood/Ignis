@@ -46,6 +46,28 @@ protected:
     ~RGPassBase() = default;
 };
 
+// Whether next only draws on top of what first drew into, so that both can share one render encoder.
+inline bool continues_targets(const RGPassBase& first, const RGPassBase& next)
+{
+    if (first.pass_type != RGPassType::Graphics || next.pass_type != RGPassType::Graphics ||
+        first.num_color_slots != next.num_color_slots || first.has_depth != next.has_depth ||
+        (next.num_color_slots == 0 && !next.has_depth))
+    {
+        return false;
+    }
+    for (uint32_t s = 0; s < next.num_color_slots; ++s)
+    {
+        const bool used = next.color_slots[s].texture_id != k_rg_invalid_id;
+        if (first.color_slots[s].texture_id != next.color_slots[s].texture_id ||
+            (used && next.color_slots[s].load_action != GRILoadAction::Load))
+        {
+            return false;
+        }
+    }
+    return !next.has_depth || (first.depth_slot.texture_id == next.depth_slot.texture_id &&
+                               next.depth_slot.load_action == GRILoadAction::Load);
+}
+
 template <typename ExecuteFn>
 struct TypedRGPass final : public RGPassBase
 {
