@@ -3,7 +3,7 @@
 #include "../support/scene.h"
 #include "../support/screen_reference.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
-#include "Ignis/Rendering/ScreenSpace/Pyramids.h"
+#include "Ignis/Rendering/Modules/Bounce/Pyramids.h"
 
 #include <cstdlib>
 #include <cstring>

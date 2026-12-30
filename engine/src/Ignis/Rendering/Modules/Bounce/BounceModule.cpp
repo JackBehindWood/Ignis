@@ -8,7 +8,7 @@
 #include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Rendering/Modules/Bounce/AmbientPass.h"
-#include "Ignis/Rendering/ScreenSpace/Pyramids.h"
+#include "Ignis/Rendering/Modules/Bounce/Pyramids.h"
 #include "Ignis/Rendering/Modules/Bounce/ReflectionPass.h"
 #include "Ignis/Rendering/Modules/Bounce/ScreenDebug.h"
 
@@ -17,6 +17,10 @@ namespace Ignis
 
 void BounceModule::create_pipelines(PipelineContext& context)
 {
+    m_pipelines.pyramids    = {context.compute("modules/bounce/pyramid.hlsl", "CSDepthBase"),
+                               context.compute("modules/bounce/pyramid.hlsl", "CSDepthDown"),
+                               context.compute("modules/bounce/pyramid.hlsl", "CSColourBase"),
+                               context.compute("modules/bounce/pyramid.hlsl", "CSColourDown")};
     m_pipelines.ambient     = {context.compute("modules/bounce/ambient.hlsl", "CSAmbientMarch"),
                                context.compute("modules/bounce/ambient.hlsl", "CSAmbientUpsample")};
     m_pipelines.denoise     = {context.compute("modules/bounce/denoise.hlsl", "CSDenoiseTemporal"),
@@ -45,6 +49,13 @@ void BounceModule::record(RecordPoint point, RecordContext& context)
             add_screen_debug_pass(view, builder, m_pipelines, *screen, context.blackboard.add<ScreenLightingHandles>());
         return;
     }
+    // Kept for the next frame where nothing accumulates one. Debug views hold display colours, which must not be read
+    // back as light.
+    if (point == RecordPoint::Image && !state.temporal && rs.screen.reads_lit_colour() && view.scene_debug_mode() == 0)
+    {
+        add_colour_history(view, builder, m_pipelines.pyramids, context.blackboard.find<SurfaceImages>()->color,
+                           context.blackboard.find<RGHistoryTextureHandles>()->current);
+    }
     if (point != RecordPoint::AfterGeometry)
     {
         return;
@@ -56,14 +67,15 @@ void BounceModule::record(RecordPoint point, RecordContext& context)
     ScreenLightingHandles&         out      = context.blackboard.add<ScreenLightingHandles>();
 
     // Only reflections march the depth pyramid, and only they and bounce light read the last lit frame.
-    const RGTextureHandle closest =
-        rs.screen.reflections ? add_depth_pyramid(view, builder, screen->depth) : RGTextureHandle{};
-    RGTextureHandle colour;
+    const RGTextureHandle closest = rs.screen.reflections
+                                        ? add_depth_pyramid(view, builder, m_pipelines.pyramids, screen->depth)
+                                        : RGTextureHandle{};
+    RGTextureHandle       colour;
     if (rs.screen.reads_lit_colour())
     {
         // Read before this frame's lit colour replaces the pre-exposure it was stored at.
         const float scale = lit.previous_valid ? state.pre_exposure / state.history_pre_exposure : 0.0f;
-        colour            = add_colour_pyramid(view, builder, lit.previous, scale);
+        colour            = add_colour_pyramid(view, builder, m_pipelines.pyramids, lit.previous, scale);
     }
     if (rs.screen.ambient_occlusion || rs.screen.gi)
     {

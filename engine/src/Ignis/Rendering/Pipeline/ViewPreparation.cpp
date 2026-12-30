@@ -10,7 +10,7 @@
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
 #include "Ignis/Rendering/Pipeline/Jitter.h"
-#include "Ignis/Rendering/PostProcess/ExposurePass.h"
+#include "Ignis/Rendering/Passes/ExposurePass.h"
 
 namespace Ignis
 {
@@ -464,16 +464,9 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     // The sample count follows the shading path, which changes without the view changing size.
     view.resize(state.width, state.height);
 
-    GPUFrameData fd = rs.frame_data;
-    fd.debug_mode   = view.scene_debug_mode();
-    state.develop   = rs.develop;
-    state.post      = rs.post;
-    if (!view.post_effects || !Renderer::get_modules().is_provided<PostRole>())
-    {
-        state.post              = {};
-        state.post.lut_strength = 0.0f;
-    }
-    state.colour_lut      = rs.colour_lut;
+    GPUFrameData fd       = rs.frame_data;
+    fd.debug_mode         = view.scene_debug_mode();
+    state.develop         = rs.develop;
     state.screen_settings = rs.screen;
     // The material and direct light views show nothing the effects change.
     const uint32_t shown = view.scene_debug_mode();

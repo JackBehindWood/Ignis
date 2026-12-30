@@ -43,13 +43,11 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     spec.forbid(interface, upper, because="modules are built on the interface, not the other way round")
     for module in modules:
         spec.forbid(module, [other for other in modules if other is not module], because="modules stand alone")
-    post = spec.module("Ignis/Rendering/PostProcess")
-    spec.forbid(lower, post, because="post passes are built on these, not the other way round")
     screen = spec.module("Ignis/Rendering/ScreenSpace")
     spec.forbid(lower, screen, because="screen space passes are built on these, not the other way round")
     passes = upper[2]
     orchestrators = spec.files("orchestrators", "Ignis/Rendering/Pipeline/{SceneRenderer,ForwardPipeline,DeferredPipeline}.h")
-    spec.forbid([passes, post, screen], orchestrators, because="passes are shared by the pipelines that order them")
+    spec.forbid([passes, screen], orchestrators, because="passes are shared by the pipelines that order them")
 
     spec.forbid(engine, metal, unless=gri_factory, because="only the GRI factory picks Metal")
     spec.forbid(engine, spirv, unless=shader_factory, because="only the shader compiler front end reaches SPIR-V")

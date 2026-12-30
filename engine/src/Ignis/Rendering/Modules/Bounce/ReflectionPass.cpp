@@ -8,8 +8,8 @@
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Rendering/Modules/Bounce/Denoiser.h"
-#include "Ignis/Rendering/ScreenSpace/Reprojection.h"
-#include "Ignis/Rendering/ScreenSpace/ScreenTargets.h"
+#include "Ignis/Rendering/Modules/Bounce/Reprojection.h"
+#include "Ignis/Rendering/Modules/Bounce/ScreenTargets.h"
 
 #include "Ignis/Rendering/Modules/Bounce/BouncePipelines.h"
 

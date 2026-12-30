@@ -5,6 +5,8 @@
 #include "Ignis/Rendering/Resources/GlobalEngineCache.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 #include "Ignis/Rendering/Modules/Post/BloomPass.h"
+#include "Ignis/Rendering/Modules/Post/PostSettings.h"
+#include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/Modules/Post/WhiteBalance.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
@@ -31,7 +33,24 @@ struct PostParams
     float       _pad;
 };
 
+// The view's own: neutral where its effects are turned off.
+struct PostViewState final : ModuleViewState
+{
+    PostSettings settings;
+};
+
 } // namespace
+
+void PostModule::prepare(PrepareContext& context)
+{
+    PostSettings& settings = context.view.state().state_of<PostViewState>(*this).settings;
+    settings               = context.scene.settings.get<PostSettings>();
+    if (!context.view.post_effects)
+    {
+        settings              = {};
+        settings.lut_strength = 0.0f;
+    }
+}
 
 void PostModule::create_pipelines(PipelineContext& context)
 {
@@ -48,14 +67,13 @@ void PostModule::create_pipelines(PipelineContext& context)
 void PostModule::develop(DevelopContext& context)
 {
     SceneView&          view     = context.view;
-    const ViewState&    state    = view.state();
-    const PostSettings& settings = state.post;
+    const PostSettings& settings = view.state().state_of<PostViewState>(*this).settings;
     const uint32_t      shown    = view.post_debug_mode();
 
     RGTextureHandle bloom;
     if (!view.replaces_image() && settings.bloom && (settings.bloom_intensity > 0.0f || shown == 1))
     {
-        bloom = add_bloom_passes(view, context.builder, context.color, m_bloom);
+        bloom = add_bloom_passes(view, context.builder, context.color, m_bloom, settings.bloom_scatter);
     }
 
     const Math::Vec3f cones = white_balance_scale(settings.temperature, settings.tint);
@@ -65,7 +83,7 @@ void PostModule::develop(DevelopContext& context)
     params.contrast     = settings.contrast;
     params.saturation   = settings.saturation;
     params.cone_scale   = cones;
-    params.lut_strength = state.colour_lut && shown == 0 ? settings.lut_strength : 0.0f;
+    params.lut_strength = settings.lut && shown == 0 ? settings.lut_strength : 0.0f;
     params.lift         = settings.lift;
     params.dither       = view.dither && shown != 2 ? 1.0f : 0.0f;
     params.gamma        = settings.gamma;
@@ -74,7 +92,7 @@ void PostModule::develop(DevelopContext& context)
     const auto uniforms = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
 
     // A shader that names a texture needs one bound, used or not.
-    const GRITexture2DPtr lut = state.colour_lut ? state.colour_lut : Renderer::get_global_cache().get_identity_lut();
+    const GRITexture2DPtr lut = settings.lut ? settings.lut : Renderer::get_global_cache().get_identity_lut();
     context.published.add("g_post", uniforms.buffer, uniforms.offset);
     context.published.add("g_bloom", bloom.is_valid() ? bloom : context.color);
     context.published.add("g_lut", context.builder.import_texture("colour_lut", lut.get()));

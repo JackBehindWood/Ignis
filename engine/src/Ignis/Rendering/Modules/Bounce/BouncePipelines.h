@@ -7,6 +7,7 @@ namespace Ignis
 
 struct BouncePipelines
 {
+    PyramidPipelines                pyramids;
     AmbientPipelines                ambient;
     DenoisePipelines                denoise;
     ReflectionPipelines             reflections;

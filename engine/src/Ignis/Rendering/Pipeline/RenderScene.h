@@ -7,8 +7,8 @@
 #include "Ignis/Rendering/Resources/RenderMesh.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Pipeline/FrameData.h"
-#include "Ignis/Rendering/PostProcess/DevelopSettings.h"
-#include "Ignis/Rendering/PostProcess/PostSettings.h"
+#include "Ignis/Rendering/Pipeline/DevelopSettings.h"
+#include "Ignis/Rendering/Pipeline/SceneSettings.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
 
 namespace Ignis
@@ -111,8 +111,7 @@ struct RenderScene
     float                      contact_length  = 0.2f; // of the sun's contact shadows; zero for none
     bool                       has_sky         = false;
     SkyCamera                  sky_camera;
-    String                     environment_key; // the photographed sky, as the scene names it
-    GRITexture2DPtr            colour_lut;      // 3D, for the graded image; none when the scene has no table
+    String                     environment_key;                   // the photographed sky, as the scene names it
     Math::Vec3f                sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
     Optional<AtmosphereParams> atmosphere;
     float                      aerial_scale = 1.0f; // of the air between camera and scene; zero for none
@@ -120,7 +119,7 @@ struct RenderScene
     Vector<MovedProxy>         moved; // visible ones
     uint64_t                   scene_revision = 0;
     DevelopSettings            develop;
-    PostSettings               post;
+    SceneSettings              settings; // of the modules
     ScreenEffectSettings       screen;
 };
 

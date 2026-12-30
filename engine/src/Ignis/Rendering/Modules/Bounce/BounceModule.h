@@ -13,7 +13,7 @@ class BounceModule final : public RenderModule
 public:
     static constexpr StringView k_name = "bounce";
     using Provides                     = TypeList<IndirectRole>;
-    using After                        = TypeList<ShadowRole>;
+    using After                        = TypeList<ShadowRole, ResolveRole>;
 
     void create_pipelines(PipelineContext& context) override;
     void record(RecordPoint point, RecordContext& context) override;

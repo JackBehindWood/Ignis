@@ -429,10 +429,6 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
     };
     s_global_cache.set_fog_pipelines({compute("fog/inject.hlsl"), compute("fog/integrate.hlsl")});
 
-    s_global_cache.set_pyramid_pipelines(
-        {compute("screen/pyramid.hlsl", "CSDepthBase"), compute("screen/pyramid.hlsl", "CSDepthDown"),
-         compute("screen/pyramid.hlsl", "CSColourBase"), compute("screen/pyramid.hlsl", "CSColourDown")});
-
     ShaderCompilerOptions cull_opts;
     cull_opts.stages[0] = {GRIShaderStage::Compute};
     cull_opts.count     = 1;

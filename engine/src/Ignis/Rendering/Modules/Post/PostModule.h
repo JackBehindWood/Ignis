@@ -15,6 +15,7 @@ public:
     using Provides                     = TypeList<PostRole>;
 
     void create_pipelines(PipelineContext& context) override;
+    void prepare(PrepareContext& context) override;
     void develop(DevelopContext& context) override;
 
 private:

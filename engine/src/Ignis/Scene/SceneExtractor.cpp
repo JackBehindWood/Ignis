@@ -11,6 +11,7 @@
 #include "Ignis/Rendering/Resources/PBRMaterialParams.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
+#include "Ignis/Rendering/Modules/Post/PostSettings.h"
 #include "Ignis/Scene/MaterialResolver.h"
 #include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
 #include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
@@ -506,10 +507,9 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     add_punctual_lights(scene, camera);
     fd.num_punctual_lights = static_cast<uint32_t>(m_scene.lights.size()) - fd.num_directional_lights;
 
-    m_scene.develop          = {};
-    m_scene.post             = {};
-    m_scene.colour_lut       = nullptr;
-    m_scene.develop.exposure = Photometry::exposure_from_ev100(Photometry::k_default_ev100);
+    m_scene.develop                     = {};
+    m_scene.settings.of<PostSettings>() = {};
+    m_scene.develop.exposure            = Photometry::exposure_from_ev100(Photometry::k_default_ev100);
     // Each part is the first of its kind in the scene; a part that is absent keeps the defaults.
     const auto first = [&](auto tag, const auto& take)
     {
@@ -562,9 +562,9 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     first(TypeTag<BloomComponent>{},
           [&](const BloomComponent& c)
           {
-              m_scene.post.bloom           = true;
-              m_scene.post.bloom_intensity = c.intensity;
-              m_scene.post.bloom_scatter   = c.scatter;
+              m_scene.settings.of<PostSettings>().bloom           = true;
+              m_scene.settings.of<PostSettings>().bloom_intensity = c.intensity;
+              m_scene.settings.of<PostSettings>().bloom_scatter   = c.scatter;
           });
     first(TypeTag<TonemapComponent>{},
           [&](const TonemapComponent& c)
@@ -575,15 +575,15 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     first(TypeTag<ColourGradingComponent>{},
           [&](const ColourGradingComponent& c)
           {
-              m_scene.post.temperature  = c.temperature;
-              m_scene.post.tint         = c.tint;
-              m_scene.post.contrast     = c.contrast;
-              m_scene.post.saturation   = c.saturation;
-              m_scene.post.lift         = c.lift;
-              m_scene.post.gamma        = c.gamma;
-              m_scene.post.gain         = c.gain;
-              m_scene.post.lut_strength = c.lut_strength;
-              m_scene.colour_lut        = c.lut && c.lut == m_lut_id ? m_lut : nullptr;
+              m_scene.settings.of<PostSettings>().temperature  = c.temperature;
+              m_scene.settings.of<PostSettings>().tint         = c.tint;
+              m_scene.settings.of<PostSettings>().contrast     = c.contrast;
+              m_scene.settings.of<PostSettings>().saturation   = c.saturation;
+              m_scene.settings.of<PostSettings>().lift         = c.lift;
+              m_scene.settings.of<PostSettings>().gamma        = c.gamma;
+              m_scene.settings.of<PostSettings>().gain         = c.gain;
+              m_scene.settings.of<PostSettings>().lut_strength = c.lut_strength;
+              m_scene.settings.of<PostSettings>().lut          = c.lut && c.lut == m_lut_id ? m_lut : nullptr;
           });
     m_scene.fog.reset();
     first(TypeTag<FogComponent>{},
@@ -598,7 +598,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         m_scene.fog->base_height = transform.position.y;
         break;
     }
-    first(TypeTag<VignetteComponent>{}, [&](const VignetteComponent& c) { m_scene.post.vignette = c.strength; });
+    first(TypeTag<VignetteComponent>{},
+          [&](const VignetteComponent& c) { m_scene.settings.of<PostSettings>().vignette = c.strength; });
     first(TypeTag<ShadowSettingsComponent>{},
           [&](const ShadowSettingsComponent& c)
           {

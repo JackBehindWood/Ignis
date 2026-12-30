@@ -9,9 +9,8 @@
 #include "Ignis/Rendering/Passes/DepthPrePass.h"
 #include "Ignis/Rendering/Passes/LightClusterPass.h"
 #include "Ignis/Rendering/Passes/MotionPass.h"
-#include "Ignis/Rendering/PostProcess/ExposurePass.h"
-#include "Ignis/Rendering/PostProcess/PostPasses.h"
-#include "Ignis/Rendering/ScreenSpace/Pyramids.h"
+#include "Ignis/Rendering/Passes/ExposurePass.h"
+#include "Ignis/Rendering/Passes/PostPasses.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenInputs.h"
 #include "Ignis/Rendering/Pipeline/ViewPreparation.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
@@ -161,11 +160,6 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     }
     record_modules(RecordPoint::Image, context);
 
-    // Debug views hold display colours, which must not be read back as light. An accumulated frame is its own history.
-    if (state.screen && rs.screen.reads_lit_colour() && !state.temporal && view.scene_debug_mode() == 0)
-    {
-        add_colour_history(view, builder, images.color, lit.current);
-    }
     record_modules(RecordPoint::Debug, context);
     handles.color = images.color;
     if (state.temporal || state.screen)

@@ -6,8 +6,7 @@
 #include "Ignis/Rendering/ShadowMaps/Shadows.h"
 #include "Ignis/Rendering/ShadowMaps/ShadowCache.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
-#include "Ignis/Rendering/PostProcess/DevelopSettings.h"
-#include "Ignis/Rendering/PostProcess/PostSettings.h"
+#include "Ignis/Rendering/Pipeline/DevelopSettings.h"
 #include "Ignis/Rendering/ScreenSpace/ScreenEffectSettings.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
 #include "Ignis/Rendering/Resources/Material.h"
@@ -187,9 +186,7 @@ struct ViewState
     Math::Vec3f     sky_scale            = {1.0f, 1.0f, 1.0f};
     GPUFog          fog{}; // all zero without fog
     DevelopSettings develop;
-    PostSettings    post;
     ExposureStats   exposure_stats;
-    GRITexture2DPtr colour_lut;
     GRIBufferPtr    exposure;  // of an adapting view, carried from frame to frame
     GRIBufferPtr    histogram; // cleared by the pass that reads it
     bool            adapting          = false;

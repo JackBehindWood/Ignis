@@ -45,7 +45,7 @@ void add_level(RGBuilder& builder, const char* name, SharedPtr<Material> materia
 } // namespace
 
 RGTextureHandle add_bloom_passes(SceneView& view, RGBuilder& builder, RGTextureHandle color,
-                                 const BloomMaterials& materials)
+                                 const BloomMaterials& materials, float scatter)
 {
     const ViewState& state = view.state();
 
@@ -75,8 +75,7 @@ RGTextureHandle add_bloom_passes(SceneView& view, RGBuilder& builder, RGTextureH
     for (size_t i = sizes.size() - 1; i-- > 0;)
     {
         const RGTextureHandle up = builder.create_texture("bloom_up", sizes[i]);
-        add_level(builder, "BloomUp", materials[1], source, down[i], up,
-                  {0.0f, exposure, state.post.bloom_scatter, 0.0f});
+        add_level(builder, "BloomUp", materials[1], source, down[i], up, {0.0f, exposure, scatter, 0.0f});
         source = up;
     }
     return source;

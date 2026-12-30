@@ -14,6 +14,6 @@ using BloomMaterials = Array<SharedPtr<Material>, 2>;
 
 // The spread light of the scene's image at half its size, or nothing for an image too small to halve.
 RGTextureHandle add_bloom_passes(SceneView& view, RGBuilder& builder, RGTextureHandle color,
-                                 const BloomMaterials& materials);
+                                 const BloomMaterials& materials, float scatter);
 
 } // namespace Ignis
