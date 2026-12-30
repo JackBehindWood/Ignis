@@ -125,13 +125,14 @@ void EditorLayer::update(Timestep ts)
     const RenderSettings& rendering = EngineSettingsManager::get().settings().rendering;
     Renderer::set_msaa_samples(rendering.msaa_samples);
     Renderer::set_shading_path(rendering.shading_path);
-    m_viewport.view.temporal_aa    = rendering.temporal_aa;
-    m_viewport.view.sharpness      = rendering.sharpness;
-    m_viewport.view.screen_quality = rendering.screen_quality;
-    m_viewport.view.shadow_quality = rendering.shadow_quality;
-    m_viewport.view.dither         = true;
-    m_viewport.view.auto_exposure  = true;
-    m_viewport.view.delta_time     = ts;
+    m_viewport.view.temporal_aa        = rendering.temporal_aa;
+    m_viewport.view.sharpness          = rendering.sharpness;
+    m_viewport.view.screen_quality     = rendering.screen_quality;
+    m_viewport.view.shadow_quality     = rendering.shadow_quality;
+    m_viewport.view.volumetric_quality = rendering.volumetric_quality;
+    m_viewport.view.dither             = true;
+    m_viewport.view.auto_exposure      = true;
+    m_viewport.view.delta_time         = ts;
 
     EditorAssetManager::get().update(2.0f);
 

@@ -466,6 +466,31 @@ TEST_SUITE("Fog")
         CHECK(watcher.frame(dark.scene, dark.camera) < 0.03f * want);
     }
 
+    TEST_CASE("quality_sets_how_finely_fog_is_sampled")
+    {
+        Dark              dark;
+        const Math::Vec3f at{0.0f, 3.0f, 10.0f};
+        add_lamp(dark.scene, at, 5000.0f);
+        const float want =
+            0.5f * dark.per_nit * glow_along(at, 5000.0f, 30.0f, 0.05f, 20.0f, [](Math::Vec3f) { return 1.0f; });
+        Watcher watcher;
+        for (const auto& [quality, tile, slices] :
+             {std::tuple{VolumetricQuality::Low, 24u, 48u}, std::tuple{VolumetricQuality::High, 16u, 64u},
+              std::tuple{VolumetricQuality::Ultra, 12u, 96u}})
+        {
+            watcher.view.volumetric_quality = quality;
+            float seen                      = 0.0f;
+            for (int i = 0; i < 24; ++i)
+            {
+                seen = watcher.frame(dark.scene, dark.camera);
+            }
+            const RGTextureDesc& froxels = watcher.view.state().fog_history.desc();
+            CHECK(froxels.width == (k_size + tile - 1) / tile);
+            CHECK(froxels.depth == slices);
+            CHECK(seen == doctest::Approx(want).epsilon(0.08).scale(0.0));
+        }
+    }
+
     TEST_CASE("a_screen_reflection_is_not_fogged_twice")
     {
         const FlatSky flat;

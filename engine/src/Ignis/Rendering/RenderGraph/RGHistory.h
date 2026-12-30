@@ -33,6 +33,14 @@ protected:
 
 class RGHistoryTexture : public RGHistory
 {
+public:
+    // Of the copies it holds now.
+    const RGTextureDesc& desc() const
+    {
+        return m_desc;
+    }
+
+private:
     friend class RGBuilder;
 
     GRITexture2DPtr m_textures[2];

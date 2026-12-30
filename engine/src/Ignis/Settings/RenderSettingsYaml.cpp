@@ -22,6 +22,7 @@ void read_render_settings(const YamlReader& reader, RenderSettings& out)
     out.sharpness       = reader.get_nested<float>(k_map, "sharpness", out.sharpness);
     const String screen = reader.get_nested<String>(k_map, "screen_quality", "");
     const String shadows = reader.get_nested<String>(k_map, "shadow_quality", "");
+    const String volumes = reader.get_nested<String>(k_map, "volumetric_quality", "");
     for (uint8_t i = 0; i < 3; ++i)
     {
         if (screen == k_qualities[i])
@@ -31,6 +32,10 @@ void read_render_settings(const YamlReader& reader, RenderSettings& out)
         if (shadows == k_qualities[i])
         {
             out.shadow_quality = static_cast<ShadowQuality>(i);
+        }
+        if (volumes == k_qualities[i])
+        {
+            out.volumetric_quality = static_cast<VolumetricQuality>(i);
         }
     }
 }
@@ -46,6 +51,7 @@ void write_render_settings(YamlWriter& writer, const RenderSettings& settings)
         .set("sharpness", settings.sharpness)
         .set("screen_quality", String(k_qualities[static_cast<uint8_t>(settings.screen_quality)]))
         .set("shadow_quality", String(k_qualities[static_cast<uint8_t>(settings.shadow_quality)]))
+        .set("volumetric_quality", String(k_qualities[static_cast<uint8_t>(settings.volumetric_quality)]))
         .end_map();
 }
 

@@ -36,7 +36,7 @@ float aerial_range(const RenderScene& rs)
 }
 
 // None for an orthographic camera, whose rays do not spread from a point.
-GPUFog fog_constants(const RenderScene& rs, const ViewState& state)
+GPUFog fog_constants(const RenderScene& rs, const ViewState& state, VolumetricQuality quality)
 {
     if (!rs.fog || rs.fog->density <= 0.0f || rs.camera.projection.m[15] != 0.0f)
     {
@@ -50,9 +50,10 @@ GPUFog fog_constants(const RenderScene& rs, const ViewState& state)
         toward_sun              = -sun.direction;
         sun_light               = sun.color * (sun.intensity * sun.volumetric * state.pre_exposure);
     }
-    GPUFog     fog    = make_fog(*rs.fog, rs.camera.position.y, toward_sun, sun_light, state.sky_scale);
-    const auto extent = [](uint32_t pixels)
-    { return static_cast<float>(pixels) / static_cast<float>((pixels + k_fog_tile - 1) / k_fog_tile * k_fog_tile); };
+    GPUFog         fog    = make_fog(*rs.fog, rs.camera.position.y, toward_sun, sun_light, state.sky_scale);
+    const uint32_t tile   = fog_grid(quality).tile;
+    const auto     extent = [tile](uint32_t pixels)
+    { return static_cast<float>(pixels) / static_cast<float>((pixels + tile - 1) / tile * tile); };
     fog.volume = {Math::max(rs.fog->volumetric_distance, 1.0f), extent(state.width), extent(state.height), 0.0f};
     return fog;
 }
@@ -525,7 +526,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     fd.exposure                = state.post.exposure;
     fd.pre_exposure            = state.pre_exposure;
     fd.sky_scale               = state.sky_scale;
-    state.fog                  = fog_constants(rs, state);
+    state.fog                  = fog_constants(rs, state, view.volumetric_quality);
     fd.fog                     = state.fog;
     fd.screen_direct_occlusion = state.screen ? Math::clamp(rs.screen.ao_direct, 0.0f, 1.0f) : 0.0f;
     fd.screen_gi               = state.screen && rs.screen.gi ? 1.0f : 0.0f;

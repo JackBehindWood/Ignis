@@ -50,9 +50,10 @@ public:
     // Off shades every light for every surface: the same image, slower.
     bool clustered_lights = true;
     // Off leaves out the scene's screen space effects.
-    bool          screen_effects = true;
-    ScreenQuality screen_quality = ScreenQuality::High;
-    ShadowQuality shadow_quality = ShadowQuality::High;
+    bool              screen_effects     = true;
+    ScreenQuality     screen_quality     = ScreenQuality::High;
+    ShadowQuality     shadow_quality     = ShadowQuality::High;
+    VolumetricQuality volumetric_quality = VolumetricQuality::High;
     // Zero takes the quality setting's; tests ask for enough to converge.
     uint32_t screen_slices     = 0;
     uint32_t screen_steps      = 0;

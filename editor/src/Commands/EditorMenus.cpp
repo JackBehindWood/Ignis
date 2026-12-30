@@ -70,6 +70,11 @@ void register_editor_menus(MenuRegistry& menus)
     {
         menus.add("MenuBar/View", "shadows", action_id(name));
     }
+    for (const char* name :
+         {"View.VolumetricQuality.Low", "View.VolumetricQuality.High", "View.VolumetricQuality.Ultra"})
+    {
+        menus.add("MenuBar/View", "fog", action_id(name));
+    }
     for (const char* name : {"View.MSAA.Off", "View.MSAA.2x", "View.MSAA.4x", "View.TemporalAA"})
     {
         menus.add("MenuBar/View", "antialiasing", action_id(name));

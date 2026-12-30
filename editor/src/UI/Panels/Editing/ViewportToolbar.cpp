@@ -206,6 +206,11 @@ void rendering_popup(SceneEditorContext& context)
                         {"High##shadow", "View.ShadowQuality.High"},
                         {"Ultra##shadow", "View.ShadowQuality.Ultra"}});
 
+    ImGui::SeparatorText("Fog");
+    segmented(actions, {{"Low##fog", "View.VolumetricQuality.Low"},
+                        {"High##fog", "View.VolumetricQuality.High"},
+                        {"Ultra##fog", "View.VolumetricQuality.Ultra"}});
+
     ImGui::SeparatorText("Screen effects");
     segmented(actions, {{"Low##screen", "View.ScreenQuality.Low"},
                         {"High##screen", "View.ScreenQuality.High"},

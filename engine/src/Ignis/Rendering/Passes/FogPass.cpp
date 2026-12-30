@@ -37,13 +37,14 @@ RGTextureHandle add_fog_passes(SceneView& view, const RenderScene& rs, RGBuilder
         return {};
     }
     ViewState&            state = view.state();
-    const RGTextureDesc   desc{(state.width + k_fog_tile - 1) / k_fog_tile,
-                               (state.height + k_fog_tile - 1) / k_fog_tile,
+    const FogGrid         grid  = fog_grid(view.volumetric_quality);
+    const RGTextureDesc   desc{(state.width + grid.tile - 1) / grid.tile,
+                               (state.height + grid.tile - 1) / grid.tile,
                                GRIPixelFormat::RGBA16Float,
                                1,
                                1,
                                true,
-                               k_fog_slices};
+                               grid.slices};
     const RGTextureHandle summed = builder.create_texture("fog_summed", desc);
 
     // A view that accumulates keeps its froxels, to blend the next frame's into.

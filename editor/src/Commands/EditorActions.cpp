@@ -362,6 +362,23 @@ void register_editor_actions(SceneEditorContext& context)
              },
              .checked = [level] { return EngineSettingsManager::get().settings().rendering.shadow_quality == level; }});
     };
+    const auto volumes = [&](const char* name, const char* label, VolumetricQuality level)
+    {
+        add({.name  = name,
+             .label = label,
+             .run =
+                 [level]
+             {
+                 EngineSettings settings               = EngineSettingsManager::get().settings();
+                 settings.rendering.volumetric_quality = level;
+                 EngineSettingsManager::get().apply(settings);
+             },
+             .checked = [level]
+             { return EngineSettingsManager::get().settings().rendering.volumetric_quality == level; }});
+    };
+    volumes("View.VolumetricQuality.Low", "Fog: low", VolumetricQuality::Low);
+    volumes("View.VolumetricQuality.High", "Fog: high", VolumetricQuality::High);
+    volumes("View.VolumetricQuality.Ultra", "Fog: ultra", VolumetricQuality::Ultra);
     shadows("View.ShadowQuality.Low", "Shadows: low", ShadowQuality::Low);
     shadows("View.ShadowQuality.High", "Shadows: high", ShadowQuality::High);
     shadows("View.ShadowQuality.Ultra", "Shadows: ultra", ShadowQuality::Ultra);

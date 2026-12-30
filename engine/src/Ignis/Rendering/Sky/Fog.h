@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Ignis/Math/Math.h"
+#include "Ignis/Settings/EngineSettings.h"
 
 #include <algorithm>
 
@@ -8,8 +9,17 @@ namespace Ignis
 {
 
 // Screen pixels a side of a froxel, and froxels along a ray.
-inline constexpr uint32_t k_fog_tile   = 16;
-inline constexpr uint32_t k_fog_slices = 64;
+struct FogGrid
+{
+    uint32_t tile;
+    uint32_t slices;
+};
+
+inline FogGrid fog_grid(VolumetricQuality quality)
+{
+    constexpr FogGrid k_grids[] = {{24, 48}, {16, 64}, {12, 96}};
+    return k_grids[static_cast<uint8_t>(quality)];
+}
 
 // What a scene says about its fog.
 struct FogSettings
