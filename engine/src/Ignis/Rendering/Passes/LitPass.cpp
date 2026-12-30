@@ -40,7 +40,7 @@ EnvironmentMaps scene_environment(SceneView& view, const RenderScene& rs, const 
     {
         return view.state().atmosphere.environment();
     }
-    return rs.has_sky ? Renderer::get_global_cache().get_scene_environment() : EnvironmentMaps{};
+    return rs.has_sky ? Renderer::get_global_cache().get_scene_environment(rs.environment_key) : EnvironmentMaps{};
 }
 
 void bind_screen_lighting(ShaderBinder& binder, const RGResources& resources, const ScreenLightingHandles& screen)

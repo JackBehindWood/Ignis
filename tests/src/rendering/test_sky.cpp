@@ -130,4 +130,83 @@ TEST_SUITE("Sky")
         }
         Renderer::get_global_cache().set_brdf_lut(nullptr);
     }
+
+    TEST_CASE("each_scene_is_lit_by_its_own_sky")
+    {
+        IgnisTests::init_renderer();
+        GlobalEngineCache& cache = Renderer::get_global_cache();
+        const auto         solid = [](uint8_t red, uint8_t green)
+        {
+            GRITexture2DDesc desc;
+            desc.width = desc.height = 4;
+            desc.format              = GRIPixelFormat::RGBA8Unorm;
+            desc.is_cubemap          = true;
+            GRITexture2DPtr cube     = RenderSystem::get_gri()->create_cubemap(desc);
+            Vector<uint8_t> pixels;
+            for (int i = 0; i < 16; ++i)
+            {
+                const uint8_t texel[4] = {red, green, 0, 255};
+                pixels.insert(pixels.end(), texel, texel + 4);
+            }
+            for (uint32_t face = 0; face < 6; ++face)
+            {
+                RenderSystem::get_gri()->update_texture(cube.get(), face, 0, pixels.data(), pixels.size());
+            }
+            const auto maps = create_shared<RenderTexture2D>(cube, 4u, 4u, desc.format);
+            return EnvironmentMaps{maps, maps, maps};
+        };
+        cache.environments().set("red.hdr", solid(200, 0));
+        cache.environments().set("green.hdr", solid(0, 200));
+
+        const auto seen = [](const char* environment)
+        {
+            Scene scene;
+            auto& sky       = scene.create_entity("sky").add_component<SkyComponent>();
+            sky.type        = SkyType::HDRI;
+            sky.environment = environment;
+            return IgnisTests::render(scene, IgnisTests::look_from({}, {0.0f, 0.0f, 1.0f}), 16).at(0.0f, 0.0f);
+        };
+        const Math::Vec3f red = seen("red.hdr");
+        CHECK(red.x > 100.0f);
+        CHECK(red.y < 40.0f);
+        const Math::Vec3f green = seen("green.hdr");
+        CHECK(green.y > 100.0f);
+        CHECK(green.x < 40.0f);
+        // Again, so that neither took the other's place.
+        CHECK(seen("red.hdr") == red);
+        cache.environments().clear();
+    }
+
+    TEST_CASE("the_registry_keeps_skies_in_use_and_two_more")
+    {
+        EnvironmentRegistry registry;
+        for (const char* key : {"a", "b", "c", "d", "e"})
+        {
+            registry.set(key, {});
+        }
+        // a is drawn every frame; the rest are left, b longest.
+        for (int frame = 0; frame < 10; ++frame)
+        {
+            registry.advance_frame();
+            CHECK(registry.find("a"));
+        }
+        registry.trim();
+        CHECK(registry.find("a"));
+        CHECK_FALSE(registry.find("b"));
+        CHECK_FALSE(registry.find("c"));
+        CHECK(registry.find("d"));
+        CHECK(registry.find("e"));
+
+        // The sky without a file, which hosts and tests install, stays.
+        registry.set("", {});
+        for (int frame = 0; frame < 10; ++frame)
+        {
+            registry.advance_frame();
+        }
+        for (const char* key : {"f", "g", "h"})
+        {
+            registry.set(key, {});
+        }
+        CHECK(registry.find(""));
+    }
 }

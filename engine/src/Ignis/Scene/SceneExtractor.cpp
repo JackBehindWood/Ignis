@@ -583,10 +583,15 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
 
     const auto skies = scene.registry().view<SkyComponent>();
     m_scene.has_sky  = !skies.empty();
+    m_scene.environment_key.clear();
     if (m_scene.has_sky)
     {
-        const float nits     = skies.get<SkyComponent>(skies.front()).intensity;
-        m_scene.sky_radiance = {nits, nits, nits};
+        const SkyComponent& sky = skies.get<SkyComponent>(skies.front());
+        m_scene.sky_radiance    = {sky.intensity, sky.intensity, sky.intensity};
+        if (sky.type == SkyType::HDRI)
+        {
+            m_scene.environment_key = sky.environment;
+        }
     }
     m_scene.atmosphere.reset();
     if (m_scene.has_sky && skies.get<SkyComponent>(skies.front()).type == SkyType::Atmosphere)

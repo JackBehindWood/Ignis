@@ -39,6 +39,11 @@ public:
     // Makes the scene environment that of `sky` (relative to the asset folder; empty: procedural).
     // Cheap while `sky` stays the same. False if it could not be loaded.
     bool set_scene_environment(const String& sky);
+    // The sky last asked for, for previews of it.
+    const String& scene_sky() const
+    {
+        return m_scene_sky;
+    }
     // Bakes `sky` again, for a file that changed on disk.
     bool reload_scene_environment(const String& sky);
 
@@ -106,7 +111,7 @@ private:
 
     Path                         m_engine_root;
     Path                         m_engine_shaders;
-    Optional<String>             m_scene_sky;
+    String                       m_scene_sky;
     Path                         m_engine_asset_root;
     Path                         m_project_root;
     Path                         m_project_asset_root;

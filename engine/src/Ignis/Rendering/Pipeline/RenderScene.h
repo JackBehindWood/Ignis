@@ -110,7 +110,8 @@ struct RenderScene
     float                      contact_length  = 0.2f; // of the sun's contact shadows; zero for none
     bool                       has_sky         = false;
     SkyCamera                  sky_camera;
-    GRITexture2DPtr            colour_lut; // 3D, for the graded image; none when the scene has no table
+    String                     environment_key; // the photographed sky, as the scene names it
+    GRITexture2DPtr            colour_lut;      // 3D, for the graded image; none when the scene has no table
     Math::Vec3f                sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
     Optional<AtmosphereParams> atmosphere;
     float                      aerial_scale = 1.0f; // of the air between camera and scene; zero for none

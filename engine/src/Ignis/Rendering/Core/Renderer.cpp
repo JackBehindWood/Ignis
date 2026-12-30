@@ -510,6 +510,7 @@ void Renderer::shutdown()
 void Renderer::begin_frame(GRIViewport* viewport)
 {
     s_frame_alloc.begin_frame();
+    get_global_cache().environments().advance_frame();
     s_retired.clear();
 
     GRICommandList& cmd = RenderSystem::get_command_list();

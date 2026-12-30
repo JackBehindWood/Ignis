@@ -2,6 +2,7 @@
 
 #include "Ignis/Rendering/Sky/Atmosphere.h"
 #include "Ignis/Rendering/Sky/Environment.h"
+#include "Ignis/Rendering/Sky/EnvironmentRegistry.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/Resources/Material.h"
@@ -38,27 +39,39 @@ public:
         m_default_environment = std::move(maps);
     }
 
-    // The environment of the open scene's sky: the default until one is set, nothing for a sky without one.
-    EnvironmentMaps get_scene_environment() const
+    // The maps a scene's sky names: the default until that sky is loaded, nothing for a sky set to none.
+    EnvironmentMaps get_scene_environment(const String& key = {})
     {
-        SharedLock lock(m_mutex);
-        if (m_no_scene_environment)
+        UniqueLock             lock(m_mutex);
+        const EnvironmentMaps* found = m_environments.find(key);
+        if (!found && !key.empty())
         {
-            return {};
+            found = m_environments.find({});
         }
-        return m_scene_environment ? m_scene_environment : m_default_environment;
+        return found ? *found : m_default_environment;
     }
+    // For the sky without a name; empty maps take it out again.
     void set_scene_environment(EnvironmentMaps maps)
     {
         UniqueLock lock(m_mutex);
-        m_scene_environment    = std::move(maps);
-        m_no_scene_environment = false;
+        if (maps)
+        {
+            m_environments.set({}, std::move(maps));
+        }
+        else
+        {
+            m_environments.erase({});
+        }
     }
     void set_no_scene_environment()
     {
         UniqueLock lock(m_mutex);
-        m_scene_environment    = {};
-        m_no_scene_environment = true;
+        m_environments.set({}, {});
+    }
+    // The registry itself, for the host that loads skies. Use from the render thread.
+    EnvironmentRegistry& environments()
+    {
+        return m_environments;
     }
 
     SharedPtr<Material> get_preview_material() const
@@ -421,9 +434,8 @@ public:
     {
         UniqueLock lock(m_mutex);
         m_brdf_lut.reset();
-        m_default_environment  = {};
-        m_scene_environment    = {};
-        m_no_scene_environment = false;
+        m_default_environment = {};
+        m_environments.clear();
         m_sky_material.reset();
         m_preview_material.reset();
         m_sky_encoded_material.reset();
@@ -470,8 +482,7 @@ private:
     mutable SharedMutex                                    m_mutex;
     SharedPtr<RenderTexture2D>                             m_brdf_lut;
     EnvironmentMaps                                        m_default_environment;
-    EnvironmentMaps                                        m_scene_environment;
-    bool                                                   m_no_scene_environment = false;
+    EnvironmentRegistry                                    m_environments;
     SharedPtr<Material>                                    m_sky_material;
     SharedPtr<Material>                                    m_preview_material;
     SharedPtr<Material>                                    m_sky_encoded_material;

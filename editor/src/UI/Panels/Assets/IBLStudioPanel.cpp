@@ -18,7 +18,8 @@ void IBLStudioPanel::draw_preview()
     constexpr uint32_t k_width  = 512;
     constexpr uint32_t k_height = 256;
 
-    const EnvironmentMaps maps = Renderer::get_global_cache().get_scene_environment();
+    const EnvironmentMaps maps =
+        Renderer::get_global_cache().get_scene_environment(EditorAssetManager::get().scene_sky());
     if (!maps)
     {
         return;

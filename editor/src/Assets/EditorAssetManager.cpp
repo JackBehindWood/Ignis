@@ -83,8 +83,8 @@ void EditorAssetManager::on_project_opened(const ProjectContext& ctx)
 
     ensure_brdf_lut();
     ensure_default_environment();
-    m_scene_sky.reset();
-    Renderer::get_global_cache().set_scene_environment({});
+    m_scene_sky.clear();
+    Renderer::get_global_cache().environments().clear();
 }
 
 void EditorAssetManager::on_project_closed()
@@ -293,7 +293,8 @@ void EditorAssetManager::ensure_default_environment()
 
 bool EditorAssetManager::set_scene_environment(const String& sky)
 {
-    if (m_scene_sky && *m_scene_sky == sky)
+    m_scene_sky = sky;
+    if (!sky.empty() && Renderer::get_global_cache().environments().find(sky))
     {
         return true;
     }
@@ -302,17 +303,17 @@ bool EditorAssetManager::set_scene_environment(const String& sky)
 
 bool EditorAssetManager::reload_scene_environment(const String& sky)
 {
-    // Remembered even on failure, so a bad file is not baked again every frame. The default stands in.
-    m_scene_sky = sky;
+    GlobalEngineCache& cache = Renderer::get_global_cache();
+    m_scene_sky              = sky;
     if (sky.empty())
     {
-        Renderer::get_global_cache().set_no_scene_environment();
+        cache.set_no_scene_environment();
         return true;
     }
-    const EnvironmentMaps maps   = load_environment(sky);
-    const bool            loaded = static_cast<bool>(maps);
-    Renderer::get_global_cache().set_scene_environment(maps);
-    return loaded;
+    const EnvironmentMaps maps = load_environment(sky);
+    // Kept even on failure, so a bad file is not baked again every frame. The default stands in.
+    cache.environments().set(sky, maps ? maps : cache.get_default_environment());
+    return static_cast<bool>(maps);
 }
 
 void EditorAssetManager::set_project_root(const Path& root, const String& asset_source_dir)
