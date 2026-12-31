@@ -222,10 +222,6 @@ MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<Render
     {
         pbr_params.ao_tex = gc.get_default_white_idx();
     }
-    if (!pbr_params.emissive_tex)
-    {
-        pbr_params.emissive_tex = gc.get_default_black_idx();
-    }
     CacheKey key{vs.get(), ps.get(), layout, targets, depth_stencil, raster, blend};
 
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
