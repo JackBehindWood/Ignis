@@ -27,16 +27,49 @@ ConstantBuffer<ProbeSet> g_probes      : register(b0, IG_WORLDLIGHT_SPACE0);
 TextureCubeArray<float4> g_probe_cubes : register(IG_WORLDLIGHT_T0, space2);
 
 StructuredBuffer<float4> g_volume_data : register(t0, IG_WORLDLIGHT_SPACE1);
+Texture2D<float4>        g_volume_light : register(IG_WORLDLIGHT_T1, space2); // gather.hlsl
+Texture2D<float4>        g_volume_guide : register(IG_WORLDLIGHT_T2, space2);
 
 #define g_volume_count g_probes.count.y
 #define g_volume_list  g_probes.volumes
 #include "modules/lux/VolumeSample.hlsl"
 
 // The environment's irradiance over pi along N, or what the volumes know in its place.
-float3 world_irradiance(float3 world_pos, float3 N, float3 V, float3 sky)
+float3 world_irradiance(float3 world_pos, float3 N, float3 bent, float3 V, uint2 pixel, float3 sky)
 {
+    // From the half size gather where a sample of it lies on this surface. Edges and what is in front of it
+    // (see through surfaces) match none, and look for themselves.
+    if (g_probes.count.z != 0)
+    {
+        float3 P = world_pos - g_frame.camera_world_pos;
+        uint2  size;
+        g_volume_guide.GetDimensions(size.x, size.y);
+        float2 f     = float2(pixel & 1u) * 0.5;
+        float  near  = 0.02 + 0.005 * length(P);
+        float4 sum   = float4(0.0, 0.0, 0.0, 0.0);
+        float  total = 0.0;
+        for (uint corner = 0; corner < 4; ++corner)
+        {
+            uint2  step  = uint2(corner & 1u, corner >> 1);
+            uint2  at    = min(pixel / 2u + step, size - 1u);
+            float4 guide = g_volume_guide.Load(int3(at, 0));
+            if (dot(guide.xyz, N) < 0.9 || abs(dot(guide.xyz, P) - guide.w) > near)
+            {
+                continue;
+            }
+            float2 share  = select(step == 1u, f, 1.0 - f);
+            float  weight = share.x * share.y + 0.01;
+            sum += g_volume_light.Load(int3(at, 0)) * weight;
+            total += weight;
+        }
+        if (total > 0.0)
+        {
+            sum /= total;
+            return sum.rgb + sum.a * sky;
+        }
+    }
     float  weight;
-    float4 held = sample_volumes(world_pos, N, V, weight);
+    float4 held = sample_volumes(world_pos, bent, V, weight);
     return lerp(sky, held.rgb * g_frame.pre_exposure + held.a * sky, weight);
 }
 

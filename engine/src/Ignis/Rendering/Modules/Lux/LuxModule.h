@@ -5,11 +5,15 @@
 #include "Ignis/Rendering/RayTracing/RayScene.h"
 #include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/Modules/Roles.h"
+#include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
 
 namespace Ignis
 {
 
 // Indirect light from the world around a surface, not only from what is on screen: reflection probes so far.
+struct ProbeSet;
+struct ScreenInputs;
+
 class LuxModule final : public RenderModule
 {
 public:
@@ -30,14 +34,19 @@ public:
     }
 
     void create_pipelines(PipelineContext& context) override;
+    void configure(ViewRequest& request) override;
     void record(RecordPoint point, RecordContext& context) override;
     void bind_neutral(ShaderBinder& binder) const override;
 
 private:
     void record_ray_view(RecordContext& context);
+    void add_gather(RecordContext& context, const ScreenInputs& screen, const ProbeSet& set, RGTextureHandle& light,
+                    RGTextureHandle& guide);
 
     GRITexture2DPtr                 m_no_probes; // bound where nothing is baked
     GRIBufferPtr                    m_no_volumes;
+    GRITexture2DPtr                 m_no_gather;
+    SharedPtr<ComputePipelineEntry> m_gather;
     SharedPtr<ComputePipelineEntry> m_rays;
     SharedPtr<ComputePipelineEntry> m_show;
     SharedPtr<ComputePipelineEntry> m_show_probes;

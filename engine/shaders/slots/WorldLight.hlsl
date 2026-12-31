@@ -1,5 +1,5 @@
 // Without a module nothing is known of the light around a point but the environment.
-float3 world_irradiance(float3 world_pos, float3 N, float3 V, float3 sky)
+float3 world_irradiance(float3 world_pos, float3 N, float3 bent, float3 V, uint2 pixel, float3 sky)
 {
     return sky;
 }

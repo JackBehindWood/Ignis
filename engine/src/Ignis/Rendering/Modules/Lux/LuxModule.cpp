@@ -5,15 +5,13 @@
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Passes/DeferredLightingPass.h"
+#include "Ignis/Rendering/Passes/ScreenInputs.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 
 namespace Ignis
-{
-
-namespace
 {
 
 // As WorldLight.hlsl.
@@ -32,10 +30,24 @@ struct ProbeSet
     GPUProbeVolume volumes[k_max_probe_volumes];
 };
 
+namespace
+{
+
 // As probe_view.hlsl.
 struct VolumeList
 {
     uint32_t       count[4] = {};
+    GPUProbeVolume volumes[k_max_probe_volumes];
+};
+
+// As gather.hlsl.
+struct GatherParams
+{
+    Math::Mat4f    inverse_view_projection;
+    Math::Vec3f    camera;
+    float          pre_exposure;
+    uint32_t       size[2], half_size[2];
+    uint32_t       count[4];
     GPUProbeVolume volumes[k_max_probe_volumes];
 };
 
@@ -71,6 +83,16 @@ ProbeSet probe_set(const RenderScene& rs)
 
 } // namespace
 
+void LuxModule::configure(ViewRequest& request)
+{
+    const uint32_t shown = request.view.scene_debug_mode();
+    if (request.scene.probe_volumes && request.view.sky_behind && request.view.screen_effects &&
+        (shown == 0 || shown >= 9))
+    {
+        request.needs.surfaces = true;
+    }
+}
+
 void LuxModule::create_pipelines(PipelineContext& context)
 {
     GRIBufferDesc empty;
@@ -80,6 +102,17 @@ void LuxModule::create_pipelines(PipelineContext& context)
     m_rays        = context.compute("modules/lux/ray_view.hlsl", "CSRays");
     m_show        = context.compute("modules/lux/ray_view.hlsl", "CSShow");
     m_show_probes = context.compute("modules/lux/probe_view.hlsl", "CSShow");
+    m_gather      = context.compute("modules/lux/gather.hlsl");
+    if (!m_no_gather)
+    {
+        const Vector<uint8_t> none(8, 0); // one RGBA16Float texel
+        GRITexture2DDesc      texel;
+        texel.width = texel.height = 1;
+        texel.format               = GRIPixelFormat::RGBA16Float;
+        texel.initial_data         = none.data();
+        texel.initial_data_size    = static_cast<uint32_t>(none.size());
+        m_no_gather                = RenderSystem::get_gri()->create_texture2d(texel);
+    }
     if (m_no_probes)
     {
         return;
@@ -117,6 +150,19 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
     {
         set.count[0] = 0;
     }
+    const ScreenInputs* screen = context.blackboard.find<ScreenInputs>();
+    RGTextureHandle     light, guide;
+    if (set.count[1] > 0 && context.view.sky_behind && context.view.state().needs.surfaces && screen && m_gather)
+    {
+        add_gather(context, *screen, set, light, guide);
+        set.count[2] = 1;
+    }
+    else
+    {
+        light = guide = context.builder.import_texture("no_gather", m_no_gather.get());
+    }
+    published.add("g_volume_light", light);
+    published.add("g_volume_guide", guide);
     const FrameUniformAllocator::Allocation block = Renderer::get_frame_allocator().allocate(&set, sizeof(set));
     published.add("g_probes", block.buffer, block.offset);
     published.add("g_probe_cubes",
@@ -125,6 +171,46 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
     published.add("g_volume_data",
                   context.builder.import_buffer("probe_volumes",
                                                 rs.probe_volumes ? rs.probe_volumes->data.get() : m_no_volumes.get()));
+}
+
+void LuxModule::add_gather(RecordContext& context, const ScreenInputs& screen, const ProbeSet& set,
+                           RGTextureHandle& light, RGTextureHandle& guide)
+{
+    const ViewState& state = context.view.state();
+    GatherParams     params{};
+    params.inverse_view_projection = inverse_view_projection_at_camera(context.scene.camera, state.jitter);
+    params.camera                  = context.scene.camera.position;
+    params.pre_exposure            = state.pre_exposure;
+    params.size[0]                 = state.width;
+    params.size[1]                 = state.height;
+    params.half_size[0]            = (state.width + 1) / 2;
+    params.half_size[1]            = (state.height + 1) / 2;
+    params.count[0]                = set.count[1];
+    std::copy(std::begin(set.volumes), std::end(set.volumes), params.volumes);
+
+    RGBuilder&          builder = context.builder;
+    const RGTextureDesc desc{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
+    light                     = builder.create_texture("volume_light", desc);
+    guide                     = builder.create_texture("volume_guide", desc);
+    const RGBufferHandle data = builder.import_buffer("probe_volumes_gather", context.scene.probe_volumes->data.get());
+    builder.read_texture(screen.depth);
+    builder.read_texture(screen.normal);
+    builder.read_storage_buffer(data);
+    builder.write_storage_texture(light);
+    builder.write_storage_texture(guide);
+    builder.add_compute_pass("VolumeGather",
+                             [pipeline = m_gather, params, depth = screen.depth, normal = screen.normal, data, light,
+                              guide](const RGResources& resources, GRICommandList& cmd)
+                             {
+                                 ShaderBinder binder(cmd, *pipeline);
+                                 bind_uniform(binder, "g_params", &params, sizeof(params));
+                                 binder.texture("g_depth", resources.get(depth));
+                                 binder.texture("g_normal", resources.get(normal));
+                                 binder.storage_buffer("g_volume_data", resources.get(data));
+                                 binder.storage_texture("g_light", resources.get(light));
+                                 binder.storage_texture("g_guide", resources.get(guide));
+                                 cmd.dispatch((params.half_size[0] + 7) / 8, (params.half_size[1] + 7) / 8, 1);
+                             });
 }
 
 void LuxModule::record_ray_view(RecordContext& context)
@@ -224,6 +310,8 @@ void LuxModule::bind_neutral(ShaderBinder& binder) const
     bind_uniform(binder, "g_probes", &none, sizeof(none));
     binder.texture("g_probe_cubes", m_no_probes.get());
     binder.storage_buffer("g_volume_data", m_no_volumes.get());
+    binder.texture("g_volume_light", m_no_gather.get());
+    binder.texture("g_volume_guide", m_no_gather.get());
 }
 
 } // namespace Ignis
