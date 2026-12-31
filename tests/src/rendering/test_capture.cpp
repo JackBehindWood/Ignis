@@ -91,6 +91,8 @@ TEST_SUITE("Capture")
         REQUIRE(rs.probes.size() == 2);
         CHECK(rs.probes[0].priority == 5);
         CHECK(rs.probes[0].half_extents.y == 1.0f);
+        scene.registry().view<ReflectionProbeComponent>().each([](auto& probe) { probe.blend_distance = 50.0f; });
+        CHECK(extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, 5.0f})).probes[0].blend_distance == 1.0f);
     }
 
     TEST_CASE("a_baked_probe_shows_in_a_mirror_what_the_screen_cannot")

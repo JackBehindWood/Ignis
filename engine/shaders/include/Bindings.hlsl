@@ -125,7 +125,9 @@ struct GPUInstanceData
 {
     float4x4 world_matrix;
     uint     material_index;
-    uint3    _pad;
+    uint     first_index;
+    int      base_vertex;
+    uint     _pad;
 };
 StructuredBuffer<GPUInstanceData> g_instances       : register(t0, space27);
 

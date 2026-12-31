@@ -273,6 +273,8 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
 const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData& camera)
 {
     m_scene.instance_data.clear();
+    m_scene.materials.clear();
+    m_material_rows.clear();
     {
         ShadowSettingsComponent shadow_settings{};
 
@@ -379,9 +381,17 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             const uint32_t entity_index = static_cast<uint32_t>(m_scene.instance_data.size());
 
             GPUInstanceData gid;
-            gid.world_matrix   = world;
-            gid.material_index = 0;
-            gid.padding[0] = gid.padding[1] = gid.padding[2] = 0;
+            gid.world_matrix = world;
+            const auto [row, added] =
+                m_material_rows.try_emplace(material_id, static_cast<uint32_t>(m_scene.materials.size()));
+            if (added)
+            {
+                m_scene.materials.push_back(cached_mat->get_pbr_params());
+            }
+            gid.material_index = row->second;
+            gid.first_index    = submesh.slot.first_index;
+            gid.base_vertex    = submesh.slot.base_vertex;
+            gid.padding        = 0;
             m_scene.instance_data.push_back(gid);
 
             // Something new has not moved.
@@ -470,8 +480,10 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     {
         const Math::Vec3f half = {0.5f * Math::abs(transform.scale.x), 0.5f * Math::abs(transform.scale.y),
                                   0.5f * Math::abs(transform.scale.z)};
-        m_scene.probes.push_back({light_key(scene, e), transform.position, transform.rotation, half,
-                                  probe.blend_distance, probe.intensity, probe.priority, probe.box_projection});
+        // A wider blend than the box would leave the probe faint even at its centre.
+        const float blend = Math::min(probe.blend_distance, Math::min(half.x, Math::min(half.y, half.z)));
+        m_scene.probes.push_back({light_key(scene, e), transform.position, transform.rotation, half, blend,
+                                  probe.intensity, probe.priority, probe.box_projection});
     }
     std::stable_sort(m_scene.probes.begin(), m_scene.probes.end(),
                      [](const ReflectionProbe& a, const ReflectionProbe& b) { return a.priority > b.priority; });

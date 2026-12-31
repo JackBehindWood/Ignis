@@ -53,6 +53,7 @@ private:
     UnorderedMap<uint64_t, Math::Mat4f> m_previous_worlds;
     UnorderedMap<uint64_t, Math::Mat4f> m_worlds;
     Vector<Math::Mat4f>                 m_previous_by_instance;
+    UnorderedMap<uint16_t, uint32_t>    m_material_rows; // material cache id to its row
     uint64_t                            m_revision = 0;
     AssetID                             m_lut_id{0};
     SharedPtr<AssetColourLut>           m_lut_asset;

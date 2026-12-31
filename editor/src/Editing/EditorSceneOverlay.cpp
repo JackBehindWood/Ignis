@@ -96,10 +96,8 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(const SceneView& view, E
     }
 
     const TransformComponent& tc = selected.get_component<TransformComponent>();
-    GPUInstanceData           inst;
-    inst.world_matrix   = tc.to_mat4();
-    inst.material_index = 0;
-    inst.padding[0] = inst.padding[1] = inst.padding[2] = 0;
+    GPUInstanceData           inst{};
+    inst.world_matrix = tc.to_mat4();
     const FrameUniformAllocator::Allocation instance =
         Renderer::get_frame_allocator().allocate(&inst, sizeof(GPUInstanceData));
 

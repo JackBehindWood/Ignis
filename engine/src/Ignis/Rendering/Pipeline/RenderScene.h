@@ -4,6 +4,7 @@
 #include "Ignis/Math/Frustum.h"
 #include "CameraData.h"
 #include "Ignis/Rendering/Resources/RenderMesh.h"
+#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Pipeline/FrameData.h"
 #include "Ignis/Rendering/Pipeline/DevelopSettings.h"
@@ -40,8 +41,10 @@ struct CullProxy
 struct GPUInstanceData
 {
     Math::Mat4f world_matrix;
-    uint32_t    material_index;
-    uint32_t    padding[3];
+    uint32_t    material_index; // into RenderScene::materials
+    uint32_t    first_index;    // where its triangles are in the batcher's buffers
+    int32_t     base_vertex;
+    uint32_t    padding;
 };
 
 struct FrustumPlane
@@ -110,6 +113,7 @@ struct RenderScene
 {
     Vector<GPUInstanceData>     instance_data; // indexed by DrawProxy::entity_index
     Vector<CullProxy>           cull_proxies;  // parallel to instance_data
+    Vector<PBRMaterialParams>   materials;     // one row per material in use
     Vector<DrawProxy>           depth_proxies; // sorted front-to-back, opaques only
     Vector<DrawProxy>           fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
     GPUFrameData                frame_data;
