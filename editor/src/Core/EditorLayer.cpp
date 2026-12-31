@@ -197,6 +197,7 @@ void EditorLayer::sync_play_mode()
             m_context.sim_state = SimulationState::Stopped;
             return;
         }
+        warn_stale_bakes(m_play.scene());
         m_play.start(m_context.selected_entity);
     }
     else
@@ -208,6 +209,35 @@ void EditorLayer::sync_play_mode()
     m_dispatcher.set_recording(!wanted);
 }
 #endif
+
+// Said as play starts, as play shows whatever was baked last.
+void EditorLayer::warn_stale_bakes(Scene& scene)
+{
+    const size_t probes  = scene.registry().view<ReflectionProbeComponent>().size();
+    const size_t volumes = scene.registry().view<IrradianceVolumeComponent>().size();
+    if (probes == 0 && volumes == 0)
+    {
+        return;
+    }
+    const uint64_t now = capture_hash(scene);
+    size_t         old = 0;
+    if (const auto& baked = scene.probe_cubes())
+    {
+        old = std::count_if(baked->captures.begin(), baked->captures.end(),
+                            [now](const ProbeCapture& capture) { return capture.scene_hash != now; });
+    }
+    const size_t baked_probes = scene.probe_cubes() ? scene.probe_cubes()->captures.size() : 0;
+    const size_t unbaked      = probes > baked_probes ? probes - baked_probes : 0;
+    if (old > 0 || unbaked > 0)
+    {
+        IG_WARN("Reflection probes: {} out of date, {} not baked. Run View > Bake Lighting.", old, unbaked);
+    }
+    if (volumes > 0 && (!scene.probe_volumes() || scene.probe_volumes()->scene_hash != now))
+    {
+        IG_WARN("Irradiance volumes are {}. Run View > Bake Lighting.",
+                scene.probe_volumes() ? "out of date" : "not baked");
+    }
+}
 
 void EditorLayer::bake_probes()
 {

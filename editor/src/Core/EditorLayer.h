@@ -59,6 +59,7 @@ private:
     void save_screenshot();
 
 private:
+    void warn_stale_bakes(Scene& scene);
     void bake_probes();
 
 #ifdef ENGINE_IMGUI
