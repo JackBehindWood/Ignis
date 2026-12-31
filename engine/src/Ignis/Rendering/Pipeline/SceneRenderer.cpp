@@ -81,14 +81,17 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
         Vector<CullView> views{{rs.frustum, 0}};
         for (const ShadowDraw& draw : state.shadow_draws)
         {
-            if (!draw.cached)
+            if (!draw.cached && !state.needs.external_shadow_maps)
             {
                 views.push_back({draw.cull_frustum, draw.first_argument});
             }
         }
         add_cull_pass(state, builder, inputs.draws, entity_count, views);
     }
-    inputs.lighting.shadows           = add_shadow_passes(view, builder, inputs.draws);
+    if (!state.needs.external_shadow_maps)
+    {
+        inputs.lighting.shadows = add_shadow_passes(view, builder, inputs.draws);
+    }
     blackboard.add<ShadowAtlases>()   = inputs.lighting.shadows;
     inputs.lighting.clusters          = add_light_cluster_pass(view, builder);
     blackboard.add<LightingHandles>() = inputs.lighting;

@@ -129,6 +129,10 @@ void AtmosphereModule::record(RecordPoint point, RecordContext& context)
             lighting.sky = *sky;
         }
         lighting.media = media;
+        if (const auto* shadow = context.blackboard.find<Published<ShadowRole>>())
+        {
+            lighting.shadow = shadow->bindings;
+        }
         if (const AirLight* air = context.blackboard.find<AirLight>())
         {
             lighting.world = air->bindings;

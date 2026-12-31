@@ -33,6 +33,7 @@ void ShadowModule::create_pipelines(PipelineContext& context)
 {
     m_contact     = context.compute("modules/shadow/contact.hlsl");
     m_atlas_debug = context.compute("modules/shadow/atlas_debug.hlsl");
+    m_virtual     = create_virtual_shadow_pipelines(context);
 }
 
 void ShadowModule::bind_unseen(ShaderBinder& binder) const
@@ -40,19 +41,46 @@ void ShadowModule::bind_unseen(ShaderBinder& binder) const
     binder.texture("g_contact", Renderer::get_black_texture());
 }
 
+void ShadowModule::bind_neutral(ShaderBinder& binder) const
+{
+    bind_unseen(binder);
+    bind_no_virtual_shadows(binder, m_virtual);
+}
+
 void ShadowModule::configure(ViewRequest& request)
 {
+    if (request.view.virtual_shadows && request.scene.gpu_culled && m_virtual.clear && m_virtual.cull.fill)
+    {
+        request.needs.external_shadow_maps = true;
+        request.needs.flat_depth           = true;
+    }
     request.needs.flat_depth |= wants_contact(request.view, request.scene);
 }
 
 void ShadowModule::record(RecordPoint point, RecordContext& context)
 {
-    SurfaceImages* images = context.blackboard.find<SurfaceImages>();
+    SurfaceImages* images    = context.blackboard.find<SurfaceImages>();
+    const auto     published = [&]() -> RGBindingSet&
+    {
+        Published<ShadowRole>* held = context.blackboard.find<Published<ShadowRole>>();
+        return held ? held->bindings : context.blackboard.add<Published<ShadowRole>>().bindings;
+    };
+    if (context.view.state().needs.external_shadow_maps)
+    {
+        VirtualShadowState& state = context.view.state().state_of<VirtualShadowState>(*this);
+        if (point == RecordPoint::BeforeGeometry)
+        {
+            prepare_virtual_shadows(context, state, m_virtual, published());
+        }
+        if (point == RecordPoint::AfterGeometry)
+        {
+            add_virtual_shadow_passes(context, state, m_virtual);
+        }
+    }
     if (point == RecordPoint::AfterGeometry && m_contact && wants_contact(context.view, context.scene))
     {
-        context.blackboard.add<Published<ShadowRole>>().bindings.add(
-            "g_contact",
-            add_contact_shadow_pass(context.view, context.scene, context.builder, *m_contact, images->flat_depth));
+        published().add("g_contact", add_contact_shadow_pass(context.view, context.scene, context.builder, *m_contact,
+                                                             images->flat_depth));
     }
     if (point == RecordPoint::Debug && m_atlas_debug && context.view.debug_mode == k_atlas_debug_mode)
     {

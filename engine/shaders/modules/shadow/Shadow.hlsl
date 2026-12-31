@@ -35,6 +35,8 @@ float2 disc_tap(uint i, uint count, float phi)
     return radius * float2(cos(angle), sin(angle));
 }
 
+#include "modules/shadow/virtual/Lookup.hlsl"
+
 // Percentage closer soft shadows: the blockers found say how wide to filter. params: texel size in world units (at
 // distance one for a perspective view), perspective, fade, widest filter in texels. range: near, far, the source's
 // radius (for the sun, the tangent of its angular radius), the depth range of the sun's view in world units.
@@ -105,6 +107,11 @@ float directional_shadow(int shadow_index, float3 world_pos, float3 N, float3 L,
     {
         return 1.0;
     }
+    if (vsm_enabled())
+    {
+        float footprint = vsm_footprint(world_pos);
+        return vsm_sun(world_pos, N, g_shadow_views[0].range.z, footprint, pixel);
+    }
     uint cascade = shadow_cascade(world_pos);
     if (cascade >= g_frame.num_cascades)
     {
@@ -164,4 +171,39 @@ float contact_visibility(float3 world_pos, uint2 pixel)
         weight += w;
     }
     return weight > 0.0 ? sum / weight : 1.0;
+}
+
+float sun_visibility_in_air(uint cascade, float3 world_pos)
+{
+    if (vsm_enabled())
+    {
+        return vsm_tap(VSM_SUN_BASE, world_pos);
+    }
+    return cascade < g_frame.num_cascades ? shadow_tap(g_shadow_cascades, cascade, world_pos) : 1.0;
+}
+
+float local_visibility_in_air(int index, float3 world_pos)
+{
+    float lit;
+    if (vsm_enabled())
+    {
+        uint slot = g_vsm_header[8u + uint(index)];
+        lit       = slot == 0xFFFFFFFF ? 1.0 : vsm_tap(slot, world_pos);
+    }
+    else
+    {
+        lit = shadow_tap(g_shadow_local, index, world_pos);
+    }
+    return lerp(1.0, lit, g_shadow_views[index].params.z);
+}
+
+bool paged_local_shadow(uint view, float3 world_pos, float3 N, float source, uint2 pixel, out float lit)
+{
+    lit = 1.0;
+    if (!vsm_enabled())
+    {
+        return false;
+    }
+    lit = vsm_local(view, world_pos, N, source, vsm_footprint(world_pos), pixel);
+    return true;
 }

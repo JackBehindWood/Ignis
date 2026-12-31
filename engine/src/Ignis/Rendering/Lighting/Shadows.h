@@ -19,10 +19,14 @@ struct ShadowView
     uint32_t      x = 0, y = 0, size = 0;
     bool          cascade = false; // drawn into the cascade atlas, with casters behind the near plane flattened onto it
     Math::Frustum frustum{};
-    Math::Vec3f   origin;       // of a local light
-    float         range = 0.0f; // of a local light
-    Math::Vec3f   facing;       // of a one sided light: what lies wholly behind casts nothing
-    float         fade = 1.0f;  // how much of its shadow shows
+    Math::Vec3f   origin;              // of a local light
+    float         range = 0.0f;        // of a local light
+    Math::Vec3f   facing;              // of a one sided light: what lies wholly behind casts nothing
+    float         fade         = 1.0f; // how much of its shadow shows
+    uint64_t      key          = 0;    // of a local light's face, the same from frame to frame
+    uint32_t      index        = 0;    // of its GPUShadowView
+    float         near_z       = 0.0f;
+    float         texel_at_one = 0.0f; // the width of its view at distance one
 };
 
 // Turns the lights that want shadows (shadow_index 0) into views, and writes their indices into the lights and

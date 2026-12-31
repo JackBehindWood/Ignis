@@ -1,4 +1,5 @@
 #include "igpch.h"
+#include <regex>
 #include "ShaderCache.h"
 #include "ShaderCompiler.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
@@ -825,6 +826,72 @@ SharedPtr<RenderShader> ShaderCache::get_or_compile(const String& source_text, c
                                                     GRIShaderStage stage, const ShaderCompilerOptions& opts)
 {
     return get_shader(composed({Path(virtual_name), source_text, true, opts}), stage);
+}
+
+SharedPtr<RenderShader> ShaderCache::get_paged_shadow_variant(const RenderShader& shader)
+{
+    Request request;
+    bool    found = false;
+    {
+        SharedLock lock(m_mutex);
+        for (const auto& [key, entry] : m_memory)
+        {
+            if (entry.shader.get() == &shader)
+            {
+                request = entry.request;
+                found   = true;
+                break;
+            }
+        }
+    }
+    if (!found)
+    {
+        return nullptr;
+    }
+    String source = request.inline_source;
+    if (!request.is_inline)
+    {
+        std::ifstream file(request.source_path);
+        Stringstream  text;
+        text << file.rdbuf();
+        source = text.str();
+    }
+
+    static const std::regex k_position(R"(float4\s+(\w+)\s*:\s*SV_POSITION)", std::regex::icase);
+    static const std::regex k_main(R"(VertexOut\s+VSMain\s*\(\s*(\w+)\s+\w+\s*,\s*uint\s+\w+\s*:\s*SV_InstanceID)");
+    std::smatch             position, main;
+    if (!std::regex_search(source, position, k_position) || !std::regex_search(source, main, k_main))
+    {
+        IG_CORE_WARN("ShaderCache: '{}' casts no paged shadows: it needs `VertexOut VSMain(<input>, uint : "
+                     "SV_InstanceID)`",
+                     request.source_path.string());
+        return nullptr;
+    }
+
+    // The member may sit after other declarations of the same name, so VertexOut's own is the one looked for.
+    const size_t      at = source.find("struct VertexOut");
+    std::smatch       own;
+    const std::string tail = at == String::npos ? source : source.substr(at);
+    if (!std::regex_search(tail, own, k_position))
+    {
+        return nullptr;
+    }
+
+    String wrapped =
+        "#define VSMain ig_material_vs\n" + source + "\n#undef VSMain\n" + "#include \"ShadowPagePlace.hlsl\"\n" +
+        "PagedOut VSMain(" + main[1].str() +
+        " input, uint id : SV_InstanceID)\n{\n    PagedOut o;\n    o.material = ig_material_vs(input, id);\n"
+        "    PagedPosition placed = ig_place(o.material." +
+        own[1].str() + ", id);\n    o.material." + own[1].str() +
+        " = placed.position;\n    o.clip = placed.clip;\n    return o;\n}\n";
+
+    ShaderCompilerOptions opts = request.opts;
+    if (!request.is_inline)
+    {
+        opts.include_dirs.push_back(request.source_path.parent_path());
+    }
+    return get_shader({Path(request.source_path.string() + ".paged"), std::move(wrapped), true, std::move(opts)},
+                      GRIShaderStage::Vertex);
 }
 
 SharedPtr<RenderShader> ShaderCache::get_or_compile_async(const Path& source_path, GRIShaderStage stage,

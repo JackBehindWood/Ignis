@@ -38,7 +38,16 @@ TEST_SUITE("ShaderSources")
                                                                        {"CSShadowRays", GRIShaderStage::Compute},
                                                                        {"CSShade", GRIShaderStage::Compute},
                                                                        {"CSBlend", GRIShaderStage::Compute},
-                                                                       {"CSRelocate", GRIShaderStage::Compute}};
+                                                                       {"CSRelocate", GRIShaderStage::Compute},
+                                                                       {"ClearMain", GRIShaderStage::Compute},
+                                                                       {"PagesMain", GRIShaderStage::Compute},
+                                                                       {"CandidatesMain", GRIShaderStage::Compute},
+                                                                       {"AllocateMain", GRIShaderStage::Compute},
+                                                                       {"CleanMain", GRIShaderStage::Compute},
+                                                                       {"ResetMain", GRIShaderStage::Compute},
+                                                                       {"CountMain", GRIShaderStage::Compute},
+                                                                       {"PlaceMain", GRIShaderStage::Compute},
+                                                                       {"FillMain", GRIShaderStage::Compute}};
 
         HlslSpirvCompiler hlsl;
         hlsl.set_include_dirs({engine / "include", engine});

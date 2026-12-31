@@ -51,6 +51,8 @@ struct ViewNeeds
     bool flat_depth       = false; // single sampled depth at AfterGeometry
     bool flat_image_depth = false; // single sampled depth at Image
     bool motion           = false; // motion vectors at Image
+    // The module makes the shadow maps itself: the core picks lights, faces and indices, but draws none.
+    bool external_shadow_maps = false;
 };
 
 // What a module keeps for one view between its frames.

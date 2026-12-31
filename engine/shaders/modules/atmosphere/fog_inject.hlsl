@@ -23,7 +23,7 @@ Texture3D<float4>       g_previous : register(t21, space9); // the same, last fr
 float sun_reaches(float3 world_pos)
 {
     uint cascade = shadow_cascade(world_pos);
-    return cascade < g_frame.num_cascades ? shadow_tap(g_shadow_cascades, cascade, world_pos) : 1.0;
+    return sun_visibility_in_air(cascade, world_pos);
 }
 
 float lamp_reaches(LightData light, float3 world_pos)
@@ -37,7 +37,7 @@ float lamp_reaches(LightData light, float3 world_pos)
     {
         index += cube_face(world_pos - light.position);
     }
-    return lerp(1.0, shadow_tap(g_shadow_local, index, world_pos), g_shadow_views[index].params.z);
+    return local_visibility_in_air(index, world_pos);
 }
 
 // What a local light sends through a point, toward the camera along `dir`. `nearest` keeps a light inside the

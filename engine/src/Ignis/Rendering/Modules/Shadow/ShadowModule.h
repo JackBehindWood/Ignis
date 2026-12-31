@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/Modules/Roles.h"
+#include "Ignis/Rendering/Modules/Shadow/Virtual/VirtualShadowPass.h"
 
 namespace Ignis
 {
@@ -24,11 +25,13 @@ public:
     }
     void configure(ViewRequest& request) override;
     void bind_unseen(ShaderBinder& binder) const override;
+    void bind_neutral(ShaderBinder& binder) const override;
     void record(RecordPoint point, RecordContext& context) override;
 
 private:
     SharedPtr<ComputePipelineEntry> m_contact;
     SharedPtr<ComputePipelineEntry> m_atlas_debug;
+    VirtualShadowPipelines          m_virtual;
 };
 
 } // namespace Ignis

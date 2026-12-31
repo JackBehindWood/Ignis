@@ -223,6 +223,8 @@ void RenderGraph::compile()
     Vector<Vector<uint16_t>>         order_preds(n);
     Vector<Vector<uint16_t>>         readers(m_textures.size());
     Vector<Pair<uint16_t, uint16_t>> early_reads; // pass, texture: read before any writer was declared
+    Vector<Vector<uint16_t>>         buffer_readers(m_buffers.size());
+    Vector<Pair<uint16_t, uint16_t>> early_buffer_reads;
 
     // Phase 1: Stamp writer_pass_idx; record each texture access against the writers declared before it.
     for (uint16_t pass_idx = 0; pass_idx < n; ++pass_idx)
@@ -296,17 +298,60 @@ void RenderGraph::compile()
             stamp_tex(twid);
         }
 
+        auto read_buf = [&](uint16_t bid)
+        {
+            const uint16_t writer = m_buffers[bid].writer_pass_idx;
+            if (writer == k_rg_invalid_id)
+            {
+                early_buffer_reads.push_back({pass_idx, bid});
+                return;
+            }
+            order_preds[pass_idx].push_back(writer);
+            buffer_readers[bid].push_back(pass_idx);
+        };
+
+        auto stamp_buf = [&](uint16_t bid)
+        {
+            const uint16_t prev = m_buffers[bid].writer_pass_idx;
+            if (prev != k_rg_invalid_id && prev != pass_idx)
+            {
+                waw_preds[pass_idx].push_back(prev);
+            }
+            for (uint16_t reader : buffer_readers[bid])
+            {
+                if (reader != pass_idx)
+                {
+                    order_preds[pass_idx].push_back(reader);
+                }
+            }
+            buffer_readers[bid].clear();
+            m_buffers[bid].writer_pass_idx = pass_idx;
+        };
+
+        for (uint16_t bid : p.buffer_reads)
+        {
+            read_buf(bid);
+        }
+        for (uint16_t bid : p.storage_buffer_reads)
+        {
+            read_buf(bid);
+        }
         for (uint16_t bid : p.buffer_writes)
         {
-            IG_CORE_ASSERT(m_buffers[bid].writer_pass_idx == k_rg_invalid_id,
-                           "RenderGraph: multiple writers to the same buffer are not permitted");
-            m_buffers[bid].writer_pass_idx = pass_idx;
+            stamp_buf(bid);
         }
         for (uint16_t bid : p.storage_buffer_writes)
         {
-            IG_CORE_ASSERT(m_buffers[bid].writer_pass_idx == k_rg_invalid_id,
-                           "RenderGraph: multiple writers to the same storage buffer are not permitted");
-            m_buffers[bid].writer_pass_idx = pass_idx;
+            stamp_buf(bid);
+        }
+    }
+
+    for (const auto& [pass_idx, bid] : early_buffer_reads)
+    {
+        const uint16_t writer = m_buffers[bid].writer_pass_idx;
+        if (writer != k_rg_invalid_id && writer != pass_idx)
+        {
+            order_preds[pass_idx].push_back(writer);
         }
     }
 
@@ -410,24 +455,12 @@ void RenderGraph::compile()
                            w == pass_idx,
                        "RenderGraph: pass reads a texture whose producer is declared after it");
     }
-    for (uint16_t i = 0; i < (uint16_t)m_passes.size(); ++i)
+    for (const auto& [pass_idx, bid] : early_buffer_reads)
     {
-        if (m_passes[i]->is_culled)
-        {
-            continue;
-        }
-        for (uint16_t rbid : m_passes[i]->buffer_reads)
-        {
-            uint16_t w = m_buffers[rbid].writer_pass_idx;
-            IG_CORE_ASSERT(m_buffers[rbid].is_imported || w == k_rg_invalid_id || w < i,
-                           "RenderGraph: pass reads a buffer whose producer is declared after it");
-        }
-        for (uint16_t srbid : m_passes[i]->storage_buffer_reads)
-        {
-            uint16_t w = m_buffers[srbid].writer_pass_idx;
-            IG_CORE_ASSERT(m_buffers[srbid].is_imported || w == k_rg_invalid_id || w < i,
-                           "RenderGraph: compute pass reads a storage buffer whose producer is declared after it");
-        }
+        const uint16_t w = m_buffers[bid].writer_pass_idx;
+        IG_CORE_ASSERT(m_passes[pass_idx]->is_culled || m_buffers[bid].is_imported || w == k_rg_invalid_id ||
+                           w == pass_idx,
+                       "RenderGraph: pass reads a buffer whose producer is declared after it");
     }
 #endif
 
@@ -462,14 +495,6 @@ void RenderGraph::compile()
                 ++in_degree[i];
             };
 
-            for (uint16_t rbid : m_passes[i]->buffer_reads)
-            {
-                add_edge(m_buffers[rbid].writer_pass_idx);
-            }
-            for (uint16_t srbid : m_passes[i]->storage_buffer_reads)
-            {
-                add_edge(m_buffers[srbid].writer_pass_idx);
-            }
             for (uint16_t pred : waw_preds[i])
             {
                 add_edge(pred);

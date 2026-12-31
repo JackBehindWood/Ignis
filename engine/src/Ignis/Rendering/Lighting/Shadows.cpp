@@ -244,7 +244,11 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
             view.y       = grant->y[tile];
             view.facing  = facing;
             ++tile;
-            view.size = grant->size;
+            view.size         = grant->size;
+            view.key          = sources[i].key * 8 + face + 1;
+            view.index        = static_cast<uint32_t>(data.size());
+            view.near_z       = k_local_near;
+            view.texel_at_one = 2.0f * Math::tan(half_angle);
             store(data.emplace_back(), view,
                   {2.0f * Math::tan(half_angle) / grant->size, 1.0f, grant->fade, spot ? k_spot_filter : margin},
                   {k_local_near, view.range, sources[i].size, 0.0f}, k_shadow_atlas);

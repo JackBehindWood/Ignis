@@ -55,6 +55,15 @@ public:
         m_shadow_pipeline  = std::move(local);
         m_cascade_pipeline = std::move(cascade);
     }
+    // Draws the caster into the pages of a shadow page pool; null when it cannot.
+    const PipelineEntry* get_paged_shadow_entry() const
+    {
+        return m_paged_pipeline.get();
+    }
+    void set_paged_shadow_pipeline(SharedPtr<PipelineEntry> paged)
+    {
+        m_paged_pipeline = std::move(paged);
+    }
     // Writes the G-buffer; null for materials the deferred path draws forward.
     const PipelineEntry* get_gbuffer_entry() const
     {
@@ -129,6 +138,7 @@ private:
     SharedPtr<PipelineEntry>    m_depth_pipeline;
     SharedPtr<PipelineEntry>    m_shadow_pipeline;
     SharedPtr<PipelineEntry>    m_cascade_pipeline;
+    SharedPtr<PipelineEntry>    m_paged_pipeline;
     SharedPtr<PipelineEntry>    m_gbuffer_pipeline;
     SharedPtr<PipelineEntry>    m_prepass_pipeline;
     const GRIVertexDeclaration* m_vertex_decl = nullptr; // borrowed from VertexDeclarationRegistry

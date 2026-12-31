@@ -130,6 +130,10 @@ public:
         return m_engine_cache_root;
     }
 
+    // The vertex shader made to draw into shadow pages, by wrapping its source; null, after logging why, when the
+    // source cannot be read for it.
+    SharedPtr<RenderShader> get_paged_shadow_variant(const RenderShader& shader);
+
     // Drops every stage and define variant of a source, in memory and on disk.
     void remove(const Path& source_path);
     // True while the last compile of some variant of this source failed.

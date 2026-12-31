@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "MaterialFactory.h"
+#include "Ignis/Rendering/Shaders/ShaderCache.h"
 
 #include "Ignis/Rendering/Materials/PBRMaterialParams.h"
 #include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
@@ -253,6 +254,12 @@ MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<Render
         material->set_shadow_pipelines(
             get_depth_entry(shadow_key, vs, depth_ps, GRICompareFunc::LessEqual),
             get_depth_entry(shadow_key, vs, depth_ps, GRICompareFunc::LessEqual, GRIPixelFormat::Depth16Unorm));
+        if (SharedPtr<RenderShader> paged = ShaderCache::get().get_paged_shadow_variant(*vs))
+        {
+            CacheKey paged_key = shadow_key;
+            paged_key.vs       = paged.get();
+            material->set_paged_shadow_pipeline(get_depth_entry(paged_key, paged, depth_ps, GRICompareFunc::LessEqual));
+        }
     }
     return material;
 }

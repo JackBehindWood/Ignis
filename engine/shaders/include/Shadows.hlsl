@@ -110,8 +110,20 @@ bool near_cascade_edge(uint cascade, float3 world_pos)
     return any(uv < margin) || any(uv > 1.0 - margin);
 }
 
+// One tap, for a point in the air: no surface to bias against, and fog too soft to show the edge.
+float shadow_tap(Texture2D<float> atlas, int index, float3 world_pos)
+{
+    ShadowView   view = g_shadow_views[index];
+    ShadowSample at   = project_shadow(view, world_pos);
+    float2       uv   = shadow_atlas_uv(view, at.uv, shadow_atlas_texels(atlas));
+    return atlas.SampleCmpLevelZero(g_shadow_sampler, uv, at.depth);
+}
+
 // The slot's filter, and its directional_shadow over the cascades above.
 #include "slots/Shadow.hlsl"
+
+// The slot's: true when the view's shadow is in pages.
+bool paged_local_shadow(uint view, float3 world_pos, float3 N, float source, uint2 pixel, out float lit);
 
 float local_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 N, float3 L, uint2 pixel)
 {
@@ -120,6 +132,11 @@ float local_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 
         return 1.0;
     }
     ShadowView view = g_shadow_views[shadow_index];
+    float      paged;
+    if (paged_local_shadow(uint(shadow_index), world_pos, N, view.range.z, pixel, paged))
+    {
+        return lerp(1.0, paged, view.params.z);
+    }
     float      size = view.params.x * length(world_pos - light_pos);
     float lit = sample_shadow_view(g_shadow_local, view, shadow_receiver(world_pos, N, L, size), N, pixel);
     return lerp(1.0, lit, view.params.z);
@@ -148,15 +165,6 @@ float point_shadow(int shadow_index, float3 light_pos, float3 world_pos, float3 
     }
     int face = cube_face(world_pos - light_pos);
     return local_shadow(shadow_index + face, light_pos, world_pos, N, L, pixel);
-}
-
-// One tap, for a point in the air: no surface to bias against, and fog too soft to show the edge.
-float shadow_tap(Texture2D<float> atlas, int index, float3 world_pos)
-{
-    ShadowView   view = g_shadow_views[index];
-    ShadowSample at   = project_shadow(view, world_pos);
-    float2       uv   = shadow_atlas_uv(view, at.uv, shadow_atlas_texels(atlas));
-    return atlas.SampleCmpLevelZero(g_shadow_sampler, uv, at.depth);
 }
 
 #endif

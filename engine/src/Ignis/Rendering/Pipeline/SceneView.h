@@ -48,6 +48,10 @@ public:
     ScreenQuality     screen_quality     = ScreenQuality::High;
     ShadowQuality     shadow_quality     = ShadowQuality::High;
     VolumetricQuality volumetric_quality = VolumetricQuality::High;
+    // Shadow maps in pages drawn as the screen needs them, in place of the atlases. Needs a module that makes them.
+    bool virtual_shadows = false;
+    // Of its page pool; zero takes the shadow quality's.
+    uint32_t virtual_shadow_pages = 0;
     // Zero takes the quality setting's; tests ask for enough to converge.
     uint32_t screen_slices     = 0;
     uint32_t screen_steps      = 0;

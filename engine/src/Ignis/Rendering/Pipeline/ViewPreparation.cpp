@@ -332,7 +332,10 @@ void build_commands(ViewState& state, const RenderScene& rs)
     const uint32_t gpu_groups = static_cast<uint32_t>(all_args.size());
     if (rs.gpu_culled)
     {
-        build_gpu_shadow_commands(state, rs, all_args, gpu_range);
+        if (!state.needs.external_shadow_maps)
+        {
+            build_gpu_shadow_commands(state, rs, all_args, gpu_range);
+        }
         cpu_visible_indices.resize(gpu_range);
     }
     const size_t gpu_fwd_batches = state.fwd_batches.size();
@@ -426,7 +429,10 @@ void build_commands(ViewState& state, const RenderScene& rs)
 
     if (!rs.gpu_culled)
     {
-        build_shadow_commands(state, rs, cpu_visible_indices);
+        if (!state.needs.external_shadow_maps)
+        {
+            build_shadow_commands(state, rs, cpu_visible_indices);
+        }
     }
 
     // The GPU's batches already name their arguments.
