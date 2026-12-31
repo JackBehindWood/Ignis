@@ -59,9 +59,11 @@ public:
     GRIBufferPtr create_buffer(const GRIBufferDesc& desc, const void* initial_data = nullptr) override;
     void         update_buffer(GRIBuffer* buffer, const void* data, uint32_t size, uint32_t offset = 0) override;
 
-    GRISamplerStatePtr create_sampler_state(const GRISamplerDesc& desc) override;
-    void               read_buffer(GRIBuffer* buffer, void* out, uint32_t size, uint32_t offset) override;
-    void               read_texture_sync(GRITexture2D* tex, uint32_t face, uint32_t mip, Vector<uint8_t>& out) override;
+    GRISamplerStatePtr          create_sampler_state(const GRISamplerDesc& desc) override;
+    GRIAccelerationStructurePtr create_mesh_acceleration_structure(const GRIMeshGeometry& geometry) override;
+    GRIAccelerationStructurePtr create_ray_scene(const Vector<GRIRayInstance>& instances) override;
+    void                        read_buffer(GRIBuffer* buffer, void* out, uint32_t size, uint32_t offset) override;
+    void read_texture_sync(GRITexture2D* tex, uint32_t face, uint32_t mip, Vector<uint8_t>& out) override;
 
     void     invalidate_compiled_shader(uint64_t bytecode_hash) override;
     void     init_bindless_array(GRIShader* ps) override;

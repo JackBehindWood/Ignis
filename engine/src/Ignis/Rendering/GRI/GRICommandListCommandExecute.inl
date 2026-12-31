@@ -127,6 +127,11 @@ namespace Ignis
 		INTERNAL_DECORATOR(dispatch)(x, y, z);
 	}
 
+	void GRICommandTraceRays::execute(GRICommandListBase& cmd_list)
+	{
+		INTERNAL_DECORATOR(trace_rays)(scene, rays, hits, count);
+	}
+
 	void GRICommandDrawIndexedPrimitivesIndirect::execute(GRICommandListBase& cmd_list)
 	{
 		INTERNAL_DECORATOR(draw_indexed_primitives_indirect)(args_buf, byte_offset);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GRIResource.h"
+#include "GRIRayTracing.h"
 
 namespace Ignis
 {
@@ -64,6 +65,16 @@ public:
     virtual void read_buffer(GRIBuffer* buffer, void* out, uint32_t size, uint32_t offset = 0) = 0;
 
     virtual GRISamplerStatePtr create_sampler_state(const GRISamplerDesc& desc) = 0;
+
+    // Ray tracing. Both builds wait for the GPU; null where the backend or device cannot trace.
+    virtual GRIAccelerationStructurePtr create_mesh_acceleration_structure(const GRIMeshGeometry& /*geometry*/)
+    {
+        return nullptr;
+    }
+    virtual GRIAccelerationStructurePtr create_ray_scene(const Vector<GRIRayInstance>& /*instances*/)
+    {
+        return nullptr;
+    }
 
     // Synchronous GPU→CPU readback. Creates a dedicated blit command buffer, copies face/mip of
     // tex to a shared-mode staging buffer, commits, waits until completed, then memcpy to out.

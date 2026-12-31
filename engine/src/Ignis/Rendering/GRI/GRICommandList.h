@@ -4,6 +4,7 @@
 #include <Ignis/Foundation/Vector.h>
 #include "GRIDefinitions.h"
 #include "GRIResource.h"
+#include "GRIRayTracing.h"
 
 namespace Ignis
 {
@@ -461,6 +462,22 @@ GRICOMMAND_MACRO(GRICommandDispatch)
     void execute(GRICommandListBase & cmd_list);
 };
 
+GRICOMMAND_MACRO(GRICommandTraceRays)
+{
+    GRIAccelerationStructure* scene;
+    GRIBuffer*                rays;
+    GRIBuffer*                hits;
+    uint32_t                  count;
+    GRICommandTraceRays(GRIAccelerationStructure * scene, GRIBuffer * rays, GRIBuffer * hits, uint32_t count)
+        : scene(scene),
+          rays(rays),
+          hits(hits),
+          count(count)
+    {
+    }
+    void execute(GRICommandListBase & cmd_list);
+};
+
 GRICOMMAND_MACRO(GRICommandDrawIndexedPrimitivesIndirect)
 {
     GRIBuffer* args_buf;
@@ -650,6 +667,11 @@ public:
     inline void dispatch(uint32_t x, uint32_t y, uint32_t z)
     {
         ALLOC_COMMAND(GRICommandDispatch)(x, y, z);
+    }
+
+    inline void trace_rays(GRIAccelerationStructure* scene, GRIBuffer* rays, GRIBuffer* hits, uint32_t count)
+    {
+        ALLOC_COMMAND(GRICommandTraceRays)(scene, rays, hits, count);
     }
 
     inline void draw_indexed_primitives_indirect(GRIBuffer* args_buf, uint32_t byte_offset)
