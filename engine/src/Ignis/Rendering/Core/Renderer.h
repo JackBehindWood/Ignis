@@ -7,7 +7,7 @@
 #include "Ignis/Rendering/Lighting/LightData.h"
 #include "Ignis/Rendering/GRI/GRICommandList.h"
 #include "Ignis/Rendering/Resources/RenderResourceCache.h"
-#include "Ignis/Rendering/Resources/MaterialFactory.h"
+#include "Ignis/Rendering/Materials/MaterialFactory.h"
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/Resources/GlobalEngineCache.h"
 #include "Ignis/Rendering/Modules/ModuleRegistry.h"
@@ -25,7 +25,9 @@ struct RendererConfig
     uint32_t    msaa_samples        = RenderSettings{}.msaa_samples;
     ShadingPath shading_path        = RenderSettings{}.shading_path;
     uint32_t    uniform_buffer_size = 4 * 1024 * 1024;
-    Path        engine_shaders;
+    // Off culls, sorts and batches the camera's opaques on the CPU.
+    bool gpu_culling = true;
+    Path engine_shaders;
 };
 class Renderer
 {
@@ -35,7 +37,11 @@ public:
     // 1, 2 or 4. Cached materials are dropped, so their owners build them again.
     static void set_msaa_samples(uint32_t samples);
     // As set_msaa_samples, and like it only between frames. Deferred draws single sampled.
-    static void                  set_shading_path(ShadingPath path);
+    static void set_shading_path(ShadingPath path);
+    static void set_gpu_culling(bool enabled)
+    {
+        s_config.gpu_culling = enabled;
+    }
     static const ModuleRegistry& get_modules()
     {
         return s_modules;
@@ -101,12 +107,6 @@ public:
         return s_frame_alloc;
     }
 
-    // For materials without their own parameter buffer whose shader still reads one.
-    static GRIBuffer* get_default_material_params()
-    {
-        return s_default_material_params.get();
-    }
-
     static GRITexture2D* get_black_texture()
     {
         return s_black_texture.get();
@@ -170,6 +170,5 @@ private:
     inline static GRITexture2DPtr       s_black_volume;
     inline static GRITexture2DPtr       s_ltc_matrix;
     inline static GRITexture2DPtr       s_ltc_amplitude;
-    inline static GRIBufferPtr          s_default_material_params;
 };
 } // namespace Ignis

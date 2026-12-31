@@ -101,11 +101,6 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
         ds.depth_write        = false;
     }
 
-    GRIBufferDesc buffer_desc;
-    buffer_desc.size    = sizeof(PBRMaterialParams);
-    buffer_desc.usage   = GRIBufferUsage::UniformBuffer | GRIBufferUsage::Dynamic;
-    GRIBufferPtr buffer = RenderSystem::get_gri()->create_buffer(buffer_desc, &params);
-
     const GlobalEngineCache& gec = Renderer::get_global_cache();
     if (missing)
     {
@@ -122,7 +117,7 @@ SharedPtr<Material> update_or_create(uint64_t key, const MaterialDesc& desc, con
 
     SharedPtr<Material> material = Renderer::get_material_factory().create_with_params(
         missing ? gec.get_error_vs() : shaders.vs, missing ? gec.get_error_ps() : shaders.ps, desc.vertex_layout,
-        Renderer::get_scene_layout(), ds, raster, blend_desc, true, std::move(buffer), params,
+        Renderer::get_scene_layout(), ds, raster, blend_desc, true, params,
         masked && !missing ? shaders.depth_ps : nullptr, missing ? nullptr : shaders.gbuffer_ps,
         missing ? nullptr : shaders.prepass_ps);
     if (missing)

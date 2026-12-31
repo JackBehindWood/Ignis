@@ -34,7 +34,7 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     asset.must_not_include(rendering, scene, events, inputs, ui, because="assets hold CPU data only")
     rendering.must_not_include(asset, scene, inputs, ui, because="the renderer knows no game data")
     spec.forbid([core, asset, rendering, backends], scene, because="the scene sits on top")
-    lower = [spec.module(f"Ignis/Rendering/{name}") for name in ("Core", "Resources", "GRI", "RenderGraph", "Shaders")]
+    lower = [spec.module(f"Ignis/Rendering/{name}") for name in ("Core", "Materials", "Resources", "GRI", "RenderGraph", "Shaders")]
     # Light and environment data lies under the pipelines; the shadow views are built from a whole scene.
     lower.append(spec.files("lighting", "Ignis/Rendering/Lighting/{Light,Ltc,Environment,PhotoSun,ProceduralSky}*"))
     interface = spec.files("module-interface", "Ignis/Rendering/Modules/{RenderModule,Roles,Contexts,ModuleRegistry}.{h,cpp}")

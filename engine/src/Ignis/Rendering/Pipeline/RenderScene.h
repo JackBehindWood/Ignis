@@ -4,7 +4,7 @@
 #include "Ignis/Math/Frustum.h"
 #include "CameraData.h"
 #include "Ignis/Rendering/Resources/RenderMesh.h"
-#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Materials/PBRMaterialParams.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Pipeline/FrameData.h"
 #include "Ignis/Rendering/Pipeline/DevelopSettings.h"
@@ -30,11 +30,10 @@ struct DrawIndexedArguments
     uint32_t base_instance;
 };
 
-struct CullProxy
+struct CullProxy // a bounding sphere, as the cull shader reads it
 {
     Math::Vec3f world_center;
     float       world_radius;
-    uint32_t    entity_index;
 };
 
 struct GPUInstanceData
@@ -43,35 +42,33 @@ struct GPUInstanceData
     uint32_t    material_index; // into RenderScene::materials
     uint32_t    first_index;    // where its triangles are in the batcher's buffers
     int32_t     base_vertex;
-    uint32_t    padding;
+    uint32_t    draw_group; // into RenderScene::draw_groups, k_no_draw_group for what the GPU does not cull
 };
-
-struct FrustumPlane
-{
-    Math::Vec3f normal;
-    float       d;
-};
-
-struct GPUCullInstance
-{
-    Math::Vec3f world_center; // 12 bytes
-    float       world_radius; //  4 bytes
-    uint32_t    entity_index; //  4 bytes
-    uint32_t    _pad[3];      // 12 bytes
-}; // 32 bytes
 
 struct GPUMotionInstance
 {
     Math::Mat4f world;
     Math::Mat4f previous_world;
+    uint32_t    material_index;
+    uint32_t    padding[3];
 };
 
 struct GPUCullConstants
 {
-    FrustumPlane planes[6];      //  96 bytes
-    uint32_t     instance_count; //   4 bytes
-    uint32_t     _pad[3];        //  12 bytes
+    Math::Vec4f planes[6];
+    uint32_t    instance_count;
+    uint32_t    first_argument;
+    uint32_t    _pad[2];
 }; // 112 bytes
+
+inline constexpr uint32_t k_no_draw_group = ~0u;
+
+// Opaques drawn with one call: they share mesh, pipelines and winding. A run of RenderScene::caster_proxies.
+struct DrawGroup
+{
+    uint32_t first;
+    uint32_t count;
+};
 
 // Per-instance drawing proxy: no GRI handles. SceneRenderer resolves mat_key to
 // GRI resources via RenderResourceCache and constructs DrawBatch internally.
@@ -87,6 +84,10 @@ struct DrawProxy
     uint64_t sort_key_depth; // pre-computed front-to-back key
     uint64_t sort_key_fwd;   // pre-computed state-minimised / back-to-front key
     uint64_t mat_key;        // material asset key → Material* via RenderResourceCache
+    // The material's colour and depth pipelines, only compared: draws with the same ones can share a call.
+    uintptr_t pipeline_key;
+    uintptr_t depth_key;
+    bool      masked;
 };
 
 // A draw whose transform changed since the last extract.
@@ -100,9 +101,11 @@ struct RenderScene
 {
     Vector<GPUInstanceData>   instance_data; // indexed by DrawProxy::entity_index
     Vector<CullProxy>         cull_proxies;  // parallel to instance_data
-    Vector<PBRMaterialParams> materials;     // one row per material in use
-    Vector<DrawProxy>         depth_proxies; // sorted front-to-back, opaques only
-    Vector<DrawProxy>         fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
+    Vector<DrawGroup>         draw_groups;
+    bool                      gpu_culled = false; // the opaques are not in depth_proxies and fwd_proxies
+    Vector<PBRMaterialParams> materials;          // one row per material in use
+    Vector<DrawProxy>         depth_proxies;      // sorted front-to-back, opaques only
+    Vector<DrawProxy>         fwd_proxies;        // sorted by fwd_key (opaque state-min, then transparents)
     GPUFrameData              frame_data;
     Vector<GPULightData>      lights;         // directional, then point and spot by importance
     Vector<ShadowSource>      shadow_sources; // parallel to lights

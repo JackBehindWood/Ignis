@@ -29,10 +29,13 @@ TEST_CASE("A mirrored mesh straddling the frustum edge is not culled")
 
     SceneExtractor extractor;
     extractor.prepare(scene);
+    // The extractor only culls the opaques itself when the GPU does not.
+    Renderer::set_gpu_culling(false);
 
     for (const float scale : {1.0f, -1.0f})
     {
         transform.scale = {scale, scale, scale};
         CHECK(extractor.extract(scene, camera).fwd_proxies.size() == 1);
     }
+    Renderer::set_gpu_culling(true);
 }

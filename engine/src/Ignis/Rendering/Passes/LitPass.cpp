@@ -105,7 +105,6 @@ void draw_lit_batches(SceneView& view, const RGResources& resources, GRICommandL
     {
         return;
     }
-    const uint32_t         depth_count = static_cast<uint32_t>(state.depth_batches.size());
     const PipelineEntry*   current     = nullptr;
     const Material*        current_mat = nullptr;
     Optional<ShaderBinder> binder;
@@ -132,13 +131,10 @@ void draw_lit_batches(SceneView& view, const RGResources& resources, GRICommandL
             {
                 Renderer::bind_unseen(*binder);
             }
-            GRIBuffer* params = batch.material->get_params_buffer() ? batch.material->get_params_buffer()
-                                                                    : Renderer::get_default_material_params();
-            binder->uniform_buffer("g_material", params);
             current_mat = batch.material;
         }
         cmd.draw_indexed_primitives_indirect(state.frame_buffers().draw_args.get(),
-                                             (depth_count + i) * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
+                                             batch.argument * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
     }
 }
 

@@ -77,6 +77,10 @@ public:
     {
         return m_state.exposure_stats;
     }
+    const CullStats& cull_stats() const
+    {
+        return m_state.cull_stats;
+    }
     // Shadow map tiles drawn and reused by the last frame.
     Pair<uint32_t, uint32_t> shadow_tiles() const
     {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 #include "Ignis/Rendering/Resources/RenderMesh.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
 

@@ -4,7 +4,7 @@
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/Shaders/MergedPipelineReflection.h"
-#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Materials/PBRMaterialParams.h"
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 
 namespace Ignis
@@ -14,12 +14,10 @@ class Material : public RefCounted
 {
 public:
     Material(SharedPtr<PipelineEntry> pipeline, SharedPtr<PipelineEntry> depth, const GRIVertexDeclaration* vd,
-             GRIBufferPtr params = nullptr, GRIRasterDesc raster_desc = {}, GRIBlendDesc blend_desc = {},
-             PBRMaterialParams pbr_params = {})
+             GRIRasterDesc raster_desc = {}, GRIBlendDesc blend_desc = {}, PBRMaterialParams pbr_params = {})
         : m_pipeline(std::move(pipeline)),
           m_depth_pipeline(std::move(depth)),
           m_vertex_decl(vd),
-          m_params_buffer(std::move(params)),
           m_raster_desc(raster_desc),
           m_blend_desc(blend_desc),
           m_pbr_params(pbr_params)
@@ -91,10 +89,6 @@ public:
     {
         return m_pipeline->layout;
     }
-    GRIBuffer* get_params_buffer() const
-    {
-        return m_params_buffer.get();
-    }
     // Masked materials discard in the depth pass too.
     bool is_masked() const
     {
@@ -125,7 +119,10 @@ public:
     {
         return m_pbr_params;
     }
-    void update_pbr_params(const PBRMaterialParams& p);
+    void update_pbr_params(const PBRMaterialParams& p)
+    {
+        m_pbr_params = p;
+    }
 
 private:
     SharedPtr<PipelineEntry>    m_pipeline;
@@ -135,7 +132,6 @@ private:
     SharedPtr<PipelineEntry>    m_gbuffer_pipeline;
     SharedPtr<PipelineEntry>    m_prepass_pipeline;
     const GRIVertexDeclaration* m_vertex_decl = nullptr; // borrowed from VertexDeclarationRegistry
-    GRIBufferPtr                m_params_buffer;
     GRIRasterDesc               m_raster_desc;
     GRIBlendDesc                m_blend_desc;
     PBRMaterialParams           m_pbr_params;

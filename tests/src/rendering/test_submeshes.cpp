@@ -4,7 +4,7 @@
 #include "Ignis/Asset/AssetManager.h"
 #include "Ignis/Asset/AssetMesh.h"
 #include "Ignis/Asset/AssetTexture2D.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 #include "Ignis/Scene/MaterialResolver.h"
 #include "Core/ConsoleSink.h"
 
@@ -76,7 +76,7 @@ TEST_SUITE("Submeshes")
         SceneExtractor extractor;
         extractor.prepare(scene);
         const CameraData camera = look_from({0.0f, 0.0f, -8.0f});
-        CHECK(extractor.extract(scene, camera).fwd_proxies.size() == 4);
+        CHECK(extractor.extract(scene, camera).caster_proxies.size() == 4);
 
         const Image image = render(scene, camera);
         const float empty = image.at(0.9f, 0.9f).x;
@@ -97,8 +97,8 @@ TEST_SUITE("Submeshes")
         entity.get_component<MeshRendererComponent>().materials = {AssetID{0}, AssetID{k_listed}};
 
         const RenderScene& drawn = extractor.extract(scene, look_from({0.0f, 0.0f, -8.0f}));
-        REQUIRE(drawn.fwd_proxies.size() == 2);
-        for (const DrawProxy& proxy : drawn.fwd_proxies)
+        REQUIRE(drawn.caster_proxies.size() == 2);
+        for (const DrawProxy& proxy : drawn.caster_proxies)
         {
             const bool second_quad = drawn.cull_proxies[proxy.entity_index].world_center.x > 0.0f;
             CHECK((proxy.mat_key == k_listed) == second_quad);

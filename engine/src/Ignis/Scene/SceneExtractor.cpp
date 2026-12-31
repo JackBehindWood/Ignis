@@ -7,8 +7,8 @@
 #include "Components/Components.h"
 #include "Ignis/Asset/AssetManager.h"
 #include "Ignis/Asset/AssetMesh.h"
-#include "Ignis/Rendering/Resources/Material.h"
-#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Materials/Material.h"
+#include "Ignis/Rendering/Materials/PBRMaterialParams.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Modules/Atmosphere/SkySettings.h"
@@ -76,16 +76,10 @@ void SceneExtractor::prepare(Scene& scene)
         if (vs && ps)
         {
             PBRMaterialParams defaults{};
-            defaults.normal_tex = Renderer::get_global_cache().get_default_normal_idx();
-            GRIBufferDesc buf_desc;
-            buf_desc.size           = sizeof(PBRMaterialParams);
-            buf_desc.usage          = GRIBufferUsage::UniformBuffer | GRIBufferUsage::Dynamic;
-            GRIBufferPtr params_buf = RenderSystem::get_gri()->create_buffer(buf_desc, &defaults);
-
+            defaults.normal_tex          = Renderer::get_global_cache().get_default_normal_idx();
             SharedPtr<Material> fallback = Renderer::get_material_factory().create_with_params(
-                vs, ps, "standard_mesh", Renderer::get_scene_layout(), {}, {}, {}, true, std::move(params_buf),
-                defaults, nullptr, Renderer::get_global_cache().get_gbuffer_ps(false),
-                Renderer::get_global_cache().get_prepass_ps(false));
+                vs, ps, "standard_mesh", Renderer::get_scene_layout(), {}, {}, {}, true, defaults, nullptr,
+                Renderer::get_global_cache().get_gbuffer_ps(false), Renderer::get_global_cache().get_prepass_ps(false));
             Renderer::get_resource_cache().register_material(k_fallback_material_key, std::move(fallback));
         }
     }
@@ -394,7 +388,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             gid.material_index = row->second;
             gid.first_index    = submesh.slot.first_index;
             gid.base_vertex    = submesh.slot.base_vertex;
-            gid.padding        = 0;
+            gid.draw_group     = k_no_draw_group;
             m_scene.instance_data.push_back(gid);
 
             // Something new has not moved.
@@ -407,7 +401,6 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             CullProxy cull;
             cull.world_center = world_center;
             cull.world_radius = world_radius;
-            cull.entity_index = entity_index;
             m_scene.cull_proxies.push_back(cull);
 
             DrawProxy dp;
@@ -421,6 +414,9 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             dp.sort_key_depth = depth_key;
             dp.sort_key_fwd   = fwd_key;
             dp.mat_key        = used_mat_key;
+            dp.pipeline_key   = reinterpret_cast<uintptr_t>(cached_mat->get_pipeline_entry());
+            dp.depth_key      = reinterpret_cast<uintptr_t>(cached_mat->get_depth_entry());
+            dp.masked         = cached_mat->is_masked();
             m_vis_scratch.push_back(dp);
         }
     }
@@ -429,12 +425,15 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     m_scene.depth_proxies.clear();
     m_scene.fwd_proxies.clear();
     m_scene.moved.clear();
-    m_scene.frustum = camera.frustum;
+    m_scene.frustum    = camera.frustum;
+    m_scene.gpu_culled = Renderer::get_config().gpu_culling;
 
     for (uint32_t i = 0; i < static_cast<uint32_t>(m_scene.cull_proxies.size()); ++i)
     {
         const CullProxy& p = m_scene.cull_proxies[i];
-        if (!Math::frustum_contains_sphere(camera.frustum, p.world_center, p.world_radius))
+        // The GPU culls the opaques; blended ones still need their order, and whatever moved is clipped.
+        const bool culled_here = !m_scene.gpu_culled || m_vis_scratch[i].is_transparent;
+        if (culled_here && !Math::frustum_contains_sphere(camera.frustum, p.world_center, p.world_radius))
         {
             continue;
         }
@@ -444,6 +443,10 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             std::memcmp(&previous, &m_scene.instance_data[dp.entity_index].world_matrix, sizeof(Math::Mat4f)) != 0)
         {
             m_scene.moved.push_back({dp, previous});
+        }
+        if (m_scene.gpu_culled && !dp.is_transparent)
+        {
+            continue;
         }
         if (!dp.is_transparent)
         {
@@ -470,12 +473,22 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             m_scene.caster_proxies.push_back(proxy);
         }
     }
+    // Masked groups last: the depth already there lets them skip hidden fragments.
+    const auto group_of = [](const DrawProxy& p)
+    { return std::tie(p.masked, p.pipeline_key, p.depth_key, p.buffer_id, p.slot.first_index, p.mirrored); };
     std::sort(m_scene.caster_proxies.begin(), m_scene.caster_proxies.end(),
-              [](const DrawProxy& a, const DrawProxy& b)
-              {
-                  return std::tie(a.buffer_id, a.slot.first_index, a.depth_pso_id) <
-                         std::tie(b.buffer_id, b.slot.first_index, b.depth_pso_id);
-              });
+              [&](const DrawProxy& a, const DrawProxy& b) { return group_of(a) < group_of(b); });
+    m_scene.draw_groups.clear();
+    for (uint32_t i = 0; i < static_cast<uint32_t>(m_scene.caster_proxies.size()); ++i)
+    {
+        const DrawProxy& proxy = m_scene.caster_proxies[i];
+        if (i == 0 || group_of(proxy) != group_of(m_scene.caster_proxies[i - 1]))
+        {
+            m_scene.draw_groups.push_back({i, 0});
+        }
+        ++m_scene.draw_groups.back().count;
+        m_scene.instance_data[proxy.entity_index].draw_group = static_cast<uint32_t>(m_scene.draw_groups.size()) - 1u;
+    }
 
     LuxScene& lux     = m_scene.settings.of<LuxScene>();
     lux.probe_volumes = scene.probe_volumes();

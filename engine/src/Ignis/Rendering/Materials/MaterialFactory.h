@@ -1,7 +1,7 @@
 #pragma once
 
-#include "Ignis/Rendering/Resources/Material.h"
-#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Materials/Material.h"
+#include "Ignis/Rendering/Materials/PBRMaterialParams.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 #include "Ignis/Rendering/Core/PipelineEntry.h"
@@ -40,7 +40,7 @@ public:
     SharedPtr<Material> create_with_params(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps, const String& layout,
                                            const RenderTargetLayout& targets, const GRIDepthStencilDesc& depth_stencil,
                                            const GRIRasterDesc& raster, const GRIBlendDesc& blend, bool casts_shadows,
-                                           GRIBufferPtr params, PBRMaterialParams pbr_params = {},
+                                           PBRMaterialParams       pbr_params = {},
                                            SharedPtr<RenderShader> depth_ps   = nullptr,
                                            SharedPtr<RenderShader> gbuffer_ps = nullptr,
                                            SharedPtr<RenderShader> prepass_ps = nullptr);

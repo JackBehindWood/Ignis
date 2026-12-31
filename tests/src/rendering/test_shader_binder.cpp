@@ -171,7 +171,7 @@ TEST_SUITE("ShaderBinder")
         IgnisTests::init_renderer();
         const Vector<MergedPipelineReflection> layouts = all_layouts();
         for (const char* name : {"g_frame",
-                                 "g_material",
+                                 "g_materials",
                                  "g_instances",
                                  "g_visible_indices",
                                  "g_lights",
@@ -195,9 +195,9 @@ TEST_SUITE("ShaderBinder")
                                  "g_depth",
                                  "g_mask",
                                  "g_cull",
-                                 "g_input",
+                                 "g_bounds",
                                  "g_visible",
-                                 "g_counter",
+                                 "g_args",
                                  "g_equirect",
                                  "g_env_cube",
                                  "g_output",

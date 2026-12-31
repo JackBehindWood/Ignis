@@ -30,7 +30,6 @@ TEST_SUITE("ShaderBindings")
     {
         IgnisTests::init_renderer();
         CHECK(declares_uniforms("geometry/pbr.hlsl", GRIShaderStage::Pixel, "g_frame"));
-        CHECK(declares_uniforms("geometry/pbr.hlsl", GRIShaderStage::Pixel, "g_material"));
         CHECK(declares_uniforms("compute/cull.hlsl", GRIShaderStage::Compute, "g_cull"));
     }
 }

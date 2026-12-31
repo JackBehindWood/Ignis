@@ -73,10 +73,13 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     RecordContext context{view, rs, builder, blackboard};
 
     PipelineInputs inputs;
-    inputs.color                      = color;
-    inputs.depth                      = depth;
-    inputs.draws                      = {vis_h, draw_args_h};
-    inputs.gpu_visible                = add_cull_pass(view, builder, entity_count);
+    inputs.color = color;
+    inputs.depth = depth;
+    inputs.draws = {vis_h, draw_args_h};
+    if (rs.gpu_culled && !rs.draw_groups.empty())
+    {
+        add_cull_pass(state, builder, inputs.draws, entity_count, {rs.frustum, 0});
+    }
     inputs.lighting.shadows           = add_shadow_passes(view, builder, inputs.draws);
     blackboard.add<ShadowAtlases>()   = inputs.lighting.shadows;
     inputs.lighting.clusters          = add_light_cluster_pass(view, builder);
@@ -219,7 +222,7 @@ RGTextureHandle SceneRenderer::render_overlay_depth(SceneView& view, const Scene
         const RGTextureDesc desc{state.width, state.height, GRIPixelFormat::Depth32Float, 1, state.samples};
         target = builder.create_texture("overlay_depth_samples", desc);
     }
-    add_depth_prepass(view, builder, target, scene.draws, scene.gpu_visible, state.overlay_frame);
+    add_depth_prepass(view, builder, target, scene.draws, state.overlay_frame);
     if (state.samples > 1)
     {
         add_farthest_depth_resolve(builder, target, flat);

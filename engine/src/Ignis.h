@@ -37,7 +37,7 @@
 #include "Ignis/Rendering/Shaders/RenderShader.h"
 #include "Ignis/Rendering/Resources/RenderMesh.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 
 // Scene
 #include "Ignis/Scene/Scene.h"

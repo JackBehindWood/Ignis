@@ -22,10 +22,6 @@ SharedPtr<Material> make_preview_material()
     params.metallic_tex  = cache.get_default_white_idx();
     params.ao_tex        = cache.get_default_white_idx();
     params.emissive_tex  = cache.get_default_black_idx();
-    GRIBufferDesc desc;
-    desc.size  = sizeof(PBRMaterialParams);
-    desc.usage = GRIBufferUsage::UniformBuffer;
-
     GRIDepthStencilDesc depth;
     depth.depth_test  = true;
     depth.depth_write = true;
@@ -34,7 +30,7 @@ SharedPtr<Material> make_preview_material()
     return Renderer::get_material_factory().create_with_params(
         cache.get_pbr_vs(), cache.get_pbr_ps(), "standard_mesh",
         RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float), depth, raster, {}, false,
-        RenderSystem::get_gri()->create_buffer(desc, &params));
+        params);
 }
 
 } // namespace

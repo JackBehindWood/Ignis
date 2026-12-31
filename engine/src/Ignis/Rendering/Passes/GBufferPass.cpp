@@ -42,8 +42,7 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
                          {
                              return;
                          }
-                         const uint32_t         depth_count = static_cast<uint32_t>(state.depth_batches.size());
-                         const PipelineEntry*   current     = nullptr;
+                         const PipelineEntry*   current = nullptr;
                          Optional<ShaderBinder> binder;
                          for (uint32_t i = 0; i < static_cast<uint32_t>(state.fwd_batches.size()); ++i)
                          {
@@ -64,12 +63,9 @@ GBufferHandles add_gbuffer_pass(SceneView& view, RGBuilder& builder, RGTextureHa
                                  bind_set(*binder, resources, media);
                              }
                              cmd.set_front_face(batch.mirrored);
-                             binder->uniform_buffer("g_material", batch.material->get_params_buffer()
-                                                                      ? batch.material->get_params_buffer()
-                                                                      : Renderer::get_default_material_params());
                              cmd.draw_indexed_primitives_indirect(
                                  state.frame_buffers().draw_args.get(),
-                                 (depth_count + i) * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
+                                 batch.argument * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
                          }
                      });
     return gbuffer;

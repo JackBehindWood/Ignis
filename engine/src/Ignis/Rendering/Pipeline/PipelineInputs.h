@@ -12,7 +12,6 @@ struct PipelineInputs
     RGTextureHandle color;
     RGTextureHandle depth;
     DrawHandles     draws;
-    RGBufferHandle  gpu_visible;
     LightingHandles lighting;
 };
 

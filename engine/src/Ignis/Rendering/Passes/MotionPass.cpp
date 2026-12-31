@@ -114,14 +114,12 @@ MotionHandles add_motion_pass(SceneView& view, RGBuilder& builder, RGTextureHand
                                  current = draw.pipeline;
                                  binder.emplace(cmd, *current);
                                  bind_view_frame(state, *binder);
+                                 binder->storage_buffer("g_materials", state.frame_buffers().materials.get());
                                  binder->uniform_buffer("g_motion_params", uniforms.buffer, uniforms.offset);
                              }
                              cmd.set_front_face(draw.mirrored);
                              binder->storage_buffer("g_motion", state.frame_buffers().motion.get(),
                                                     i * static_cast<uint32_t>(sizeof(GPUMotionInstance)));
-                             binder->uniform_buffer("g_material", draw.material->get_params_buffer()
-                                                                      ? draw.material->get_params_buffer()
-                                                                      : Renderer::get_default_material_params());
                              cmd.draw_indexed_primitives_instanced(draw.slot.index_count, 1, 0, draw.slot.first_index,
                                                                    draw.slot.base_vertex);
                          }

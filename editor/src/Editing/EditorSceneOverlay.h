@@ -2,7 +2,7 @@
 
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
 #include <Ignis/Rendering/GRI/GRIResource.h>
-#include <Ignis/Rendering/Resources/Material.h>
+#include <Ignis/Rendering/Materials/Material.h>
 #include <Ignis/Rendering/RenderGraph/RGResource.h>
 #include <Ignis/Scene/Entity.h>
 

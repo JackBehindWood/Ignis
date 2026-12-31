@@ -53,7 +53,7 @@ TEST_SUITE("BindingLayout")
             CHECK(contains(msl, "g_material_textures [[id(0)]]"));
             CHECK(contains(msl, "spvDescriptorSet0 [[buffer(0)]]"));
             CHECK(contains(msl, "g_frame [[buffer(1)]]"));
-            CHECK(contains(msl, "g_material [[buffer(3)]]"));
+            CHECK(contains(msl, "g_materials [[buffer(3)]]"));
             CHECK(contains(msl, "g_lights [[buffer(8)]]"));
             CHECK(contains(msl, "g_light_clusters [[buffer(9)]]"));
             CHECK(contains(msl, "g_irradiance_cube [[texture(0)]]"));

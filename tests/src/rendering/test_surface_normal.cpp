@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/gpu.h"
-#include "Ignis/Rendering/Resources/MaterialFactory.h"
+#include "Ignis/Rendering/Materials/MaterialFactory.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 
 using namespace Ignis;

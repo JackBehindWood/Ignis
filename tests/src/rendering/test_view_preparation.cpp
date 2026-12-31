@@ -25,8 +25,8 @@ TEST_SUITE("ViewPreparation")
         Renderer::end_frame();
 
         const ViewState& state = view.state();
-        REQUIRE(state.depth_batches.size() == 2); // inline materials are one per entity
-        CHECK(state.fwd_batches.size() == 2);
+        REQUIRE(state.depth_batches.size() == 1); // one mesh, whatever the materials
+        CHECK(state.fwd_batches.size() == 1);
         CHECK(state.shadow_draws.size() == k_shadow_cascades);
         CHECK(state.light_data.size() == 1);
     }

@@ -9,7 +9,7 @@ namespace Ignis
 
 GeometryHandles DeferredPipeline::add_geometry(SceneView& view, RGBuilder& builder, const PipelineInputs& inputs)
 {
-    const auto [color, depth, draws, gpu_visible, lighting] = inputs;
+    const auto [color, depth, draws, lighting] = inputs;
 
     // No depth pre-pass: Apple GPUs hide surfaces themselves, and it measured slower.
     GeometryHandles geometry;
@@ -26,8 +26,8 @@ GeometryHandles DeferredPipeline::add_geometry(SceneView& view, RGBuilder& build
 void DeferredPipeline::add_lighting(SceneView& view, const RenderScene& rs, RGBuilder& builder,
                                     const PipelineInputs& inputs, const GeometryHandles& geometry)
 {
-    const auto [color, depth, draws, gpu_visible, lighting] = inputs;
-    const GBufferHandles& gbuffer                           = geometry.gbuffer;
+    const auto [color, depth, draws, lighting] = inputs;
+    const GBufferHandles& gbuffer              = geometry.gbuffer;
 
     // The material channel views are done once the G-buffer pass has written them.
     const bool material_view = view.debug_mode >= 1 && view.debug_mode <= 6;

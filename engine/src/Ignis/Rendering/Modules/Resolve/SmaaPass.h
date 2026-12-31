@@ -2,7 +2,7 @@
 
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 
 namespace Ignis
 {

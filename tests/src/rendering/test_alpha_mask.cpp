@@ -3,8 +3,8 @@
 #include "../support/gpu.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Asset/AssetMaterial.h"
-#include "Ignis/Rendering/Resources/MaterialFactory.h"
-#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Materials/MaterialFactory.h"
+#include "Ignis/Rendering/Materials/PBRMaterialParams.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
 #include "Ignis/Scene/MaterialResolver.h"
@@ -96,7 +96,7 @@ TEST_SUITE("AlphaMask")
         cmd.begin_render_pass(pass);
         ShaderBinder binder(cmd, *material->get_pipeline_entry());
         binder.uniform_buffer("g_frame", frame_buffer.get());
-        binder.uniform_buffer("g_material", params_buffer.get());
+        binder.storage_buffer("g_materials", params_buffer.get());
         binder.storage_buffer("g_instances", instances.get());
         cmd.set_vertex_buffer(vb.get());
         cmd.set_index_buffer(ib.get(), GRIIndexFormat::Uint32);

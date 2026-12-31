@@ -122,7 +122,10 @@ RGTextureHandle EditorSceneOverlay::draw_selection_mask(const SceneView& view, E
                          binder.storage_buffer("g_instances", instance.buffer, instance.offset);
                          if (masked)
                          {
-                             binder.uniform_buffer("g_material", surface->get_params_buffer());
+                             const PBRMaterialParams&                row = surface->get_pbr_params();
+                             const FrameUniformAllocator::Allocation table =
+                                 Renderer::get_frame_allocator().allocate(&row, sizeof(row));
+                             binder.storage_buffer("g_materials", table.buffer, table.offset);
                          }
                          cmd.set_vertex_buffer(global_vb);
                          cmd.set_index_buffer(global_ib, GRIIndexFormat::Uint32);

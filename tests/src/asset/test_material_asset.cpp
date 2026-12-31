@@ -103,7 +103,6 @@ TEST_SUITE("MaterialAsset")
         CHECK(blended->is_transparent());
         CHECK_FALSE(blended->is_masked());
         CHECK(blended->get_raster_desc().cull_mode == GRICullMode::None);
-        REQUIRE(blended->get_params_buffer());
 
         const SharedPtr<Material> masked = wait_for_material(mask_id);
         REQUIRE(masked);

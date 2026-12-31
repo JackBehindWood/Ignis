@@ -14,7 +14,6 @@ struct SceneRenderHandles
     RGTextureHandle color;
     RGTextureHandle depth;
     DrawHandles     draws{};
-    RGBufferHandle  gpu_visible{};
 };
 
 // Orchestrates a view: the work every pipeline shares, the pipeline that draws it, then post. Holds no view state.

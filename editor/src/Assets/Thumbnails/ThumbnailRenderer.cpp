@@ -169,10 +169,9 @@ void ThumbnailRenderer::flush()
         Renderer::bind_ibl(binder, environment);
         bind_lights(binder, upload_lights(m_uniform_alloc, make_thumbnail_lights()));
 
-        GRIBuffer* params = req.params                          ? req.params.get()
-                            : req.material->get_params_buffer() ? req.material->get_params_buffer()
-                                                                : Renderer::get_default_material_params();
-        binder.uniform_buffer("g_material", params);
+        const PBRMaterialParams                 row   = req.params.value_or(req.material->get_pbr_params());
+        const FrameUniformAllocator::Allocation table = m_uniform_alloc.allocate(&row, sizeof(row));
+        binder.storage_buffer("g_materials", table.buffer, table.offset);
 
         binder.storage_buffer("g_instances", m_identity_instance_buf.get());
         binder.storage_buffer("g_visible_indices", m_zero_visible_buf.get());

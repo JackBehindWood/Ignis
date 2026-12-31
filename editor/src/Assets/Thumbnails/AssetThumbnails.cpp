@@ -9,8 +9,8 @@
 #include <Ignis/Asset/AssetTexture2D.h>
 #include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Rendering/Core/RenderSystem.h>
-#include <Ignis/Rendering/Resources/MaterialFactory.h>
-#include <Ignis/Rendering/Resources/PBRMaterialParams.h>
+#include <Ignis/Rendering/Materials/MaterialFactory.h>
+#include <Ignis/Rendering/Materials/PBRMaterialParams.h>
 #include <Ignis/Scene/MaterialResolver.h>
 #include <Ignis/Scene/MaterialTextures.h>
 
@@ -170,14 +170,10 @@ ThumbnailStatus MaterialThumbnail::generate(const Path& path, Thumbnail& thumbna
     }
 
     const PBRMaterialParams params = build_material_params(asset_mat->get_desc());
-    GRIBufferDesc           params_desc;
-    params_desc.size  = sizeof(PBRMaterialParams);
-    params_desc.usage = GRIBufferUsage::UniformBuffer;
-
-    ThumbnailRenderRequest req;
+    ThumbnailRenderRequest  req;
     req.mesh          = renderer.get_sphere_mesh();
     req.material      = compiled_mat.get();
-    req.params        = RenderSystem::get_gri()->create_buffer(params_desc, &params);
+    req.params        = params;
     req.output_rt     = thumbnail.target.get();
     req.bounds_center = {};
     req.bounds_radius = 1.0f;

@@ -2,7 +2,7 @@
 
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 #include "Ignis/Rendering/Modules/Atmosphere/Atmosphere.h"
 #include "Ignis/Rendering/Lighting/Environment.h"
 #include "Ignis/Rendering/Modules/Atmosphere/Fog.h"

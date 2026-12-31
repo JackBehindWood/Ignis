@@ -5,7 +5,7 @@
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/GRI/GRI.h"
 #include "Ignis/Rendering/RenderGraph/RGBuilder.h"
-#include "Ignis/Rendering/Resources/MaterialFactory.h"
+#include "Ignis/Rendering/Materials/MaterialFactory.h"
 
 using namespace Ignis;
 

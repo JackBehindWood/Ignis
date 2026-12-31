@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "MaterialFactory.h"
 
-#include "Ignis/Rendering/Resources/PBRMaterialParams.h"
+#include "Ignis/Rendering/Materials/PBRMaterialParams.h"
 #include "Ignis/Rendering/Resources/VertexDeclarationRegistry.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Core/Renderer.h"
@@ -189,7 +189,7 @@ SharedPtr<Material> MaterialFactory::get_or_create(SharedPtr<RenderShader> vs, S
     }
 
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
-    auto mat = create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs), vd, nullptr, raster, blend);
+    auto mat = create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs), vd, raster, blend);
     m_mat_cache.emplace(key, mat);
     return mat;
 }
@@ -198,7 +198,7 @@ SharedPtr<Material>
 MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<RenderShader> ps, const String& layout,
                                     const RenderTargetLayout& targets, const GRIDepthStencilDesc& depth_stencil,
                                     const GRIRasterDesc& raster, const GRIBlendDesc& blend, bool casts_shadows,
-                                    GRIBufferPtr params, PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps,
+                                    PBRMaterialParams pbr_params, SharedPtr<RenderShader> depth_ps,
                                     SharedPtr<RenderShader> gbuffer_ps, SharedPtr<RenderShader> prepass_ps)
 {
     auto& gc = Renderer::get_global_cache();
@@ -229,8 +229,8 @@ MaterialFactory::create_with_params(SharedPtr<RenderShader> vs, SharedPtr<Render
     CacheKey key{vs.get(), ps.get(), layout, targets, depth_stencil, raster, blend};
 
     const GRIVertexDeclaration* vd = key.layout.empty() ? nullptr : VertexDeclarationRegistry::get().find(key.layout);
-    auto material = create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs, depth_ps), vd,
-                                            std::move(params), raster, blend, pbr_params);
+    auto material = create_shared<Material>(get_entry(key, vs, ps), get_depth_entry(key, vs, depth_ps), vd, raster,
+                                            blend, pbr_params);
     // A shader that does not know IG_GBUFFER writes one target.
     if (gbuffer_ps && !blend.enable && Renderer::get_config().shading_path == ShadingPath::Deferred &&
         gbuffer_ps->get_reflection().stage_outputs.size() == Renderer::get_gbuffer_layout().num_colors)

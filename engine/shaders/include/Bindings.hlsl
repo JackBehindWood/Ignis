@@ -109,7 +109,9 @@ struct MaterialIndices
     float  metallic_factor;
     float2 _pad;
 };
-ConstantBuffer<MaterialIndices> g_material : register(b0, space3);
+StructuredBuffer<MaterialIndices> g_materials : register(t0, space3);
+// The shaded instance's row: an entry point that reads a material sets it first.
+static MaterialIndices g_material;
 
 // space8 — Lights: directional first, then punctual
 StructuredBuffer<LightData> g_lights : register(t0, space8);
@@ -127,7 +129,7 @@ struct GPUInstanceData
     uint     material_index;
     uint     first_index;
     int      base_vertex;
-    uint     _pad;
+    uint     draw_group;
 };
 StructuredBuffer<GPUInstanceData> g_instances       : register(t0, space27);
 

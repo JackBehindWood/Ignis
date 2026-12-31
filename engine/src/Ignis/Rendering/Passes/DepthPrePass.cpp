@@ -8,13 +8,9 @@ namespace Ignis
 {
 
 void add_depth_prepass(SceneView& view, RGBuilder& builder, RGTextureHandle depth, const DrawHandles& draws,
-                       RGBufferHandle gpu_visible, const FrameUniformAllocator::Allocation& frame)
+                       const FrameUniformAllocator::Allocation& frame)
 {
     ViewState& state = view.state();
-    if (gpu_visible.is_valid())
-    {
-        builder.read_storage_buffer(gpu_visible);
-    }
     read_draws(builder, draws);
     builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});
     builder.add_pass("DepthPrePass", RGPassType::Graphics,
@@ -42,13 +38,9 @@ void add_depth_prepass(SceneView& view, RGBuilder& builder, RGTextureHandle dept
                                  bind_instances(state, *binder);
                              }
                              cmd.set_front_face(batch.mirrored);
-                             if (batch.material)
-                             {
-                                 binder->uniform_buffer("g_material", batch.material->get_params_buffer());
-                             }
                              cmd.draw_indexed_primitives_indirect(
                                  state.frame_buffers().draw_args.get(),
-                                 i * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
+                                 batch.argument * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
                          }
                      });
 }
@@ -65,8 +57,7 @@ void draw_opaque_batches(ViewState& state, GRICommandList& cmd, const PipelineOf
     {
         return;
     }
-    const uint32_t         depth_count = static_cast<uint32_t>(state.depth_batches.size());
-    const PipelineEntry*   current     = nullptr;
+    const PipelineEntry*   current = nullptr;
     Optional<ShaderBinder> binder;
     for (uint32_t i = 0; i < static_cast<uint32_t>(state.fwd_batches.size()); ++i)
     {
@@ -84,24 +75,17 @@ void draw_opaque_batches(ViewState& state, GRICommandList& cmd, const PipelineOf
             bind_instances(state, *binder);
         }
         cmd.set_front_face(batch.mirrored);
-        binder->uniform_buffer("g_material", batch.material->get_params_buffer()
-                                                 ? batch.material->get_params_buffer()
-                                                 : Renderer::get_default_material_params());
         cmd.draw_indexed_primitives_indirect(state.frame_buffers().draw_args.get(),
-                                             (depth_count + i) * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
+                                             batch.argument * static_cast<uint32_t>(sizeof(DrawIndexedArguments)));
     }
 }
 
 } // namespace
 
 void add_surface_prepass(SceneView& view, RGBuilder& builder, RGTextureHandle depth, RGTextureHandle normal,
-                         const DrawHandles& draws, RGBufferHandle gpu_visible)
+                         const DrawHandles& draws)
 {
     ViewState& state = view.state();
-    if (gpu_visible.is_valid())
-    {
-        builder.read_storage_buffer(gpu_visible);
-    }
     read_draws(builder, draws);
     builder.write_render_target(0, normal, RGColorAttachmentDesc::clear({0.0f, 0.0f, 0.0f, 1.0f}));
     builder.write_depth_stencil(depth, {GRILoadAction::Clear, GRIStoreAction::Store, k_far_depth});

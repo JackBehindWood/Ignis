@@ -35,6 +35,7 @@ void bind_view_frame(const ViewState& state, ShaderBinder& binder)
 void bind_instances(ViewState& state, ShaderBinder& binder)
 {
     binder.storage_buffer("g_instances", state.frame_buffers().entity_data.get());
+    binder.storage_buffer("g_materials", state.frame_buffers().materials.get());
     binder.storage_buffer("g_visible_indices", state.frame_buffers().visible_indices.get());
 }
 

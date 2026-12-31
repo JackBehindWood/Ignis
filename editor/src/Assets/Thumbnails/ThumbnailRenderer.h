@@ -3,7 +3,7 @@
 #include <Ignis.h>
 #include <Ignis/Rendering/Resources/RenderMesh.h>
 #include <Ignis/Rendering/Core/FrameUniformAllocator.h>
-#include <Ignis/Rendering/Resources/Material.h>
+#include <Ignis/Rendering/Materials/Material.h>
 #include <Ignis/Math/Math.h>
 #include <Ignis/Rendering/Pipeline/FrameData.h>
 
@@ -15,10 +15,10 @@ struct ThumbnailRenderRequest
     const RenderMesh* mesh     = nullptr;
     const Material*   material = nullptr;
     // Overrides the material's own params; several assets can share one pipeline.
-    GRIBufferPtr  params;
-    GRITexture2D* output_rt     = nullptr;
-    float         bounds_radius = 1.0f;
-    Math::Vec3f   bounds_center = {};
+    Optional<PBRMaterialParams> params;
+    GRITexture2D*               output_rt     = nullptr;
+    float                       bounds_radius = 1.0f;
+    Math::Vec3f                 bounds_center = {};
 };
 
 class ThumbnailRenderer

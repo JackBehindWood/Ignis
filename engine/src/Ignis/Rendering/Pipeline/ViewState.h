@@ -7,7 +7,7 @@
 #include "Ignis/Rendering/Core/FrameUniformAllocator.h"
 #include "Ignis/Rendering/Pipeline/DevelopSettings.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 #include "Ignis/Rendering/RenderGraph/RGHistory.h"
 #include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
 
@@ -18,7 +18,6 @@ namespace Ignis
 struct MotionDraw
 {
     const PipelineEntry* pipeline;
-    const Material*      material;
     MeshSlot             slot;
     bool                 mirrored;
 };
@@ -33,6 +32,7 @@ struct DrawBatch
     uint16_t             pso_id;
     uint16_t             material_id;
     bool                 mirrored;
+    uint32_t             argument = 0; // its DrawIndexedArguments in the frame's argument buffer
 };
 
 // The batches of one shadow view and the frame data it is drawn with.
@@ -45,6 +45,14 @@ struct ShadowDraw
     bool                              cached      = false; // the tile already holds what this would draw
     bool                              cacheable   = true;
     uint64_t                          hash        = 0;
+};
+
+// Of the camera's opaques, a few frames old; zero unless the GPU culls.
+struct CullStats
+{
+    uint32_t drawn = 0;
+    uint32_t total = 0;
+    uint32_t draws = 0;
 };
 
 // What the passes of one view share: its targets, its buffers and this frame's draw lists.
@@ -76,19 +84,19 @@ struct ViewState
     }
     RGBlackboard blackboard; // what this view's passes and modules hand on
 
-    // Rewritten every frame, so each frame in flight has its own set; sized by the constants in RenderScene.h.
+    // Rewritten every frame, so each frame in flight has its own set; each grows to what a frame needed.
     struct FrameBuffers
     {
-        GRIBufferPtr cull_input;        // GPUCullInstance[k_max_instances]
-        GRIBufferPtr visible_indices;   // uint32_t[k_max_view_instances]
-        GRIBufferPtr gpu_cull_visible;  // uint32_t[k_max_instances*2], GPU cull scratch
-        GRIBufferPtr atomic_counter;    // uint32_t[1]
-        GRIBufferPtr draw_args;         // DrawIndexedArguments[k_max_view_batches]
-        GRIBufferPtr cull_constants;    // GPUCullConstants
-        GRIBufferPtr entity_data;       // GPUInstanceData[k_max_instances]
+        GRIBufferPtr bounds;            // CullProxy, parallel to entity_data
+        GRIBufferPtr visible_indices;   // uint32_t: the GPU culled ranges, then the CPU written ones
+        GRIBufferPtr draw_args;         // DrawIndexedArguments: the GPU culled ones first
+        GRIBufferPtr entity_data;       // GPUInstanceData
+        GRIBufferPtr materials;         // PBRMaterialParams, by the instance's material_index
         GRIBufferPtr lights;            // GPULightData, directional then punctual
         GRIBufferPtr motion;            // GPUMotionInstance, one per motion draw
         GRIBufferPtr exposure_readback; // the exposure the GPU reached, for a later frame's pre-exposure
+        uint32_t     gpu_groups    = 0; // arguments the GPU counted into
+        uint32_t     gpu_instances = 0; // and out of how many
     };
 
     FrameBuffers& frame_buffers()
@@ -106,6 +114,7 @@ struct ViewState
     Math::Mat4f                       previous_view_projection;
     Math::Vec4f                       previous_depth_plane;
     uint64_t                          scene_revision = 0;
+    CullStats                         cull_stats;
     // Whether what earlier frames left can be carried on from, and how many frames ago it last could not.
     bool                    history_valid      = false;
     uint32_t                noise_frame        = 0;

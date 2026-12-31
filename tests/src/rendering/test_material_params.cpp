@@ -1,35 +1,24 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
-#include "../support/gpu.h"
-#include "Ignis/Rendering/Core/Renderer.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "../support/scene.h"
+#include "Ignis/Scene/SceneExtractor.h"
 
 using namespace Ignis;
 
 TEST_SUITE("MaterialParams")
 {
-    TEST_CASE("an_edit_leaves_the_buffer_that_recorded_draws_still_read")
+    TEST_CASE("an_edit_reaches_the_material_table")
     {
         IgnisTests::init_renderer();
-        PBRMaterialParams before;
-        PBRMaterialParams after;
-        after.metallic_factor = before.metallic_factor + 0.5f;
+        Scene            scene;
+        Entity           box    = IgnisTests::add_shape(scene, PrimitiveShape::Cube);
+        const CameraData camera = IgnisTests::look_from({0.0f, 0.0f, 8.0f});
+        SceneExtractor   extractor;
+        extractor.prepare(scene);
+        CHECK(extractor.extract(scene, camera).materials.at(0).metallic_factor == 0.0f);
 
-        GRIBufferDesc desc;
-        desc.size               = sizeof(PBRMaterialParams);
-        desc.usage              = GRIBufferUsage::UniformBuffer;
-        const GRIBufferPtr held = RenderSystem::get_gri()->create_buffer(desc, &before);
-        Material           material(nullptr, nullptr, nullptr, held, {}, {}, before);
-
-        material.update_pbr_params(after);
-
-        REQUIRE(material.get_params_buffer() != held.get());
-        CHECK(std::memcmp(held->get_mapped_data(), &before, sizeof(before)) == 0);
-        CHECK(std::memcmp(material.get_params_buffer()->get_mapped_data(), &after, sizeof(after)) == 0);
-
-        CHECK(held->ref_count() == 2);
-        Renderer::begin_frame(nullptr);
-        CHECK(held->ref_count() == 1);
-        Renderer::end_frame();
+        box.get_component<MaterialComponent>().metallic_factor = 0.5f;
+        extractor.prepare(scene);
+        CHECK(extractor.extract(scene, camera).materials.at(0).metallic_factor == 0.5f);
     }
 }

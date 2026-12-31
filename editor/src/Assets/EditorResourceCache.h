@@ -4,7 +4,7 @@
 #include "Assets/AssetKind.h"
 #include <Ignis/Rendering/GRI/GRIDefinitions.h>
 #include <Ignis/Rendering/GRI/GRIResource.h>
-#include <Ignis/Rendering/Resources/Material.h>
+#include <Ignis/Rendering/Materials/Material.h>
 #include "EditorShaderCache.h"
 #include "EditorPrimitives.h"
 #include "Project/IProjectObserver.h"

@@ -7,40 +7,34 @@
 namespace Ignis
 {
 
-RGBufferHandle add_cull_pass(SceneView& view, RGBuilder& builder, uint32_t entity_count)
+void add_cull_pass(ViewState& state, RGBuilder& builder, const DrawHandles& draws, uint32_t instance_count,
+                   const CullView& view)
 {
-    ViewState&               state             = view.state();
-    constexpr GRIBufferUsage k_storage_dynamic = static_cast<GRIBufferUsage>(
-        static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) | static_cast<uint32_t>(GRIBufferUsage::Dynamic));
-
     const SharedPtr<ComputePipelineEntry> cull = Renderer::get_global_cache().get_cull_pipeline();
-
-    RGBufferHandle gpu_vis_h;
-    if (cull && entity_count > 0 && state.frame_buffers().cull_input && state.frame_buffers().gpu_cull_visible)
+    if (!cull || instance_count == 0 || !draws.args.is_valid())
     {
-        RGBufferHandle cull_input_h =
-            builder.import_buffer("cull_input", state.frame_buffers().cull_input.get(), GRIBufferUsage::StorageBuffer);
-        const RGBufferHandle counter_h =
-            builder.import_buffer("cull_counter", state.frame_buffers().atomic_counter.get(), k_storage_dynamic);
-        gpu_vis_h =
-            builder.import_buffer("gpu_cull_vis", state.frame_buffers().gpu_cull_visible.get(), k_storage_dynamic);
-
-        builder.read_storage_buffer(cull_input_h);
-        builder.write_storage_buffer(gpu_vis_h);
-        builder.write_storage_buffer(counter_h);
-        builder.add_compute_pass(
-            "GPUCull",
-            [&state, cull, entity_count, gpu_vis_h, counter_h](const RGResources& resources, GRICommandList& cmd)
-            {
-                ShaderBinder binder(cmd, *cull);
-                binder.uniform_buffer("g_cull", state.frame_buffers().cull_constants.get());
-                binder.storage_buffer("g_input", state.frame_buffers().cull_input.get());
-                binder.storage_buffer("g_visible", resources.get(gpu_vis_h));
-                binder.storage_buffer("g_counter", resources.get(counter_h));
-                cmd.dispatch((entity_count + 63u) / 64u, 1, 1);
-            });
+        return;
     }
-    return gpu_vis_h;
+    GPUCullConstants constants{};
+    std::copy_n(view.frustum.planes, 6, constants.planes);
+    constants.instance_count = instance_count;
+    constants.first_argument = view.first_argument;
+    const auto uniforms      = Renderer::get_frame_allocator().allocate(&constants, sizeof(constants));
+
+    builder.write_storage_buffer(draws.indices);
+    builder.write_storage_buffer(draws.args);
+    builder.add_compute_pass(
+        "GPUCull",
+        [&state, cull, uniforms, draws, instance_count](const RGResources& resources, GRICommandList& cmd)
+        {
+            ShaderBinder binder(cmd, *cull);
+            binder.uniform_buffer("g_cull", uniforms.buffer, uniforms.offset);
+            binder.storage_buffer("g_bounds", state.frame_buffers().bounds.get());
+            binder.storage_buffer("g_instances", state.frame_buffers().entity_data.get());
+            binder.storage_buffer("g_visible", resources.get(draws.indices));
+            binder.storage_buffer("g_args", resources.get(draws.args));
+            cmd.dispatch((instance_count + 63u) / 64u, 1, 1);
+        });
 }
 
 } // namespace Ignis

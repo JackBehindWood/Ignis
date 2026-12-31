@@ -392,18 +392,6 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
             indices[i] = RenderSystem::get_gri()->register_bindless_texture(std::move(gri));
         }
         s_global_cache.set_default_texture_indices(indices[0], indices[1], indices[2], indices[3]);
-
-        PBRMaterialParams default_params{};
-        default_params.albedo_tex    = indices[0];
-        default_params.normal_tex    = indices[1];
-        default_params.metallic_tex  = indices[0];
-        default_params.roughness_tex = indices[0];
-        default_params.ao_tex        = indices[0];
-        default_params.emissive_tex  = indices[2];
-        GRIBufferDesc params_desc;
-        params_desc.size          = sizeof(PBRMaterialParams);
-        params_desc.usage         = GRIBufferUsage::UniformBuffer;
-        s_default_material_params = RenderSystem::get_gri()->create_buffer(params_desc, &default_params);
     }
 
     static constexpr uint8_t k_black_faces[6 * 4] = {};
@@ -511,7 +499,6 @@ void Renderer::shutdown()
     s_black_volume.reset();
     s_ltc_matrix.reset();
     s_ltc_amplitude.reset();
-    s_default_material_params.reset();
     s_modules = {};
     ShaderCache::get().set_composition({});
 }

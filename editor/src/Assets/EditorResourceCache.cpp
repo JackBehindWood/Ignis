@@ -5,9 +5,9 @@
 #include "Assets/Thumbnails/PreviewSphere.h"
 #include <Ignis/Rendering/Core/Renderer.h>
 #include <Ignis/Rendering/Core/RenderSystem.h>
-#include <Ignis/Rendering/Resources/MaterialFactory.h>
+#include <Ignis/Rendering/Materials/MaterialFactory.h>
 #include <Ignis/Rendering/Resources/RenderResourceCache.h>
-#include <Ignis/Rendering/Resources/PBRMaterialParams.h>
+#include <Ignis/Rendering/Materials/PBRMaterialParams.h>
 #include <stb/stb_image.h>
 
 namespace Ignis
@@ -250,16 +250,12 @@ void EditorResourceCache::compile_all()
             pmp.metallic_tex  = gec.get_default_white_idx();
             pmp.ao_tex        = gec.get_default_white_idx();
             pmp.emissive_tex  = gec.get_default_black_idx();
-            GRIBufferDesc buf_desc;
-            buf_desc.size           = sizeof(PBRMaterialParams);
-            buf_desc.usage          = GRIBufferUsage::UniformBuffer;
-            GRIBufferPtr params_buf = RenderSystem::get_gri()->create_buffer(buf_desc, &pmp);
 
             m_materials[static_cast<size_t>(EditorMaterial::ThumbnailPreview)] =
                 Renderer::get_material_factory().create_with_params(
                     thumb_vs, thumb_ps, "standard_mesh",
                     RenderTargetLayout::single(GRIPixelFormat::RGBA8Unorm, GRIPixelFormat::Depth32Float), thumb_ds,
-                    thumb_raster, {}, false, std::move(params_buf));
+                    thumb_raster, {}, false, pmp);
         }
     }
 

@@ -1,7 +1,7 @@
 #include "igpch.h"
 #include "FogPass.h"
 #include "Ignis/Rendering/Modules/Atmosphere/SkySettings.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Passes/PassCommon.h"

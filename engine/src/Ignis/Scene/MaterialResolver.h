@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Ignis/Asset/AssetMaterial.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 
 namespace Ignis
 {

@@ -21,6 +21,7 @@ struct VertexOut
     float3 world_normal : NORMAL;
     float2 uv           : TEXCOORD;
     float4 tangent      : TANGENT;
+    nointerpolation uint material : MATERIAL;
 };
 
 VertexOut VSMain(VertexIn input, uint instance_id : SV_InstanceID)
@@ -39,6 +40,7 @@ VertexOut VSMain(VertexIn input, uint instance_id : SV_InstanceID)
     // A mirroring transform flips the bitangent along with the tangent basis.
     float side       = determinant(world_rot) < 0.0 ? -1.0 : 1.0;
     o.tangent        = float4(mul(world_rot, input.tangent.xyz), input.tangent.w * side);
+    o.material   = g_instances[entity_id].material_index;
     return o;
 }
 
@@ -48,6 +50,7 @@ struct PixelIn
     float3 world_normal : NORMAL;
     float2 uv           : TEXCOORD;
     float4 tangent      : TANGENT;
+    nointerpolation uint material : MATERIAL;
 };
 
 static const float k_min_roughness = 0.045;
@@ -55,6 +58,7 @@ static const float k_min_roughness = 0.045;
 #if IG_DEPTH_ONLY
 void PSMain(PixelIn input, out uint coverage : SV_Coverage)
 {
+    g_material = g_materials[input.material];
     coverage = material_coverage(material_sample(g_material.albedo_tex, input.uv).a,
                                  input.uv);
 }
@@ -105,6 +109,7 @@ float4 PSMain(PixelIn input, out uint coverage : SV_Coverage) : SV_TARGET
 float4 PSMain(PixelIn input) : SV_TARGET
 #endif
 {
+    g_material = g_materials[input.material];
     float4      albedo_sample;
     SurfaceData surface = material_surface(input, albedo_sample);
 #if IG_MASKED
@@ -120,6 +125,7 @@ GBufferOutput PSMain(PixelIn input, out uint coverage : SV_Coverage)
 GBufferOutput PSMain(PixelIn input)
 #endif
 {
+    g_material = g_materials[input.material];
     float4      albedo_sample;
     SurfaceData surface = material_surface(input, albedo_sample);
 #if IG_MASKED
@@ -149,6 +155,7 @@ float4 PSMain(PixelIn input, float4 position : SV_POSITION, out uint coverage : 
 float4 PSMain(PixelIn input, float4 position : SV_POSITION) : SV_TARGET
 #endif
 {
+    g_material = g_materials[input.material];
     float4      albedo_sample;
     SurfaceData surface = material_surface(input, albedo_sample);
 #if IG_MASKED

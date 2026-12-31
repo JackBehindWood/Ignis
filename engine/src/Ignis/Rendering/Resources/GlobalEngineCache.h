@@ -5,7 +5,7 @@
 #include "Ignis/Rendering/Lighting/EnvironmentRegistry.h"
 #include "Ignis/Rendering/Resources/RenderTexture2D.h"
 #include "Ignis/Rendering/Shaders/RenderShader.h"
-#include "Ignis/Rendering/Resources/Material.h"
+#include "Ignis/Rendering/Materials/Material.h"
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 #include "Ignis/Rendering/Resources/ScreenPipelines.h"
