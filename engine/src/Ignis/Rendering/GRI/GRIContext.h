@@ -55,6 +55,8 @@ public:
                                      uint32_t array_slice = 0)                                                 = 0;
     virtual void set_compute_sampler(GRISamplerState* sampler, GRIBinding slot)                                = 0;
     virtual void dispatch(uint32_t x, uint32_t y, uint32_t z)                                                  = 0;
+    // Threadgroup counts are three uint32_t in `args_buf`.
+    virtual void dispatch_indirect(GRIBuffer* args_buf, uint32_t byte_offset) = 0;
     // In a compute pass: the closest hit of each GRIRay in `rays`, as GRIRayHit in `hits`.
     virtual void trace_rays(GRIAccelerationStructure* scene, GRIBuffer* rays, GRIBuffer* hits, uint32_t count) = 0;
     virtual void draw_indexed_primitives_indirect(GRIBuffer* args_buf, uint32_t byte_offset)                   = 0;

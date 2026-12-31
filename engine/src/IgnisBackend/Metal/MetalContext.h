@@ -148,6 +148,7 @@ public:
                                      uint32_t array_slice = 0) override;
     virtual void set_compute_sampler(GRISamplerState* sampler, GRIBinding slot) override;
     virtual void dispatch(uint32_t x, uint32_t y, uint32_t z) override;
+    virtual void dispatch_indirect(GRIBuffer* args_buf, uint32_t byte_offset) override;
     virtual void trace_rays(GRIAccelerationStructure* scene, GRIBuffer* rays, GRIBuffer* hits, uint32_t count) override;
     virtual void draw_indexed_primitives_indirect(GRIBuffer* args_buf, uint32_t byte_offset) override;
     virtual void memory_barrier(GRIResource* resource, GRIAccessFlags old_access, GRIAccessFlags new_access) override;

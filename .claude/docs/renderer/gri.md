@@ -104,6 +104,10 @@ GRIShader : GRIResource          — base; get_stage() → GRIShaderStage
 `GRIPipelineStateDesc::vertex_shader` and `pixel_shader` are `GRIShader*`.
 Metal backend static_casts to `MetalVertexShader*`/`MetalPixelShader*` by position.
 
+## Indirect
+
+`draw_indexed_primitives_indirect(args, offset)` reads `DrawIndexedArguments`; `dispatch_indirect(args, offset)` reads three threadgroup counts. There is no multi-draw: one call per argument. A graph pass that reads or writes such a buffer declares it (`read_buffer`, `write_storage_buffer`).
+
 ## Pointer aliases
 
 All `SharedPtr<T>` except Viewport:

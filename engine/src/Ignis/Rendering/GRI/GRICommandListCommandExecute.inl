@@ -137,6 +137,11 @@ namespace Ignis
 		INTERNAL_DECORATOR(draw_indexed_primitives_indirect)(args_buf, byte_offset);
 	}
 
+	void GRICommandDispatchIndirect::execute(GRICommandListBase& cmd_list)
+	{
+		INTERNAL_DECORATOR(dispatch_indirect)(args_buf, byte_offset);
+	}
+
 	void GRICommandMemoryBarrier::execute(GRICommandListBase& cmd_list)
 	{
 		INTERNAL_DECORATOR(memory_barrier)(resource, old_access, new_access);

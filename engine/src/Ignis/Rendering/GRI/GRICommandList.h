@@ -490,6 +490,18 @@ GRICOMMAND_MACRO(GRICommandDrawIndexedPrimitivesIndirect)
     void execute(GRICommandListBase & cmd_list);
 };
 
+GRICOMMAND_MACRO(GRICommandDispatchIndirect)
+{
+    GRIBuffer* args_buf;
+    uint32_t   byte_offset;
+    GRICommandDispatchIndirect(GRIBuffer * args_buf, uint32_t byte_offset)
+        : args_buf(args_buf),
+          byte_offset(byte_offset)
+    {
+    }
+    void execute(GRICommandListBase & cmd_list);
+};
+
 GRICOMMAND_MACRO(GRICommandMemoryBarrier)
 {
     GRIResource*   resource;
@@ -667,6 +679,11 @@ public:
     inline void dispatch(uint32_t x, uint32_t y, uint32_t z)
     {
         ALLOC_COMMAND(GRICommandDispatch)(x, y, z);
+    }
+
+    inline void dispatch_indirect(GRIBuffer* args_buf, uint32_t byte_offset)
+    {
+        ALLOC_COMMAND(GRICommandDispatchIndirect)(args_buf, byte_offset);
     }
 
     inline void trace_rays(GRIAccelerationStructure* scene, GRIBuffer* rays, GRIBuffer* hits, uint32_t count)

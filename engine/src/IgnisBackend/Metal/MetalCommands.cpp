@@ -633,6 +633,14 @@ void MetalCommandContext::dispatch(uint32_t x, uint32_t y, uint32_t z)
     m_compute_encoder->get()->dispatchThreadgroups(MTL::Size{x, y, z}, m_active_threadgroup_size);
 }
 
+void MetalCommandContext::dispatch_indirect(GRIBuffer* args_buf, uint32_t byte_offset)
+{
+    check_bindings();
+    IG_CORE_ASSERT(m_compute_encoder, "dispatch_indirect: no active compute encoder");
+    m_compute_encoder->get()->dispatchThreadgroups(static_cast<MetalBuffer*>(args_buf)->get_buffer(), byte_offset,
+                                                   m_active_threadgroup_size);
+}
+
 void MetalCommandContext::draw_indexed_primitives_indirect(GRIBuffer* args_buf, uint32_t byte_offset)
 {
     check_bindings();
