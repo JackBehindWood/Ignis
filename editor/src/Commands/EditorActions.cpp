@@ -445,6 +445,16 @@ void register_editor_actions(SceneEditorContext& context)
     volumes("View.VolumetricQuality.Low", "Fog: low", VolumetricQuality::Low);
     volumes("View.VolumetricQuality.High", "Fog: high", VolumetricQuality::High);
     volumes("View.VolumetricQuality.Ultra", "Fog: ultra", VolumetricQuality::Ultra);
+    add({.name  = "View.VirtualShadows",
+         .label = "Virtual shadow maps",
+         .run =
+             []
+         {
+             EngineSettings settings            = EngineSettingsManager::get().settings();
+             settings.rendering.virtual_shadows = !settings.rendering.virtual_shadows;
+             EngineSettingsManager::get().apply(settings);
+         },
+         .checked = [] { return EngineSettingsManager::get().settings().rendering.virtual_shadows; }});
     shadows("View.ShadowQuality.Low", "Shadows: low", ShadowQuality::Low);
     shadows("View.ShadowQuality.High", "Shadows: high", ShadowQuality::High);
     shadows("View.ShadowQuality.Ultra", "Shadows: ultra", ShadowQuality::Ultra);

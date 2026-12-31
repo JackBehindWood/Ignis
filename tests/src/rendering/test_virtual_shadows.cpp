@@ -4,6 +4,9 @@
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Modules/Shadow/Virtual/VirtualShadowMaps.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
+#include "Ignis/Rendering/Shaders/ShaderCache.h"
+#include "Ignis/Rendering/Modules/ModuleRegistry.h"
+#include "Ignis/Rendering/Modules/Shadow/ShadowModule.h"
 
 using namespace Ignis;
 
@@ -188,5 +191,282 @@ TEST_SUITE("VirtualShadows")
                 light.cast_shadows = casts;
             },
             64);
+    }
+}
+
+namespace
+{
+
+constexpr uint32_t k_image = 128;
+
+// One view kept across frames, as a viewport is.
+struct Viewer
+{
+    SceneExtractor extractor;
+    SceneRenderer  renderer;
+    SceneView      view;
+    CameraData     camera = IgnisTests::look_from({0.0f, 4.0f, -6.0f});
+
+    Viewer(Scene& scene, bool paged)
+    {
+        extractor.prepare(scene);
+        view.resize(k_image, k_image);
+        view.virtual_shadows = paged;
+    }
+
+    IgnisTests::Image frame(Scene& scene, int count = 1)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            Renderer::begin_frame(nullptr);
+            RGBuilder builder;
+            renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+            builder.execute(RenderSystem::get_command_list());
+            Renderer::end_frame();
+        }
+        IgnisTests::Image image;
+        image.size = k_image;
+        RenderSystem::get_gri()->read_texture_sync(view.get_output(), 0, 0, image.bgra);
+        return image;
+    }
+
+    VirtualShadowStats stats()
+    {
+        const ModuleRegistry& modules = Renderer::get_modules();
+        return static_cast<ShadowModule&>(modules.get(modules.find<ShadowModule>())).page_stats(view);
+    }
+};
+
+// The share of pixels whose red differs by more than a little.
+float differing(const IgnisTests::Image& a, const IgnisTests::Image& b)
+{
+    uint32_t count = 0;
+    for (size_t i = 0; i < a.bgra.size(); i += 4)
+    {
+        count += std::abs(static_cast<int>(a.bgra[i + 2]) - static_cast<int>(b.bgra[i + 2])) > 24 ? 1 : 0;
+    }
+    return static_cast<float>(count) / (k_image * k_image);
+}
+
+enum class Kind
+{
+    Sun,
+    Spot,
+    Point,
+    Rect
+};
+
+Entity add_light(Scene& scene, Kind kind)
+{
+    Entity entity = scene.create_entity("light");
+    if (kind == Kind::Sun)
+    {
+        auto& light = entity.add_component<DirectionalLightComponent>();
+        IgnisTests::aim(entity, {0.3f, -1.0f, 0.2f});
+        light.intensity = Photometry::legacy_lux(2.0f);
+        return entity;
+    }
+    entity.add_component<TransformComponent>().position = {0.0f, 3.0f, 0.0f};
+    if (kind == Kind::Spot)
+    {
+        auto& light = entity.add_component<SpotLightComponent>();
+        IgnisTests::aim(entity, {0.0f, -1.0f, 0.0f});
+        light.inner_cone_angle = 40.0f;
+        light.outer_cone_angle = 50.0f;
+        light.intensity        = Photometry::legacy_spot_lumens(20.0f);
+        light.radius           = 20.0f;
+    }
+    else if (kind == Kind::Point)
+    {
+        auto& light     = entity.add_component<PointLightComponent>();
+        light.intensity = Photometry::legacy_point_lumens(20.0f);
+        light.radius    = 20.0f;
+    }
+    else
+    {
+        auto& light = entity.add_component<RectLightComponent>();
+        IgnisTests::aim(entity, {0.0f, -1.0f, 0.0f});
+        light.radius = 20.0f;
+    }
+    return entity;
+}
+
+void set_casts(Entity light, Kind kind, bool casts)
+{
+    switch (kind)
+    {
+        case Kind::Sun:
+            light.get_component<DirectionalLightComponent>().cast_shadows = casts;
+            break;
+        case Kind::Spot:
+            light.get_component<SpotLightComponent>().cast_shadows = casts;
+            break;
+        case Kind::Point:
+            light.get_component<PointLightComponent>().cast_shadows = casts;
+            break;
+        case Kind::Rect:
+            light.get_component<RectLightComponent>().cast_shadows = casts;
+            break;
+    }
+}
+
+Entity floor_and_box(Scene& scene)
+{
+    IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {10.0f, 0.2f, 10.0f});
+    return IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 1.0f, 0.0f}, {0.8f, 0.2f, 0.8f});
+}
+
+void check_like_atlas(Kind kind)
+{
+    IgnisTests::init_renderer();
+    Scene scene;
+    floor_and_box(scene);
+    add_light(scene, kind);
+    Viewer     atlas(scene, false);
+    Viewer     paged(scene, true);
+    const auto wanted = atlas.frame(scene, 3);
+    // The atlas's bias leaves its shadow about a pixel short all round; the pages' outline is where geometry puts it.
+    // Only the near, perspective lights show it here.
+    const float bound = kind == Kind::Sun ? 0.005f : 0.01f;
+    CHECK(differing(wanted, paged.frame(scene, 3)) < bound);
+
+    // The bound means something only if losing the shadow would break it.
+    Scene unshadowed;
+    floor_and_box(unshadowed);
+    Entity light = add_light(unshadowed, kind);
+    set_casts(light, kind, false);
+    Viewer without(unshadowed, false);
+    CHECK(differing(wanted, without.frame(unshadowed, 3)) > 1.5f * bound);
+}
+
+// After `change`, a view that kept its pages shows what one that never had any does.
+template <typename Change>
+void check_cached_equals_fresh(Kind kind, Change change)
+{
+    IgnisTests::init_renderer();
+    Scene      scene;
+    Entity     box   = floor_and_box(scene);
+    Entity     light = add_light(scene, kind);
+    Viewer     kept(scene, true);
+    const auto before = kept.frame(scene, 3);
+    change(scene, box, light);
+    const auto after = kept.frame(scene, 2);
+    Viewer     fresh(scene, true);
+    const auto wanted = fresh.frame(scene, 3);
+    CHECK(differing(after, wanted) < 0.002f);
+    CHECK(differing(before, wanted) > 0.002f); // or the change showed nothing
+}
+
+void check_changes(Kind kind)
+{
+    SUBCASE("a caster moves")
+    {
+        check_cached_equals_fresh(kind, [](Scene&, Entity box, Entity)
+                                  { box.get_component<TransformComponent>().position = {1.0f, 1.0f, 0.0f}; });
+    }
+    SUBCASE("a caster appears")
+    {
+        check_cached_equals_fresh(kind, [](Scene& scene, Entity, Entity)
+                                  { IgnisTests::add_shape(scene, PrimitiveShape::Cube, {-1.4f, 0.5f, 0.0f}); });
+    }
+    SUBCASE("a caster leaves")
+    {
+        check_cached_equals_fresh(kind, [](Scene& scene, Entity box, Entity) { scene.destroy_entity(box); });
+    }
+}
+
+} // namespace
+
+TEST_SUITE("VirtualShadows")
+{
+    TEST_CASE("a_still_frame_draws_no_page")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        floor_and_box(scene);
+        add_light(scene, Kind::Sun);
+        add_light(scene, Kind::Point);
+        Viewer viewer(scene, true);
+        viewer.frame(scene);
+        CHECK(viewer.stats().requested > 0);
+        CHECK(viewer.stats().drawn > 0);
+        viewer.frame(scene, 3);
+        CHECK(viewer.stats().drawn == 0);
+        CHECK(viewer.stats().cached > 0);
+        CHECK(viewer.stats().overflowed == 0);
+        CHECK(viewer.stats().dropped_pairs == 0);
+    }
+
+    TEST_CASE("pages_shadow_like_the_atlas_under_the_sun")
+    {
+        check_like_atlas(Kind::Sun);
+    }
+    TEST_CASE("pages_shadow_like_the_atlas_under_a_spot_light")
+    {
+        check_like_atlas(Kind::Spot);
+    }
+    TEST_CASE("pages_shadow_like_the_atlas_under_a_point_light")
+    {
+        check_like_atlas(Kind::Point);
+    }
+    TEST_CASE("pages_shadow_like_the_atlas_under_a_rectangle_light")
+    {
+        check_like_atlas(Kind::Rect);
+    }
+    TEST_CASE("pages_shadow_like_the_atlas_on_the_deferred_path")
+    {
+        IgnisTests::init_renderer();
+        Renderer::set_shading_path(ShadingPath::Deferred);
+        check_like_atlas(Kind::Sun);
+        Renderer::set_shading_path(ShadingPath::ForwardPlus);
+    }
+
+    TEST_CASE("cached_sun_pages_equal_fresh_ones")
+    {
+        check_changes(Kind::Sun);
+    }
+    TEST_CASE("cached_spot_pages_equal_fresh_ones")
+    {
+        check_changes(Kind::Spot);
+    }
+}
+
+TEST_SUITE("VirtualShadows")
+{
+    TEST_CASE("a_custom_vertex_shader_is_made_to_draw_into_pages")
+    {
+        IgnisTests::init_renderer();
+        const String          source = R"(
+#include <Ignis.hlsl>
+struct VertexIn
+{
+    float3 position : POSITION;
+    float3 normal   : NORMAL;
+    float2 uv       : TEXCOORD;
+};
+struct VertexOut
+{
+    float4 position : SV_POSITION;
+    float2 uv       : TEXCOORD;
+};
+VertexOut VSMain(VertexIn input, uint instance : SV_InstanceID)
+{
+    float4x4  world = g_instances[g_visible_indices[instance]].world_matrix;
+    VertexOut o;
+    o.position = mul(g_frame.view_projection, mul(world, float4(input.position * 1.5, 1.0)));
+    o.uv       = input.uv;
+    return o;
+}
+float4 PSMain(VertexOut input) : SV_TARGET
+{
+    return float4(input.uv, 0.0, 1.0);
+}
+)";
+        ShaderCompilerOptions opts;
+        opts.include_dirs = {Path(IG_ENGINE_SHADERS_DIR) / "include"};
+        const SharedPtr<RenderShader> shader =
+            ShaderCache::get().get_or_compile(source, "paged_probe.hlsl", GRIShaderStage::Vertex, opts);
+        REQUIRE(shader);
+        CHECK(ShaderCache::get().get_paged_shadow_variant(*shader));
     }
 }

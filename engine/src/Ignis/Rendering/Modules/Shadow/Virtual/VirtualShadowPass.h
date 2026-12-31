@@ -22,6 +22,12 @@ struct VirtualShadowPipelines
     GRIBufferPtr                    off; // zeros: what a view without page maps binds
 };
 
+// What the last frame the GPU finished did with the pages.
+struct VirtualShadowStats
+{
+    uint32_t requested = 0, drawn = 0, cached = 0, overflowed = 0, dropped_pairs = 0;
+};
+
 // The page pool and tables of one view.
 struct VirtualShadowState final : ModuleViewState
 {

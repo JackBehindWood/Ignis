@@ -28,6 +28,9 @@ public:
     void bind_neutral(ShaderBinder& binder) const override;
     void record(RecordPoint point, RecordContext& context) override;
 
+    // Read straight from the counters, so only for a caller that has waited for the GPU.
+    VirtualShadowStats page_stats(SceneView& view) const;
+
 private:
     SharedPtr<ComputePipelineEntry> m_contact;
     SharedPtr<ComputePipelineEntry> m_atlas_debug;

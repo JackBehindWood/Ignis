@@ -160,6 +160,11 @@ void draw_render_settings(SceneEditorContext& context)
                   {{"Low", "View.ShadowQuality.Low"},
                    {"High", "View.ShadowQuality.High"},
                    {"Ultra", "View.ShadowQuality.Ultra"}});
+        bool paged = EngineSettingsManager::get().settings().rendering.virtual_shadows;
+        if (ImGui::Checkbox("Virtual shadow maps", &paged))
+        {
+            actions.run(action_id("View.VirtualShadows"));
+        }
         ImGui::PopID();
     }
     {

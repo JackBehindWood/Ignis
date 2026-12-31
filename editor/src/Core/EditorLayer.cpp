@@ -135,6 +135,7 @@ void EditorLayer::update(Timestep ts)
     m_viewport.view.sharpness          = rendering.sharpness;
     m_viewport.view.screen_quality     = rendering.screen_quality;
     m_viewport.view.shadow_quality     = rendering.shadow_quality;
+    m_viewport.view.virtual_shadows    = rendering.virtual_shadows;
     m_viewport.view.volumetric_quality = rendering.volumetric_quality;
     m_viewport.view.dither             = true;
     m_viewport.view.auto_exposure      = true;

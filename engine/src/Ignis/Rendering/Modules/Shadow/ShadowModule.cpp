@@ -41,6 +41,18 @@ void ShadowModule::bind_unseen(ShaderBinder& binder) const
     binder.texture("g_contact", Renderer::get_black_texture());
 }
 
+VirtualShadowStats ShadowModule::page_stats(SceneView& view) const
+{
+    const VirtualShadowState& state = view.state().state_of<VirtualShadowState>(*this);
+    if (!state.counts)
+    {
+        return {};
+    }
+    // As allocate.hlsl numbers them.
+    const auto* counts = static_cast<const uint32_t*>(state.counts->get_mapped_data());
+    return {counts[5], counts[6], counts[7], counts[4], counts[8]};
+}
+
 void ShadowModule::bind_neutral(ShaderBinder& binder) const
 {
     bind_unseen(binder);

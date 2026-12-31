@@ -84,6 +84,7 @@ void register_editor_menus(MenuRegistry& menus)
     };
     quality("MenuBar/Quality/Shadows", "Shadows", ImExt::Icon::Shadow, "View.ShadowQuality.Low",
             "View.ShadowQuality.High", "View.ShadowQuality.Ultra");
+    menus.add("MenuBar/Quality/Shadows", "maps", action_id("View.VirtualShadows"));
     quality("MenuBar/Quality/Fog", "Fog", ImExt::Icon::Fog, "View.VolumetricQuality.Low", "View.VolumetricQuality.High",
             "View.VolumetricQuality.Ultra");
     quality("MenuBar/Quality/Screen", "Screen effects", ImExt::Icon::Bounce, "View.ScreenQuality.Low",
