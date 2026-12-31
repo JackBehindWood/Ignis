@@ -1,6 +1,8 @@
 #include "igpch.h"
 #include "ProbeBakeFile.h"
-#include "Ignis/Foundation/BinaryStream.h"
+#include "Ignis/Asset/AssetBinaryStream.h"
+#include "Ignis/Asset/AssetManager.h"
+#include "Ignis/Foundation/RuntimePathId.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 
 namespace Ignis
@@ -8,16 +10,21 @@ namespace Ignis
 
 namespace
 {
-constexpr uint32_t k_magic           = 0x42504749; // "IGPB"
-constexpr uint32_t k_version         = 1;
-constexpr uint32_t k_max_size        = 1024;
-constexpr uint32_t k_bytes_per_texel = 8; // RGBA16Float
-
-Path bake_path(Path scene_path)
-{
-    return scene_path.replace_extension(".igprobes");
-}
+constexpr AssetBlobHeader k_header          = {{'I', 'G', 'P', 'B'}, 1};
+constexpr uint32_t        k_max_size        = 1024;
+constexpr uint32_t        k_bytes_per_texel = 8; // RGBA16Float
 } // namespace
+
+Path probe_bake_path(const Path& scene_path)
+{
+    // Named by where the scene sits among the assets, so that a moved project keeps its bakes.
+    const AssetManagerConfig& config = AssetManager::get().config();
+    const Path     relative = config.asset_root.empty() ? scene_path : scene_path.lexically_relative(config.asset_root);
+    const uint64_t id       = RuntimePathId::fnv1a(relative.generic_string());
+    char           hex[17];
+    snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(id));
+    return config.compiled_root / "probes" / (scene_path.stem().string() + "_" + hex + ".igasset");
+}
 
 void save_probe_bake(const Scene& scene, const Path& scene_path)
 {
@@ -26,10 +33,9 @@ void save_probe_bake(const Scene& scene, const Path& scene_path)
     {
         return;
     }
-    BinaryWriter writer(bake_path(scene_path));
+    AssetBinaryWriter writer = AssetBinaryWriter::open(probe_bake_path(scene_path), k_header, AssetType::ProbeBake);
     if (!writer.is_open())
     {
-        IG_CORE_ERROR("ProbeBakeFile: cannot write '{}'", bake_path(scene_path).string());
         return;
     }
     GRITexture2D*  cubes = baked->cubes.get();
@@ -41,8 +47,11 @@ void save_probe_bake(const Scene& scene, const Path& scene_path)
     {
         keys[cube] = key;
     }
-    writer << k_magic << k_version << cubes->get_width() << mips << count;
+    writer.write_u32(cubes->get_width());
+    writer.write_u32(mips);
+    writer.write_u32(count);
     writer.write_bytes(keys.data(), keys.size() * sizeof(uint64_t));
+    writer.write_bytes(baked->captures.data(), count * sizeof(ProbeCapture));
 
     Vector<uint8_t> texels;
     for (uint32_t slice = 0; slice < count * 6; ++slice)
@@ -53,28 +62,36 @@ void save_probe_bake(const Scene& scene, const Path& scene_path)
             writer.write_bytes(texels.data(), texels.size());
         }
     }
+    writer.finalize();
 }
 
 void load_probe_bake(Scene& scene, const Path& scene_path)
 {
     scene.set_probe_cubes(nullptr);
-    BinaryReader reader(bake_path(scene_path));
+    const Path path = probe_bake_path(scene_path);
+    if (!Filesystem::exists(path))
+    {
+        return;
+    }
+    AssetBinaryReader reader = AssetBinaryReader::open(path, k_header);
     if (!reader.is_open())
     {
         return;
     }
-    uint32_t magic = 0, version = 0, size = 0, mips = 0, count = 0;
-    reader >> magic >> version >> size >> mips >> count;
-    if (!reader.good() || magic != k_magic || version != k_version || !std::has_single_bit(size) || size > k_max_size ||
-        mips == 0 || mips > static_cast<uint32_t>(std::bit_width(size)) || count == 0 ||
-        count > k_max_reflection_probes)
+    const bool     current = reader.version() == k_header.version;
+    const uint32_t size    = reader.read_u32();
+    const uint32_t mips    = reader.read_u32();
+    const uint32_t count   = reader.read_u32();
+    if (!reader.good() || !current || !std::has_single_bit(size) || size > k_max_size || mips == 0 ||
+        mips > static_cast<uint32_t>(std::bit_width(size)) || count == 0 || count > k_max_reflection_probes)
     {
-        IG_CORE_WARN("ProbeBakeFile: '{}' is not a probe bake this build reads; bake again",
-                     bake_path(scene_path).string());
+        IG_CORE_WARN("ProbeBakeFile: '{}' is not a probe bake this build reads", path.string());
         return;
     }
     Vector<uint64_t> keys(count);
     reader.read_bytes(keys.data(), keys.size() * sizeof(uint64_t));
+    Vector<ProbeCapture> captures(count);
+    reader.read_bytes(captures.data(), captures.size() * sizeof(ProbeCapture));
 
     GRITexture2DDesc desc;
     desc.width = desc.height    = size;
@@ -95,7 +112,7 @@ void load_probe_bake(Scene& scene, const Path& scene_path)
             reader.read_bytes(texels.data(), texels.size());
             if (!reader.good())
             {
-                IG_CORE_WARN("ProbeBakeFile: '{}' is cut short; bake again", bake_path(scene_path).string());
+                IG_CORE_WARN("ProbeBakeFile: '{}' is cut short", path.string());
                 return;
             }
             RenderSystem::get_gri()->update_texture(baked->cubes.get(), slice, mip, texels.data(), texels.size());
@@ -105,6 +122,7 @@ void load_probe_bake(Scene& scene, const Path& scene_path)
     {
         baked->index.emplace(keys[i], i);
     }
+    baked->captures = std::move(captures);
     scene.set_probe_cubes(baked);
 }
 

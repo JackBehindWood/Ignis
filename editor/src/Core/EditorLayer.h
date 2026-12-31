@@ -22,6 +22,7 @@ private:
     EditorView         m_viewport;
     SceneRenderer      m_scene_renderer;
     SceneCapture       m_probe_capture;
+    uint64_t           m_baked_revision = ~0ull; // of the last edit the probes have seen
     EditorSceneOverlay m_overlay;
     RGBuilder          m_builder;
     PlaySession        m_play{m_active_scene};
@@ -55,8 +56,10 @@ public:
 private:
     void save_screenshot();
 
-#ifdef ENGINE_IMGUI
 private:
+    void bake_probes();
+
+#ifdef ENGINE_IMGUI
     void sync_play_mode();
 #endif
 };

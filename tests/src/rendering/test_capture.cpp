@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include <Ignis/Scene/CaptureHash.h>
 #include <Ignis/Scene/ProbeBakeFile.h>
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Scene/SceneCapture.h"
@@ -126,7 +127,11 @@ TEST_SUITE("Capture")
         save_probe_bake(scene, file);
         scene.set_probe_cubes(nullptr);
         load_probe_bake(scene, file);
+        // What was read back counts as baked; a change to what it sees shows in the hash.
+        CHECK_FALSE(capture.bake_changed(scene, 32));
+        CHECK(scene.probe_cubes()->captures[0].scene_hash == capture_hash(scene));
         CHECK(IgnisTests::render(scene, camera, 64, 30).at(0.0f, 0.0f).x > 150.0f);
+        Filesystem::remove(probe_bake_path(file));
         Renderer::set_disabled_modules({"lux"});
         CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x < 10.0f);
         Renderer::set_disabled_modules({});

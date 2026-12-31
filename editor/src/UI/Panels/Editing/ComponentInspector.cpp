@@ -177,15 +177,20 @@ void draw_sky(const Section& s)
 void draw_probe_bake(SceneEditorContext& context, Entity entity)
 {
     const SharedPtr<const ProbeCubes>& baked = context.scene->probe_cubes();
-    if (!baked || !baked->index.contains(static_cast<uint64_t>(entity.get_component<IDComponent>().id)))
+    const uint64_t                     id    = static_cast<uint64_t>(entity.get_component<IDComponent>().id);
+    if (!baked || !baked->index.contains(id))
     {
         ImGui::TextDisabled("Not baked: it reflects nothing yet.");
+    }
+    else if (baked->captures[baked->index.at(id)].scene_hash != context.probe_scene_hash)
+    {
+        ImGui::TextDisabled("Out of date: the scene changed since this bake.");
     }
     if (ImGui::Button("Bake all probes"))
     {
         context.bake_probes_requested = true;
     }
-    ImGui::TextDisabled("Bake again after moving the probe or what is around it.");
+    ImGui::TextDisabled("Moving the probe bakes it again by itself.");
 }
 
 SectionDrawer section_drawer(const TypeInfo& type)

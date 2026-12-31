@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "SceneCapture.h"
+#include "CaptureHash.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
@@ -135,14 +136,45 @@ void SceneCapture::capture(Scene& scene, const Math::Vec3f& position, GRITexture
 
 void SceneCapture::bake(Scene& scene, uint32_t size)
 {
+    bake(scene, size, false);
+}
+
+bool SceneCapture::bake_changed(Scene& scene, uint32_t size)
+{
+    return bake(scene, size, true);
+}
+
+bool SceneCapture::bake(Scene& scene, uint32_t size, bool only_changed)
+{
     m_extractor.prepare(scene);
     const Vector<ReflectionProbe> probes = m_extractor.extract(scene, CameraData::identity()).probes;
     if (probes.empty())
     {
         scene.set_probe_cubes(nullptr);
-        return;
+        return false;
     }
     const uint32_t count = Math::min(static_cast<uint32_t>(probes.size()), k_max_reflection_probes);
+
+    // The cube of the last bake that still stands for a probe.
+    const SharedPtr<const ProbeCubes> old  = scene.probe_cubes();
+    const auto                        kept = [&](const ReflectionProbe& probe) -> Optional<uint32_t>
+    {
+        if (!only_changed || !old || old->cubes->get_width() != size)
+        {
+            return std::nullopt;
+        }
+        const auto found = old->index.find(probe.key);
+        if (found == old->index.end() || Math::length(old->captures[found->second].position - probe.position) > 1e-3f)
+        {
+            return std::nullopt;
+        }
+        return found->second;
+    };
+    if (only_changed && std::all_of(probes.begin(), probes.begin() + count,
+                                    [&](const ReflectionProbe& probe) { return kept(probe).has_value(); }))
+    {
+        return false;
+    }
 
     GRITexture2DDesc desc;
     desc.width = desc.height    = size;
@@ -152,12 +184,32 @@ void SceneCapture::bake(Scene& scene, uint32_t size)
     desc.allow_unordered_access = true;
     const auto baked            = create_shared<ProbeCubes>();
     baked->cubes                = RenderSystem::get_gri()->create_cubemap(desc);
+    const uint64_t  hash        = capture_hash(scene);
+    Vector<uint8_t> texels;
     for (uint32_t i = 0; i < count; ++i)
     {
-        capture(scene, probes[i].position, baked->cubes.get(), i);
+        if (const Optional<uint32_t> from = kept(probes[i]))
+        {
+            for (uint32_t face = 0; face < 6; ++face)
+            {
+                for (uint32_t mip = 0; mip < desc.num_mip_levels; ++mip)
+                {
+                    RenderSystem::get_gri()->read_texture_sync(old->cubes.get(), *from * 6 + face, mip, texels);
+                    RenderSystem::get_gri()->update_texture(baked->cubes.get(), i * 6 + face, mip, texels.data(),
+                                                            texels.size());
+                }
+            }
+            baked->captures.push_back(old->captures[*from]);
+        }
+        else
+        {
+            capture(scene, probes[i].position, baked->cubes.get(), i);
+            baked->captures.push_back({probes[i].position, hash});
+        }
         baked->index.emplace(probes[i].key, i);
     }
     scene.set_probe_cubes(baked);
+    return true;
 }
 
 } // namespace Ignis

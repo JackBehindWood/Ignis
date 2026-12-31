@@ -30,6 +30,11 @@ public:
     void enqueue(UniquePtr<IEditorCommand> cmd);
     // Commands enqueued while flushing run at the next flush.
     void flush();
+    // Moves on with every command run, undone or redone.
+    uint64_t revision() const
+    {
+        return m_revision;
+    }
 
     void commit(UniquePtr<IReversibleCommand> cmd);
     void undo();
@@ -51,7 +56,8 @@ public:
     }
 
 private:
-    bool m_recording = true;
+    bool     m_recording = true;
+    uint64_t m_revision  = 0;
 
     Vector<UniquePtr<IEditorCommand>>    m_queue;
     Deque<UniquePtr<IReversibleCommand>> m_undo;

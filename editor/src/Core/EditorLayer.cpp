@@ -16,6 +16,7 @@
 #include <Ignis/Core/Input.h>
 #include <Ignis/Events/KeyEvent.h>
 #include <Ignis/Scene/SceneRegistry.h>
+#include <Ignis/Scene/CaptureHash.h>
 #include <Ignis/Scene/ProbeBakeFile.h>
 #include <Ignis/Scene/SceneSerializer.h>
 #include "Commands/SceneCommands.h"
@@ -208,6 +209,50 @@ void EditorLayer::sync_play_mode()
 }
 #endif
 
+void EditorLayer::bake_probes()
+{
+    bool edited = false;
+#ifdef ENGINE_IMGUI
+    // After an edit, once the mouse lets go: not while a gizmo or slider is dragged.
+    edited = !m_play.playing() && m_dispatcher.revision() != m_baked_revision && !ImGui::IsAnyItemActive() &&
+             !ImGui::IsMouseDown(ImGuiMouseButton_Left);
+#endif
+    const bool all = m_context.bake_probes_requested;
+    if (!all && !edited)
+    {
+        return;
+    }
+    m_context.bake_probes_requested = false;
+
+    Scene& scene = m_play.scene();
+    bool   baked = all;
+    if (all)
+    {
+        m_probe_capture.bake(scene);
+    }
+    else
+    {
+        baked = m_probe_capture.bake_changed(scene);
+    }
+    if (edited)
+    {
+        m_baked_revision = m_dispatcher.revision();
+    }
+    if (scene.probe_cubes())
+    {
+        m_context.probe_scene_hash = capture_hash(scene);
+    }
+    if (!baked)
+    {
+        return;
+    }
+    if (m_context.current_scene_path && !m_play.playing())
+    {
+        save_probe_bake(scene, *m_context.current_scene_path);
+    }
+    m_viewport.view.reset_history();
+}
+
 void EditorLayer::render()
 {
     if (EditorResourceCache::get().has_pending_render())
@@ -226,16 +271,7 @@ void EditorLayer::render()
                                      cache.get_material(EditorMaterial::SelectionOutline).get()};
 
     // The capture draws frames of its own, so it goes before this one begins.
-    if (m_context.bake_probes_requested)
-    {
-        m_context.bake_probes_requested = false;
-        m_probe_capture.bake(m_play.scene());
-        if (m_context.current_scene_path && !m_play.playing())
-        {
-            save_probe_bake(*m_context.scene, *m_context.current_scene_path);
-        }
-        m_viewport.view.reset_history();
-    }
+    bake_probes();
 
     // A screenshot takes this frame without its overlays.
     const bool capture   = m_context.screenshot_requested;

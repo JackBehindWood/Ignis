@@ -17,6 +17,7 @@ enum class AssetType : uint16_t
     Mesh,
     Material,
     ColourLut,
+    ProbeBake,
 };
 
 struct AssetMetadata

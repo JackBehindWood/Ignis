@@ -223,6 +223,17 @@ void register_editor_actions(SceneEditorContext& context)
     add({.name  = "Create.Fog",
          .label = "Fog",
          .run   = [c] { create(*c, "Fog", [](Entity entity) { entity.add_component<FogComponent>(); }); }});
+    add({.name  = "Create.ReflectionProbe",
+         .label = "Reflection Probe",
+         .run   = [c]
+         {
+             create(*c, "Reflection Probe",
+                    [](Entity entity)
+                    {
+                        entity.add_component<ReflectionProbeComponent>();
+                        entity.get_component<TransformComponent>().scale = {4.0f, 3.0f, 4.0f}; // a room
+                    });
+         }});
     const auto create_light = [&](const char* name, const char* label, auto component)
     {
         add({.name  = name,
