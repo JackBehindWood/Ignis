@@ -240,9 +240,11 @@ void EditorLayer::bake_probes()
     {
         m_baked_revision = m_dispatcher.revision();
     }
-    if (volumes)
+    // It takes longer than a probe, so after edits only where there is no bake at all.
+    const bool missing =
+        edited && !scene.probe_volumes() && !scene.registry().view<IrradianceVolumeComponent>().empty();
+    if (volumes || missing)
     {
-        // Only on request: it takes longer than a probe.
         m_volume_baker.bake(scene);
         baked = true;
     }

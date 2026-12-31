@@ -3,6 +3,8 @@
 #include "../support/scene.h"
 #include "Assets/IBLBaker.h"
 #include "Editing/Screenshot.h"
+#include <Ignis/Scene/SceneCapture.h>
+#include <Ignis/Scene/VolumeBaker.h>
 #include "Ignis/Scene/ReflectedScene.h"
 #include "Ignis/Scene/SceneRegistry.h"
 #include "Ignis/Scene/SceneSerializer.h"
@@ -88,11 +90,20 @@ TEST_SUITE("LabShot")
                 .clear<AmbientOcclusionComponent, ScreenSpaceGIComponent, ScreenSpaceReflectionsComponent>();
         }
 
+        VolumeBaker  volumes;
+        SceneCapture probes;
+        if (std::getenv("IG_SHOT_BAKE"))
+        {
+            volumes.bake(scene);
+            probes.bake(scene);
+        }
+
         const Vector<Shot> of_the_fog    = {{"low_sun", {0.0f, 2.5f, -12.0f}, {0.0f, 1.5f, 10.0f}}};
         const Vector<Shot> of_the_lights = {
             {"wide", {0.0f, 5.5f, -12.0f}, {0.0f, 0.3f, 0.0f}},
             {"box", {10.8f, 2.2f, -6.0f}, {10.8f, 0.7f, -2.2f}},
             {"floor", {-7.9f, 2.8f, -2.2f}, {-7.9f, 0.2f, 4.0f}},
+            {"dark", {-10.3f, 1.5f, -5.6f}, {-11.0f, 1.2f, -2.0f}},
         };
         for (const Shot& shot : foggy ? of_the_fog : of_the_lights)
         {
