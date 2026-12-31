@@ -125,11 +125,68 @@ void CSGenerate(uint3 id : SV_DispatchThreadID)
     }
     Volume volume = g_params.volumes[g_params.volume];
     Ray    ray;
-    ray.origin = volume_probe_position(volume, probe_cell(g_params.first + id.x / g_params.rays, volume.counts.xyz));
+    uint probe = g_params.first + id.x / g_params.rays;
+    ray.origin = volume_probe_position(volume, probe_cell(probe, volume.counts.xyz)) +
+                 g_volume_data[(volume.counts.w + probe) * VOLUME_STRIDE].yzw;
     ray.t_min     = 0.0;
     ray.direction = ray_direction(id.x % g_params.rays);
     ray.t_max     = SKY_DISTANCE;
     g_rays[id.x]  = ray;
+}
+
+// Moves a probe that is inside something out through the nearest back face, and one that is nearly touching a surface
+// away from it (RTXGI). Within its cell, so the eight around a point stay around it.
+[numthreads(64, 1, 1)]
+void CSRelocate(uint3 id : SV_DispatchThreadID)
+{
+    if (id.x >= g_params.probes)
+    {
+        return;
+    }
+    Volume volume  = g_params.volumes[g_params.volume];
+    float3 cell    = 2.0 * volume.half_extents.xyz / float3(volume.counts.xyz);
+    float  margin  = 0.1 * min(cell.x, min(cell.y, cell.z));
+    uint   inside  = 0;
+    float  back    = SKY_DISTANCE;
+    float  front   = SKY_DISTANCE;
+    float3 out_way = float3(0.0, 0.0, 0.0);
+    float3 towards = float3(0.0, 0.0, 0.0);
+    for (uint r = 0; r < g_params.rays; ++r)
+    {
+        Hit    hit       = g_hits[id.x * g_params.rays + r];
+        float3 direction = ray_direction(r);
+        if (hit.t < 0.0)
+        {
+            continue;
+        }
+        if (hit.front_face == 0)
+        {
+            ++inside;
+            if (hit.t < back)
+            {
+                back    = hit.t;
+                out_way = direction;
+            }
+        }
+        else if (hit.t < front)
+        {
+            front   = hit.t;
+            towards = direction;
+        }
+    }
+    float3 offset = float3(0.0, 0.0, 0.0);
+    if (inside * 4 > g_params.rays)
+    {
+        offset = out_way * (back + margin);
+    }
+    else if (front < margin)
+    {
+        offset = -towards * (margin - front);
+    }
+    float4 inverse = float4(-volume.rotation.xyz, volume.rotation.w);
+    float3 local   = clamp(volume_turn(inverse, offset), -0.45 * cell, 0.45 * cell);
+    g_out[(volume.counts.w + g_params.first + id.x) * VOLUME_STRIDE] =
+        float4(1.0, volume_turn(volume.rotation, local));
 }
 
 struct Surface
@@ -269,7 +326,8 @@ void CSBlend(uint3 id : SV_DispatchThreadID)
         {
             inside += g_radiance[first + r].w < 0.0 ? 1u : 0u;
         }
-        value.x = inside * 4 > g_params.rays ? 0.0 : 1.0;
+        value.x   = inside * 4 > g_params.rays ? 0.0 : 1.0;
+        value.yzw = g_volume_data[at].yzw;
     }
     else if (texel <= 36)
     {

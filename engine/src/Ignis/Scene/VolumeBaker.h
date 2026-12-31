@@ -21,6 +21,7 @@ private:
     SharedPtr<ComputePipelineEntry> m_shadow_rays;
     SharedPtr<ComputePipelineEntry> m_shade;
     SharedPtr<ComputePipelineEntry> m_blend;
+    SharedPtr<ComputePipelineEntry> m_relocate;
 };
 
 } // namespace Ignis

@@ -97,8 +97,9 @@ void VolumeBaker::bake(Scene& scene)
         m_shadow_rays = context.compute("modules/lux/bake_volume.hlsl", "CSShadowRays");
         m_shade       = context.compute("modules/lux/bake_volume.hlsl", "CSShade");
         m_blend       = context.compute("modules/lux/bake_volume.hlsl", "CSBlend");
+        m_relocate    = context.compute("modules/lux/bake_volume.hlsl", "CSRelocate");
     }
-    if (!m_generate || !m_shadow_rays || !m_shade || !m_blend)
+    if (!m_generate || !m_shadow_rays || !m_shade || !m_blend || !m_relocate)
     {
         return;
     }
@@ -135,6 +136,70 @@ void VolumeBaker::bake(Scene& scene)
 
     GRIBuffer* vertices = batcher.get_global_vb();
     GRIBuffer* indices  = batcher.get_global_ib();
+    // Every batch of every volume in a frame of its own, waited for.
+    const auto each_batch = [&](const auto& record)
+    {
+        for (uint32_t v = 0; v < baked->volumes.size(); ++v)
+        {
+            const GPUProbeVolume& volume = baked->volumes[v];
+            const uint32_t        total  = volume.counts[0] * volume.counts[1] * volume.counts[2];
+            for (uint32_t first = 0; first < total; first += k_batch)
+            {
+                params.volume        = v;
+                params.first         = first;
+                params.probes        = Math::min(k_batch, total - first);
+                const uint32_t count = params.probes * k_rays;
+
+                Renderer::begin_frame(nullptr);
+                GRICommandList& cmd     = RenderSystem::get_command_list();
+                const auto      uniform = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
+                const auto      run     = [&](const SharedPtr<ComputePipelineEntry>& pipeline, uint32_t threads,
+                                              std::initializer_list<Pair<const char*, GRIBuffer*>> buffers)
+                {
+                    // A pass each: ending it orders its writes before the next one reads them.
+                    cmd.begin_compute_pass({}, {});
+                    {
+                        ShaderBinder binder(cmd, *pipeline);
+                        binder.uniform_buffer("g_params", uniform.buffer, uniform.offset);
+                        for (const auto& [name, buffer] : buffers)
+                        {
+                            binder.storage_buffer(name, buffer);
+                        }
+                        cmd.dispatch((threads + 63) / 64, 1, 1);
+                    }
+                    cmd.end_compute_pass();
+                };
+                const auto trace = [&](GRIBuffer* from, GRIBuffer* into, uint32_t number)
+                {
+                    cmd.begin_compute_pass({}, {});
+                    cmd.trace_rays(traced, from, into, number);
+                    cmd.end_compute_pass();
+                };
+
+                record(run, trace, count);
+                Renderer::end_frame();
+                RenderSystem::get_gri()->wait_for_frames(0);
+            }
+        }
+    };
+    Vector<Math::Vec4f> result(zero.size());
+    const uint32_t      bytes = static_cast<uint32_t>(result.size() * sizeof(Math::Vec4f));
+    const auto          keep  = [&]
+    {
+        RenderSystem::get_gri()->read_buffer(baked->data.get(), result.data(), bytes);
+        RenderSystem::get_gri()->update_buffer(previous.get(), result.data(), bytes);
+    };
+
+    params.rotation = random_rotation(0);
+    each_batch(
+        [&](const auto& run, const auto& trace, uint32_t count)
+        {
+            run(m_generate, count, {{"g_rays", rays.get()}, {"g_volume_data", previous.get()}});
+            trace(rays.get(), hits.get(), count);
+            run(m_relocate, params.probes, {{"g_hits", hits.get()}, {"g_out", baked->data.get()}});
+        });
+    keep();
+
     for (uint32_t round = 0; round < k_rounds; ++round)
     {
         // Nothing bounces off an empty volume, so the first round sees direct light only.
@@ -143,43 +208,10 @@ void VolumeBaker::bake(Scene& scene)
         {
             params.rotation = random_rotation(round * k_iterations + iteration);
             params.blend    = 1.0f / static_cast<float>(iteration + 1);
-            for (uint32_t v = 0; v < baked->volumes.size(); ++v)
-            {
-                const GPUProbeVolume& volume = baked->volumes[v];
-                const uint32_t        total  = volume.counts[0] * volume.counts[1] * volume.counts[2];
-                for (uint32_t first = 0; first < total; first += k_batch)
+            each_batch(
+                [&](const auto& run, const auto& trace, uint32_t count)
                 {
-                    params.volume        = v;
-                    params.first         = first;
-                    params.probes        = Math::min(k_batch, total - first);
-                    const uint32_t count = params.probes * k_rays;
-
-                    Renderer::begin_frame(nullptr);
-                    GRICommandList& cmd     = RenderSystem::get_command_list();
-                    const auto      uniform = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
-                    const auto      run     = [&](const SharedPtr<ComputePipelineEntry>& pipeline, uint32_t threads,
-                                                  std::initializer_list<Pair<const char*, GRIBuffer*>> buffers)
-                    {
-                        // A pass each: ending it orders its writes before the next one reads them.
-                        cmd.begin_compute_pass({}, {});
-                        {
-                            ShaderBinder binder(cmd, *pipeline);
-                            binder.uniform_buffer("g_params", uniform.buffer, uniform.offset);
-                            for (const auto& [name, buffer] : buffers)
-                            {
-                                binder.storage_buffer(name, buffer);
-                            }
-                            cmd.dispatch((threads + 63) / 64, 1, 1);
-                        }
-                        cmd.end_compute_pass();
-                    };
-                    const auto trace = [&](GRIBuffer* from, GRIBuffer* into, uint32_t number)
-                    {
-                        cmd.begin_compute_pass({}, {});
-                        cmd.trace_rays(traced, from, into, number);
-                        cmd.end_compute_pass();
-                    };
-                    run(m_generate, count, {{"g_rays", rays.get()}});
+                    run(m_generate, count, {{"g_rays", rays.get()}, {"g_volume_data", previous.get()}});
                     trace(rays.get(), hits.get(), count);
                     if (light_count > 0)
                     {
@@ -206,17 +238,12 @@ void VolumeBaker::bake(Scene& scene)
                          {"g_radiance", radiance.get()},
                          {"g_volume_data", previous.get()}});
                     run(m_blend, params.probes * k_volume_probe_stride,
-                        {{"g_radiance", radiance.get()}, {"g_out", baked->data.get()}});
-                    Renderer::end_frame();
-                    RenderSystem::get_gri()->wait_for_frames(0);
-                }
-            }
+                        {{"g_radiance", radiance.get()},
+                         {"g_out", baked->data.get()},
+                         {"g_volume_data", previous.get()}});
+                });
         }
-        Vector<Math::Vec4f> result(zero.size());
-        RenderSystem::get_gri()->read_buffer(baked->data.get(), result.data(),
-                                             static_cast<uint32_t>(result.size() * sizeof(Math::Vec4f)));
-        RenderSystem::get_gri()->update_buffer(previous.get(), result.data(),
-                                               static_cast<uint32_t>(result.size() * sizeof(Math::Vec4f)));
+        keep();
     }
     baked->scene_hash = capture_hash(scene);
     scene.set_probe_volumes(baked);

@@ -40,4 +40,26 @@ TEST_SUITE("ProbeVolumes")
         CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x == doctest::Approx(lit.x).epsilon(0.02));
         Filesystem::remove(volume_bake_path(file));
     }
+
+    TEST_CASE("a_probe_inside_a_box_is_moved_out_of_it")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        // Around the probe at (1, 1, 1), a little off its centre.
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {1.1f, 1.0f, 1.0f}, {0.6f, 0.6f, 0.6f});
+        Entity volume                                             = scene.create_entity("volume");
+        volume.add_component<IrradianceVolumeComponent>().spacing = 2.0f;
+        volume.get_component<TransformComponent>().scale          = {4.0f, 4.0f, 4.0f};
+        VolumeBaker baker;
+        baker.bake(scene);
+        REQUIRE(scene.probe_volumes());
+        REQUIRE(scene.probe_volumes()->probes == 8);
+        Vector<Math::Vec4f> data(8 * k_volume_probe_stride);
+        RenderSystem::get_gri()->read_buffer(scene.probe_volumes()->data.get(), data.data(),
+                                             static_cast<uint32_t>(data.size() * sizeof(Math::Vec4f)));
+        const Math::Vec4f boxed = data[7 * k_volume_probe_stride];
+        CHECK(boxed.x == 1.0f);
+        CHECK(Math::length(Math::Vec3f{boxed.y, boxed.z, boxed.w}) > 0.2f);
+        CHECK(Math::length(Math::Vec3f{data[0].y, data[0].z, data[0].w}) == 0.0f);
+    }
 }

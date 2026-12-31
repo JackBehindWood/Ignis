@@ -78,14 +78,15 @@ void trace_probes(Volume volume, Ray ray, inout float nearest, inout float3 colo
     float3 delta = cell / abs(along);
     for (uint i = 0; i < 192 && enter < min(leave, nearest); ++i)
     {
-        float3 offset = origin - (float3(at) + 0.5) * cell;
+        uint   probe  = volume.counts.w + (uint(at.z) * volume.counts.y + uint(at.y)) * volume.counts.x + uint(at.x);
+        uint   base   = probe * VOLUME_STRIDE;
+        float3 moved  = volume_turn(inverse, g_volume_data[base].yzw);
+        float3 offset = origin - (float3(at) + 0.5) * cell - moved;
         float  b      = dot(offset, along);
         float  within = b * b - dot(offset, offset) + radius * radius;
         float  t      = -b - sqrt(max(within, 0.0));
         if (within > 0.0 && t > 0.0 && t < nearest)
         {
-            uint  probe = volume.counts.w + (uint(at.z) * volume.counts.y + uint(at.y)) * volume.counts.x + uint(at.x);
-            uint  base  = probe * VOLUME_STRIDE;
             float3 n    = volume_turn(volume.rotation, (offset + along * t) / radius);
             nearest     = t;
             if (g_volume_data[base].x == 0.0)

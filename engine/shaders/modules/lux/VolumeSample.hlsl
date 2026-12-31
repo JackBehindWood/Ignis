@@ -99,11 +99,12 @@ float4 sample_volumes(float3 world_pos, float3 N, float3 V, out float weight)
             uint3 probe = min(uint3(base) + step, volume.counts.xyz - 1u);
             uint  at    = (volume.counts.w + (probe.z * volume.counts.y + probe.y) * volume.counts.x + probe.x) *
                           VOLUME_STRIDE;
-            if (g_volume_data[at].x == 0.0)
+            float4 state = g_volume_data[at];
+            if (state.x == 0.0)
             {
                 continue; // inside something
             }
-            float3 position  = volume_probe_position(volume, probe);
+            float3 position  = volume_probe_position(volume, probe) + state.yzw;
             float3 tri       = select(step == 1u, f, 1.0 - f);
             float3 to_probe  = normalize(position - world_pos);
             float  facing    = (dot(to_probe, N) + 1.0) * 0.5;

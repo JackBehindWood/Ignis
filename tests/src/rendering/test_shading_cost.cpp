@@ -1,6 +1,8 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include "Ignis/Scene/SceneCapture.h"
+#include "Ignis/Scene/VolumeBaker.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -78,7 +80,7 @@ void add_shadow_lights(Scene& scene, uint32_t shadows)
 
 void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samples, bool temporal, bool moving = false,
              bool post = false, uint32_t screen = 0, ScreenQuality quality = ScreenQuality::High, uint32_t shadows = 0,
-             bool air = false, bool casts = false, bool fog = false)
+             bool air = false, bool casts = false, bool fog = false, uint32_t probes = 0)
 {
     Renderer::set_msaa_samples(samples);
     Renderer::set_shading_path(path);
@@ -122,6 +124,37 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
     if (screen & 4)
     {
         scene.create_entity("ssr").add_component<ScreenSpaceReflectionsComponent>();
+    }
+
+    // Bit 0 an irradiance volume over the scene, bit 1 eight reflection probes.
+    if (probes & 1)
+    {
+        Entity volume                                             = scene.create_entity("volume");
+        volume.add_component<IrradianceVolumeComponent>().spacing = 2.0f;
+        auto& box                                                 = volume.get_component<TransformComponent>();
+        box.position                                              = {0.0f, 2.0f, 0.0f};
+        box.scale                                                 = {40.0f, 4.0f, 40.0f};
+        VolumeBaker baker;
+        const auto  from = std::chrono::steady_clock::now();
+        baker.bake(scene);
+        RenderSystem::get_gri()->wait_for_frames(0);
+        const float took = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - from).count();
+        REQUIRE(scene.probe_volumes());
+        const uint32_t count = scene.probe_volumes()->probes;
+        MESSAGE("volume bake ", count, " probes ", took, " ms");
+    }
+    if (probes & 2)
+    {
+        for (int i = 0; i < 8; ++i)
+        {
+            Entity probe = scene.create_entity("probe");
+            probe.add_component<ReflectionProbeComponent>();
+            auto& box    = probe.get_component<TransformComponent>();
+            box.position = {(i % 4) * 10.0f - 15.0f, 2.0f, (i / 4) * 20.0f - 10.0f};
+            box.scale    = {12.0f, 6.0f, 22.0f};
+        }
+        SceneCapture capture;
+        capture.bake(scene);
     }
 
     SceneExtractor extractor;
@@ -320,6 +353,31 @@ TEST_SUITE("ShadingCost")
                     ScreenQuality::High, 0, true, true);
             measure((String(name) + " 1x+taa sun shadows fog").c_str(), 100u, path, 1, true, false, false, 0,
                     ScreenQuality::High, 0, true, true, true);
+        }
+        Renderer::get_global_cache().set_brdf_lut({});
+        Renderer::set_shading_path(ShadingPath::ForwardPlus);
+        Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
+    }
+
+    TEST_CASE("gpu_time_of_probes")
+    {
+        if (!std::getenv("IG_BENCH"))
+        {
+            return;
+        }
+        IgnisTests::init_renderer();
+        set_test_brdf_lut();
+        constexpr Pair<const char*, uint32_t> k_loads[] = {
+            {"no probes", 0}, {"volume", 1}, {"reflection probes", 2}, {"both", 3}};
+        for (const auto [path, name] :
+             {Pair{ShadingPath::ForwardPlus, "forward+"}, Pair{ShadingPath::Deferred, "deferred"}})
+        {
+            for (const auto& [load, bits] : k_loads)
+            {
+                const String label = String(name) + " 1x+taa " + load;
+                measure(label.c_str(), 100u, path, 1, true, false, false, 0, ScreenQuality::High, 0, false, false,
+                        false, bits);
+            }
         }
         Renderer::get_global_cache().set_brdf_lut({});
         Renderer::set_shading_path(ShadingPath::ForwardPlus);

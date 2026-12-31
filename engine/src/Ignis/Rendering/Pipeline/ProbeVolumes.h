@@ -8,7 +8,8 @@ namespace Ignis
 
 inline constexpr uint32_t k_max_probe_volumes = 8;
 inline constexpr uint32_t k_max_volume_probes = 4096;
-// float4s a probe: its state, 6x6 irradiance, then 14x14 distance moments two to a float4. As VolumeSample.hlsl.
+// float4s a probe: its state and how far it was moved, 6x6 irradiance, then 14x14 distance moments two to a float4. As
+// VolumeSample.hlsl.
 inline constexpr uint32_t k_volume_probe_stride = 135;
 
 // As the shaders read it.
