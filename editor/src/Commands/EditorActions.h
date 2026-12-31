@@ -24,6 +24,7 @@ constexpr ActionID        k_create_empty             = action_id("Create.Empty")
 constexpr ActionID        k_create_sky               = action_id("Create.Sky");
 inline constexpr ActionID k_create_fog               = action_id("Create.Fog");
 inline constexpr ActionID k_create_probe             = action_id("Create.ReflectionProbe");
+inline constexpr ActionID k_create_volume            = action_id("Create.IrradianceVolume");
 constexpr ActionID        k_create_directional_light = action_id("Create.DirectionalLight");
 constexpr ActionID        k_create_point_light       = action_id("Create.PointLight");
 constexpr ActionID        k_create_spot_light        = action_id("Create.SpotLight");

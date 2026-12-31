@@ -27,7 +27,7 @@ StringView module_of(const Reflect::TypeInfo& type)
     {
         return BounceModule::k_name;
     }
-    if (is_one_of<ReflectionProbeComponent>(type))
+    if (is_one_of<ReflectionProbeComponent, IrradianceVolumeComponent>(type))
     {
         return LuxModule::k_name;
     }

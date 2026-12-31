@@ -182,10 +182,20 @@ void register_editor_actions(SceneEditorContext& context)
          .run           = [c] { c->screenshot_requested = true; },
          .enabled       = [] { return ProjectManager::get().is_open(); }});
 
-    add({.name    = "Scene.BakeProbes",
-         .label   = "Bake Reflection Probes",
-         .run     = [c] { c->bake_probes_requested = true; },
-         .enabled = [c] { return !c->scene->registry().view<ReflectionProbeComponent>().empty(); }});
+    add({.name  = "Scene.BakeProbes",
+         .label = "Bake Lighting",
+         .run =
+             [c]
+         {
+             c->bake_probes_requested  = true;
+             c->bake_volumes_requested = true;
+         },
+         .enabled =
+             [c]
+         {
+             return !c->scene->registry().view<ReflectionProbeComponent>().empty() ||
+                    !c->scene->registry().view<IrradianceVolumeComponent>().empty();
+         }});
 
     static constexpr const char* k_recall_names[] = {"View.Bookmark.Go1", "View.Bookmark.Go2", "View.Bookmark.Go3",
                                                      "View.Bookmark.Go4"};
@@ -231,6 +241,17 @@ void register_editor_actions(SceneEditorContext& context)
                     [](Entity entity)
                     {
                         entity.add_component<ReflectionProbeComponent>();
+                        entity.get_component<TransformComponent>().scale = {4.0f, 3.0f, 4.0f}; // a room
+                    });
+         }});
+    add({.name  = "Create.IrradianceVolume",
+         .label = "Irradiance Volume",
+         .run   = [c]
+         {
+             create(*c, "Irradiance Volume",
+                    [](Entity entity)
+                    {
+                        entity.add_component<IrradianceVolumeComponent>();
                         entity.get_component<TransformComponent>().scale = {4.0f, 3.0f, 4.0f}; // a room
                     });
          }});

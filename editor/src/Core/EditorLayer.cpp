@@ -217,12 +217,14 @@ void EditorLayer::bake_probes()
     edited = !m_play.playing() && m_dispatcher.revision() != m_baked_revision && !ImGui::IsAnyItemActive() &&
              !ImGui::IsMouseDown(ImGuiMouseButton_Left);
 #endif
-    const bool all = m_context.bake_probes_requested;
-    if (!all && !edited)
+    const bool all     = m_context.bake_probes_requested;
+    const bool volumes = m_context.bake_volumes_requested;
+    if (!all && !edited && !volumes)
     {
         return;
     }
-    m_context.bake_probes_requested = false;
+    m_context.bake_probes_requested  = false;
+    m_context.bake_volumes_requested = false;
 
     Scene& scene = m_play.scene();
     bool   baked = all;
@@ -238,7 +240,13 @@ void EditorLayer::bake_probes()
     {
         m_baked_revision = m_dispatcher.revision();
     }
-    if (scene.probe_cubes())
+    if (volumes)
+    {
+        // Only on request: it takes longer than a probe.
+        m_volume_baker.bake(scene);
+        baked = true;
+    }
+    if (scene.probe_cubes() || scene.probe_volumes())
     {
         m_context.probe_scene_hash = capture_hash(scene);
     }

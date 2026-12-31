@@ -4,6 +4,7 @@
 #include <Ignis/Rendering/RenderGraph/RGBuilder.h>
 #include "Editing/EditorView.h"
 #include <Ignis/Scene/SceneCapture.h>
+#include <Ignis/Scene/VolumeBaker.h>
 #include "Editing/PlaySession.h"
 #include "Editing/SceneEditorContext.h"
 
@@ -22,6 +23,7 @@ private:
     EditorView         m_viewport;
     SceneRenderer      m_scene_renderer;
     SceneCapture       m_probe_capture;
+    VolumeBaker        m_volume_baker;
     uint64_t           m_baked_revision = ~0ull; // of the last edit the probes have seen
     EditorSceneOverlay m_overlay;
     RGBuilder          m_builder;

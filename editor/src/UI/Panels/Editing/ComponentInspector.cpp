@@ -193,6 +193,27 @@ void draw_probe_bake(SceneEditorContext& context, Entity entity)
     ImGui::TextDisabled("Moving the probe bakes it again by itself.");
 }
 
+void draw_volume_bake(SceneEditorContext& context)
+{
+    const SharedPtr<const ProbeVolumes>& baked = context.scene->probe_volumes();
+    if (!baked)
+    {
+        ImGui::TextDisabled("Not baked: it lights nothing yet.");
+    }
+    else if (baked->scene_hash != context.probe_scene_hash)
+    {
+        ImGui::TextDisabled("Out of date: the scene changed since this bake.");
+    }
+    else
+    {
+        ImGui::TextDisabled("%u probes baked.", baked->probes);
+    }
+    if (ImGui::Button("Bake volumes"))
+    {
+        context.bake_volumes_requested = true;
+    }
+}
+
 SectionDrawer section_drawer(const TypeInfo& type)
 {
     static const UnorderedMap<const TypeInfo*, SectionDrawer> s_drawers = {
@@ -477,6 +498,10 @@ void ComponentInspector::draw_section(Entity entity, const TypeInfo& type, Comma
             if (is_type<ReflectionProbeComponent>(type))
             {
                 draw_probe_bake(m_context, entity);
+            }
+            if (is_type<IrradianceVolumeComponent>(type))
+            {
+                draw_volume_bake(m_context);
             }
         }
         m_edits.track(entity, type, std::move(before));

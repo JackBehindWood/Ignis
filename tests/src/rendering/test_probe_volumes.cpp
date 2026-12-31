@@ -2,6 +2,7 @@
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include "Ignis/Scene/VolumeBaker.h"
+#include <Ignis/Scene/ProbeBakeFile.h>
 
 using namespace Ignis;
 
@@ -30,5 +31,13 @@ TEST_SUITE("ProbeVolumes")
         const Math::Vec3f lit = IgnisTests::render(scene, camera).at(0.0f, 0.0f);
         CHECK(lit.x > dark + 30.0f);
         CHECK(lit.x > lit.z);
+
+        // Saved and read back, it lights the same.
+        const Path file = Filesystem::temp_directory_path() / "ignis_volume_bake.igscene";
+        save_probe_bake(scene, file);
+        scene.set_probe_volumes(nullptr);
+        load_probe_bake(scene, file);
+        CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x == doctest::Approx(lit.x).epsilon(0.02));
+        Filesystem::remove(volume_bake_path(file));
     }
 }

@@ -59,8 +59,9 @@ struct SceneEditorContext
     bool                  show_grid             = true;
     bool                  clean_view            = false; // hides every overlay; the choices below it return with it off
     bool                  screenshot_requested  = false;
-    bool                  bake_probes_requested = false; // done between frames
-    uint64_t              probe_scene_hash      = 0;     // of the scene now, to compare with each bake's
+    bool                  bake_probes_requested = false;  // done between frames
+    bool                  bake_volumes_requested = false; // likewise
+    uint64_t              probe_scene_hash       = 0;     // of the scene now, to compare with each bake's
     CameraBookmarks       bookmarks{};
     Optional<uint32_t>    bookmark_request{}; // the slot the editor camera is saved to
 

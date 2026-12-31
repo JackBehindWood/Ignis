@@ -29,6 +29,7 @@ void register_editor_menus(MenuRegistry& menus)
         menus.add(menu, "entity", k_create_sky);
         menus.add(menu, "entity", k_create_fog);
         menus.add(menu, "entity", k_create_probe);
+        menus.add(menu, "entity", k_create_volume);
         menus.add(menu, "entity", k_create_camera);
         menus.add(menu, "light", k_create_directional_light);
         menus.add(menu, "light", k_create_point_light);

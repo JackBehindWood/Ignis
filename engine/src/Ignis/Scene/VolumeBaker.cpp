@@ -16,7 +16,7 @@ constexpr uint32_t k_rays       = 128; // a probe and iteration
 constexpr uint32_t k_rounds     = 4;   // each sees one bounce more
 constexpr uint32_t k_iterations = 4;   // of rotated rays, averaged within a round
 constexpr uint32_t k_batch      = 256; // probes, to bound the ray buffers
-constexpr uint32_t k_max_lights = 8;
+constexpr uint32_t k_max_lights = 32;  // a shadow ray each a hit
 
 struct BakeParams
 {

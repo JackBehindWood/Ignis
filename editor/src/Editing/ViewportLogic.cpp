@@ -231,6 +231,26 @@ Vector<ShapeSegment> entity_shapes(Entity entity, float arrow_length, float aspe
         box(half, false);
         box({Math::max(half.x - blend, 0.0f), Math::max(half.y - blend, 0.0f), Math::max(half.z - blend, 0.0f)}, true);
     }
+    if (entity.has_component<IrradianceVolumeComponent>())
+    {
+        const Math::Vec3f h      = {0.5f * Math::abs(transform.scale.x), 0.5f * Math::abs(transform.scale.y),
+                                    0.5f * Math::abs(transform.scale.z)};
+        const auto        corner = [&](int i)
+        {
+            return origin +
+                   transform.rotation.rotate({(i & 1) ? h.x : -h.x, (i & 2) ? h.y : -h.y, (i & 4) ? h.z : -h.z});
+        };
+        for (int i = 0; i < 8; ++i)
+        {
+            for (int axis = 1; axis < 8; axis <<= 1)
+            {
+                if (!(i & axis))
+                {
+                    lines.push_back({corner(i), corner(i | axis), false});
+                }
+            }
+        }
+    }
     if (entity.has_component<RectLightComponent>())
     {
         const Math::Vec3f x = cone_side(transform, 0) * (0.5f * Math::abs(transform.scale.x));
