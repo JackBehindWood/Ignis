@@ -13,7 +13,7 @@
 namespace Ignis
 {
 
-inline constexpr uint32_t k_max_instances = 4096;
+inline constexpr uint32_t k_max_instances = 65536;
 inline constexpr uint32_t k_max_batches   = 512;
 // Camera and shadow views share one index buffer and one argument buffer.
 inline constexpr uint32_t k_max_view_instances    = k_max_instances * 16;

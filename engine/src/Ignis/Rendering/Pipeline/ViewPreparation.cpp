@@ -537,17 +537,7 @@ void build_motion(ViewState& state, const RenderScene& rs)
         return;
     }
 
-    GRIBufferPtr& buffer = state.frame_buffers().motion;
-    if (!buffer)
-    {
-        GRIBufferDesc desc;
-        desc.size  = k_max_instances * static_cast<uint32_t>(sizeof(GPUMotionInstance));
-        desc.usage = static_cast<GRIBufferUsage>(static_cast<uint32_t>(GRIBufferUsage::StorageBuffer) |
-                                                 static_cast<uint32_t>(GRIBufferUsage::Dynamic));
-        buffer     = RenderSystem::get_gri()->create_buffer(desc);
-    }
-    RenderSystem::get_gri()->update_buffer(buffer.get(), instances.data(),
-                                           static_cast<uint32_t>(instances.size() * sizeof(GPUMotionInstance)));
+    upload(state.frame_buffers().motion, instances);
 }
 
 } // namespace

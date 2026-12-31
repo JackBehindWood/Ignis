@@ -88,7 +88,7 @@ private:
     Vector<CullProxy>                m_local_bounds; // of each instance, in its own space
     Vector<Math::Mat4f>              m_previous_by_instance;
     Vector<uint32_t>                 m_moved_instances; // of the last extract
-    UnorderedMap<uint16_t, uint32_t> m_material_rows;   // material cache id to its row
+    UnorderedMap<uint64_t, uint32_t> m_material_rows;   // material cache key to its row
     Vector<SharedPtr<Material>>      m_row_materials;
     // Inline materials that need no resolving until their component changes.
     UnorderedMap<uint64_t, MaterialComponent> m_settled_materials;

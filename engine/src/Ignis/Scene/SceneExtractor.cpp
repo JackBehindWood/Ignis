@@ -483,7 +483,7 @@ void SceneExtractor::build_instances(const Scene& scene, bool same_content)
 
             const uint16_t material_id = cache.find_material_id(used_mat_key);
             const auto [row, added] =
-                m_material_rows.try_emplace(material_id, static_cast<uint32_t>(m_scene.materials.size()));
+                m_material_rows.try_emplace(used_mat_key, static_cast<uint32_t>(m_scene.materials.size()));
             if (added)
             {
                 m_scene.materials.push_back(cached_mat->get_pbr_params());

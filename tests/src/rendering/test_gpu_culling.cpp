@@ -130,6 +130,19 @@ TEST_SUITE("GpuCulling")
         CHECK(stats.drawn == expected_visible(scene, camera));
     }
 
+    TEST_CASE("a_scene_past_four_thousand_objects_is_drawn")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        add_row(scene, 5000, 0.01f);
+        Viewer           viewer(scene);
+        const CameraData camera = IgnisTests::look_from({0.0f, 2.0f, -8.0f});
+        const CullStats  stats  = viewer.counted(scene, camera);
+        CHECK(stats.total == 5000);
+        CHECK(stats.drawn == expected_visible(scene, camera));
+        CHECK(viewer.extractor.extract(scene, camera).materials.size() == 5000);
+    }
+
     TEST_CASE("both_paths_give_the_same_image")
     {
         IgnisTests::init_renderer();
