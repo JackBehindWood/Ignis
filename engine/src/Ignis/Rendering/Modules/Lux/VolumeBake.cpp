@@ -19,7 +19,7 @@ struct ProbeUpdateParams // as bake_volume.hlsl
     Math::Vec4f    rotation;
     uint32_t       volume_count, volume, first, probes, rays, lights;
     float          blend;
-    uint32_t       pad;
+    uint32_t       react; // irradiance that changes a lot blends faster
 };
 
 namespace
@@ -165,6 +165,7 @@ void VolumeBake::update(RGBuilder& builder, const RenderScene& rs, const ProbeVo
     params.rays         = k_rays;
     params.lights       = traced.light_count;
     params.blend        = k_live_blend;
+    params.react        = 1;
     params.rotation     = random_rotation(k_rounds * k_iterations + m_frame++);
 
     // A slice of one volume, the next one the frame after.

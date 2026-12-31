@@ -20,7 +20,7 @@ struct Params
     uint   rays;       // a probe
     uint   lights;     // each ray's shadow rays
     float  blend;      // share of this iteration's estimate
-    uint   pad;
+    uint   react;
 };
 
 struct Light
@@ -306,5 +306,14 @@ void CSBlend(uint3 id : SV_DispatchThreadID)
             }
         }
     }
-    g_out[at] = texel == 0 ? value : lerp(g_out[at], value, g_params.blend);
+    float blend = g_params.blend;
+    if (g_params.react != 0 && texel >= 1 && texel <= 36)
+    {
+        float3 before = g_out[at].rgb;
+        float3 moved  = abs(value.rgb - before);
+        float3 most   = max(value.rgb, before);
+        float  change = max(moved.r, max(moved.g, moved.b)) / max(max(most.r, max(most.g, most.b)), 1e-4);
+        blend         = change > 0.8 ? 1.0 : change > 0.25 ? blend + 0.15 : blend;
+    }
+    g_out[at] = texel == 0 ? value : lerp(g_out[at], value, blend);
 }

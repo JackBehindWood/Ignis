@@ -103,10 +103,16 @@ TEST_SUITE("ProbeVolumes")
 
         VolumeBaker baker;
         baker.bake(scene);
-        const float lit                                            = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
+        const float lit   = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
+        float       still = lit;
+        for (int i = 0; i < 10; ++i)
+        {
+            still = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
+        }
+        CHECK(still == doctest::Approx(lit).epsilon(0.1));
         lamp.get_component<MaterialComponent>().emissive_intensity = 0.0f;
         float after                                                = lit;
-        for (int i = 0; i < 40; ++i)
+        for (int i = 0; i < 10; ++i)
         {
             after = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
         }
