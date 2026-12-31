@@ -134,7 +134,7 @@ float4 sample_volumes(float3 world_pos, float3 N, float3 V, out float weight)
         {
             // The weights are normalised, so a face no probe is before and sees would get them in full: the
             // outside of a thin wall.
-            weight = (1.0 - saturate(away / edge)) * saturate(reach / 0.05);
+            weight = (1.0 - saturate(away / edge)) * smoothstep(0.05, 0.4, reach);
             return sum / total;
         }
     }
