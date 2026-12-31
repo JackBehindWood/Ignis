@@ -397,6 +397,35 @@ TEST_SUITE("VirtualShadows")
         CHECK(viewer.stats().dropped_pairs == 0);
     }
 
+    TEST_CASE("the_page_view_tells_drawn_pages_from_kept_ones")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        floor_and_box(scene);
+        add_light(scene, Kind::Sun);
+        Viewer viewer(scene, true);
+        viewer.view.debug_mode = k_page_debug_mode;
+        // Red is the image's third byte and green its second.
+        const auto count = [](const IgnisTests::Image& image, auto matches)
+        {
+            uint32_t found = 0;
+            for (size_t i = 0; i < image.bgra.size(); i += 4)
+            {
+                found += matches(static_cast<int>(image.bgra[i + 2]), static_cast<int>(image.bgra[i + 1])) ? 1 : 0;
+            }
+            return found;
+        };
+        const auto orange = [](int red, int green) { return red > green + 20; };
+        const auto green  = [](int red, int g) { return g > red + 20; };
+
+        const IgnisTests::Image first = viewer.frame(scene);
+        CHECK(count(first, orange) > 500);
+        CHECK(count(first, green) == 0);
+        const IgnisTests::Image kept = viewer.frame(scene, 3);
+        CHECK(count(kept, green) > 500);
+        CHECK(count(kept, orange) == 0);
+    }
+
     TEST_CASE("pages_shadow_like_the_atlas_under_the_sun")
     {
         check_like_atlas(Kind::Sun);

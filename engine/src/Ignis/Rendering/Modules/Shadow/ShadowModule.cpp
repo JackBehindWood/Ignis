@@ -33,6 +33,7 @@ void ShadowModule::create_pipelines(PipelineContext& context)
 {
     m_contact     = context.compute("modules/shadow/contact.hlsl");
     m_atlas_debug = context.compute("modules/shadow/atlas_debug.hlsl");
+    m_page_debug  = context.compute("modules/shadow/virtual/debug.hlsl");
     m_virtual     = create_virtual_shadow_pipelines(context);
 }
 
@@ -93,6 +94,12 @@ void ShadowModule::record(RecordPoint point, RecordContext& context)
     {
         published().add("g_contact", add_contact_shadow_pass(context.view, context.scene, context.builder, *m_contact,
                                                              images->flat_depth));
+    }
+    if (point == RecordPoint::Debug && m_page_debug && context.view.debug_mode == k_page_debug_mode &&
+        context.view.state().needs.external_shadow_maps && images && images->flat_depth.is_valid())
+    {
+        images->color = add_shadow_page_debug_pass(context, context.view.state().state_of<VirtualShadowState>(*this),
+                                                   *m_page_debug, images->flat_depth, images->color);
     }
     if (point == RecordPoint::Debug && m_atlas_debug && context.view.debug_mode == k_atlas_debug_mode)
     {

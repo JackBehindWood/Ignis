@@ -52,6 +52,16 @@ struct MarkConstants
     uint32_t    pad[2];
 };
 
+struct DebugConstants
+{
+    Math::Mat4f inverse_view_projection;
+    uint32_t    size[2];
+    float       pixel_size;
+    uint32_t    sun_levels;
+    uint32_t    frame;
+    uint32_t    pad[3];
+};
+
 GRIBufferPtr make_buffer(uint32_t bytes, GRIBufferUsage usage = k_storage)
 {
     GRIBufferDesc desc;
@@ -489,6 +499,61 @@ void add_virtual_shadow_passes(RecordContext& context, VirtualShadowState& state
             binder.storage_buffer("g_dirty", resources.get(dirty));
             cmd.dispatch((count + 63u) / 64u, 1, 1);
         });
+}
+
+RGTextureHandle add_shadow_page_debug_pass(RecordContext& context, const VirtualShadowState& state,
+                                           const ComputePipelineEntry& pipeline, RGTextureHandle depth,
+                                           RGTextureHandle color)
+{
+    ViewState&         vs      = context.view.state();
+    const RenderScene& rs      = context.scene;
+    RGBuilder&         builder = context.builder;
+
+    DebugConstants debug{};
+    debug.inverse_view_projection = inverse_view_projection_at_camera(rs.camera, vs.jitter);
+    debug.size[0]                 = vs.width;
+    debug.size[1]                 = vs.height;
+    debug.pixel_size              = 2.0f / (rs.camera.projection.m[5] * static_cast<float>(vs.height));
+    debug.sun_levels              = state.maps.sun_levels();
+    debug.frame                   = state.frame;
+
+    const RGTextureHandle out =
+        builder.create_texture("shadow_page_debug", {vs.width, vs.height, GRIPixelFormat::RGBA16Float, 1, 1, true});
+    const RGBufferHandle   maps = state.maps_handle, header = state.header_handle;
+    const RGBufferHandle   table = state.table_handle, pages = state.pages_handle;
+    const LightingHandles* lighting = context.blackboard.find<LightingHandles>();
+    const RGBufferHandle   clusters = lighting ? lighting->clusters : RGBufferHandle{};
+
+    builder.read_storage_texture(depth);
+    builder.read_storage_texture(color);
+    for (const RGBufferHandle buffer : {maps, header, table, pages})
+    {
+        builder.read_storage_buffer(buffer);
+    }
+    if (clusters.is_valid())
+    {
+        builder.read_storage_buffer(clusters);
+    }
+    builder.write_storage_texture(out);
+    builder.add_compute_pass("ShadowPageDebug",
+                             [&vs, &pipeline, debug, depth, color, maps, header, table, pages, clusters,
+                              out](const RGResources& resources, GRICommandList& cmd)
+                             {
+                                 ShaderBinder binder(cmd, pipeline);
+                                 bind_uniform(binder, "g_debug", &debug, sizeof(debug));
+                                 bind_lights(binder, vs.lights, clusters.is_valid() ? resources.get(clusters) : nullptr,
+                                             &vs.shadow_views);
+                                 binder.uniform_buffer("g_frame", vs.frame.buffer, vs.frame.offset);
+                                 binder.storage_texture("g_depth", resources.get(depth));
+                                 binder.storage_texture("g_color", resources.get(color));
+                                 binder.storage_buffer("g_maps", resources.get(maps));
+                                 binder.storage_buffer("g_header", resources.get(header));
+                                 binder.storage_buffer("g_table", resources.get(table));
+                                 binder.storage_buffer("g_pages", resources.get(pages));
+                                 binder.storage_texture("g_out", resources.get(out));
+                                 cmd.dispatch((debug.size[0] + 7u) / 8u, (debug.size[1] + 7u) / 8u, 1);
+                             });
+    return out;
 }
 
 } // namespace Ignis

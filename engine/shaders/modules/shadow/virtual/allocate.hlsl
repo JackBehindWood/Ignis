@@ -35,6 +35,7 @@ void draw_page(uint physical, uint slot, uint mip, int2 local)
     uint at;
     InterlockedAdd(g_counts[COUNT_DRAWN], 1u, at);
     g_dirty[at] = physical;
+    g_pages[physical].drawn = g_allocate.frame;
     InterlockedOr(g_mask[vsm_mask_word(slot, mip, local)], 1u << (uint(local.x) & 31u));
 }
 

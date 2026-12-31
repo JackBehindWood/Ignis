@@ -56,6 +56,10 @@ void prepare_virtual_shadows(RecordContext& context, VirtualShadowState& state, 
 // After the geometry: marks what the depth needs, and draws the pages that are out of date.
 void add_virtual_shadow_passes(RecordContext& context, VirtualShadowState& state,
                                const VirtualShadowPipelines& pipelines);
-void bind_no_virtual_shadows(ShaderBinder& binder, const VirtualShadowPipelines& pipelines);
+// The pages under each pixel, over the image dimmed to grey.
+RGTextureHandle add_shadow_page_debug_pass(RecordContext& context, const VirtualShadowState& state,
+                                           const ComputePipelineEntry& pipeline, RGTextureHandle depth,
+                                           RGTextureHandle color);
+void            bind_no_virtual_shadows(ShaderBinder& binder, const VirtualShadowPipelines& pipelines);
 
 } // namespace Ignis

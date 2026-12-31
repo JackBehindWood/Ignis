@@ -338,7 +338,8 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Fog",
                                                      "Probe reflections",
                                                      "Ray scene",
-                                                     "Volume probes"};
+                                                     "Volume probes",
+                                                     "Virtual shadow pages"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     add({.name  = "View.RenderSettings",
          .label = "Render Settings...",

@@ -20,7 +20,7 @@ inline constexpr uint32_t k_vsm_local_entries = 1365;
 inline constexpr uint32_t k_vsm_entries = k_vsm_sun_levels * k_vsm_sun_pages * k_vsm_sun_pages +
                                           k_vsm_base_pages * k_vsm_base_pages + k_vsm_local_maps * k_vsm_local_entries;
 inline constexpr uint32_t k_vsm_mask_words = k_vsm_sun_levels * 128 + 8 + k_vsm_local_maps * 63;
-inline constexpr uint32_t k_vsm_max_pairs  = 1u << 18;
+inline constexpr uint32_t k_vsm_max_pairs  = 1u << 20;
 inline constexpr float    k_vsm_level0     = 8.0f; // width of the finest sun level, in metres
 inline constexpr uint32_t k_vsm_header     = 8;    // words before the map slot of each shadow view
 inline constexpr uint32_t k_vsm_counts     = 16;
@@ -45,6 +45,7 @@ struct GPUPhysicalPage
     uint32_t used;
     uint32_t dirty;
     uint32_t generation;
+    uint32_t drawn;
 };
 
 // Levels needed for the finest window to double until it is twice the shadow distance wide.

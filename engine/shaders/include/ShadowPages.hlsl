@@ -41,6 +41,7 @@ struct PhysicalPage
     uint used;  // frame it was last asked for
     uint dirty;
     uint generation;
+    uint drawn; // the frame it was last drawn
 };
 
 uint vsm_pages(uint slot, uint mip)

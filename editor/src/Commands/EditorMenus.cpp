@@ -124,6 +124,8 @@ void register_editor_menus(MenuRegistry& menus)
     view_modes("Shadows", "MenuBar/Debug/Shadows", ImExt::Icon::Shadow, 26, 27);
     view_modes("Atmosphere", "MenuBar/Debug/Atmosphere", ImExt::Icon::Sky, 28, 29);
     view_modes("Probes", "MenuBar/Debug/Probes", ImExt::Icon::Reflection, 30, 32);
+    menus.add("Viewport/ViewMode", "Shadows", action_id(k_debug_view_names[33]));
+    menus.add("MenuBar/Debug/Shadows", "views", action_id(k_debug_view_names[33]));
 
     for (const char* name : {"View.Camera.Top", "View.Camera.Bottom", "View.Camera.Front", "View.Camera.Back",
                              "View.Camera.Left", "View.Camera.Right"})
