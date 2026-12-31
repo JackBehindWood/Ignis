@@ -44,7 +44,10 @@ struct ShadowDraw
     uint32_t                          batch_count = 0;
     bool                              cached      = false; // the tile already holds what this would draw
     bool                              cacheable   = true;
-    uint64_t                          hash        = 0;
+    uint64_t                          version     = 0;    // of the scene the tile is drawn from
+    Math::Frustum                     cull_frustum{};     // what the GPU culls the casters against
+    uint32_t                          first_argument = 0; // where its draw arguments start, when the GPU culls
+    uint64_t                          hash           = 0;
 };
 
 // Of the camera's opaques, a few frames old; zero unless the GPU culls.
@@ -97,6 +100,10 @@ struct ViewState
         GRIBufferPtr exposure_readback; // the exposure the GPU reached, for a later frame's pre-exposure
         uint32_t     gpu_groups    = 0; // arguments the GPU counted into
         uint32_t     gpu_instances = 0; // and out of how many
+        // What entity_data, bounds and materials hold.
+        uint64_t table_id          = 0;
+        uint64_t table_version     = 0;
+        uint64_t materials_version = 0;
     };
 
     FrameBuffers& frame_buffers()

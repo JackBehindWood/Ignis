@@ -164,6 +164,48 @@ TEST_SUITE("GpuCulling")
         Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
     }
 
+    TEST_CASE("both_paths_cast_the_same_shadows")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {12.0f, 0.2f, 12.0f});
+        add_row(scene, 9, 1.1f);
+        IgnisTests::add_shape(scene, PrimitiveShape::Sphere, {0.0f, 1.5f, 1.0f})
+            .get_component<MaterialComponent>()
+            .alpha_cutoff = 0.5f;
+
+        Entity sun                                               = scene.create_entity("sun");
+        sun.add_component<DirectionalLightComponent>().intensity = Photometry::legacy_lux(1.0f);
+        IgnisTests::aim(sun, {0.3f, -1.0f, 0.2f});
+
+        const auto place = [&](const char* name, const Math::Vec3f& position)
+        {
+            Entity lamp                                       = scene.create_entity(name);
+            lamp.add_component<TransformComponent>().position = position;
+            return lamp;
+        };
+        auto& point     = place("point", {-2.0f, 3.0f, 0.0f}).add_component<PointLightComponent>();
+        point.radius    = 20.0f;
+        point.intensity = Photometry::legacy_point_lumens(5.0f);
+        Entity spot     = place("spot", {2.0f, 3.0f, -1.0f});
+        auto&  cone     = spot.add_component<SpotLightComponent>();
+        cone.radius     = 20.0f;
+        cone.intensity  = Photometry::legacy_point_lumens(5.0f);
+        IgnisTests::aim(spot, {-0.3f, -1.0f, 0.2f});
+        Entity rect    = place("rect", {0.0f, 4.0f, 2.0f});
+        auto&  area    = rect.add_component<RectLightComponent>();
+        area.radius    = 20.0f;
+        area.intensity = Photometry::legacy_point_lumens(5.0f);
+        IgnisTests::aim(rect, {0.0f, -1.0f, -0.3f});
+
+        const CameraData camera = IgnisTests::look_from({0.5f, 4.0f, -6.0f}, {0.0f, 0.5f, 0.0f});
+        Renderer::set_gpu_culling(false);
+        const IgnisTests::Image cpu = IgnisTests::render(scene, camera, k_size);
+        Renderer::set_gpu_culling(true);
+        const IgnisTests::Image gpu = IgnisTests::render(scene, camera, k_size);
+        CHECK(differing(cpu, gpu) == 0);
+    }
+
     TEST_CASE("a_dispatch_takes_its_size_from_a_buffer")
     {
         IgnisTests::init_renderer();

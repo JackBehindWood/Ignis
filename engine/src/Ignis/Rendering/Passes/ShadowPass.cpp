@@ -36,7 +36,7 @@ void add_atlas_pass(ViewState& state, RGBuilder& builder, RGTextureHandle atlas,
                              cmd.set_graphics_pipeline_state(clear->get_pipeline_state());
                              cmd.set_depth_bias(0.0f, 0.0f, false);
                              cmd.draw_primitives(6, 0);
-                             state.shadow_cache.store(draw.view, draw.hash);
+                             state.shadow_cache.store(draw.view, draw.hash, draw.version);
                              if (!geometry)
                              {
                                  continue;

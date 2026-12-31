@@ -52,6 +52,42 @@ void upload(GRIBufferPtr& buffer, const Vector<T>& rows)
     upload(buffer, rows.data(), static_cast<uint32_t>(rows.size() * sizeof(T)));
 }
 
+// Brings this frame's copy of the scene's tables up to date, writing only what changed since it was last used.
+void upload_tables(ViewState::FrameBuffers& buffers, const RenderScene& rs)
+{
+    const uint32_t count = static_cast<uint32_t>(rs.instance_data.size());
+    const auto holds   = [](const GRIBufferPtr& buffer, size_t bytes) { return buffer && buffer->get_size() >= bytes; };
+    const bool same    = rs.table_id != 0 && buffers.table_id == rs.table_id &&
+                         holds(buffers.entity_data, count * sizeof(GPUInstanceData)) &&
+                         holds(buffers.bounds, count * sizeof(CullProxy));
+    const auto changed = [&](uint32_t row) { return !same || rs.row_versions[row] > buffers.table_version; };
+    for (uint32_t first = 0; first < count;)
+    {
+        if (!changed(first))
+        {
+            ++first;
+            continue;
+        }
+        uint32_t end = first + 1;
+        while (end < count && changed(end))
+        {
+            ++end;
+        }
+        upload(buffers.entity_data, &rs.instance_data[first], (end - first) * sizeof(GPUInstanceData),
+               first * sizeof(GPUInstanceData));
+        upload(buffers.bounds, &rs.cull_proxies[first], (end - first) * sizeof(CullProxy), first * sizeof(CullProxy));
+        first = end;
+    }
+    if (!same || rs.materials_version > buffers.materials_version ||
+        !holds(buffers.materials, rs.materials.size() * sizeof(PBRMaterialParams)))
+    {
+        upload(buffers.materials, rs.materials);
+    }
+    buffers.table_id          = rs.table_id;
+    buffers.table_version     = rs.table_version;
+    buffers.materials_version = rs.materials_version;
+}
+
 // What the GPU counted the last time this frame's buffers were used, read before they are rewritten.
 void read_cull_stats(ViewState& state)
 {
@@ -99,30 +135,16 @@ bool casts_steadily(const Material& material)
     return vs == engine.get_pbr_vs().get() || vs == engine.get_error_vs().get();
 }
 
-// Everything a tile's depth comes from.
-uint64_t shadow_hash(const ViewState& state, const RenderScene& rs, const ShadowDraw& draw,
-                     const Vector<Pair<const DrawProxy*, const Material*>>& casters)
+// What a tile's depth comes from besides its casters, which the scene's change log speaks for.
+uint64_t shadow_hash(const RenderScene& rs, const ShadowDraw& draw)
 {
     ShadowHash hash;
     hash.add(draw.view.view_projection);
     hash.add(Renderer::get_pipeline_generation());
+    hash.add(rs.table_id);
     hash.add(rs.scene_revision);
     hash.add(StaticGeometryBatcher::get().get_revision());
     hash.add(RenderTexture2D::get_bindless_revision());
-    for (const auto& [proxy, material] : casters)
-    {
-        hash.add(rs.instance_data[proxy->entity_index].world_matrix);
-        hash.add(proxy->slot.first_index);
-        hash.add(proxy->slot.index_count);
-        hash.add(proxy->slot.base_vertex);
-        hash.add(proxy->buffer_id);
-        hash.add(proxy->mirrored);
-        hash.add(material->get_shadow_entry(draw.view.cascade)->pso.get());
-        if (material->is_masked())
-        {
-            hash.add(material->get_pbr_params());
-        }
-    }
     return hash.value();
 }
 
@@ -151,8 +173,10 @@ void build_shadow_commands(ViewState& state, const RenderScene& rs, Vector<uint3
             casters.push_back({&proxy, mat.get()});
         }
 
-        draw.hash   = shadow_hash(state, rs, draw, casters);
-        draw.cached = draw.cacheable && state.shadow_cache.holds(draw.view, draw.hash);
+        draw.hash    = shadow_hash(rs, draw);
+        draw.version = rs.table_version;
+        // A scene nothing extracted keeps no log, so nothing says its tiles still hold.
+        draw.cached = draw.cacheable && rs.table_id != 0 && state.shadow_cache.holds(draw.view, draw.hash, rs);
         if (draw.cached)
         {
             continue;
@@ -187,6 +211,77 @@ void build_shadow_commands(ViewState& state, const RenderScene& rs, Vector<uint3
             }
             state.shadow_batches.back().args.instance_count++;
             visible_indices.push_back(proxy->entity_index);
+        }
+        draw.batch_count = static_cast<uint32_t>(state.shadow_batches.size()) - draw.first_batch;
+    }
+}
+
+// One draw per group for each tile that is redrawn; the GPU fills them.
+void build_gpu_shadow_commands(ViewState& state, const RenderScene& rs, Vector<DrawIndexedArguments>& all_args,
+                               uint32_t& gpu_range)
+{
+    RenderResourceCache&     cache = Renderer::get_resource_cache();
+    Vector<const Material*>  materials;
+    Vector<const DrawGroup*> unsteady;
+    materials.reserve(rs.draw_groups.size());
+    for (const DrawGroup& group : rs.draw_groups)
+    {
+        const SharedPtr<Material> mat = cache.find_material(rs.caster_proxies[group.first].mat_key);
+        materials.push_back(mat && mat->get_shadow_entry() ? mat.get() : nullptr);
+        if (materials.back() && !casts_steadily(*mat))
+        {
+            unsteady.push_back(&group);
+        }
+    }
+
+    for (ShadowDraw& draw : state.shadow_draws)
+    {
+        draw.first_batch = static_cast<uint32_t>(state.shadow_batches.size());
+        draw.batch_count = 0;
+        draw.cacheable   = std::none_of(
+            unsteady.begin(), unsteady.end(),
+            [&](const DrawGroup* group)
+            {
+                return std::any_of(rs.caster_proxies.begin() + group->first,
+                                   rs.caster_proxies.begin() + group->first + group->count,
+                                   [&](const DrawProxy& proxy)
+                                   {
+                                       const CullProxy& bounds = rs.cull_proxies[proxy.entity_index];
+                                       return casts_into(draw.view, bounds.world_center, bounds.world_radius);
+                                   });
+            });
+        draw.hash    = shadow_hash(rs, draw);
+        draw.version = rs.table_version;
+        draw.cached  = draw.cacheable && rs.table_id != 0 && state.shadow_cache.holds(draw.view, draw.hash, rs);
+        if (draw.cached)
+        {
+            continue;
+        }
+
+        draw.cull_frustum = Math::extract_frustum(draw.view.view_projection);
+        if (draw.view.cascade)
+        {
+            // Anything between the light and the box still shadows it.
+            draw.cull_frustum.planes[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        }
+        draw.first_argument = static_cast<uint32_t>(all_args.size());
+        for (size_t g = 0; g < rs.draw_groups.size(); ++g)
+        {
+            const DrawGroup& group = rs.draw_groups[g];
+            const DrawProxy& proxy = rs.caster_proxies[group.first];
+            all_args.push_back({proxy.slot.index_count, 0, proxy.slot.first_index, proxy.slot.base_vertex, gpu_range});
+            gpu_range += group.count;
+            if (!materials[g])
+            {
+                continue;
+            }
+            DrawBatch batch{};
+            batch.args      = all_args.back();
+            batch.pipeline  = materials[g]->get_shadow_entry(draw.view.cascade);
+            batch.buffer_id = proxy.buffer_id;
+            batch.mirrored  = proxy.mirrored;
+            batch.argument  = static_cast<uint32_t>(all_args.size()) - 1u;
+            state.shadow_batches.push_back(batch);
         }
         draw.batch_count = static_cast<uint32_t>(state.shadow_batches.size()) - draw.first_batch;
     }
@@ -233,10 +328,14 @@ void build_commands(ViewState& state, const RenderScene& rs)
             batch.pipeline = mat->get_pipeline_entry();
             state.fwd_batches.push_back(batch);
         }
+    }
+    const uint32_t gpu_groups = static_cast<uint32_t>(all_args.size());
+    if (rs.gpu_culled)
+    {
+        build_gpu_shadow_commands(state, rs, all_args, gpu_range);
         cpu_visible_indices.resize(gpu_range);
     }
-    const uint32_t gpu_groups      = static_cast<uint32_t>(all_args.size());
-    const size_t   gpu_fwd_batches = state.fwd_batches.size();
+    const size_t gpu_fwd_batches = state.fwd_batches.size();
 
     // --- Depth pre-pass (opaques, already sorted front-to-back) ---
     for (const DrawProxy& proxy : rs.depth_proxies)
@@ -325,7 +424,10 @@ void build_commands(ViewState& state, const RenderScene& rs)
         total_visible++;
     }
 
-    build_shadow_commands(state, rs, cpu_visible_indices);
+    if (!rs.gpu_culled)
+    {
+        build_shadow_commands(state, rs, cpu_visible_indices);
+    }
 
     // The GPU's batches already name their arguments.
     const auto add_arguments = [&all_args](Vector<DrawBatch>& batches, size_t first)
@@ -338,8 +440,8 @@ void build_commands(ViewState& state, const RenderScene& rs)
     };
     add_arguments(state.depth_batches, rs.gpu_culled ? state.depth_batches.size() : 0);
     add_arguments(state.fwd_batches, rs.gpu_culled ? gpu_fwd_batches : 0);
-    add_arguments(state.shadow_batches, 0);
-    IG_CORE_ASSERT(all_args.size() <= k_max_view_batches, "SceneRenderer: k_max_batches exceeded");
+    add_arguments(state.shadow_batches, rs.gpu_culled ? state.shadow_batches.size() : 0);
+    IG_CORE_ASSERT(rs.gpu_culled || all_args.size() <= k_max_view_batches, "SceneRenderer: k_max_batches exceeded");
     if (all_args.empty())
     {
         return;
@@ -577,9 +679,7 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     if (entity_count > 0)
     {
         IG_CORE_ASSERT(entity_count <= k_max_instances, "SceneRenderer: entity_count exceeds k_max_instances");
-        upload(state.frame_buffers().entity_data, rs.instance_data);
-        upload(state.frame_buffers().bounds, rs.cull_proxies);
-        upload(state.frame_buffers().materials, rs.materials);
+        upload_tables(state.frame_buffers(), rs);
     }
 
     if (state.needs.surfaces && !state.screen_normal_rt)

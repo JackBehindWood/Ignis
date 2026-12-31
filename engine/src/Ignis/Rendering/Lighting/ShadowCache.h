@@ -1,13 +1,14 @@
 #pragma once
 
 #include "Ignis/Rendering/Lighting/Shadows.h"
+#include "Ignis/Rendering/Pipeline/RenderScene.h"
 
 #include <type_traits>
 
 namespace Ignis
 {
 
-// What a tile would be drawn from, folded into one number.
+// What a tile would be drawn from, but for its casters, folded into one number.
 class ShadowHash
 {
 public:
@@ -35,9 +36,10 @@ private:
 class ShadowCache
 {
 public:
-    bool holds(const ShadowView& view, uint64_t hash) const;
+    // False too when a caster has changed in the view since the tile was last found current.
+    bool holds(const ShadowView& view, uint64_t hash, const RenderScene& scene);
     // Call once the tile has been drawn. Whatever it overlapped is gone.
-    void store(const ShadowView& view, uint64_t hash);
+    void store(const ShadowView& view, uint64_t hash, uint64_t version);
     void clear()
     {
         m_tiles.clear();
@@ -49,6 +51,7 @@ private:
         uint32_t x = 0, y = 0, size = 0;
         bool     cascade = false;
         uint64_t hash    = 0;
+        uint64_t version = 0;
     };
     Vector<Tile> m_tiles;
 };

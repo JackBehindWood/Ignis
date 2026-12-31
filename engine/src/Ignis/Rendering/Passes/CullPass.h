@@ -14,8 +14,9 @@ struct CullView
     uint32_t      first_argument = 0;
 };
 
-// Appends every instance in the view to its group's range of `draws.indices` and counts it in `draws.args`.
+// For each view, appends every instance in it to its group's range of `draws.indices` and counts it in
+// `draws.args`. One pass for all of them: a storage buffer has one writer in the graph.
 void add_cull_pass(ViewState& state, RGBuilder& builder, const DrawHandles& draws, uint32_t instance_count,
-                   const CullView& view);
+                   const Vector<CullView>& views);
 
 } // namespace Ignis

@@ -97,15 +97,30 @@ struct MovedProxy
     Math::Mat4f previous_world;
 };
 
+// A sphere the scene's casters covered and one they cover now; a negative radius is none.
+struct SceneChange
+{
+    uint64_t  version;
+    CullProxy before;
+    CullProxy after;
+};
+
 struct RenderScene
 {
-    Vector<GPUInstanceData>   instance_data; // indexed by DrawProxy::entity_index
-    Vector<CullProxy>         cull_proxies;  // parallel to instance_data
-    Vector<DrawGroup>         draw_groups;
-    bool                      gpu_culled = false; // the opaques are not in depth_proxies and fwd_proxies
-    Vector<PBRMaterialParams> materials;          // one row per material in use
-    Vector<DrawProxy>         depth_proxies;      // sorted front-to-back, opaques only
-    Vector<DrawProxy>         fwd_proxies;        // sorted by fwd_key (opaque state-min, then transparents)
+    Vector<GPUInstanceData> instance_data; // indexed by DrawProxy::entity_index
+    Vector<CullProxy>       cull_proxies;  // parallel to instance_data
+    Vector<DrawGroup>       draw_groups;
+    bool                    gpu_culled = false; // the opaques are not in depth_proxies and fwd_proxies
+    // instance_data and cull_proxies are kept between extracts: whose they are, and what changed when.
+    uint64_t                  table_id      = 0;
+    uint64_t                  table_version = 0;
+    Vector<uint64_t>          row_versions; // parallel to instance_data
+    uint64_t                  materials_version = 0;
+    Vector<SceneChange>       changes;           // oldest first
+    uint64_t                  changes_since = 0; // a reader that saw less than this has missed some
+    Vector<PBRMaterialParams> materials;         // one row per material in use
+    Vector<DrawProxy>         depth_proxies;     // sorted front-to-back, opaques only
+    Vector<DrawProxy>         fwd_proxies;       // sorted by fwd_key (opaque state-min, then transparents)
     GPUFrameData              frame_data;
     Vector<GPULightData>      lights;         // directional, then point and spot by importance
     Vector<ShadowSource>      shadow_sources; // parallel to lights

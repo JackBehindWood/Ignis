@@ -122,6 +122,13 @@ void SceneExtractor::prepare(Scene& scene)
         }
     }
 
+    // A reload may give a texture another index, so the settled ones are looked at again.
+    if (m_settled_revision != Renderer::get_resource_cache().revision())
+    {
+        m_settled_revision = Renderer::get_resource_cache().revision();
+        m_settled_materials.clear();
+    }
+
     // Material and PSO compilation — file-backed and inline PBR paths.
     {
         auto view = scene.registry().view<MaterialComponent, IDComponent>();
@@ -133,7 +140,25 @@ void SceneExtractor::prepare(Scene& scene)
             }
             else
             {
-                resolve_inline_material(material_cache_key(mat_comp, id_comp.id), to_material_desc(mat_comp));
+                const uint64_t key     = material_cache_key(mat_comp, id_comp.id);
+                const auto     settled = m_settled_materials.find(key);
+                if (settled != m_settled_materials.end() &&
+                    std::memcmp(&settled->second, &mat_comp, sizeof(mat_comp)) == 0 &&
+                    Renderer::get_resource_cache().find_material(key))
+                {
+                    continue;
+                }
+                const MaterialDesc        desc     = to_material_desc(mat_comp);
+                const bool                loaded   = request_material_textures(desc);
+                const SharedPtr<Material> material = resolve_inline_material(key, desc);
+                if (loaded && material && !material->is_placeholder())
+                {
+                    std::memcpy(&m_settled_materials[key], &mat_comp, sizeof(mat_comp));
+                }
+                else
+                {
+                    m_settled_materials.erase(key);
+                }
             }
         }
     }
@@ -267,59 +292,170 @@ void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& c
     }
 }
 
-const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData& camera)
+namespace
 {
-    m_scene.instance_data.clear();
-    m_scene.materials.clear();
-    m_material_rows.clear();
+
+uint64_t hash_materials(const Vector<AssetID>& materials)
+{
+    uint64_t hash = 0xCBF2'9CE4'8422'2325ull;
+    for (const AssetID id : materials)
     {
-        ShadowSettingsComponent shadow_settings{};
-
-        m_scene.shadow_distance                             = shadow_settings.distance;
-        m_scene.settings.of<ContactShadowSettings>().length = shadow_settings.contact_length;
+        hash = (hash ^ static_cast<uint64_t>(id)) * 0x0000'0100'0000'01B3ull;
     }
-    m_scene.cull_proxies.clear();
-    m_vis_scratch.clear();
-    m_worlds.clear();
-    m_previous_by_instance.clear();
-    if (m_revision != scene.revision())
+    return hash ^ materials.size();
+}
+
+uint64_t entity_material_key(const entt::registry& registry, entt::entity entity)
+{
+    const MaterialComponent* material = registry.try_get<MaterialComponent>(entity);
+    const IDComponent*       id       = registry.try_get<IDComponent>(entity);
+    return material && (material->material_id || id)
+               ? material_cache_key(*material, id ? id->id : UUID{UUID::s_invalid})
+               : 0;
+}
+
+} // namespace
+
+void SceneExtractor::log_change(const CullProxy& before, const CullProxy& after)
+{
+    constexpr size_t k_log_size = 4096;
+    if (m_scene.changes.size() >= k_log_size)
     {
-        m_previous_worlds.clear();
-        m_revision = scene.revision();
+        // Readers that keep up never notice the older half going.
+        const auto half       = m_scene.changes.begin() + k_log_size / 2;
+        m_scene.changes_since = (half - 1)->version;
+        m_scene.changes.erase(m_scene.changes.begin(), half);
     }
-    m_scene.scene_revision = m_revision;
+    m_scene.changes.push_back({m_scene.table_version, before, after});
+}
 
-    RenderResourceCache& cache = Renderer::get_resource_cache();
+void SceneExtractor::place_instance(uint32_t instance, const Math::Mat4f& world, const Math::Vec3f& scale)
+{
+    const CullProxy& local                       = m_local_bounds[instance];
+    m_scene.instance_data[instance].world_matrix = world;
+    m_scene.cull_proxies[instance]               = {
+        (world * Math::Vec4f(local.world_center, 1.0f)).xyz(),
+        local.world_radius * Math::max(Math::abs(scale.x), Math::max(Math::abs(scale.y), Math::abs(scale.z)))};
+    m_scene.row_versions[instance] = m_scene.table_version;
+}
 
-    // Traverse entities and build DrawProxy candidates.
-    auto view = scene.registry().view<TransformComponent, MeshRendererComponent>();
+bool SceneExtractor::update_instances(const Scene& scene)
+{
+    const auto view  = scene.registry().view<TransformComponent, MeshRendererComponent>();
+    size_t     index = 0;
     for (auto [entity, transform, mesh_comp] : view.each())
     {
-        if (!mesh_comp.is_visible)
+        if (index >= m_records.size())
+        {
+            return false;
+        }
+        ObjectRecord& record = m_records[index++];
+        if (record.entity != entity || record.mesh_key != static_cast<uint64_t>(mesh_comp.mesh_id) ||
+            record.visible != mesh_comp.is_visible ||
+            record.material_key != entity_material_key(scene.registry(), entity) ||
+            record.listed_materials != hash_materials(mesh_comp.materials))
+        {
+            return false;
+        }
+        if (std::memcmp(&record.position, &transform.position, sizeof(record.position)) == 0 &&
+            std::memcmp(&record.rotation, &transform.rotation, sizeof(record.rotation)) == 0 &&
+            std::memcmp(&record.scale, &transform.scale, sizeof(record.scale)) == 0)
         {
             continue;
         }
-        const uint64_t        mesh_key    = static_cast<uint64_t>(mesh_comp.mesh_id);
-        SharedPtr<RenderMesh> cached_mesh = cache.find_mesh(mesh_key);
+        // Mirroring changes the winding, and so the group.
+        const Math::Vec3f& s = transform.scale;
+        if ((s.x * s.y * s.z < 0.0f) != (record.scale.x * record.scale.y * record.scale.z < 0.0f))
+        {
+            return false;
+        }
+        record.position         = transform.position;
+        record.rotation         = transform.rotation;
+        record.scale            = transform.scale;
+        const Math::Mat4f world = transform.to_mat4();
+        for (uint32_t i = record.first; i < record.first + record.count; ++i)
+        {
+            const CullProxy before    = m_scene.cull_proxies[i];
+            m_previous_by_instance[i] = m_scene.instance_data[i].world_matrix;
+            place_instance(i, world, transform.scale);
+            m_moved_instances.push_back(i);
+            if (!m_vis_scratch[i].is_transparent)
+            {
+                log_change(before, m_scene.cull_proxies[i]);
+            }
+        }
+    }
+    return index == m_records.size();
+}
+
+void SceneExtractor::build_instances(const Scene& scene, bool same_content)
+{
+    struct Old
+    {
+        PBRMaterialParams params;
+        Math::Mat4f       world;
+        CullProxy         sphere;
+        DrawProxy         proxy;
+    };
+    const auto instance_key = [](uint64_t owner, uint32_t submesh) { return owner * 0x9E3779B97F4A7C15ull + submesh; };
+    UnorderedMap<uint64_t, Old> old;
+    if (same_content)
+    {
+        for (const ObjectRecord& record : m_records)
+        {
+            for (uint32_t k = 0; k < record.count; ++k)
+            {
+                const uint32_t i = record.first + k;
+                old.emplace(instance_key(record.owner, k),
+                            Old{m_scene.materials[m_scene.instance_data[i].material_index], m_previous_by_instance[i],
+                                m_scene.cull_proxies[i], m_vis_scratch[i]});
+            }
+        }
+    }
+
+    m_records.clear();
+    m_vis_scratch.clear();
+    m_moved_instances.clear();
+    m_local_bounds.clear();
+    m_previous_by_instance.clear();
+    m_material_rows.clear();
+    m_row_materials.clear();
+    m_scene.instance_data.clear();
+    m_scene.cull_proxies.clear();
+    m_scene.row_versions.clear();
+    m_scene.materials.clear();
+    m_scene.materials_version = m_scene.table_version;
+
+    RenderResourceCache& cache = Renderer::get_resource_cache();
+    const auto           view  = scene.registry().view<TransformComponent, MeshRendererComponent>();
+    for (auto [entity, transform, mesh_comp] : view.each())
+    {
+        const IDComponent* id_comp = scene.registry().try_get<IDComponent>(entity);
+        ObjectRecord       record;
+        record.entity           = entity;
+        record.owner            = id_comp ? static_cast<uint64_t>(id_comp->id) : static_cast<uint64_t>(entity);
+        record.mesh_key         = static_cast<uint64_t>(mesh_comp.mesh_id);
+        record.material_key     = entity_material_key(scene.registry(), entity);
+        record.listed_materials = hash_materials(mesh_comp.materials);
+        record.visible          = mesh_comp.is_visible;
+        record.position         = transform.position;
+        record.rotation         = transform.rotation;
+        record.scale            = transform.scale;
+        record.first            = static_cast<uint32_t>(m_vis_scratch.size());
+
+        const SharedPtr<RenderMesh> cached_mesh = mesh_comp.is_visible ? cache.find_mesh(record.mesh_key) : nullptr;
         if (!cached_mesh)
         {
+            m_records.push_back(record);
             continue;
         }
 
-        const uint16_t buffer_id = cache.find_mesh_id(mesh_key);
-
-        const MaterialComponent* mat_comp = scene.registry().try_get<MaterialComponent>(entity);
-        const IDComponent*       id_comp  = scene.registry().try_get<IDComponent>(entity);
-        uint64_t                 mat_key  = 0;
-        if (mat_comp && (mat_comp->material_id || id_comp))
-        {
-            mat_key = material_cache_key(*mat_comp, id_comp ? id_comp->id : UUID{UUID::s_invalid});
-        }
-
+        const uint16_t               buffer_id = cache.find_mesh_id(record.mesh_key);
         const Vector<RenderSubmesh>& submeshes = cached_mesh->get_submeshes();
         const RenderSubmesh          whole{cached_mesh->get_mesh_slot(), cached_mesh->get_bounds_center(),
                                            cached_mesh->get_bounds_radius()};
         const uint32_t               submesh_count = submeshes.empty() ? 1u : static_cast<uint32_t>(submeshes.size());
+        const Math::Mat4f            world         = transform.to_mat4();
         for (uint32_t submesh_index = 0; submesh_index < submesh_count; ++submesh_index)
         {
             if (m_vis_scratch.size() >= k_max_instances)
@@ -332,7 +468,7 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
             // A slot the list leaves empty takes the entity's material.
             const AssetID listed =
                 submesh_index < mesh_comp.materials.size() ? mesh_comp.materials[submesh_index] : AssetID{0};
-            const uint64_t slot_key = listed ? static_cast<uint64_t>(listed) : mat_key;
+            const uint64_t slot_key = listed ? static_cast<uint64_t>(listed) : record.material_key;
 
             SharedPtr<Material> cached_mat   = slot_key ? cache.find_material(slot_key) : nullptr;
             const uint64_t      used_mat_key = cached_mat ? slot_key : k_fallback_material_key;
@@ -345,126 +481,85 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
                 continue;
             }
 
-            const uint16_t material_id  = cache.find_material_id(used_mat_key);
-            const uint16_t depth_pso_id = material_id ^ 0x8000u;
-
-            const Math::Mat4f  world        = transform.to_mat4();
-            const Math::Vec3f  world_center = (world * Math::Vec4f(submesh.bounds_center, 1.0f)).xyz();
-            const Math::Vec3f& s            = transform.scale;
-            const float        world_radius =
-                submesh.bounds_radius * Math::max(Math::abs(s.x), Math::max(Math::abs(s.y), Math::abs(s.z)));
-
-            const float    raw_z     = camera.view.row(2).x * world_center.x + camera.view.row(2).y * world_center.y +
-                                       camera.view.row(2).z * world_center.z + camera.view.row(2).w;
-            const float    view_z    = Math::max(0.0f, Math::min(raw_z, k_depth_range));
-            const uint32_t depth_u32 = static_cast<uint32_t>(view_z / k_depth_range * float(UINT32_MAX));
-
-            // Masked draws go last: the opaque depth already there lets them skip hidden fragments.
-            const uint64_t depth_key = (uint64_t(cached_mat->is_masked()) << 63) | (uint64_t(depth_u32) << 31) |
-                                       (uint64_t(buffer_id) << 15) | uint64_t(depth_pso_id & 0x7FFFu);
-
-            const bool     transparent = cached_mat->is_transparent();
-            const uint64_t fwd_key     = [&]() -> uint64_t
-            {
-                if (transparent)
-                {
-                    return (uint64_t(1) << 63) | (uint64_t(~depth_u32) & ((uint64_t(1) << 63) - 1u));
-                }
-                const uint32_t z17 = depth_u32 >> 15;
-                return (uint64_t(buffer_id & 0x7FFFu) << 48) | (uint64_t(material_id & 0x7FFFu) << 33) |
-                       (uint64_t(submesh_index & 0xFFFFu) << 17) | uint64_t(z17 & 0x1FFFFu);
-            }();
-
-            const uint32_t entity_index = static_cast<uint32_t>(m_scene.instance_data.size());
-
-            GPUInstanceData gid;
-            gid.world_matrix = world;
+            const uint16_t material_id = cache.find_material_id(used_mat_key);
             const auto [row, added] =
                 m_material_rows.try_emplace(material_id, static_cast<uint32_t>(m_scene.materials.size()));
             if (added)
             {
                 m_scene.materials.push_back(cached_mat->get_pbr_params());
+                m_row_materials.push_back(cached_mat);
             }
+
+            const uint32_t  instance = static_cast<uint32_t>(m_scene.instance_data.size());
+            GPUInstanceData gid;
             gid.material_index = row->second;
             gid.first_index    = submesh.slot.first_index;
             gid.base_vertex    = submesh.slot.base_vertex;
             gid.draw_group     = k_no_draw_group;
             m_scene.instance_data.push_back(gid);
+            m_scene.cull_proxies.push_back({});
+            m_scene.row_versions.push_back(0);
+            m_local_bounds.push_back({submesh.bounds_center, submesh.bounds_radius});
+            place_instance(instance, world, transform.scale);
 
-            // Something new has not moved.
-            const uint64_t owner = id_comp ? static_cast<uint64_t>(id_comp->id) : static_cast<uint64_t>(entity);
-            const uint64_t key   = owner * 0x9E3779B97F4A7C15ull + submesh_index;
-            const auto     last  = m_previous_worlds.find(key);
-            m_previous_by_instance.push_back(last == m_previous_worlds.end() ? world : last->second);
-            m_worlds.insert_or_assign(key, world);
-
-            CullProxy cull;
-            cull.world_center = world_center;
-            cull.world_radius = world_radius;
-            m_scene.cull_proxies.push_back(cull);
-
-            DrawProxy dp;
+            DrawProxy dp{};
             dp.slot           = submesh.slot;
-            dp.entity_index   = entity_index;
+            dp.entity_index   = instance;
             dp.buffer_id      = buffer_id;
             dp.material_id    = material_id;
-            dp.depth_pso_id   = depth_pso_id;
-            dp.is_transparent = transparent;
-            dp.mirrored       = s.x * s.y * s.z < 0.0f;
-            dp.sort_key_depth = depth_key;
-            dp.sort_key_fwd   = fwd_key;
+            dp.depth_pso_id   = material_id ^ 0x8000u;
+            dp.is_transparent = cached_mat->is_transparent();
+            dp.mirrored       = transform.scale.x * transform.scale.y * transform.scale.z < 0.0f;
+            dp.sort_key_fwd   = (uint64_t(buffer_id & 0x7FFFu) << 48) | (uint64_t(material_id & 0x7FFFu) << 33) |
+                                (uint64_t(submesh_index & 0xFFFFu) << 17);
             dp.mat_key        = used_mat_key;
             dp.pipeline_key   = reinterpret_cast<uintptr_t>(cached_mat->get_pipeline_entry());
             dp.depth_key      = reinterpret_cast<uintptr_t>(cached_mat->get_depth_entry());
             dp.masked         = cached_mat->is_masked();
             m_vis_scratch.push_back(dp);
+
+            // Something new has not moved.
+            const CullProxy sphere = m_scene.cull_proxies[instance];
+            const auto      was    = old.find(instance_key(record.owner, instance - record.first));
+            const bool      known  = was != old.end();
+            m_previous_by_instance.push_back(known ? was->second.world : world);
+            if (known && std::memcmp(&was->second.world, &world, sizeof(world)) != 0)
+            {
+                m_moved_instances.push_back(instance);
+            }
+            const bool cast  = known && !was->second.proxy.is_transparent;
+            const bool casts = !dp.is_transparent;
+            const bool redraw =
+                !known || cast != casts || std::memcmp(&was->second.sphere, &sphere, sizeof(sphere)) != 0 ||
+                was->second.proxy.slot.first_index != dp.slot.first_index ||
+                was->second.proxy.slot.index_count != dp.slot.index_count ||
+                was->second.proxy.slot.base_vertex != dp.slot.base_vertex ||
+                was->second.proxy.buffer_id != dp.buffer_id || was->second.proxy.mirrored != dp.mirrored ||
+                was->second.proxy.mat_key != dp.mat_key || was->second.proxy.depth_key != dp.depth_key ||
+                was->second.proxy.pipeline_key != dp.pipeline_key ||
+                // A cutout's holes are part of its shadow.
+                (dp.masked &&
+                 std::memcmp(&was->second.params, &m_scene.materials[row->second], sizeof(PBRMaterialParams)) != 0);
+            if (redraw && (cast || casts))
+            {
+                log_change(cast ? was->second.sphere : CullProxy{{}, -1.0f}, casts ? sphere : CullProxy{{}, -1.0f});
+            }
+            if (known)
+            {
+                old.erase(was);
+            }
         }
+        record.count = static_cast<uint32_t>(m_vis_scratch.size()) - record.first;
+        m_records.push_back(record);
     }
-
-    // CPU frustum cull — split visible candidates into depth (opaques) and fwd lists.
-    m_scene.depth_proxies.clear();
-    m_scene.fwd_proxies.clear();
-    m_scene.moved.clear();
-    m_scene.frustum    = camera.frustum;
-    m_scene.gpu_culled = Renderer::get_config().gpu_culling;
-
-    for (uint32_t i = 0; i < static_cast<uint32_t>(m_scene.cull_proxies.size()); ++i)
+    for (const auto& [key, gone] : old)
     {
-        const CullProxy& p = m_scene.cull_proxies[i];
-        // The GPU culls the opaques; blended ones still need their order, and whatever moved is clipped.
-        const bool culled_here = !m_scene.gpu_culled || m_vis_scratch[i].is_transparent;
-        if (culled_here && !Math::frustum_contains_sphere(camera.frustum, p.world_center, p.world_radius))
+        if (!gone.proxy.is_transparent)
         {
-            continue;
+            log_change(gone.sphere, CullProxy{{}, -1.0f});
         }
-        const DrawProxy&   dp       = m_vis_scratch[i];
-        const Math::Mat4f& previous = m_previous_by_instance[dp.entity_index];
-        if (!dp.is_transparent &&
-            std::memcmp(&previous, &m_scene.instance_data[dp.entity_index].world_matrix, sizeof(Math::Mat4f)) != 0)
-        {
-            m_scene.moved.push_back({dp, previous});
-        }
-        if (m_scene.gpu_culled && !dp.is_transparent)
-        {
-            continue;
-        }
-        if (!dp.is_transparent)
-        {
-            m_scene.depth_proxies.push_back(dp);
-        }
-        m_scene.fwd_proxies.push_back(dp);
     }
 
-    // Sort depth pre-pass: ascending depth_key (front-to-back).
-    std::sort(m_scene.depth_proxies.begin(), m_scene.depth_proxies.end(),
-              [](const DrawProxy& a, const DrawProxy& b) { return a.sort_key_depth < b.sort_key_depth; });
-
-    // Sort forward pass: ascending fwd_key (opaque state-min, transparents back-to-front).
-    std::sort(m_scene.fwd_proxies.begin(), m_scene.fwd_proxies.end(),
-              [](const DrawProxy& a, const DrawProxy& b) { return a.sort_key_fwd < b.sort_key_fwd; });
-
-    m_previous_worlds.swap(m_worlds);
-    m_scene.camera = camera;
     m_scene.caster_proxies.clear();
     for (const DrawProxy& proxy : m_vis_scratch)
     {
@@ -489,6 +584,116 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
         ++m_scene.draw_groups.back().count;
         m_scene.instance_data[proxy.entity_index].draw_group = static_cast<uint32_t>(m_scene.draw_groups.size()) - 1u;
     }
+}
+
+void SceneExtractor::refresh_materials()
+{
+    for (uint32_t row = 0; row < static_cast<uint32_t>(m_row_materials.size()); ++row)
+    {
+        const Material& material = *m_row_materials[row];
+        if (std::memcmp(&m_scene.materials[row], &material.get_pbr_params(), sizeof(PBRMaterialParams)) == 0)
+        {
+            continue;
+        }
+        m_scene.materials[row]    = material.get_pbr_params();
+        m_scene.materials_version = m_scene.table_version;
+        // A cutout's holes are part of its shadow.
+        if (material.is_masked())
+        {
+            for (uint32_t i = 0; i < static_cast<uint32_t>(m_scene.instance_data.size()); ++i)
+            {
+                if (m_scene.instance_data[i].material_index == row)
+                {
+                    log_change(m_scene.cull_proxies[i], m_scene.cull_proxies[i]);
+                }
+            }
+        }
+    }
+}
+
+const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData& camera)
+{
+    {
+        ShadowSettingsComponent shadow_settings{};
+
+        m_scene.shadow_distance                             = shadow_settings.distance;
+        m_scene.settings.of<ContactShadowSettings>().length = shadow_settings.contact_length;
+    }
+    RenderResourceCache& cache = Renderer::get_resource_cache();
+
+    const SceneStamp stamp{scene.revision(), cache.revision(), Renderer::get_pipeline_generation(),
+                           StaticGeometryBatcher::get().get_revision()};
+    const bool       same_stamp = stamp == m_stamp;
+    // What moved last time stands still unless it moves again.
+    for (const uint32_t instance : m_moved_instances)
+    {
+        if (instance < m_previous_by_instance.size())
+        {
+            m_previous_by_instance[instance] = m_scene.instance_data[instance].world_matrix;
+        }
+    }
+    m_moved_instances.clear();
+    if (m_scene.table_id == 0)
+    {
+        static uint64_t s_next_table = 0;
+        m_scene.table_id             = ++s_next_table;
+    }
+    ++m_scene.table_version;
+    if (!same_stamp || !update_instances(scene))
+    {
+        const bool same_content = m_stamp.scene == stamp.scene;
+        m_stamp                 = stamp;
+        build_instances(scene, same_content);
+    }
+    refresh_materials();
+    m_scene.scene_revision = scene.revision();
+
+    m_scene.depth_proxies.clear();
+    m_scene.fwd_proxies.clear();
+    m_scene.moved.clear();
+    m_scene.frustum    = camera.frustum;
+    m_scene.gpu_culled = Renderer::get_config().gpu_culling;
+    for (const uint32_t instance : m_moved_instances)
+    {
+        const DrawProxy& proxy = m_vis_scratch[instance];
+        const CullProxy& p     = m_scene.cull_proxies[instance];
+        if (!proxy.is_transparent &&
+            (m_scene.gpu_culled || Math::frustum_contains_sphere(camera.frustum, p.world_center, p.world_radius)))
+        {
+            m_scene.moved.push_back({proxy, m_previous_by_instance[instance]});
+        }
+    }
+    for (uint32_t i = 0; i < static_cast<uint32_t>(m_vis_scratch.size()); ++i)
+    {
+        DrawProxy&       dp = m_vis_scratch[i];
+        const CullProxy& p  = m_scene.cull_proxies[i];
+        // The GPU culls the opaques; blended ones still need their order.
+        if ((m_scene.gpu_culled && !dp.is_transparent) ||
+            !Math::frustum_contains_sphere(camera.frustum, p.world_center, p.world_radius))
+        {
+            continue;
+        }
+        const Math::Vec4f row = camera.view.row(2);
+        const float    raw_z  = row.x * p.world_center.x + row.y * p.world_center.y + row.z * p.world_center.z + row.w;
+        const float    view_z = Math::max(0.0f, Math::min(raw_z, k_depth_range));
+        const uint32_t depth  = static_cast<uint32_t>(view_z / k_depth_range * float(UINT32_MAX));
+        // Masked draws go last: the opaque depth already there lets them skip hidden fragments.
+        dp.sort_key_depth = (uint64_t(dp.masked) << 63) | (uint64_t(depth) << 31) | (uint64_t(dp.buffer_id) << 15) |
+                            uint64_t(dp.depth_pso_id & 0x7FFFu);
+        dp.sort_key_fwd   = dp.is_transparent
+                                ? (uint64_t(1) << 63) | (uint64_t(~depth) & ((uint64_t(1) << 63) - 1u))
+                                : (dp.sort_key_fwd & ~uint64_t(0x1FFFF)) | uint64_t((depth >> 15) & 0x1FFFFu);
+        if (!dp.is_transparent)
+        {
+            m_scene.depth_proxies.push_back(dp);
+        }
+        m_scene.fwd_proxies.push_back(dp);
+    }
+    std::sort(m_scene.depth_proxies.begin(), m_scene.depth_proxies.end(),
+              [](const DrawProxy& a, const DrawProxy& b) { return a.sort_key_depth < b.sort_key_depth; });
+    std::sort(m_scene.fwd_proxies.begin(), m_scene.fwd_proxies.end(),
+              [](const DrawProxy& a, const DrawProxy& b) { return a.sort_key_fwd < b.sort_key_fwd; });
+    m_scene.camera = camera;
 
     LuxScene& lux     = m_scene.settings.of<LuxScene>();
     lux.probe_volumes = scene.probe_volumes();

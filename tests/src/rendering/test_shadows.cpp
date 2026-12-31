@@ -300,6 +300,10 @@ TEST_SUITE("Shadows")
         check("a caster moves");
         Entity second = IgnisTests::add_shape(scene, PrimitiveShape::Sphere, {-1.5f, 1.0f, 0.0f});
         check("a caster appears");
+        second.get_component<MeshRendererComponent>().is_visible = false;
+        check("a caster hides");
+        second.get_component<MeshRendererComponent>().is_visible = true;
+        check("a caster shows");
         scene.destroy_entity(second);
         check("a caster leaves");
         lamp.get_component<TransformComponent>().position.x -= 0.5f;

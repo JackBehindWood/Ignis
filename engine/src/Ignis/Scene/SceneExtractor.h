@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Scene.h"
+#include "Components/Components.h"
 #include "Ignis/Asset/AssetColourLut.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/CameraData.h"
@@ -38,6 +39,39 @@ private:
         GPULightData light;
     };
 
+    // What an entity's instances were built from, and where they are in the table.
+    struct ObjectRecord
+    {
+        entt::entity entity;
+        uint64_t     owner;
+        uint64_t     mesh_key;
+        uint64_t     material_key;
+        uint64_t     listed_materials; // hashed
+        bool         visible;
+        Math::Vec3f  position;
+        Math::Quatf  rotation;
+        Math::Vec3f  scale;
+        uint32_t     first = 0;
+        uint32_t     count = 0;
+    };
+
+    // What every record depends on.
+    struct SceneStamp
+    {
+        uint64_t scene                               = 0;
+        uint64_t resources                           = 0;
+        uint32_t pipelines                           = 0;
+        uint32_t geometry                            = 0;
+        bool     operator==(const SceneStamp&) const = default;
+    };
+
+    // Brings the instance table up to date in place; false when it has to be built again.
+    bool update_instances(const Scene& scene);
+    void build_instances(const Scene& scene, bool same_content);
+    void place_instance(uint32_t instance, const Math::Mat4f& world, const Math::Vec3f& scale);
+    void refresh_materials();
+    void log_change(const CullProxy& before, const CullProxy& after);
+
     // Appends the point and spot lights the camera can see, most important first.
     // Uploads a scene's lookup table, again once it was edited on disk.
     void prepare_lut(AssetID id);
@@ -49,15 +83,19 @@ private:
     RenderScene       m_scene;       // reused each frame — capacity retained in its vectors
     Vector<DrawProxy> m_vis_scratch; // pre-frustum-cull all-candidate list
 
-    // World matrices by entity and submesh, of the last extract and of this one.
-    UnorderedMap<uint64_t, Math::Mat4f> m_previous_worlds;
-    UnorderedMap<uint64_t, Math::Mat4f> m_worlds;
-    Vector<Math::Mat4f>                 m_previous_by_instance;
-    UnorderedMap<uint16_t, uint32_t>    m_material_rows; // material cache id to its row
-    uint64_t                            m_revision = 0;
-    AssetID                             m_lut_id{0};
-    SharedPtr<AssetColourLut>           m_lut_asset;
-    GRITexture2DPtr                     m_lut;
+    Vector<ObjectRecord>             m_records;
+    SceneStamp                       m_stamp;
+    Vector<CullProxy>                m_local_bounds; // of each instance, in its own space
+    Vector<Math::Mat4f>              m_previous_by_instance;
+    Vector<uint32_t>                 m_moved_instances; // of the last extract
+    UnorderedMap<uint16_t, uint32_t> m_material_rows;   // material cache id to its row
+    Vector<SharedPtr<Material>>      m_row_materials;
+    // Inline materials that need no resolving until their component changes.
+    UnorderedMap<uint64_t, MaterialComponent> m_settled_materials;
+    uint64_t                                  m_settled_revision = 0;
+    AssetID                                   m_lut_id{0};
+    SharedPtr<AssetColourLut>                 m_lut_asset;
+    GRITexture2DPtr                           m_lut;
 };
 
 } // namespace Ignis

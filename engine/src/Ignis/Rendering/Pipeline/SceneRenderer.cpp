@@ -78,7 +78,15 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     inputs.draws = {vis_h, draw_args_h};
     if (rs.gpu_culled && !rs.draw_groups.empty())
     {
-        add_cull_pass(state, builder, inputs.draws, entity_count, {rs.frustum, 0});
+        Vector<CullView> views{{rs.frustum, 0}};
+        for (const ShadowDraw& draw : state.shadow_draws)
+        {
+            if (!draw.cached)
+            {
+                views.push_back({draw.cull_frustum, draw.first_argument});
+            }
+        }
+        add_cull_pass(state, builder, inputs.draws, entity_count, views);
     }
     inputs.lighting.shadows           = add_shadow_passes(view, builder, inputs.draws);
     blackboard.add<ShadowAtlases>()   = inputs.lighting.shadows;

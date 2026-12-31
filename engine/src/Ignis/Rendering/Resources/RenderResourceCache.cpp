@@ -6,6 +6,7 @@ namespace Ignis
 
 uint16_t RenderResourceCache::register_mesh(uint64_t key, SharedPtr<RenderMesh> mesh)
 {
+    ++m_revision;
     auto it = m_meshes.find(key);
     if (it != m_meshes.end())
     {
@@ -32,6 +33,7 @@ uint16_t RenderResourceCache::register_texture(uint64_t key, SharedPtr<RenderTex
 
 uint16_t RenderResourceCache::register_material(uint64_t key, SharedPtr<Material> material)
 {
+    ++m_revision;
     auto it = m_materials.find(key);
     if (it != m_materials.end())
     {
@@ -75,6 +77,7 @@ uint16_t RenderResourceCache::find_material_id(uint64_t key) const
 
 void RenderResourceCache::evict(uint64_t key)
 {
+    ++m_revision;
     m_meshes.erase(key);
     m_textures.erase(key);
     m_textures.erase(texture_cache_key(key, true));
@@ -83,6 +86,7 @@ void RenderResourceCache::evict(uint64_t key)
 
 void RenderResourceCache::clear()
 {
+    ++m_revision;
     m_meshes.clear();
     m_textures.clear();
     m_materials.clear();
@@ -93,6 +97,7 @@ void RenderResourceCache::clear()
 
 void RenderResourceCache::clear_materials()
 {
+    ++m_revision;
     m_materials.clear();
 }
 

@@ -31,7 +31,14 @@ public:
     void clear();
     void clear_materials();
 
+    // Changes whenever a key starts to mean something else.
+    uint64_t revision() const
+    {
+        return m_revision;
+    }
+
 private:
+    uint64_t                  m_revision   = 0;
     static constexpr uint16_t k_invalid_id = 0xFFFFu;
 
     struct MeshEntry
