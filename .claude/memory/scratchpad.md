@@ -78,3 +78,75 @@ Each: failing test first, `forge boundaries check`, `forge compile`, targeted te
 - [x] greyed debug views, Add Component marks, inspector note
 - [x] docs, screenshot, conformance suite
 - [x] Metal validation, GPU timing (editor closed)
+
+## Step 15 / P0: shadow filtering cost (design.md "virtual shadow maps", P0 first)
+- [x] 1 Fewer taps under TAA on High (9fda7b9): sun+local forward+ 8.33 -> 7.06, deferred 6.68 -> 5.61
+- [ ] 2 Min/max depth per tile, only if 1 is not enough (rebuild cost while moving may cancel it)
+- [ ] 3 16 bit maths
+
+## Step 15 / A1: reflection probes (design.md "Renderer V2 step 15")
+P0 stopped after change 1: 16 bit skipped (filter is 32 bit work), forward+ 1.1 ms over. P1 parts are built with their first user (W5 in A1.5; W3 at P3; W6, W7, W11 at B).
+- [x] 1 cube arrays in GRI
+- [x] 2 capture service (W2): Ignis/Scene/SceneCapture
+- [x] 3 component, serialise, gizmo
+- [x] 4 capture, prefilter
+- [x] 5 lookup and blend in Lux module (per pixel loop, no cluster lists yet)
+- [ ] 6 debug views (probe reflections done), bake command (done), lab, cost, docs
+
+## Step 15 / P2: material and instance table
+- [x] 1 RenderScene::materials, instance rows with material and geometry offsets (GPU upload comes with P3, its first reader)
+
+## Step 15 / P3: ray tracing scene (design.md "Renderer V2 step 15", P3)
+- [x] 1 GRI: mesh and scene acceleration structures, Metal build
+- [x] 2 GRI: trace_rays with an MSL kernel; test against known hits
+- [x] 3 ray scene kept from RenderScene, debug view, parity with raster
+- [x] 4 measure
+
+## Step 15 / A2: irradiance volumes (design.md "Renderer V2 step 15")
+- [x] 1 component, extraction, uncut light list
+- [x] 2 bake: rays, hit shading with shadow rays, blend, classify
+- [x] 3 sampling in the lit shader (WorldLight slot), test
+- [x] 4 editor: create, gizmo, bake button, cooked file
+- [ ] 5 probe debug view, docs, cost
+
+## A2 fixes: leak, capture light, probe view
+- [x] 1 fade a volume where no probe is in front of and sees the surface
+- [x] 2 captures lit by volumes, volumes bake first, lab probe box inside walls
+- [x] 3 probe sphere view (mode 32), check shots, commit
+
+## A2 rest
+- [x] 1 GPU cost of volumes and reflection probes, bake time
+- [x] 2 relocate probes stuck in geometry
+- [ ] 3 fog and see-through surfaces lit by volumes
+- [ ] 4 docs
+
+## A2 half size gather
+- [x] gather.hlsl, upsample in WorldLight slot, module pass, measure
+
+## Ray tracing into the core
+- [x] ray/hit/surface include, one core ray scene, ray view to core, VolumeBaker into Lux
+
+## Fog from volumes, .igbake
+- [x] volume_in_air, slot, Lux publishes before geometry, Atmosphere after WorldLight, test
+- [x] cooked bakes are .igbake
+
+## A3 live volume update (test at the end)
+- [x] 1 ray scene builds without waiting
+- [x] 2 probe update as render graph passes, shared by bake and live
+- [x] 3 live_update on the component, a probe budget a frame in Lux
+- [x] 4 tests, cost (live 0.55 ms GPU); quality levels, sleeping probes. Open items: design.md step 17
+
+## Step 16: GPU driven culling (design.md "step 16")
+- [x] 0 before numbers (CPU ms, draws at 100 and 2000 objects)
+- [x] 1 dispatch_indirect
+- [x] 2 material table
+- [x] 3 groups, DrawBatch::argument, buffers sized to need
+- [x] 4 cull pass, GPU batches, toggle
+- [x] 5 tests
+- [x] 6 counter
+- [x] 7a move Material, MaterialFactory, PBRMaterialParams to Rendering/Materials/ (own commit; full material system later, own design)
+- [x] 7 docs (end of part A)
+- [x] 8 retained scene
+- [x] 9 SceneChanges, shadow invalidation
+- [x] 10 shadow culling on the GPU
+- [ ] 11 cap raise (ask), docs
