@@ -173,9 +173,7 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
     published.add("g_probe_cubes",
                   context.builder.import_texture("probe_cubes",
                                                  lux.probe_cubes ? lux.probe_cubes->cubes.get() : m_no_probes.get()));
-    published.add("g_volume_data",
-                  context.builder.import_buffer("probe_volumes", lux.probe_volumes ? lux.probe_volumes->data.get()
-                                                                                   : m_no_volumes.get()));
+    published.add("g_volume_data", m_volumes);
 }
 
 void LuxModule::publish_air(RecordContext& context)
@@ -184,12 +182,20 @@ void LuxModule::publish_air(RecordContext& context)
     ProbeSet        set = probe_set(context.scene);
     set.count[0]        = 0;
 
+    m_volumes = context.builder.import_buffer("probe_volumes",
+                                              lux.probe_volumes ? lux.probe_volumes->data.get() : m_no_volumes.get());
+    // Once a frame: only for the view that is looked at.
+    const bool live =
+        std::any_of(lux.volume_boxes.begin(), lux.volume_boxes.end(), [](const ProbeVolumeBox& b) { return b.live; });
+    if (live && lux.probe_volumes && context.view.sky_behind && context.view.screen_effects)
+    {
+        m_live.update(context.builder, context.scene, *lux.probe_volumes, m_volumes);
+    }
+
     const FrameUniformAllocator::Allocation block = Renderer::get_frame_allocator().allocate(&set, sizeof(set));
     RGBindingSet&                           air   = context.blackboard.add<AirLight>().bindings;
     air.add("g_probes", block.buffer, block.offset);
-    air.add("g_volume_data",
-            context.builder.import_buffer("probe_volumes_air",
-                                          lux.probe_volumes ? lux.probe_volumes->data.get() : m_no_volumes.get()));
+    air.add("g_volume_data", m_volumes);
 }
 
 void LuxModule::add_gather(RecordContext& context, const ScreenInputs& screen, const ProbeSet& set,
@@ -209,10 +215,9 @@ void LuxModule::add_gather(RecordContext& context, const ScreenInputs& screen, c
 
     RGBuilder&          builder = context.builder;
     const RGTextureDesc desc{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
-    light = builder.create_texture("volume_light", desc);
-    guide = builder.create_texture("volume_guide", desc);
-    const RGBufferHandle data =
-        builder.import_buffer("probe_volumes_gather", context.scene.settings.get<LuxScene>().probe_volumes->data.get());
+    light                     = builder.create_texture("volume_light", desc);
+    guide                     = builder.create_texture("volume_guide", desc);
+    const RGBufferHandle data = m_volumes;
     builder.read_texture(screen.depth);
     builder.read_texture(screen.normal);
     builder.read_storage_buffer(data);

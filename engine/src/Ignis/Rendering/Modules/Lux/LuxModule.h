@@ -3,6 +3,7 @@
 #include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
 #include "Ignis/Rendering/RayTracing/RayViewPass.h"
+#include "VolumeBake.h"
 #include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/Modules/Roles.h"
 #include "Ignis/Rendering/RenderGraph/RGBindingSet.h"
@@ -47,6 +48,8 @@ private:
     SharedPtr<ComputePipelineEntry> m_gather;
     SharedPtr<ComputePipelineEntry> m_show_probes;
     RayViewPass                     m_primary; // the probe view's rays
+    VolumeBake                      m_live;
+    RGBufferHandle                  m_volumes; // this view's, for every pass that reads it
 };
 
 } // namespace Ignis

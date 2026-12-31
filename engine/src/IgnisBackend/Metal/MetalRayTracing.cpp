@@ -56,7 +56,10 @@ public:
     Vector<GRIAccelerationStructurePtr> m_meshes; // of a scene: kept alive, and made resident when traced
 };
 
-SharedPtr<MetalAccelerationStructure> build(MetalDevice& device, MTL::AccelerationStructureDescriptor* descriptor)
+// Without waiting the structure is still right for any work committed later: the queue keeps commit order, and the
+// command buffer holds what it reads.
+SharedPtr<MetalAccelerationStructure> build(MetalDevice& device, MTL::AccelerationStructureDescriptor* descriptor,
+                                            bool wait)
 {
     MTL::Device*                          gpu       = device.get_device();
     const MTL::AccelerationStructureSizes sizes     = gpu->accelerationStructureSizes(descriptor);
@@ -69,7 +72,10 @@ SharedPtr<MetalAccelerationStructure> build(MetalDevice& device, MTL::Accelerati
     encoder->buildAccelerationStructure(structure, descriptor, scratch, 0);
     encoder->endEncoding();
     commands->commit();
-    commands->waitUntilCompleted();
+    if (wait)
+    {
+        commands->waitUntilCompleted();
+    }
     scratch->release();
     return create_shared<MetalAccelerationStructure>(structure);
 }
@@ -97,7 +103,7 @@ GRIAccelerationStructurePtr MetalGRI::create_mesh_acceleration_structure(const G
     const NS::Object* list[]     = {triangles};
     auto*             descriptor = MTL::PrimitiveAccelerationStructureDescriptor::descriptor();
     descriptor->setGeometryDescriptors(NS::Array::array(list, 1));
-    return build(*m_device, descriptor);
+    return build(*m_device, descriptor, true);
 }
 
 GRIAccelerationStructurePtr MetalGRI::create_ray_scene(const Vector<GRIRayInstance>& instances)
@@ -142,7 +148,7 @@ GRIAccelerationStructurePtr MetalGRI::create_ray_scene(const Vector<GRIRayInstan
     descriptor->setInstanceCount(placed.size());
     descriptor->setInstancedAccelerationStructures(NS::Array::array(structures.data(), structures.size()));
 
-    const SharedPtr<MetalAccelerationStructure> scene = build(*m_device, descriptor);
+    const SharedPtr<MetalAccelerationStructure> scene = build(*m_device, descriptor, false);
     buffer->release();
     scene->m_meshes = std::move(meshes);
     return scene;

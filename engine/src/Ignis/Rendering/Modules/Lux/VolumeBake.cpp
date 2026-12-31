@@ -6,10 +6,21 @@
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
+#include "Ignis/Rendering/RayTracing/RayTracePass.h"
+#include "Ignis/Rendering/RenderGraph/RGBuilder.h"
 #include "Ignis/Rendering/Resources/StaticGeometryBatcher.h"
 
 namespace Ignis
 {
+
+struct ProbeUpdateParams // as bake_volume.hlsl
+{
+    GPUProbeVolume volumes[k_max_probe_volumes];
+    Math::Vec4f    rotation;
+    uint32_t       volume_count, volume, first, probes, rays, lights;
+    float          blend;
+    uint32_t       pad;
+};
 
 namespace
 {
@@ -18,15 +29,10 @@ constexpr uint32_t k_rounds     = 4;   // each sees one bounce more
 constexpr uint32_t k_iterations = 4;   // of rotated rays, averaged within a round
 constexpr uint32_t k_batch      = 256; // probes, to bound the ray buffers
 constexpr uint32_t k_max_lights = 32;  // a shadow ray each a hit
-
-struct BakeParams
-{
-    GPUProbeVolume volumes[k_max_probe_volumes];
-    Math::Vec4f    rotation;
-    uint32_t       volume_count, volume, first, probes, rays, lights;
-    float          blend;
-    uint32_t       pad;
-};
+// A frame of the live update.
+constexpr uint32_t k_live_probes = 128;
+constexpr uint32_t k_live_lights = 8;
+constexpr float    k_live_blend  = 0.04f;
 
 GRIBufferPtr storage(uint32_t size, const void* data = nullptr)
 {
@@ -81,59 +87,22 @@ SharedPtr<ProbeVolumes> VolumeBake::bake(const RenderScene& rs)
         baked->volumes.push_back(volume);
     }
 
-    StaticGeometryBatcher& batcher = StaticGeometryBatcher::get();
-    batcher.flush_to_gpu();
-    GRIAccelerationStructure* traced = baked->volumes.empty() ? nullptr : Renderer::get_ray_scene().update(rs);
-    if (!traced)
+    Traced traced;
+    if (baked->volumes.empty() || !prepare(rs, k_max_lights, traced))
     {
         return {};
     }
-    const PipelineContext context{Renderer::get_config().engine_shaders, 1};
-    if (!m_generate)
-    {
-        m_generate    = context.compute("modules/lux/bake_volume.hlsl", "CSGenerate");
-        m_shadow_rays = context.compute("modules/lux/bake_volume.hlsl", "CSShadowRays");
-        m_shade       = context.compute("modules/lux/bake_volume.hlsl", "CSShade");
-        m_blend       = context.compute("modules/lux/bake_volume.hlsl", "CSBlend");
-        m_relocate    = context.compute("modules/lux/bake_volume.hlsl", "CSRelocate");
-    }
-    if (!m_generate || !m_shadow_rays || !m_shade || !m_blend || !m_relocate)
-    {
-        return {};
-    }
-
-    // The sun first, then every local light.
-    Vector<GPULightData> lights(rs.lights.begin(), rs.lights.begin() + rs.frame_data.num_directional_lights);
-    lights.insert(lights.end(), rs.all_local_lights.begin(), rs.all_local_lights.end());
-    if (lights.size() > k_max_lights)
-    {
-        IG_CORE_WARN("VolumeBaker: the first {} of {} lights are baked", k_max_lights, lights.size());
-        lights.resize(k_max_lights);
-    }
-    const uint32_t light_count = static_cast<uint32_t>(lights.size());
-    const uint32_t shadows     = Math::max(light_count, 1u);
-
-    const GRIBufferPtr instances   = storage(rs.instance_data);
-    const GRIBufferPtr materials   = storage(rs.materials);
-    const GRIBufferPtr light_data  = storage(lights);
-    const uint32_t     ray_count   = k_batch * k_rays;
-    const GRIBufferPtr rays        = storage(ray_count * sizeof(GRIRay));
-    const GRIBufferPtr hits        = storage(ray_count * sizeof(GRIRayHit));
-    const GRIBufferPtr shadow_rays = storage(ray_count * shadows * sizeof(GRIRay));
-    const GRIBufferPtr shadow_hits = storage(ray_count * shadows * sizeof(GRIRayHit));
-    const GRIBufferPtr radiance    = storage(ray_count * sizeof(Math::Vec4f));
 
     const Vector<Math::Vec4f> zero(static_cast<size_t>(baked->probes) * k_volume_probe_stride);
     const GRIBufferPtr        previous = storage(zero);
     baked->data                        = storage(zero);
 
-    BakeParams params{};
+    ProbeUpdateParams params{};
     std::copy(baked->volumes.begin(), baked->volumes.end(), params.volumes);
     params.rays   = k_rays;
-    params.lights = light_count;
+    params.lights = traced.light_count;
 
-    GRIBuffer* vertices = batcher.get_global_vb();
-    GRIBuffer* indices  = batcher.get_global_ib();
+    RGBuilder builder;
     // Every batch of every volume in a frame of its own, waited for.
     const auto each_batch = [&](const auto& record)
     {
@@ -143,38 +112,15 @@ SharedPtr<ProbeVolumes> VolumeBake::bake(const RenderScene& rs)
             const uint32_t        total  = volume.counts[0] * volume.counts[1] * volume.counts[2];
             for (uint32_t first = 0; first < total; first += k_batch)
             {
-                params.volume        = v;
-                params.first         = first;
-                params.probes        = Math::min(k_batch, total - first);
-                const uint32_t count = params.probes * k_rays;
+                params.volume = v;
+                params.first  = first;
+                params.probes = Math::min(k_batch, total - first);
 
                 Renderer::begin_frame(nullptr);
-                GRICommandList& cmd     = RenderSystem::get_command_list();
-                const auto      uniform = Renderer::get_frame_allocator().allocate(&params, sizeof(params));
-                const auto      run     = [&](const SharedPtr<ComputePipelineEntry>& pipeline, uint32_t threads,
-                                              std::initializer_list<Pair<const char*, GRIBuffer*>> buffers)
-                {
-                    // A pass each: ending it orders its writes before the next one reads them.
-                    cmd.begin_compute_pass({}, {});
-                    {
-                        ShaderBinder binder(cmd, *pipeline);
-                        binder.uniform_buffer("g_params", uniform.buffer, uniform.offset);
-                        for (const auto& [name, buffer] : buffers)
-                        {
-                            binder.storage_buffer(name, buffer);
-                        }
-                        cmd.dispatch((threads + 63) / 64, 1, 1);
-                    }
-                    cmd.end_compute_pass();
-                };
-                const auto trace = [&](GRIBuffer* from, GRIBuffer* into, uint32_t number)
-                {
-                    cmd.begin_compute_pass({}, {});
-                    cmd.trace_rays(traced, from, into, number);
-                    cmd.end_compute_pass();
-                };
-
-                record(run, trace, count);
+                const RGBufferHandle data   = builder.import_buffer("probe_volumes", baked->data.get());
+                const RGBufferHandle before = builder.import_buffer("probe_volumes_before", previous.get());
+                record(data, before);
+                builder.execute(RenderSystem::get_command_list());
                 Renderer::end_frame();
                 RenderSystem::get_gri()->wait_for_frames(0);
             }
@@ -189,13 +135,8 @@ SharedPtr<ProbeVolumes> VolumeBake::bake(const RenderScene& rs)
     };
 
     params.rotation = random_rotation(0);
-    each_batch(
-        [&](const auto& run, const auto& trace, uint32_t count)
-        {
-            run(m_generate, count, {{"g_rays", rays.get()}, {"g_volume_data", previous.get()}});
-            trace(rays.get(), hits.get(), count);
-            run(m_relocate, params.probes, {{"g_hits", hits.get()}, {"g_out", baked->data.get()}});
-        });
+    each_batch([&](RGBufferHandle data, RGBufferHandle before)
+               { add_relocation(builder, traced, params, data, before); });
     keep();
 
     for (uint32_t round = 0; round < k_rounds; ++round)
@@ -206,44 +147,211 @@ SharedPtr<ProbeVolumes> VolumeBake::bake(const RenderScene& rs)
         {
             params.rotation = random_rotation(round * k_iterations + iteration);
             params.blend    = 1.0f / static_cast<float>(iteration + 1);
-            each_batch(
-                [&](const auto& run, const auto& trace, uint32_t count)
-                {
-                    run(m_generate, count, {{"g_rays", rays.get()}, {"g_volume_data", previous.get()}});
-                    trace(rays.get(), hits.get(), count);
-                    if (light_count > 0)
-                    {
-                        run(m_shadow_rays, count,
-                            {{"g_rays", rays.get()},
-                             {"g_hits", hits.get()},
-                             {"g_shadow_rays", shadow_rays.get()},
-                             {"g_vertices", vertices},
-                             {"g_indices", indices},
-                             {"g_instances", instances.get()},
-                             {"g_materials", materials.get()},
-                             {"g_lights", light_data.get()}});
-                        trace(shadow_rays.get(), shadow_hits.get(), count * light_count);
-                    }
-                    run(m_shade, count,
-                        {{"g_rays", rays.get()},
-                         {"g_hits", hits.get()},
-                         {"g_shadow_hits", shadow_hits.get()},
-                         {"g_vertices", vertices},
-                         {"g_indices", indices},
-                         {"g_instances", instances.get()},
-                         {"g_materials", materials.get()},
-                         {"g_lights", light_data.get()},
-                         {"g_radiance", radiance.get()},
-                         {"g_volume_data", previous.get()}});
-                    run(m_blend, params.probes * k_volume_probe_stride,
-                        {{"g_radiance", radiance.get()},
-                         {"g_out", baked->data.get()},
-                         {"g_volume_data", previous.get()}});
-                });
+            each_batch([&](RGBufferHandle data, RGBufferHandle before)
+                       { add_update(builder, traced, params, data, before); });
         }
         keep();
     }
     return baked;
+}
+
+void VolumeBake::update(RGBuilder& builder, const RenderScene& rs, const ProbeVolumes& volumes, RGBufferHandle data)
+{
+    Traced traced;
+    if (volumes.volumes.empty() || !prepare(rs, k_live_lights, traced))
+    {
+        return;
+    }
+    ProbeUpdateParams params{};
+    std::copy(volumes.volumes.begin(), volumes.volumes.end(), params.volumes);
+    params.volume_count = static_cast<uint32_t>(volumes.volumes.size());
+    params.rays         = k_rays;
+    params.lights       = traced.light_count;
+    params.blend        = k_live_blend;
+    params.rotation     = random_rotation(k_rounds * k_iterations + m_frame++);
+
+    // A slice of one volume, the next one the frame after.
+    m_cursor %= volumes.probes;
+    for (uint32_t v = 0; v < volumes.volumes.size(); ++v)
+    {
+        const GPUProbeVolume& volume = volumes.volumes[v];
+        const uint32_t        total  = volume.counts[0] * volume.counts[1] * volume.counts[2];
+        if (m_cursor < volume.first_probe + total)
+        {
+            params.volume = v;
+            params.first  = m_cursor - volume.first_probe;
+            params.probes = Math::min(k_live_probes, total - params.first);
+            break;
+        }
+    }
+    m_cursor += params.probes;
+    add_update(builder, traced, params, data, data);
+}
+
+bool VolumeBake::prepare(const RenderScene& rs, uint32_t max_lights, Traced& out)
+{
+    StaticGeometryBatcher& batcher = StaticGeometryBatcher::get();
+    batcher.flush_to_gpu();
+    out.scene = Renderer::get_ray_scene().update(rs);
+    if (!out.scene)
+    {
+        return false;
+    }
+    if (!m_generate)
+    {
+        const PipelineContext context{Renderer::get_config().engine_shaders, 1};
+        m_generate    = context.compute("modules/lux/bake_volume.hlsl", "CSGenerate");
+        m_shadow_rays = context.compute("modules/lux/bake_volume.hlsl", "CSShadowRays");
+        m_shade       = context.compute("modules/lux/bake_volume.hlsl", "CSShade");
+        m_blend       = context.compute("modules/lux/bake_volume.hlsl", "CSBlend");
+        m_relocate    = context.compute("modules/lux/bake_volume.hlsl", "CSRelocate");
+    }
+    if (!m_generate || !m_shadow_rays || !m_shade || !m_blend || !m_relocate)
+    {
+        return false;
+    }
+
+    // The sun first, then every local light.
+    Vector<GPULightData> lights(rs.lights.begin(), rs.lights.begin() + rs.frame_data.num_directional_lights);
+    lights.insert(lights.end(), rs.all_local_lights.begin(), rs.all_local_lights.end());
+    if (lights.size() > max_lights)
+    {
+        lights.resize(max_lights);
+    }
+    out.light_count = static_cast<uint32_t>(lights.size());
+    out.instances   = storage(rs.instance_data);
+    out.materials   = storage(rs.materials);
+    out.lights      = storage(lights);
+    return true;
+}
+
+namespace
+{
+
+// A dispatch with the kernel's parameters and these buffers; `held` are the graph's.
+template <typename Bind>
+void add_kernel(RGBuilder& builder, const char* name, const SharedPtr<ComputePipelineEntry>& pipeline,
+                const ProbeUpdateParams& params, uint32_t threads, Bind bind)
+{
+    builder.add_compute_pass(name,
+                             [pipeline, params, threads, bind](const RGResources& resources, GRICommandList& cmd)
+                             {
+                                 ShaderBinder binder(cmd, *pipeline);
+                                 bind_uniform(binder, "g_params", &params, sizeof(params));
+                                 bind(binder, resources);
+                                 cmd.dispatch((threads + 63) / 64, 1, 1);
+                             });
+}
+
+RGBufferHandle transient(RGBuilder& builder, const char* name, uint32_t size)
+{
+    return builder.create_buffer(name, {Math::max(size, 16u), GRIBufferUsage::StorageBuffer});
+}
+
+} // namespace
+
+void VolumeBake::add_relocation(RGBuilder& builder, const Traced& traced, const ProbeUpdateParams& params,
+                                RGBufferHandle data, RGBufferHandle previous)
+{
+    const uint32_t       count = params.probes * k_rays;
+    const RGBufferHandle rays  = transient(builder, "probe_rays", count * sizeof(GRIRay));
+    const RGBufferHandle hits  = transient(builder, "probe_hits", count * sizeof(GRIRayHit));
+
+    builder.read_storage_buffer(previous);
+    builder.write_storage_buffer(rays);
+    add_kernel(builder, "ProbeRays", m_generate, params, count,
+               [rays, previous](ShaderBinder& binder, const RGResources& resources)
+               {
+                   binder.storage_buffer("g_rays", resources.get(rays));
+                   binder.storage_buffer("g_volume_data", resources.get(previous));
+               });
+    add_ray_trace_pass(builder, "ProbeTrace", traced.scene, rays, hits, count);
+    builder.read_storage_buffer(hits);
+    builder.write_storage_buffer(data);
+    add_kernel(builder, "ProbeRelocate", m_relocate, params, params.probes,
+               [hits, data](ShaderBinder& binder, const RGResources& resources)
+               {
+                   binder.storage_buffer("g_hits", resources.get(hits));
+                   binder.storage_buffer("g_out", resources.get(data));
+               });
+}
+
+void VolumeBake::add_update(RGBuilder& builder, const Traced& traced, const ProbeUpdateParams& params,
+                            RGBufferHandle data, RGBufferHandle previous)
+{
+    const uint32_t       count       = params.probes * k_rays;
+    const uint32_t       shadows     = count * Math::max(traced.light_count, 1u);
+    const RGBufferHandle rays        = transient(builder, "probe_rays", count * sizeof(GRIRay));
+    const RGBufferHandle hits        = transient(builder, "probe_hits", count * sizeof(GRIRayHit));
+    const RGBufferHandle shadow_rays = transient(builder, "probe_shadow_rays", shadows * sizeof(GRIRay));
+    const RGBufferHandle shadow_hits = transient(builder, "probe_shadow_hits", shadows * sizeof(GRIRayHit));
+    const RGBufferHandle radiance    = transient(builder, "probe_radiance", count * sizeof(Math::Vec4f));
+
+    StaticGeometryBatcher& batcher  = StaticGeometryBatcher::get();
+    GRIBuffer*             vertices = batcher.get_global_vb();
+    GRIBuffer*             indices  = batcher.get_global_ib();
+    const auto             scene    = [traced, vertices, indices](ShaderBinder& binder)
+    {
+        binder.storage_buffer("g_vertices", vertices);
+        binder.storage_buffer("g_indices", indices);
+        binder.storage_buffer("g_instances", traced.instances.get());
+        binder.storage_buffer("g_materials", traced.materials.get());
+        binder.storage_buffer("g_lights", traced.lights.get());
+    };
+
+    builder.read_storage_buffer(previous);
+    builder.write_storage_buffer(rays);
+    add_kernel(builder, "ProbeRays", m_generate, params, count,
+               [rays, previous](ShaderBinder& binder, const RGResources& resources)
+               {
+                   binder.storage_buffer("g_rays", resources.get(rays));
+                   binder.storage_buffer("g_volume_data", resources.get(previous));
+               });
+    add_ray_trace_pass(builder, "ProbeTrace", traced.scene, rays, hits, count);
+    if (traced.light_count > 0)
+    {
+        builder.read_storage_buffer(rays);
+        builder.read_storage_buffer(hits);
+        builder.write_storage_buffer(shadow_rays);
+        add_kernel(builder, "ProbeShadowRays", m_shadow_rays, params, count,
+                   [scene, rays, hits, shadow_rays](ShaderBinder& binder, const RGResources& resources)
+                   {
+                       scene(binder);
+                       binder.storage_buffer("g_rays", resources.get(rays));
+                       binder.storage_buffer("g_hits", resources.get(hits));
+                       binder.storage_buffer("g_shadow_rays", resources.get(shadow_rays));
+                   });
+        add_ray_trace_pass(builder, "ProbeShadowTrace", traced.scene, shadow_rays, shadow_hits,
+                           count * traced.light_count);
+        builder.read_storage_buffer(shadow_hits);
+    }
+    else
+    {
+        builder.write_storage_buffer(shadow_hits); // bound, never read
+    }
+    builder.read_storage_buffer(rays);
+    builder.read_storage_buffer(hits);
+    builder.read_storage_buffer(previous);
+    builder.write_storage_buffer(radiance);
+    add_kernel(builder, "ProbeShade", m_shade, params, count,
+               [scene, rays, hits, shadow_hits, radiance, previous](ShaderBinder& binder, const RGResources& resources)
+               {
+                   scene(binder);
+                   binder.storage_buffer("g_rays", resources.get(rays));
+                   binder.storage_buffer("g_hits", resources.get(hits));
+                   binder.storage_buffer("g_shadow_hits", resources.get(shadow_hits));
+                   binder.storage_buffer("g_radiance", resources.get(radiance));
+                   binder.storage_buffer("g_volume_data", resources.get(previous));
+               });
+    builder.read_storage_buffer(radiance);
+    builder.write_storage_buffer(data);
+    add_kernel(builder, "ProbeBlend", m_blend, params, params.probes * k_volume_probe_stride,
+               [radiance, data, previous](ShaderBinder& binder, const RGResources& resources)
+               {
+                   binder.storage_buffer("g_radiance", resources.get(radiance));
+                   binder.storage_buffer("g_out", resources.get(data));
+                   binder.storage_buffer("g_volume_data", resources.get(previous));
+               });
 }
 
 } // namespace Ignis

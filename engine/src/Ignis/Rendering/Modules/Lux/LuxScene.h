@@ -24,6 +24,7 @@ struct ProbeVolumeBox
     Math::Quatf rotation;
     Math::Vec3f half_extents;
     float       spacing;
+    bool        live;
 };
 
 // What a scene holds for Lux, carried in RenderScene::settings.

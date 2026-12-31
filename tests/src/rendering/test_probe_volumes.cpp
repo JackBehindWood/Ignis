@@ -86,4 +86,30 @@ TEST_SUITE("ProbeVolumes")
         baker.bake(scene);
         CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x > before + 10.0f);
     }
+
+    TEST_CASE("a_live_volume_follows_the_light_going_out")
+    {
+        IgnisTests::init_renderer();
+        Scene  scene;
+        Entity wall = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.0f, -2.0f}, {4.0f, 4.0f, 0.2f});
+        wall.get_component<MaterialComponent>().albedo_colour = {0.8f, 0.8f, 0.8f, 1.0f};
+        Entity lamp = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.0f, 3.0f}, {2.0f, 2.0f, 0.5f});
+        lamp.get_component<MaterialComponent>().emissive_colour    = {1.0f, 0.2f, 0.1f, 1.0f};
+        lamp.get_component<MaterialComponent>().emissive_intensity = 20000.0f;
+        Entity volume                                              = scene.create_entity("volume");
+        volume.add_component<IrradianceVolumeComponent>().live     = true;
+        volume.get_component<TransformComponent>().scale           = {5.0f, 5.0f, 5.0f};
+        const CameraData camera = IgnisTests::look_from({0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, -2.0f});
+
+        VolumeBaker baker;
+        baker.bake(scene);
+        const float lit                                            = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
+        lamp.get_component<MaterialComponent>().emissive_intensity = 0.0f;
+        float after                                                = lit;
+        for (int i = 0; i < 20; ++i)
+        {
+            after = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
+        }
+        CHECK(after < lit * 0.5f);
+    }
 }

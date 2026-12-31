@@ -12,7 +12,7 @@ struct RenderScene;
 class RayScene
 {
 public:
-    // Null where nothing can be traced. Builds wait for the GPU.
+    // Null where nothing can be traced. A new mesh waits for the GPU; placing them again does not.
     GRIAccelerationStructure* update(const RenderScene& rs);
     void                      clear();
 

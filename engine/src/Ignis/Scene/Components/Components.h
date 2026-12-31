@@ -515,6 +515,12 @@ struct IrradianceVolumeComponent
     IG_PROPERTY(Edit, Save, DisplayName = "Probe spacing (m)", Min = 0.25, Max = 8,
                 Tooltip = "Closer probes follow the light better and take longer to bake")
     float spacing = 1.0f;
+
+    IG_PROPERTY(
+        Edit, Save, DisplayName = "Live update",
+        Tooltip =
+            "Traces some probes again every frame, so the light follows changes. Bake again after moving a volume")
+    bool live = false;
 };
 
 } // namespace Ignis

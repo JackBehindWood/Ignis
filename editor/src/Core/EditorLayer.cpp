@@ -232,7 +232,13 @@ void EditorLayer::warn_stale_bakes(Scene& scene)
     {
         IG_WARN("Reflection probes: {} out of date, {} not baked. Run View > Bake Lighting.", old, unbaked);
     }
-    if (volumes > 0 && (!scene.probe_volumes() || scene.probe_volumes()->scene_hash != now))
+    bool live = false;
+    for (auto [e, volume] : scene.registry().view<IrradianceVolumeComponent>().each())
+    {
+        live |= volume.live;
+    }
+    if (volumes > 0 && (!live || !scene.probe_volumes()) &&
+        (!scene.probe_volumes() || scene.probe_volumes()->scene_hash != now))
     {
         IG_WARN("Irradiance volumes are {}. Run View > Bake Lighting.",
                 scene.probe_volumes() ? "out of date" : "not baked");
