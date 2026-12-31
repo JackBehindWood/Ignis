@@ -141,3 +141,63 @@ float4 sample_volumes(float3 world_pos, float3 N, float3 V, out float weight)
     }
     return float4(0.0, 0.0, 0.0, 0.0);
 }
+
+// The same for a point in the air, which has no side: the light from above and below, and the sky's share.
+float4 volume_in_air(float3 world_pos, out float weight)
+{
+    weight = 0.0;
+    for (uint v = 0; v < g_volume_count; ++v)
+    {
+        Volume volume  = g_volume_list[v];
+        float3 cell    = 2.0 * volume.half_extents.xyz / float3(volume.counts.xyz);
+        float4 inverse = float4(-volume.rotation.xyz, volume.rotation.w);
+        float3 local   = volume_turn(inverse, world_pos - volume.position.xyz);
+        float3 outside = abs(local) - volume.half_extents.xyz;
+        float  away    = max(outside.x, max(outside.y, outside.z));
+        float  edge    = 0.5 * min(cell.x, min(cell.y, cell.z));
+        if (away >= edge)
+        {
+            continue;
+        }
+        float3 grid  = (local + volume.half_extents.xyz) / cell - 0.5;
+        int3   base  = clamp(int3(floor(grid)), int3(0, 0, 0), max(int3(volume.counts.xyz) - 2, int3(0, 0, 0)));
+        float3 f     = saturate(grid - float3(base));
+        float4 sum   = float4(0.0, 0.0, 0.0, 0.0);
+        float  total = 0.0;
+        float  reach = 0.0;
+        for (uint corner = 0; corner < 8; ++corner)
+        {
+            uint3  step  = uint3(corner & 1u, (corner >> 1) & 1u, corner >> 2);
+            uint3  probe = min(uint3(base) + step, volume.counts.xyz - 1u);
+            uint   at    = (volume.counts.w + (probe.z * volume.counts.y + probe.y) * volume.counts.x + probe.x) *
+                           VOLUME_STRIDE;
+            float4 state = g_volume_data[at];
+            if (state.x == 0.0)
+            {
+                continue;
+            }
+            float3 from     = world_pos - (volume_probe_position(volume, probe) + state.yzw);
+            float  distance = length(from);
+            float2 moments  = volume_distance(at, from / max(distance, 1e-4));
+            float  seen     = 1.0;
+            if (distance > moments.x)
+            {
+                float variance  = abs(moments.y - moments.x * moments.x);
+                float past      = distance - moments.x;
+                float chebyshev = variance / (variance + past * past);
+                seen            = chebyshev * chebyshev * chebyshev;
+            }
+            reach      = max(reach, seen);
+            float3 tri = select(step == 1u, f, 1.0 - f);
+            float  w   = max(seen, 0.05) * tri.x * tri.y * tri.z;
+            sum += 0.5 * (volume_irradiance(at, float3(0.0, 1.0, 0.0)) + volume_irradiance(at, float3(0.0, -1.0, 0.0))) * w;
+            total += w;
+        }
+        if (total > 1e-9)
+        {
+            weight = (1.0 - saturate(away / edge)) * smoothstep(0.05, 0.4, reach);
+            return sum / total;
+        }
+    }
+    return float4(0.0, 0.0, 0.0, 0.0);
+}

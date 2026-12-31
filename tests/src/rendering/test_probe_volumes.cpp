@@ -62,4 +62,28 @@ TEST_SUITE("ProbeVolumes")
         CHECK(Math::length(Math::Vec3f{boxed.y, boxed.z, boxed.w}) > 0.2f);
         CHECK(Math::length(Math::Vec3f{data[0].y, data[0].z, data[0].w}) == 0.0f);
     }
+
+    TEST_CASE("fog_glows_with_the_light_the_volume_holds")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        // A black wall shows only what the fog before it sends.
+        Entity wall = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.0f, -2.0f}, {4.0f, 4.0f, 0.2f});
+        wall.get_component<MaterialComponent>().albedo_colour = {0.0f, 0.0f, 0.0f, 1.0f};
+        Entity lamp = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.0f, 3.0f}, {2.0f, 2.0f, 0.5f});
+        lamp.get_component<MaterialComponent>().emissive_colour    = {1.0f, 0.2f, 0.1f, 1.0f};
+        lamp.get_component<MaterialComponent>().emissive_intensity = 20000.0f;
+        Entity haze                                                = scene.create_entity("fog");
+        haze.add_component<TransformComponent>();
+        haze.add_component<FogComponent>().density = 0.2f;
+        Entity volume                              = scene.create_entity("volume");
+        volume.add_component<IrradianceVolumeComponent>();
+        volume.get_component<TransformComponent>().scale = {5.0f, 5.0f, 5.0f};
+        const CameraData camera = IgnisTests::look_from({0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, -2.0f});
+
+        const float before = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
+        VolumeBaker baker;
+        baker.bake(scene);
+        CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x > before + 10.0f);
+    }
 }

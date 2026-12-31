@@ -68,6 +68,12 @@ struct SurfaceImages
     RGTextureHandle flat_depth; // only when asked for
 };
 
+// On the view's blackboard before the geometry: what the world light provider knows of the air, for who lights it.
+struct AirLight
+{
+    RGBindingSet bindings;
+};
+
 // On the view's blackboard: a sky other than the scene's photograph, which then lights the surfaces.
 struct SceneSky
 {

@@ -20,7 +20,7 @@ class AtmosphereModule final : public RenderModule
 public:
     static constexpr StringView k_name = "atmosphere";
     using Provides                     = TypeList<MediaRole>;
-    using After                        = TypeList<ShadowRole>;
+    using After                        = TypeList<ShadowRole, WorldLightRole>;
 
     void                       create_pipelines(PipelineContext& context) override;
     std::span<const DebugView> debug_views() const override

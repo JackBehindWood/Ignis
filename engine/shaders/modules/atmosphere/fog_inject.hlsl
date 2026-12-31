@@ -3,6 +3,8 @@
 #include "Lights.hlsl"
 #include "Shadows.hlsl"
 #include "modules/atmosphere/Air.hlsl"
+#define IG_WORLD_LIGHT_AIR_ONLY
+#include "slots/WorldLight.hlsl"
 
 struct FogView
 {
@@ -115,7 +117,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         float3 world_pos = g_frame.camera_world_pos + ray * depth;
         float  extinction = fog_density_up(g_air.fog, g_air.fog.albedo_density.w,
                                            world_pos.y - g_frame.camera_world_pos.y);
-        float3 light = around;
+        float3 light = world_light_in_air(world_pos, around);
         for (uint i = 0; i < g_frame.num_directional_lights; ++i)
         {
             LightData sun = g_lights[i];

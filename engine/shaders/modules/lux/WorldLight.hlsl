@@ -73,6 +73,14 @@ float3 world_irradiance(float3 world_pos, float3 N, float3 bent, float3 V, uint2
     return lerp(sky, held.rgb * g_frame.pre_exposure + held.a * sky, weight);
 }
 
+// What reaches a point in the air from around it, pre-exposed: the sky's, or what the volumes know in its place.
+float3 world_light_in_air(float3 world_pos, float3 sky)
+{
+    float  weight;
+    float4 held = volume_in_air(world_pos, weight);
+    return lerp(sky, held.rgb * g_frame.pre_exposure + held.a * sky, weight);
+}
+
 float3 probe_turn(float4 q, float3 v)
 {
     return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
@@ -112,6 +120,7 @@ float4 local_reflection(float3 world_pos, float3 R, float roughness)
     return sum;
 }
 
+#ifndef IG_WORLD_LIGHT_AIR_ONLY // the rest needs a surface's shading functions
 // As LuxModule::k_probe_view.
 #define DEBUG_MODE_PROBES 30
 
@@ -128,3 +137,4 @@ float4 world_light_debug(float3 world_pos, float3 N)
     float  grey   = 0.1 + 0.2 * saturate(dot(N, V));
     return float4(shown + grey * saturate(1.0 - seen.a), 1.0);
 }
+#endif

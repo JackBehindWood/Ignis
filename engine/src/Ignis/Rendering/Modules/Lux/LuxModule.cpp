@@ -137,6 +137,11 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
         record_probe_view(context);
         return;
     }
+    if (point == RecordPoint::BeforeGeometry)
+    {
+        publish_air(context);
+        return;
+    }
     const RenderScene& rs  = context.scene;
     const LuxScene&    lux = rs.settings.get<LuxScene>();
     if (point != RecordPoint::AfterGeometry || (!lux.probe_cubes && !lux.probe_volumes))
@@ -171,6 +176,20 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
     published.add("g_volume_data",
                   context.builder.import_buffer("probe_volumes", lux.probe_volumes ? lux.probe_volumes->data.get()
                                                                                    : m_no_volumes.get()));
+}
+
+void LuxModule::publish_air(RecordContext& context)
+{
+    const LuxScene& lux = context.scene.settings.get<LuxScene>();
+    ProbeSet        set = probe_set(context.scene);
+    set.count[0]        = 0;
+
+    const FrameUniformAllocator::Allocation block = Renderer::get_frame_allocator().allocate(&set, sizeof(set));
+    RGBindingSet&                           air   = context.blackboard.add<AirLight>().bindings;
+    air.add("g_probes", block.buffer, block.offset);
+    air.add("g_volume_data",
+            context.builder.import_buffer("probe_volumes_air",
+                                          lux.probe_volumes ? lux.probe_volumes->data.get() : m_no_volumes.get()));
 }
 
 void LuxModule::add_gather(RecordContext& context, const ScreenInputs& screen, const ProbeSet& set,

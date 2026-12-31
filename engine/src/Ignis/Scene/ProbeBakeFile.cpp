@@ -23,13 +23,13 @@ Path probe_bake_path(const Path& scene_path)
     const uint64_t id       = RuntimePathId::fnv1a(relative.generic_string());
     char           hex[17];
     snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(id));
-    return config.compiled_root / "probes" / (scene_path.stem().string() + "_" + hex + ".igasset");
+    return config.compiled_root / "probes" / (scene_path.stem().string() + "_" + hex + ".igbake");
 }
 
 Path volume_bake_path(const Path& scene_path)
 {
     Path path = probe_bake_path(scene_path);
-    return path.replace_filename(path.stem().string() + "_volumes.igasset");
+    return path.replace_filename(path.stem().string() + "_volumes.igbake");
 }
 
 namespace

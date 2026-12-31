@@ -27,6 +27,7 @@ engine/vendor/dxc/
 # Compiled assets
 /editor/resources/cache
 *.igasset
+*.igbake
 
 # Generated files!
 /engine/generated

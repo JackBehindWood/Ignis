@@ -37,6 +37,7 @@ public:
 
 private:
     void record_probe_view(RecordContext& context);
+    void publish_air(RecordContext& context);
     void add_gather(RecordContext& context, const ScreenInputs& screen, const ProbeSet& set, RGTextureHandle& light,
                     RGTextureHandle& guide);
 

@@ -128,7 +128,11 @@ void AtmosphereModule::record(RecordPoint point, RecordContext& context)
         {
             lighting.sky = *sky;
         }
-        lighting.media   = media;
+        lighting.media = media;
+        if (const AirLight* air = context.blackboard.find<AirLight>())
+        {
+            lighting.world = air->bindings;
+        }
         state.fog_volume = add_fog_passes(context.view, rs, context.builder, lighting, m_fog, state.fog);
         media.add("g_fog_volume", state.fog_volume);
     }
