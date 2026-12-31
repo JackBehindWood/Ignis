@@ -101,8 +101,6 @@ public:
             }
         }
 
-        // DXC probes one folder after another, and says so itself when none holds the file.
-        IG_CORE_TRACE("HlslSpirvCompiler: no #include at '{}'", path);
         return E_FAIL;
     }
 
