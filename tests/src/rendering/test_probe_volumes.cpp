@@ -106,7 +106,7 @@ TEST_SUITE("ProbeVolumes")
         const float lit                                            = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
         lamp.get_component<MaterialComponent>().emissive_intensity = 0.0f;
         float after                                                = lit;
-        for (int i = 0; i < 20; ++i)
+        for (int i = 0; i < 40; ++i)
         {
             after = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
         }

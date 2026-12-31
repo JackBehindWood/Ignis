@@ -30,9 +30,9 @@ private:
 
     bool prepare(const RenderScene& rs, uint32_t max_lights, Traced& out);
     void add_relocation(RGBuilder& builder, const Traced& traced, const ProbeUpdateParams& params, RGBufferHandle data,
-                        RGBufferHandle previous);
+                        GRIBuffer* previous);
     void add_update(RGBuilder& builder, const Traced& traced, const ProbeUpdateParams& params, RGBufferHandle data,
-                    RGBufferHandle previous);
+                    GRIBuffer* previous);
 
     SharedPtr<ComputePipelineEntry> m_generate;
     SharedPtr<ComputePipelineEntry> m_shadow_rays;

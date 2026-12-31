@@ -117,9 +117,8 @@ SharedPtr<ProbeVolumes> VolumeBake::bake(const RenderScene& rs)
                 params.probes = Math::min(k_batch, total - first);
 
                 Renderer::begin_frame(nullptr);
-                const RGBufferHandle data   = builder.import_buffer("probe_volumes", baked->data.get());
-                const RGBufferHandle before = builder.import_buffer("probe_volumes_before", previous.get());
-                record(data, before);
+                const RGBufferHandle data = builder.import_buffer("probe_volumes", baked->data.get());
+                record(data);
                 builder.execute(RenderSystem::get_command_list());
                 Renderer::end_frame();
                 RenderSystem::get_gri()->wait_for_frames(0);
@@ -135,8 +134,7 @@ SharedPtr<ProbeVolumes> VolumeBake::bake(const RenderScene& rs)
     };
 
     params.rotation = random_rotation(0);
-    each_batch([&](RGBufferHandle data, RGBufferHandle before)
-               { add_relocation(builder, traced, params, data, before); });
+    each_batch([&](RGBufferHandle data) { add_relocation(builder, traced, params, data, previous.get()); });
     keep();
 
     for (uint32_t round = 0; round < k_rounds; ++round)
@@ -147,8 +145,7 @@ SharedPtr<ProbeVolumes> VolumeBake::bake(const RenderScene& rs)
         {
             params.rotation = random_rotation(round * k_iterations + iteration);
             params.blend    = 1.0f / static_cast<float>(iteration + 1);
-            each_batch([&](RGBufferHandle data, RGBufferHandle before)
-                       { add_update(builder, traced, params, data, before); });
+            each_batch([&](RGBufferHandle data) { add_update(builder, traced, params, data, previous.get()); });
         }
         keep();
     }
@@ -185,7 +182,12 @@ void VolumeBake::update(RGBuilder& builder, const RenderScene& rs, const ProbeVo
         }
     }
     m_cursor += params.probes;
-    add_update(builder, traced, params, data, data);
+    // It reads what it writes; bound outside the graph, which would take that for a cycle.
+    add_update(builder, traced, params, data, volumes.data.get());
+    // The frame's commands are encoded after the graph has let go of its passes.
+    Renderer::retire(traced.instances);
+    Renderer::retire(traced.materials);
+    Renderer::retire(traced.lights);
 }
 
 bool VolumeBake::prepare(const RenderScene& rs, uint32_t max_lights, Traced& out)
@@ -251,19 +253,18 @@ RGBufferHandle transient(RGBuilder& builder, const char* name, uint32_t size)
 } // namespace
 
 void VolumeBake::add_relocation(RGBuilder& builder, const Traced& traced, const ProbeUpdateParams& params,
-                                RGBufferHandle data, RGBufferHandle previous)
+                                RGBufferHandle data, GRIBuffer* previous)
 {
     const uint32_t       count = params.probes * k_rays;
     const RGBufferHandle rays  = transient(builder, "probe_rays", count * sizeof(GRIRay));
     const RGBufferHandle hits  = transient(builder, "probe_hits", count * sizeof(GRIRayHit));
 
-    builder.read_storage_buffer(previous);
     builder.write_storage_buffer(rays);
     add_kernel(builder, "ProbeRays", m_generate, params, count,
                [rays, previous](ShaderBinder& binder, const RGResources& resources)
                {
                    binder.storage_buffer("g_rays", resources.get(rays));
-                   binder.storage_buffer("g_volume_data", resources.get(previous));
+                   binder.storage_buffer("g_volume_data", previous);
                });
     add_ray_trace_pass(builder, "ProbeTrace", traced.scene, rays, hits, count);
     builder.read_storage_buffer(hits);
@@ -277,7 +278,7 @@ void VolumeBake::add_relocation(RGBuilder& builder, const Traced& traced, const 
 }
 
 void VolumeBake::add_update(RGBuilder& builder, const Traced& traced, const ProbeUpdateParams& params,
-                            RGBufferHandle data, RGBufferHandle previous)
+                            RGBufferHandle data, GRIBuffer* previous)
 {
     const uint32_t       count       = params.probes * k_rays;
     const uint32_t       shadows     = count * Math::max(traced.light_count, 1u);
@@ -299,13 +300,12 @@ void VolumeBake::add_update(RGBuilder& builder, const Traced& traced, const Prob
         binder.storage_buffer("g_lights", traced.lights.get());
     };
 
-    builder.read_storage_buffer(previous);
     builder.write_storage_buffer(rays);
     add_kernel(builder, "ProbeRays", m_generate, params, count,
                [rays, previous](ShaderBinder& binder, const RGResources& resources)
                {
                    binder.storage_buffer("g_rays", resources.get(rays));
-                   binder.storage_buffer("g_volume_data", resources.get(previous));
+                   binder.storage_buffer("g_volume_data", previous);
                });
     add_ray_trace_pass(builder, "ProbeTrace", traced.scene, rays, hits, count);
     if (traced.light_count > 0)
@@ -331,7 +331,6 @@ void VolumeBake::add_update(RGBuilder& builder, const Traced& traced, const Prob
     }
     builder.read_storage_buffer(rays);
     builder.read_storage_buffer(hits);
-    builder.read_storage_buffer(previous);
     builder.write_storage_buffer(radiance);
     add_kernel(builder, "ProbeShade", m_shade, params, count,
                [scene, rays, hits, shadow_hits, radiance, previous](ShaderBinder& binder, const RGResources& resources)
@@ -341,7 +340,7 @@ void VolumeBake::add_update(RGBuilder& builder, const Traced& traced, const Prob
                    binder.storage_buffer("g_hits", resources.get(hits));
                    binder.storage_buffer("g_shadow_hits", resources.get(shadow_hits));
                    binder.storage_buffer("g_radiance", resources.get(radiance));
-                   binder.storage_buffer("g_volume_data", resources.get(previous));
+                   binder.storage_buffer("g_volume_data", previous);
                });
     builder.read_storage_buffer(radiance);
     builder.write_storage_buffer(data);
@@ -350,7 +349,7 @@ void VolumeBake::add_update(RGBuilder& builder, const Traced& traced, const Prob
                {
                    binder.storage_buffer("g_radiance", resources.get(radiance));
                    binder.storage_buffer("g_out", resources.get(data));
-                   binder.storage_buffer("g_volume_data", resources.get(previous));
+                   binder.storage_buffer("g_volume_data", previous);
                });
 }
 
