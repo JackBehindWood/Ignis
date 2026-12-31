@@ -126,11 +126,12 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
         scene.create_entity("ssr").add_component<ScreenSpaceReflectionsComponent>();
     }
 
-    // Bit 0 an irradiance volume over the scene, bit 1 eight reflection probes.
+    // Bit 0 an irradiance volume over the scene, bit 1 eight reflection probes, bit 2 the volume live.
     if (probes & 1)
     {
         Entity volume                                             = scene.create_entity("volume");
         volume.add_component<IrradianceVolumeComponent>().spacing = 2.0f;
+        volume.get_component<IrradianceVolumeComponent>().live    = (probes & 4) != 0;
         auto& box                                                 = volume.get_component<TransformComponent>();
         box.position                                              = {0.0f, 2.0f, 0.0f};
         box.scale                                                 = {40.0f, 4.0f, 40.0f};
@@ -368,7 +369,7 @@ TEST_SUITE("ShadingCost")
         IgnisTests::init_renderer();
         set_test_brdf_lut();
         constexpr Pair<const char*, uint32_t> k_loads[] = {
-            {"no probes", 0}, {"volume", 1}, {"reflection probes", 2}, {"both", 3}};
+            {"no probes", 0}, {"volume", 1}, {"reflection probes", 2}, {"both", 3}, {"live volume", 5}};
         for (const auto [path, name] :
              {Pair{ShadingPath::ForwardPlus, "forward+"}, Pair{ShadingPath::Deferred, "deferred"}})
         {

@@ -41,6 +41,7 @@ private:
     SharedPtr<ComputePipelineEntry> m_relocate;
     uint32_t                        m_cursor = 0; // the next probe of the live update
     uint32_t                        m_frame  = 0;
+    uint32_t                        m_cycle  = 0; // rounds of the probes so far
 };
 
 } // namespace Ignis

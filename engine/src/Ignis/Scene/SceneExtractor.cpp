@@ -484,7 +484,8 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
     {
         const Math::Vec3f half = {0.5f * Math::abs(transform.scale.x), 0.5f * Math::abs(transform.scale.y),
                                   0.5f * Math::abs(transform.scale.z)};
-        lux.volume_boxes.push_back({transform.position, transform.rotation, half, volume.spacing, volume.live});
+        lux.volume_boxes.push_back({transform.position, transform.rotation, half, volume.spacing, volume.live,
+                                    static_cast<uint32_t>(volume.live_quality)});
     }
     lux.probe_cubes = scene.probe_cubes();
     lux.probes.clear();

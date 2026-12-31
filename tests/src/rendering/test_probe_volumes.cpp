@@ -112,10 +112,22 @@ TEST_SUITE("ProbeVolumes")
         CHECK(still == doctest::Approx(lit).epsilon(0.1));
         lamp.get_component<MaterialComponent>().emissive_intensity = 0.0f;
         float after                                                = lit;
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 40; ++i)
         {
             after = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
         }
         CHECK(after < lit * 0.5f);
+        // Those far from the wall and the lamp sleep.
+        const ProbeVolumes& baked = *scene.probe_volumes();
+        Vector<Math::Vec4f> data(baked.probes * k_volume_probe_stride);
+        RenderSystem::get_gri()->read_buffer(baked.data.get(), data.data(),
+                                             static_cast<uint32_t>(data.size() * sizeof(Math::Vec4f)));
+        uint32_t asleep = 0;
+        for (uint32_t probe = 0; probe < baked.probes; ++probe)
+        {
+            asleep += data[probe * k_volume_probe_stride].x == 2.0f ? 1u : 0u;
+        }
+        CHECK(asleep > 0);
+        CHECK(asleep < baked.probes);
     }
 }

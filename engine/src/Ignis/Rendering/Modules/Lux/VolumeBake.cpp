@@ -19,7 +19,9 @@ struct ProbeUpdateParams // as bake_volume.hlsl
     Math::Vec4f    rotation;
     uint32_t       volume_count, volume, first, probes, rays, lights;
     float          blend;
-    uint32_t       react; // irradiance that changes a lot blends faster
+    uint32_t       live; // probes can sleep
+    uint32_t       wake; // sleeping probes are traced too this frame
+    uint32_t       pad[3];
 };
 
 namespace
@@ -29,10 +31,15 @@ constexpr uint32_t k_rounds     = 4;   // each sees one bounce more
 constexpr uint32_t k_iterations = 4;   // of rotated rays, averaged within a round
 constexpr uint32_t k_batch      = 256; // probes, to bound the ray buffers
 constexpr uint32_t k_max_lights = 32;  // a shadow ray each a hit
-// A frame of the live update.
-constexpr uint32_t k_live_probes = 128;
-constexpr uint32_t k_live_lights = 8;
-constexpr float    k_live_blend  = 0.04f;
+// A frame of the live update, by quality.
+struct LiveBudget
+{
+    uint32_t probes, rays;
+};
+constexpr LiveBudget k_live_budgets[] = {{64, 128}, {128, 128}, {128, 256}};
+constexpr uint32_t   k_sleep_period   = 4; // a sleeping probe is traced one cycle in this many
+constexpr uint32_t   k_live_lights    = 8;
+constexpr float      k_live_blend     = 0.04f;
 
 GRIBufferPtr storage(uint32_t size, const void* data = nullptr)
 {
@@ -162,23 +169,31 @@ void VolumeBake::update(RGBuilder& builder, const RenderScene& rs, const ProbeVo
     ProbeUpdateParams params{};
     std::copy(volumes.volumes.begin(), volumes.volumes.end(), params.volumes);
     params.volume_count = static_cast<uint32_t>(volumes.volumes.size());
-    params.rays         = k_rays;
     params.lights       = traced.light_count;
     params.blend        = k_live_blend;
-    params.react        = 1;
+    params.live         = 1;
     params.rotation     = random_rotation(k_rounds * k_iterations + m_frame++);
 
     // A slice of one volume, the next one the frame after.
-    m_cursor %= volumes.probes;
+    if (m_cursor >= volumes.probes)
+    {
+        m_cursor = 0;
+        ++m_cycle;
+    }
+    params.wake       = m_cycle % k_sleep_period == 0;
+    const auto& boxes = rs.settings.get<LuxScene>().volume_boxes;
     for (uint32_t v = 0; v < volumes.volumes.size(); ++v)
     {
         const GPUProbeVolume& volume = volumes.volumes[v];
         const uint32_t        total  = volume.counts[0] * volume.counts[1] * volume.counts[2];
         if (m_cursor < volume.first_probe + total)
         {
-            params.volume = v;
-            params.first  = m_cursor - volume.first_probe;
-            params.probes = Math::min(k_live_probes, total - params.first);
+            const uint32_t   quality = v < boxes.size() ? boxes[v].quality : 1;
+            const LiveBudget budget  = k_live_budgets[Math::min(quality, 2u)];
+            params.volume            = v;
+            params.first             = m_cursor - volume.first_probe;
+            params.probes            = Math::min(budget.probes, total - params.first);
+            params.rays              = budget.rays;
             break;
         }
     }
@@ -281,7 +296,7 @@ void VolumeBake::add_relocation(RGBuilder& builder, const Traced& traced, const 
 void VolumeBake::add_update(RGBuilder& builder, const Traced& traced, const ProbeUpdateParams& params,
                             RGBufferHandle data, GRIBuffer* previous)
 {
-    const uint32_t       count       = params.probes * k_rays;
+    const uint32_t       count       = params.probes * params.rays;
     const uint32_t       shadows     = count * Math::max(traced.light_count, 1u);
     const RGBufferHandle rays        = transient(builder, "probe_rays", count * sizeof(GRIRay));
     const RGBufferHandle hits        = transient(builder, "probe_hits", count * sizeof(GRIRayHit));

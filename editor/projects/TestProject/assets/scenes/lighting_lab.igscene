@@ -2295,6 +2295,8 @@ scene:
           scale: [2.9, 2.4, 2.9]
         IrradianceVolumeComponent:
           spacing: 0.6
+          live: false
+          live_quality: 1
         IDComponent:
           id: 7001000000000000963
         NameComponent:

@@ -20,7 +20,9 @@ struct Params
     uint   rays;       // a probe
     uint   lights;     // each ray's shadow rays
     float  blend;      // share of this iteration's estimate
-    uint   react;
+    uint   live;       // probes can sleep
+    uint   wake;       // sleeping probes are traced too this frame
+    uint3  pad;
 };
 
 struct Light
@@ -60,6 +62,9 @@ StructuredBuffer<float4>   g_volume_data : register(t0, space20); // the bounce 
 #include "RaySurface.hlsl"
 
 #define SKY_DISTANCE 10000.0
+// A probe's state: off is 0. One with nothing within a cell lights only the air and what moves past, so it sleeps.
+#define PROBE_AWAKE  1.0
+#define PROBE_ASLEEP 2.0
 #define PI           3.14159265
 
 uint3 probe_cell(uint index, uint3 counts)
@@ -89,7 +94,9 @@ void CSGenerate(uint3 id : SV_DispatchThreadID)
                  g_volume_data[(volume.counts.w + probe) * VOLUME_STRIDE].yzw;
     ray.t_min     = 0.0;
     ray.direction = ray_direction(id.x % g_params.rays);
-    ray.t_max     = SKY_DISTANCE;
+    bool skipped  = g_params.live != 0 && g_params.wake == 0 &&
+                   g_volume_data[(volume.counts.w + probe) * VOLUME_STRIDE].x == PROBE_ASLEEP;
+    ray.t_max     = skipped ? -1.0 : SKY_DISTANCE; // hits nothing
     g_rays[id.x]  = ray;
 }
 
@@ -145,7 +152,8 @@ void CSRelocate(uint3 id : SV_DispatchThreadID)
     float4 inverse = float4(-volume.rotation.xyz, volume.rotation.w);
     float3 local   = clamp(volume_turn(inverse, offset), -0.45 * cell, 0.45 * cell);
     g_out[(volume.counts.w + g_params.first + id.x) * VOLUME_STRIDE] =
-        float4(1.0, volume_turn(volume.rotation, local));
+        float4(inside == 0 && min(front, back) > length(cell) ? PROBE_ASLEEP : PROBE_AWAKE,
+               volume_turn(volume.rotation, local));
 }
 
 // Irradiance a light would give the surface unshadowed, and the way to it.
@@ -254,6 +262,11 @@ void CSBlend(uint3 id : SV_DispatchThreadID)
     uint   at     = (volume.counts.w + g_params.first + probe) * VOLUME_STRIDE + texel;
     uint   first  = probe * g_params.rays;
     float4 value  = float4(0.0, 0.0, 0.0, 0.0);
+    float  state  = g_volume_data[at - texel].x;
+    if (g_params.live != 0 && g_params.wake == 0 && state == PROBE_ASLEEP)
+    {
+        return;
+    }
     if (texel == 0)
     {
         uint inside = 0;
@@ -261,7 +274,7 @@ void CSBlend(uint3 id : SV_DispatchThreadID)
         {
             inside += g_radiance[first + r].w < 0.0 ? 1u : 0u;
         }
-        value.x   = inside * 4 > g_params.rays ? 0.0 : 1.0;
+        value.x   = inside * 4 > g_params.rays ? 0.0 : state == PROBE_ASLEEP ? PROBE_ASLEEP : PROBE_AWAKE;
         value.yzw = g_volume_data[at].yzw;
     }
     else if (texel <= 36)
@@ -306,14 +319,5 @@ void CSBlend(uint3 id : SV_DispatchThreadID)
             }
         }
     }
-    float blend = g_params.blend;
-    if (g_params.react != 0 && texel >= 1 && texel <= 36)
-    {
-        float3 before = g_out[at].rgb;
-        float3 moved  = abs(value.rgb - before);
-        float3 most   = max(value.rgb, before);
-        float  change = max(moved.r, max(moved.g, moved.b)) / max(max(most.r, max(most.g, most.b)), 1e-4);
-        blend         = change > 0.8 ? 1.0 : change > 0.25 ? blend + 0.15 : blend;
-    }
-    g_out[at] = texel == 0 ? value : lerp(g_out[at], value, blend);
+    g_out[at] = texel == 0 ? value : lerp(g_out[at], value, g_params.blend);
 }

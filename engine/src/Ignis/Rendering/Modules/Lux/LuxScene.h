@@ -25,6 +25,7 @@ struct ProbeVolumeBox
     Math::Vec3f half_extents;
     float       spacing;
     bool        live;
+    uint32_t    quality; // of the live update: low, high, ultra
 };
 
 // What a scene holds for Lux, carried in RenderScene::settings.

@@ -508,6 +508,14 @@ struct ReflectionProbeComponent
     bool box_projection = true;
 };
 
+IG_ENUM()
+enum class LiveQuality : uint8_t
+{
+    Low,
+    High,
+    Ultra
+};
+
 // Diffuse light bounced around inside its box, held by a grid of probes. The box is the transform's, scale its size.
 IG_CLASS(Component, Category = "Lighting")
 struct IrradianceVolumeComponent
@@ -521,6 +529,10 @@ struct IrradianceVolumeComponent
         Tooltip =
             "Traces some probes again every frame, so the light follows changes. Bake again after moving a volume")
     bool live = false;
+
+    IG_PROPERTY(Edit, Save, DisplayName = "Live quality",
+                Tooltip = "Probes traced a frame and rays each: 64 x 128, 128 x 128 or 128 x 256")
+    LiveQuality live_quality = LiveQuality::High;
 };
 
 } // namespace Ignis
