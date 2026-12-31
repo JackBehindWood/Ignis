@@ -7,15 +7,38 @@ struct ProbeData
     uint4  flags; // cube, box projection
 };
 
+struct Volume
+{
+    float4 position;
+    float4 rotation;
+    float4 half_extents;
+    uint4  counts; // and the first probe
+};
+
 struct ProbeSet
 {
-    uint4     count;
+    uint4     count; // probes, volumes
     ProbeData probes[32];
+    Volume    volumes[8];
 };
 
 ConstantBuffer<ProbeSet> g_probes      : register(b0, IG_WORLDLIGHT_SPACE0);
 // Not space 0, which is the materials' texture table: what is in it is not bound by slot.
 TextureCubeArray<float4> g_probe_cubes : register(IG_WORLDLIGHT_T0, space2);
+
+StructuredBuffer<float4> g_volume_data : register(t0, IG_WORLDLIGHT_SPACE1);
+
+#define g_volume_count g_probes.count.y
+#define g_volume_list  g_probes.volumes
+#include "modules/lux/VolumeSample.hlsl"
+
+// The environment's irradiance over pi along N, or what the volumes know in its place.
+float3 world_irradiance(float3 world_pos, float3 N, float3 V, float3 sky)
+{
+    float  weight;
+    float4 held = sample_volumes(world_pos, N, V, weight);
+    return lerp(sky, held.rgb * g_frame.pre_exposure + held.a * sky, weight);
+}
 
 float3 probe_turn(float4 q, float3 v)
 {

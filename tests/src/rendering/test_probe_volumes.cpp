@@ -1,0 +1,34 @@
+#include "igpch.h"
+#include "doctest/doctest.h"
+#include "../support/scene.h"
+#include "Ignis/Scene/VolumeBaker.h"
+
+using namespace Ignis;
+
+TEST_SUITE("ProbeVolumes")
+{
+    TEST_CASE("a_glowing_box_lights_a_wall_the_screen_cannot_see_it_from")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        // A wall seen head on, and an emitter behind the camera.
+        Entity wall = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.0f, -2.0f}, {4.0f, 4.0f, 0.2f});
+        wall.get_component<MaterialComponent>().albedo_colour = {0.8f, 0.8f, 0.8f, 1.0f};
+        Entity lamp = IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.0f, 3.0f}, {2.0f, 2.0f, 0.5f});
+        lamp.get_component<MaterialComponent>().emissive_colour    = {1.0f, 0.2f, 0.1f, 1.0f};
+        lamp.get_component<MaterialComponent>().emissive_intensity = 20000.0f;
+        Entity volume                                              = scene.create_entity("volume");
+        volume.add_component<IrradianceVolumeComponent>();
+        volume.get_component<TransformComponent>().scale = {5.0f, 5.0f, 5.0f};
+        const CameraData camera = IgnisTests::look_from({0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, -2.0f});
+
+        const float dark = IgnisTests::render(scene, camera).at(0.0f, 0.0f).x;
+        VolumeBaker baker;
+        baker.bake(scene);
+        REQUIRE(scene.probe_volumes());
+        CHECK(scene.probe_volumes()->probes == 125);
+        const Math::Vec3f lit = IgnisTests::render(scene, camera).at(0.0f, 0.0f);
+        CHECK(lit.x > dark + 30.0f);
+        CHECK(lit.x > lit.z);
+    }
+}

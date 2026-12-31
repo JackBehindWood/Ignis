@@ -20,6 +20,10 @@ void bind_set(ShaderBinder& binder, const RGResources& resources, const RGBindin
         {
             binder.texture(binding.name, texture);
         }
+        else if (binding.buffer.is_valid())
+        {
+            binder.storage_buffer(binding.name, resources.get(binding.buffer));
+        }
     }
 }
 

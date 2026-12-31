@@ -175,9 +175,11 @@ void SceneExtractor::prepare_lut(AssetID id)
 void SceneExtractor::add_punctual_lights(const Scene& scene, const CameraData& camera)
 {
     m_light_scratch.clear();
+    m_scene.all_local_lights.clear();
 
     const auto add = [&](entt::entity e, GPULightData light, float source_size)
     {
+        m_scene.all_local_lights.push_back(light);
         if (!Math::frustum_contains_sphere(camera.frustum, light.position, light.radius))
         {
             return;
@@ -474,6 +476,14 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
                          std::tie(b.buffer_id, b.slot.first_index, b.depth_pso_id);
               });
 
+    m_scene.probe_volumes = scene.probe_volumes();
+    m_scene.volume_boxes.clear();
+    for (auto [e, volume, transform] : scene.registry().view<IrradianceVolumeComponent, TransformComponent>().each())
+    {
+        const Math::Vec3f half = {0.5f * Math::abs(transform.scale.x), 0.5f * Math::abs(transform.scale.y),
+                                  0.5f * Math::abs(transform.scale.z)};
+        m_scene.volume_boxes.push_back({transform.position, transform.rotation, half, volume.spacing});
+    }
     m_scene.probe_cubes = scene.probe_cubes();
     m_scene.probes.clear();
     for (auto [e, probe, transform] : scene.registry().view<ReflectionProbeComponent, TransformComponent>().each())

@@ -34,6 +34,7 @@ private:
     void record_ray_view(RecordContext& context);
 
     GRITexture2DPtr                 m_no_probes; // bound where nothing is baked
+    GRIBufferPtr                    m_no_volumes;
     SharedPtr<ComputePipelineEntry> m_rays;
     SharedPtr<ComputePipelineEntry> m_show;
     RayScene                        m_ray_scene;

@@ -29,7 +29,8 @@ uint64_t capture_hash(const Scene& scene)
         Entity entity(handle, &source);
         String seen;
         append<MeshRendererComponent, MaterialComponent, TextureComponent, DirectionalLightComponent,
-               PointLightComponent, SpotLightComponent, RectLightComponent, SkyComponent, FogComponent>(entity, seen);
+               PointLightComponent, SpotLightComponent, RectLightComponent, SkyComponent, FogComponent,
+               IrradianceVolumeComponent>(entity, seen);
         if (seen.empty())
         {
             continue;

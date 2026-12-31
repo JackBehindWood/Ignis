@@ -336,6 +336,7 @@ float3 shade_surface(SurfaceData s)
     ScreenLight screen = screen_light(s.world_pos, s.normal, s.pixel);
     float3 irradiance  = g_irradiance_cube.Sample(g_ibl_sampler, sky_direction(screen.bent)).rgb * g_frame.sky_scale;
     irradiance         = fog_over_sky_light(irradiance, s.world_pos, screen.bent);
+    irradiance         = world_irradiance(s.world_pos, screen.bent, V, irradiance);
     float3 diffuse_ibl = kD_ibl * s.albedo * irradiance;
     float3 R           = reflect(-V, s.normal);
     float3 prefiltered = g_prefilter_cube.SampleLevel(g_ibl_sampler, sky_direction(R),

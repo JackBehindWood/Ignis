@@ -508,4 +508,13 @@ struct ReflectionProbeComponent
     bool box_projection = true;
 };
 
+// Diffuse light bounced around inside its box, held by a grid of probes. The box is the transform's, scale its size.
+IG_CLASS(Component, Category = "Lighting")
+struct IrradianceVolumeComponent
+{
+    IG_PROPERTY(Edit, Save, DisplayName = "Probe spacing (m)", Min = 0.25, Max = 8,
+                Tooltip = "Closer probes follow the light better and take longer to bake")
+    float spacing = 1.0f;
+};
+
 } // namespace Ignis

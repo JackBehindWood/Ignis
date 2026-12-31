@@ -27,15 +27,25 @@ struct ProbeData
 
 struct ProbeSet
 {
-    uint32_t  count[4] = {};
-    ProbeData probes[k_max_reflection_probes];
+    uint32_t       count[4] = {}; // probes, volumes
+    ProbeData      probes[k_max_reflection_probes];
+    GPUProbeVolume volumes[k_max_probe_volumes];
 };
 
 ProbeSet probe_set(const RenderScene& rs)
 {
     ProbeSet set;
+    if (rs.probe_volumes)
+    {
+        set.count[1] = static_cast<uint32_t>(rs.probe_volumes->volumes.size());
+        std::copy(rs.probe_volumes->volumes.begin(), rs.probe_volumes->volumes.end(), set.volumes);
+    }
     for (const ReflectionProbe& probe : rs.probes)
     {
+        if (!rs.probe_cubes)
+        {
+            break;
+        }
         const auto cube = rs.probe_cubes->index.find(probe.key);
         // One added since the last bake has nothing to show yet.
         if (cube == rs.probe_cubes->index.end() || set.count[0] == k_max_reflection_probes)
@@ -56,8 +66,12 @@ ProbeSet probe_set(const RenderScene& rs)
 
 void LuxModule::create_pipelines(PipelineContext& context)
 {
-    m_rays = context.compute("modules/lux/ray_view.hlsl", "CSRays");
-    m_show = context.compute("modules/lux/ray_view.hlsl", "CSShow");
+    GRIBufferDesc empty;
+    empty.size   = 16;
+    empty.usage  = GRIBufferUsage::StorageBuffer;
+    m_no_volumes = RenderSystem::get_gri()->create_buffer(empty);
+    m_rays       = context.compute("modules/lux/ray_view.hlsl", "CSRays");
+    m_show       = context.compute("modules/lux/ray_view.hlsl", "CSShow");
     if (m_no_probes)
     {
         return;
@@ -84,7 +98,7 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
     }
     const RenderScene& rs = context.scene;
     // Captures do not reflect probes: theirs would be the last bake's.
-    if (point != RecordPoint::AfterGeometry || !context.view.sky_behind || !rs.probe_cubes)
+    if (point != RecordPoint::AfterGeometry || !context.view.sky_behind || (!rs.probe_cubes && !rs.probe_volumes))
     {
         return;
     }
@@ -92,7 +106,12 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
     const auto                              set       = probe_set(rs);
     const FrameUniformAllocator::Allocation block     = Renderer::get_frame_allocator().allocate(&set, sizeof(set));
     published.add("g_probes", block.buffer, block.offset);
-    published.add("g_probe_cubes", context.builder.import_texture("probe_cubes", rs.probe_cubes->cubes.get()));
+    published.add("g_probe_cubes",
+                  context.builder.import_texture("probe_cubes",
+                                                 rs.probe_cubes ? rs.probe_cubes->cubes.get() : m_no_probes.get()));
+    published.add("g_volume_data",
+                  context.builder.import_buffer("probe_volumes",
+                                                rs.probe_volumes ? rs.probe_volumes->data.get() : m_no_volumes.get()));
 }
 
 void LuxModule::record_ray_view(RecordContext& context)
@@ -161,6 +180,7 @@ void LuxModule::bind_neutral(ShaderBinder& binder) const
     const ProbeSet none{};
     bind_uniform(binder, "g_probes", &none, sizeof(none));
     binder.texture("g_probe_cubes", m_no_probes.get());
+    binder.storage_buffer("g_volume_data", m_no_volumes.get());
 }
 
 } // namespace Ignis
