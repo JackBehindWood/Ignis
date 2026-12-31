@@ -92,6 +92,7 @@ float4 sample_volumes(float3 world_pos, float3 N, float3 V, out float weight)
         float3 f      = saturate(grid - float3(base));
         float4 sum    = float4(0.0, 0.0, 0.0, 0.0);
         float  total  = 0.0;
+        float  reach  = 0.0;
         for (uint corner = 0; corner < 8; ++corner)
         {
             uint3 step  = uint3(corner & 1u, (corner >> 1) & 1u, corner >> 2);
@@ -110,13 +111,16 @@ float4 sample_volumes(float3 world_pos, float3 N, float3 V, out float weight)
             float3 from      = biased - position;
             float  distance  = length(from);
             float2 moments   = volume_distance(at, from / max(distance, 1e-4));
+            float  seen      = 1.0;
             if (distance > moments.x)
             {
                 float variance  = abs(moments.y - moments.x * moments.x);
                 float past      = distance - moments.x;
                 float chebyshev = variance / (variance + past * past);
-                w *= max(chebyshev * chebyshev * chebyshev, 0.05);
+                seen            = chebyshev * chebyshev * chebyshev;
+                w *= max(seen, 0.05);
             }
+            reach = max(reach, seen * saturate(4.0 * dot(to_probe, N)));
             w = max(w, 1e-6);
             if (w < 0.2)
             {
@@ -128,7 +132,9 @@ float4 sample_volumes(float3 world_pos, float3 N, float3 V, out float weight)
         }
         if (total > 1e-9)
         {
-            weight = 1.0 - saturate(away / edge);
+            // The weights are normalised, so a face no probe is before and sees would get them in full: the
+            // outside of a thin wall.
+            weight = (1.0 - saturate(away / edge)) * saturate(reach / 0.05);
             return sum / total;
         }
     }

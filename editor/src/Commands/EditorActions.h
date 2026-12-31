@@ -68,7 +68,8 @@ inline constexpr const char* k_debug_view_names[] = {"View.Debug.None",
                                                      "View.Debug.AerialPerspective",
                                                      "View.Debug.Fog",
                                                      "View.Debug.ProbeReflections",
-                                                     "View.Debug.RayScene"};
+                                                     "View.Debug.RayScene",
+                                                     "View.Debug.VolumeProbes"};
 
 // The global and viewport actions of the scene editor. The context must outlive its registry.
 void register_editor_actions(SceneEditorContext& context);

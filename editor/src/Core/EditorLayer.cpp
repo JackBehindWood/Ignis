@@ -227,8 +227,17 @@ void EditorLayer::bake_probes()
     m_context.bake_volumes_requested = false;
 
     Scene& scene = m_play.scene();
-    bool   baked = all;
-    if (all)
+    // It takes longer than a probe, so after edits only where there is no bake at all.
+    const bool missing =
+        edited && !scene.probe_volumes() && !scene.registry().view<IrradianceVolumeComponent>().empty();
+    const bool relight = volumes || missing;
+    // First, as the captures are lit by it.
+    if (relight)
+    {
+        m_volume_baker.bake(scene);
+    }
+    bool baked = all || relight;
+    if (baked)
     {
         m_probe_capture.bake(scene);
     }
@@ -239,14 +248,6 @@ void EditorLayer::bake_probes()
     if (edited)
     {
         m_baked_revision = m_dispatcher.revision();
-    }
-    // It takes longer than a probe, so after edits only where there is no bake at all.
-    const bool missing =
-        edited && !scene.probe_volumes() && !scene.registry().view<IrradianceVolumeComponent>().empty();
-    if (volumes || missing)
-    {
-        m_volume_baker.bake(scene);
-        baked = true;
     }
     if (scene.probe_cubes() || scene.probe_volumes())
     {

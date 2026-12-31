@@ -337,7 +337,8 @@ void register_editor_actions(SceneEditorContext& context)
                                                      "Aerial perspective",
                                                      "Fog",
                                                      "Probe reflections",
-                                                     "Ray scene"};
+                                                     "Ray scene",
+                                                     "Volume probes"};
     static_assert(std::size(k_debug_labels) == std::size(k_debug_view_names));
     add({.name  = "View.RenderSettings",
          .label = "Render Settings...",

@@ -115,6 +115,10 @@ TEST_SUITE("LabShot")
             SceneView      view;
             view.resize(k_width, k_height);
             view.temporal_aa = true;
+            if (const char* mode = std::getenv("IG_SHOT_VIEW"))
+            {
+                view.debug_mode = static_cast<uint32_t>(std::atoi(mode));
+            }
             for (int frame = 0; frame < k_frames; ++frame)
             {
                 extractor.prepare(scene);

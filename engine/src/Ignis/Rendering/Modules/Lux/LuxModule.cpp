@@ -32,6 +32,13 @@ struct ProbeSet
     GPUProbeVolume volumes[k_max_probe_volumes];
 };
 
+// As probe_view.hlsl.
+struct VolumeList
+{
+    uint32_t       count[4] = {};
+    GPUProbeVolume volumes[k_max_probe_volumes];
+};
+
 ProbeSet probe_set(const RenderScene& rs)
 {
     ProbeSet set;
@@ -67,11 +74,12 @@ ProbeSet probe_set(const RenderScene& rs)
 void LuxModule::create_pipelines(PipelineContext& context)
 {
     GRIBufferDesc empty;
-    empty.size   = 16;
-    empty.usage  = GRIBufferUsage::StorageBuffer;
-    m_no_volumes = RenderSystem::get_gri()->create_buffer(empty);
-    m_rays       = context.compute("modules/lux/ray_view.hlsl", "CSRays");
-    m_show       = context.compute("modules/lux/ray_view.hlsl", "CSShow");
+    empty.size    = 16;
+    empty.usage   = GRIBufferUsage::StorageBuffer;
+    m_no_volumes  = RenderSystem::get_gri()->create_buffer(empty);
+    m_rays        = context.compute("modules/lux/ray_view.hlsl", "CSRays");
+    m_show        = context.compute("modules/lux/ray_view.hlsl", "CSShow");
+    m_show_probes = context.compute("modules/lux/probe_view.hlsl", "CSShow");
     if (m_no_probes)
     {
         return;
@@ -91,20 +99,25 @@ void LuxModule::create_pipelines(PipelineContext& context)
 
 void LuxModule::record(RecordPoint point, RecordContext& context)
 {
-    if (point == RecordPoint::Debug && context.view.debug_mode == k_ray_view)
+    if (point == RecordPoint::Debug &&
+        (context.view.debug_mode == k_ray_view || context.view.debug_mode == k_volume_view))
     {
         record_ray_view(context);
         return;
     }
     const RenderScene& rs = context.scene;
-    // Captures do not reflect probes: theirs would be the last bake's.
-    if (point != RecordPoint::AfterGeometry || !context.view.sky_behind || (!rs.probe_cubes && !rs.probe_volumes))
+    if (point != RecordPoint::AfterGeometry || (!rs.probe_cubes && !rs.probe_volumes))
     {
         return;
     }
-    RGBindingSet&                           published = context.blackboard.add<Published<WorldLightRole>>().bindings;
-    const auto                              set       = probe_set(rs);
-    const FrameUniformAllocator::Allocation block     = Renderer::get_frame_allocator().allocate(&set, sizeof(set));
+    RGBindingSet& published = context.blackboard.add<Published<WorldLightRole>>().bindings;
+    auto          set       = probe_set(rs);
+    // Captures take the volumes' light but do not reflect probes: theirs would be the last bake's.
+    if (!context.view.sky_behind)
+    {
+        set.count[0] = 0;
+    }
+    const FrameUniformAllocator::Allocation block = Renderer::get_frame_allocator().allocate(&set, sizeof(set));
     published.add("g_probes", block.buffer, block.offset);
     published.add("g_probe_cubes",
                   context.builder.import_texture("probe_cubes",
@@ -118,7 +131,8 @@ void LuxModule::record_ray_view(RecordContext& context)
 {
     GRIAccelerationStructure* scene  = m_ray_scene.update(context.scene);
     SurfaceImages*            images = context.blackboard.find<SurfaceImages>();
-    if (!scene || !images || !m_rays || !m_show)
+    const bool                probes = context.view.debug_mode == k_volume_view;
+    if (!scene || !images || !m_rays || !m_show || !m_show_probes)
     {
         return;
     }
@@ -160,6 +174,35 @@ void LuxModule::record_ray_view(RecordContext& context)
     builder.add_compute_pass("RayViewTrace",
                              [scene, rays, hits, count](const RGResources& resources, GRICommandList& cmd)
                              { cmd.trace_rays(scene, resources.get(rays), resources.get(hits), count); });
+    if (probes)
+    {
+        const ProbeSet set = probe_set(context.scene);
+        VolumeList     list;
+        list.count[0] = set.count[1];
+        std::copy(std::begin(set.volumes), std::end(set.volumes), list.volumes);
+        const RGBufferHandle data = builder.import_buffer(
+            "probe_view_data",
+            context.scene.probe_volumes ? context.scene.probe_volumes->data.get() : m_no_volumes.get());
+        builder.read_storage_buffer(rays);
+        builder.read_storage_buffer(hits);
+        builder.read_storage_buffer(data);
+        builder.write_storage_texture(out);
+        builder.add_compute_pass("ProbeViewShow",
+                                 [pipeline = m_show_probes, params, list, rays, hits, data, out, groups_x,
+                                  groups_y](const RGResources& resources, GRICommandList& cmd)
+                                 {
+                                     ShaderBinder binder(cmd, *pipeline);
+                                     bind_uniform(binder, "g_params", &params, sizeof(params));
+                                     bind_uniform(binder, "g_volumes", &list, sizeof(list));
+                                     binder.storage_buffer("g_rays", resources.get(rays));
+                                     binder.storage_buffer("g_hits", resources.get(hits));
+                                     binder.storage_buffer("g_volume_data", resources.get(data));
+                                     binder.storage_texture("g_out", resources.get(out));
+                                     cmd.dispatch(groups_x, groups_y, 1);
+                                 });
+        images->color = out;
+        return;
+    }
     builder.read_storage_buffer(hits);
     builder.write_storage_texture(out);
     builder.add_compute_pass(

@@ -19,10 +19,13 @@ public:
     static constexpr uint32_t k_probe_view = 30;
     // Primary rays against the ray tracing scene.
     static constexpr uint32_t k_ray_view = 31;
+    // The volumes' probes as spheres, over the same rays.
+    static constexpr uint32_t k_volume_view = 32;
 
     std::span<const DebugView> debug_views() const override
     {
-        static constexpr DebugView k_views[] = {{.mode = k_probe_view, .in_scene = true}, {.mode = k_ray_view}};
+        static constexpr DebugView k_views[] = {
+            {.mode = k_probe_view, .in_scene = true}, {.mode = k_ray_view}, {.mode = k_volume_view}};
         return k_views;
     }
 
@@ -37,6 +40,7 @@ private:
     GRIBufferPtr                    m_no_volumes;
     SharedPtr<ComputePipelineEntry> m_rays;
     SharedPtr<ComputePipelineEntry> m_show;
+    SharedPtr<ComputePipelineEntry> m_show_probes;
     RayScene                        m_ray_scene;
 };
 

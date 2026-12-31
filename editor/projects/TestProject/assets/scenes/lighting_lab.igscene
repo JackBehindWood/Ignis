@@ -2301,9 +2301,9 @@ scene:
           name: Dark Room Volume
     - components:
         TransformComponent:
-          position: [-11, 1.4, -2.2]
+          position: [-11, 1.4, -2]
           rotation: [0, 0, 0, 1]
-          scale: [2.8, 2.4, 2.9]
+          scale: [2.8, 2.4, 2.8]
         ReflectionProbeComponent:
           blend_distance: 0.3
           priority: 0
