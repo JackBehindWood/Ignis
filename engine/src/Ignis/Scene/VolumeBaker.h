@@ -1,13 +1,12 @@
 #pragma once
 
-#include "Ignis/Rendering/Core/PipelineEntry.h"
-#include "Ignis/Rendering/RayTracing/RayScene.h"
+#include "Ignis/Rendering/Modules/Lux/VolumeBake.h"
 #include "SceneExtractor.h"
 
 namespace Ignis
 {
 
-// Bakes every irradiance volume of a scene by ray tracing it, and hands the scene the result.
+// Bakes every irradiance volume of a scene, and hands the scene the result.
 class VolumeBaker
 {
 public:
@@ -15,13 +14,8 @@ public:
     void bake(Scene& scene);
 
 private:
-    SceneExtractor                  m_extractor;
-    RayScene                        m_ray_scene;
-    SharedPtr<ComputePipelineEntry> m_generate;
-    SharedPtr<ComputePipelineEntry> m_shadow_rays;
-    SharedPtr<ComputePipelineEntry> m_shade;
-    SharedPtr<ComputePipelineEntry> m_blend;
-    SharedPtr<ComputePipelineEntry> m_relocate;
+    SceneExtractor m_extractor;
+    VolumeBake     m_bake;
 };
 
 } // namespace Ignis

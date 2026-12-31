@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Rendering/RayTracing/RayViewPass.h"
 #include "Ignis/Rendering/Pipeline/ForwardPipeline.h"
 #include "Ignis/Rendering/Pipeline/DeferredPipeline.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
@@ -30,6 +31,7 @@ public:
 private:
     ForwardPipeline  m_forward;
     DeferredPipeline m_deferred;
+    RayViewPass      m_ray_view;
 };
 
 } // namespace Ignis

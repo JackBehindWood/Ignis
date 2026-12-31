@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ignis/Rendering/RayTracing/RayScene.h"
 #include "Ignis/Rendering/GRI/GRIDefinitions.h"
 #include "Ignis/Settings/EngineSettings.h"
 #include "Ignis/Math/Math.h"
@@ -125,6 +126,11 @@ public:
     // Invalidate all PSO cache entries (call when any shader is reloaded).
     static void clear_pipeline_cache();
 
+    static RayScene& get_ray_scene()
+    {
+        return s_ray_scene;
+    }
+
     static RenderResourceCache& get_resource_cache()
     {
         return s_resource_cache;
@@ -154,6 +160,7 @@ private:
     inline static uint32_t              s_generation = 0;
     inline static Vector<GRIBufferPtr>  s_retired;
     inline static RenderResourceCache   s_resource_cache;
+    inline static RayScene              s_ray_scene;
     inline static MaterialFactory       s_material_factory;
     inline static FrameUniformAllocator s_frame_alloc;
     inline static GlobalEngineCache     s_global_cache;

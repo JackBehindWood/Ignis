@@ -9,8 +9,6 @@
 #include "Ignis/Rendering/Pipeline/FrameData.h"
 #include "Ignis/Rendering/Pipeline/DevelopSettings.h"
 #include "Ignis/Rendering/Pipeline/SceneSettings.h"
-#include "Ignis/Rendering/Pipeline/ProbeCubes.h"
-#include "Ignis/Rendering/Pipeline/ProbeVolumes.h"
 
 namespace Ignis
 {
@@ -98,53 +96,29 @@ struct MovedProxy
     Math::Mat4f previous_world;
 };
 
-struct ReflectionProbe
-{
-    uint64_t    key; // its entity, from frame to frame
-    Math::Vec3f position;
-    Math::Quatf rotation;
-    Math::Vec3f half_extents;
-    float       blend_distance;
-    float       intensity;
-    int32_t     priority;
-    bool        box_projection;
-};
-
-struct ProbeVolumeBox
-{
-    Math::Vec3f position;
-    Math::Quatf rotation;
-    Math::Vec3f half_extents;
-    float       spacing;
-};
-
 struct RenderScene
 {
-    Vector<GPUInstanceData>       instance_data; // indexed by DrawProxy::entity_index
-    Vector<CullProxy>             cull_proxies;  // parallel to instance_data
-    Vector<PBRMaterialParams>     materials;     // one row per material in use
-    Vector<DrawProxy>             depth_proxies; // sorted front-to-back, opaques only
-    Vector<DrawProxy>             fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
-    GPUFrameData                  frame_data;
-    Vector<GPULightData>          lights;         // directional, then point and spot by importance
-    Vector<ShadowSource>          shadow_sources; // parallel to lights
-    Math::Frustum                 frustum;        // camera frustum for GPU cull pass
-    CameraData                    camera;
-    Vector<DrawProxy>             caster_proxies; // everything that casts shadows, seen or not
-    Vector<ReflectionProbe>       probes;         // highest priority first
-    SharedPtr<const ProbeCubes>   probe_cubes;
-    Vector<ProbeVolumeBox>        volume_boxes;
-    SharedPtr<const ProbeVolumes> probe_volumes;
-    Vector<GPULightData>          all_local_lights; // every point, spot and rect light, seen or not
-    float                         shadow_distance = 60.0f;
-    bool                          has_sky         = false;
-    SkyCamera                     sky_camera;
-    String                        environment_key;                   // the photographed sky, as the scene names it
-    Math::Vec3f                   sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
-    Vector<MovedProxy>            moved;                             // visible ones
-    uint64_t                      scene_revision = 0;
-    DevelopSettings               develop;
-    SceneSettings                 settings; // of the modules
+    Vector<GPUInstanceData>   instance_data; // indexed by DrawProxy::entity_index
+    Vector<CullProxy>         cull_proxies;  // parallel to instance_data
+    Vector<PBRMaterialParams> materials;     // one row per material in use
+    Vector<DrawProxy>         depth_proxies; // sorted front-to-back, opaques only
+    Vector<DrawProxy>         fwd_proxies;   // sorted by fwd_key (opaque state-min, then transparents)
+    GPUFrameData              frame_data;
+    Vector<GPULightData>      lights;         // directional, then point and spot by importance
+    Vector<ShadowSource>      shadow_sources; // parallel to lights
+    Math::Frustum             frustum;        // camera frustum for GPU cull pass
+    CameraData                camera;
+    Vector<DrawProxy>         caster_proxies;   // everything that casts shadows, seen or not
+    Vector<GPULightData>      all_local_lights; // every point, spot and rect light, seen or not
+    float                     shadow_distance = 60.0f;
+    bool                      has_sky         = false;
+    SkyCamera                 sky_camera;
+    String                    environment_key;                   // the photographed sky, as the scene names it
+    Math::Vec3f               sky_radiance = {1.0f, 1.0f, 1.0f}; // of the sky's maps: the sun's under an atmosphere
+    Vector<MovedProxy>        moved;                             // visible ones
+    uint64_t                  scene_revision = 0;
+    DevelopSettings           develop;
+    SceneSettings             settings; // of the modules
 };
 
 } // namespace Ignis

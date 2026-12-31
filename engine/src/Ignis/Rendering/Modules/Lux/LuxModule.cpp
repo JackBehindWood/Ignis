@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "LuxModule.h"
+#include "LuxScene.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
@@ -53,21 +54,22 @@ struct GatherParams
 
 ProbeSet probe_set(const RenderScene& rs)
 {
-    ProbeSet set;
-    if (rs.probe_volumes)
+    const LuxScene& lux = rs.settings.get<LuxScene>();
+    ProbeSet        set;
+    if (lux.probe_volumes)
     {
-        set.count[1] = static_cast<uint32_t>(rs.probe_volumes->volumes.size());
-        std::copy(rs.probe_volumes->volumes.begin(), rs.probe_volumes->volumes.end(), set.volumes);
+        set.count[1] = static_cast<uint32_t>(lux.probe_volumes->volumes.size());
+        std::copy(lux.probe_volumes->volumes.begin(), lux.probe_volumes->volumes.end(), set.volumes);
     }
-    for (const ReflectionProbe& probe : rs.probes)
+    for (const ReflectionProbe& probe : lux.probes)
     {
-        if (!rs.probe_cubes)
+        if (!lux.probe_cubes)
         {
             break;
         }
-        const auto cube = rs.probe_cubes->index.find(probe.key);
+        const auto cube = lux.probe_cubes->index.find(probe.key);
         // One added since the last bake has nothing to show yet.
-        if (cube == rs.probe_cubes->index.end() || set.count[0] == k_max_reflection_probes)
+        if (cube == lux.probe_cubes->index.end() || set.count[0] == k_max_reflection_probes)
         {
             continue;
         }
@@ -86,8 +88,8 @@ ProbeSet probe_set(const RenderScene& rs)
 void LuxModule::configure(ViewRequest& request)
 {
     const uint32_t shown = request.view.scene_debug_mode();
-    if (request.scene.probe_volumes && request.view.sky_behind && request.view.screen_effects &&
-        (shown == 0 || shown >= 9))
+    if (request.scene.settings.get<LuxScene>().probe_volumes && request.view.sky_behind &&
+        request.view.screen_effects && (shown == 0 || shown >= 9))
     {
         request.needs.surfaces = true;
     }
@@ -99,8 +101,6 @@ void LuxModule::create_pipelines(PipelineContext& context)
     empty.size    = 16;
     empty.usage   = GRIBufferUsage::StorageBuffer;
     m_no_volumes  = RenderSystem::get_gri()->create_buffer(empty);
-    m_rays        = context.compute("modules/lux/ray_view.hlsl", "CSRays");
-    m_show        = context.compute("modules/lux/ray_view.hlsl", "CSShow");
     m_show_probes = context.compute("modules/lux/probe_view.hlsl", "CSShow");
     m_gather      = context.compute("modules/lux/gather.hlsl");
     if (!m_no_gather)
@@ -132,14 +132,14 @@ void LuxModule::create_pipelines(PipelineContext& context)
 
 void LuxModule::record(RecordPoint point, RecordContext& context)
 {
-    if (point == RecordPoint::Debug &&
-        (context.view.debug_mode == k_ray_view || context.view.debug_mode == k_volume_view))
+    if (point == RecordPoint::Debug && context.view.debug_mode == k_volume_view)
     {
-        record_ray_view(context);
+        record_probe_view(context);
         return;
     }
-    const RenderScene& rs = context.scene;
-    if (point != RecordPoint::AfterGeometry || (!rs.probe_cubes && !rs.probe_volumes))
+    const RenderScene& rs  = context.scene;
+    const LuxScene&    lux = rs.settings.get<LuxScene>();
+    if (point != RecordPoint::AfterGeometry || (!lux.probe_cubes && !lux.probe_volumes))
     {
         return;
     }
@@ -167,10 +167,10 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
     published.add("g_probes", block.buffer, block.offset);
     published.add("g_probe_cubes",
                   context.builder.import_texture("probe_cubes",
-                                                 rs.probe_cubes ? rs.probe_cubes->cubes.get() : m_no_probes.get()));
+                                                 lux.probe_cubes ? lux.probe_cubes->cubes.get() : m_no_probes.get()));
     published.add("g_volume_data",
-                  context.builder.import_buffer("probe_volumes",
-                                                rs.probe_volumes ? rs.probe_volumes->data.get() : m_no_volumes.get()));
+                  context.builder.import_buffer("probe_volumes", lux.probe_volumes ? lux.probe_volumes->data.get()
+                                                                                   : m_no_volumes.get()));
 }
 
 void LuxModule::add_gather(RecordContext& context, const ScreenInputs& screen, const ProbeSet& set,
@@ -190,9 +190,10 @@ void LuxModule::add_gather(RecordContext& context, const ScreenInputs& screen, c
 
     RGBuilder&          builder = context.builder;
     const RGTextureDesc desc{params.half_size[0], params.half_size[1], GRIPixelFormat::RGBA16Float, 1, 1, true};
-    light                     = builder.create_texture("volume_light", desc);
-    guide                     = builder.create_texture("volume_guide", desc);
-    const RGBufferHandle data = builder.import_buffer("probe_volumes_gather", context.scene.probe_volumes->data.get());
+    light = builder.create_texture("volume_light", desc);
+    guide = builder.create_texture("volume_guide", desc);
+    const RGBufferHandle data =
+        builder.import_buffer("probe_volumes_gather", context.scene.settings.get<LuxScene>().probe_volumes->data.get());
     builder.read_texture(screen.depth);
     builder.read_texture(screen.normal);
     builder.read_storage_buffer(data);
@@ -213,94 +214,43 @@ void LuxModule::add_gather(RecordContext& context, const ScreenInputs& screen, c
                              });
 }
 
-void LuxModule::record_ray_view(RecordContext& context)
+void LuxModule::record_probe_view(RecordContext& context)
 {
-    GRIAccelerationStructure* scene  = m_ray_scene.update(context.scene);
-    SurfaceImages*            images = context.blackboard.find<SurfaceImages>();
-    const bool                probes = context.view.debug_mode == k_volume_view;
-    if (!scene || !images || !m_rays || !m_show || !m_show_probes)
+    SurfaceImages* images = context.blackboard.find<SurfaceImages>();
+    PrimaryRays    primary;
+    if (!images || !m_show_probes || !m_primary.add_primary_rays(context.view, context.scene, context.builder, primary))
     {
         return;
     }
-    struct
-    {
-        Math::Mat4f inverse_view_projection;
-        Math::Vec3f camera;
-        uint32_t    width, height, pad[3];
-    } params{};
-    const ViewState& state         = context.view.state();
-    params.inverse_view_projection = inverse_view_projection_at_camera(context.scene.camera, {});
-    params.camera                  = context.scene.camera.position;
-    params.width                   = state.width;
-    params.height                  = state.height;
+    const ProbeSet set = probe_set(context.scene);
+    VolumeList     list;
+    list.count[0] = set.count[1];
+    std::copy(std::begin(set.volumes), std::end(set.volumes), list.volumes);
 
-    RGBuilder&     builder = context.builder;
-    const uint32_t count   = state.width * state.height;
-    const auto     rays    = builder.create_buffer(
-        "ray_view_rays", {count * static_cast<uint32_t>(sizeof(GRIRay)), GRIBufferUsage::StorageBuffer});
-    const auto hits = builder.create_buffer(
-        "ray_view_hits", {count * static_cast<uint32_t>(sizeof(GRIRayHit)), GRIBufferUsage::StorageBuffer});
-    const RGTextureHandle out =
-        builder.create_texture("ray_view", {state.width, state.height, GRIPixelFormat::RGBA16Float, 1, 1, true});
-    const uint32_t groups_x = (state.width + 7) / 8;
-    const uint32_t groups_y = (state.height + 7) / 8;
-
-    builder.write_storage_buffer(rays);
-    builder.add_compute_pass(
-        "RayViewRays",
-        [pipeline = m_rays, params, rays, groups_x, groups_y](const RGResources& resources, GRICommandList& cmd)
-        {
-            ShaderBinder binder(cmd, *pipeline);
-            bind_uniform(binder, "g_params", &params, sizeof(params));
-            binder.storage_buffer("g_rays", resources.get(rays));
-            cmd.dispatch(groups_x, groups_y, 1);
-        });
-    builder.read_storage_buffer(rays);
-    builder.write_storage_buffer(hits);
-    builder.add_compute_pass("RayViewTrace",
-                             [scene, rays, hits, count](const RGResources& resources, GRICommandList& cmd)
-                             { cmd.trace_rays(scene, resources.get(rays), resources.get(hits), count); });
-    if (probes)
-    {
-        const ProbeSet set = probe_set(context.scene);
-        VolumeList     list;
-        list.count[0] = set.count[1];
-        std::copy(std::begin(set.volumes), std::end(set.volumes), list.volumes);
-        const RGBufferHandle data = builder.import_buffer(
-            "probe_view_data",
-            context.scene.probe_volumes ? context.scene.probe_volumes->data.get() : m_no_volumes.get());
-        builder.read_storage_buffer(rays);
-        builder.read_storage_buffer(hits);
-        builder.read_storage_buffer(data);
-        builder.write_storage_texture(out);
-        builder.add_compute_pass("ProbeViewShow",
-                                 [pipeline = m_show_probes, params, list, rays, hits, data, out, groups_x,
-                                  groups_y](const RGResources& resources, GRICommandList& cmd)
-                                 {
-                                     ShaderBinder binder(cmd, *pipeline);
-                                     bind_uniform(binder, "g_params", &params, sizeof(params));
-                                     bind_uniform(binder, "g_volumes", &list, sizeof(list));
-                                     binder.storage_buffer("g_rays", resources.get(rays));
-                                     binder.storage_buffer("g_hits", resources.get(hits));
-                                     binder.storage_buffer("g_volume_data", resources.get(data));
-                                     binder.storage_texture("g_out", resources.get(out));
-                                     cmd.dispatch(groups_x, groups_y, 1);
-                                 });
-        images->color = out;
-        return;
-    }
-    builder.read_storage_buffer(hits);
+    RGBuilder&            builder = context.builder;
+    const RGTextureHandle out     = builder.create_texture(
+        "probe_view", {primary.params.width, primary.params.height, GRIPixelFormat::RGBA16Float, 1, 1, true});
+    const RGBufferHandle data =
+        builder.import_buffer("probe_view_data", context.scene.settings.get<LuxScene>().probe_volumes
+                                                     ? context.scene.settings.get<LuxScene>().probe_volumes->data.get()
+                                                     : m_no_volumes.get());
+    builder.read_storage_buffer(primary.rays);
+    builder.read_storage_buffer(primary.hits);
+    builder.read_storage_buffer(data);
     builder.write_storage_texture(out);
-    builder.add_compute_pass(
-        "RayViewShow",
-        [pipeline = m_show, params, hits, out, groups_x, groups_y](const RGResources& resources, GRICommandList& cmd)
-        {
-            ShaderBinder binder(cmd, *pipeline);
-            bind_uniform(binder, "g_params", &params, sizeof(params));
-            binder.storage_buffer("g_hits", resources.get(hits));
-            binder.storage_texture("g_out", resources.get(out));
-            cmd.dispatch(groups_x, groups_y, 1);
-        });
+    builder.add_compute_pass("ProbeViewShow",
+                             [pipeline = m_show_probes, params = primary.params, list, rays = primary.rays,
+                              hits = primary.hits, data, out](const RGResources& resources, GRICommandList& cmd)
+                             {
+                                 ShaderBinder binder(cmd, *pipeline);
+                                 bind_uniform(binder, "g_params", &params, sizeof(params));
+                                 bind_uniform(binder, "g_volumes", &list, sizeof(list));
+                                 binder.storage_buffer("g_rays", resources.get(rays));
+                                 binder.storage_buffer("g_hits", resources.get(hits));
+                                 binder.storage_buffer("g_volume_data", resources.get(data));
+                                 binder.storage_texture("g_out", resources.get(out));
+                                 cmd.dispatch((params.width + 7) / 8, (params.height + 7) / 8, 1);
+                             });
     images->color = out;
 }
 

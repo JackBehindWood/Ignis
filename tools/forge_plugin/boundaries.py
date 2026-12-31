@@ -38,7 +38,7 @@ def engine_boundaries(project_root: Path) -> BoundarySpec:
     # Light and environment data lies under the pipelines; the shadow views are built from a whole scene.
     lower.append(spec.files("lighting", "Ignis/Rendering/Lighting/{Light,Ltc,Environment,PhotoSun,ProceduralSky}*"))
     interface = spec.files("module-interface", "Ignis/Rendering/Modules/{RenderModule,Roles,Contexts,ModuleRegistry}.{h,cpp}")
-    modules = [spec.module(f"Ignis/Rendering/Modules/{name}") for name in ("Shadow", "Atmosphere", "Bounce", "Resolve", "Post")]
+    modules = [spec.module(f"Ignis/Rendering/Modules/{name}") for name in ("Shadow", "Atmosphere", "Bounce", "Lux", "Resolve", "Post")]
     upper = [spec.module(f"Ignis/Rendering/{name}") for name in ("Pipeline", "Passes")]
     upper.append(spec.files("shadow-maps", "Ignis/Rendering/Lighting/Shadow*"))
     spec.forbid(lower, upper, because="pipelines are built on these, not the other way round")

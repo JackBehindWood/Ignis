@@ -1,4 +1,6 @@
 // Lights what a volume's probes see and folds it into them. One dispatch of each kernel an iteration.
+#include "include/RayTracing.hlsl"
+
 struct Volume
 {
     float4 position;
@@ -19,50 +21,6 @@ struct Params
     uint   lights;     // each ray's shadow rays
     float  blend;      // share of this iteration's estimate
     uint   pad;
-};
-
-struct Ray
-{
-    float3 origin;
-    float  t_min;
-    float3 direction;
-    float  t_max;
-};
-
-struct Hit
-{
-    float  t;
-    uint   instance;
-    uint   primitive;
-    uint   front_face;
-    float2 barycentric;
-    float2 pad;
-};
-
-struct Instance
-{
-    float4x4 world;
-    uint     material;
-    uint     first_index;
-    int      base_vertex;
-    uint     pad;
-};
-
-struct Material
-{
-    float4 albedo;
-    float4 emissive;
-    uint   albedo_tex;
-    uint   normal_tex;
-    uint   roughness_tex;
-    uint   metallic_tex;
-    uint   ao_tex;
-    uint   emissive_tex;
-    float  alpha_cutoff;
-    float  emissive_intensity;
-    float  roughness;
-    float  metallic;
-    float2 pad;
 };
 
 struct Light
@@ -88,8 +46,8 @@ RWStructuredBuffer<Ray>    g_shadow_rays : register(u2, space11);
 StructuredBuffer<Hit>      g_shadow_hits : register(t0, space12);
 StructuredBuffer<float4>   g_vertices : register(t0, space13); // three a vertex, its position first
 StructuredBuffer<uint>     g_indices : register(t0, space14);
-StructuredBuffer<Instance> g_instances : register(t0, space15);
-StructuredBuffer<Material> g_materials : register(t0, space16);
+StructuredBuffer<RayInstance> g_instances : register(t0, space15);
+StructuredBuffer<RayMaterial> g_materials : register(t0, space16);
 StructuredBuffer<Light>    g_lights : register(t0, space17);
 RWStructuredBuffer<float4> g_radiance : register(u3, space18); // a ray: rgb, and the distance it saw
 RWStructuredBuffer<float4> g_out : register(u4, space19);
@@ -99,6 +57,7 @@ StructuredBuffer<float4>   g_volume_data : register(t0, space20); // the bounce 
 #define g_volume_list  g_params.volumes
 #include "modules/lux/VolumeSample.hlsl"
 #include "Lights.hlsl"
+#include "RaySurface.hlsl"
 
 #define SKY_DISTANCE 10000.0
 #define PI           3.14159265
@@ -189,32 +148,8 @@ void CSRelocate(uint3 id : SV_DispatchThreadID)
         float4(1.0, volume_turn(volume.rotation, local));
 }
 
-struct Surface
-{
-    float3   position;
-    float3   normal; // towards the ray
-    Material material;
-};
-
-Surface surface_at(Ray ray, Hit hit)
-{
-    Instance instance = g_instances[hit.instance];
-    float3   corner[3];
-    for (uint k = 0; k < 3; ++k)
-    {
-        uint index = g_indices[instance.first_index + hit.primitive * 3 + k] + instance.base_vertex;
-        corner[k]  = mul(instance.world, float4(g_vertices[index * 3].xyz, 1.0)).xyz;
-    }
-    Surface s;
-    s.position = ray.origin + ray.direction * hit.t;
-    s.normal   = normalize(cross(corner[1] - corner[0], corner[2] - corner[0]));
-    s.normal   = dot(s.normal, ray.direction) > 0.0 ? -s.normal : s.normal;
-    s.material = g_materials[instance.material];
-    return s;
-}
-
 // Irradiance a light would give the surface unshadowed, and the way to it.
-float3 light_on(Light light, Surface s, out float3 to_light, out float distance)
+float3 light_on(Light light, RaySurface s, out float3 to_light, out float distance)
 {
     float3 irradiance = light.color * light.intensity;
     if (light.type == 0)
@@ -255,7 +190,7 @@ void CSShadowRays(uint3 id : SV_DispatchThreadID)
         shadow.t_max = -1.0; // hits nothing
         if (hit.t >= 0.0 && hit.front_face != 0)
         {
-            Surface s = surface_at(g_rays[id.x], hit);
+            RaySurface s = ray_surface(g_rays[id.x], hit);
             float3  to_light;
             float   distance;
             if (any(light_on(g_lights[k], s, to_light, distance) > 0.0))
@@ -285,7 +220,7 @@ void CSShade(uint3 id : SV_DispatchThreadID)
     }
     else if (hit.t >= 0.0)
     {
-        Surface s     = surface_at(ray, hit);
+        RaySurface s     = ray_surface(ray, hit);
         float3  light = float3(0.0, 0.0, 0.0);
         for (uint k = 0; k < g_params.lights; ++k)
         {

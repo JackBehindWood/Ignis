@@ -501,6 +501,7 @@ void Renderer::warmup_system_shaders(const Path& engine_shaders_root)
 void Renderer::shutdown()
 {
     s_retired.clear();
+    s_ray_scene.clear();
     s_frame_alloc.shutdown();
     s_material_factory.clear();
     s_resource_cache.clear();

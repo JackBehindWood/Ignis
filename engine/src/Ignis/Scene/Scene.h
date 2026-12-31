@@ -3,8 +3,8 @@
 #include "entt/entt.hpp"
 #include "Ignis/Rendering/Pipeline/CameraData.h"
 #include "Ignis/Core/UUID.h"
-#include "Ignis/Rendering/Pipeline/ProbeCubes.h"
-#include "Ignis/Rendering/Pipeline/ProbeVolumes.h"
+#include "Ignis/Rendering/Modules/Lux/ProbeCubes.h"
+#include "Ignis/Rendering/Modules/Lux/ProbeVolumes.h"
 
 namespace Ignis
 {

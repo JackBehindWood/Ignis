@@ -1,4 +1,5 @@
 #include "igpch.h"
+#include "Ignis/Rendering/Modules/Lux/LuxScene.h"
 #include "SceneExtractor.h"
 #include "Ignis/Asset/AssetColourLut.h"
 #include "Ignis/Asset/AssetManager.h"
@@ -476,26 +477,27 @@ const RenderScene& SceneExtractor::extract(const Scene& scene, const CameraData&
                          std::tie(b.buffer_id, b.slot.first_index, b.depth_pso_id);
               });
 
-    m_scene.probe_volumes = scene.probe_volumes();
-    m_scene.volume_boxes.clear();
+    LuxScene& lux     = m_scene.settings.of<LuxScene>();
+    lux.probe_volumes = scene.probe_volumes();
+    lux.volume_boxes.clear();
     for (auto [e, volume, transform] : scene.registry().view<IrradianceVolumeComponent, TransformComponent>().each())
     {
         const Math::Vec3f half = {0.5f * Math::abs(transform.scale.x), 0.5f * Math::abs(transform.scale.y),
                                   0.5f * Math::abs(transform.scale.z)};
-        m_scene.volume_boxes.push_back({transform.position, transform.rotation, half, volume.spacing});
+        lux.volume_boxes.push_back({transform.position, transform.rotation, half, volume.spacing});
     }
-    m_scene.probe_cubes = scene.probe_cubes();
-    m_scene.probes.clear();
+    lux.probe_cubes = scene.probe_cubes();
+    lux.probes.clear();
     for (auto [e, probe, transform] : scene.registry().view<ReflectionProbeComponent, TransformComponent>().each())
     {
         const Math::Vec3f half = {0.5f * Math::abs(transform.scale.x), 0.5f * Math::abs(transform.scale.y),
                                   0.5f * Math::abs(transform.scale.z)};
         // A wider blend than the box would leave the probe faint even at its centre.
         const float blend = Math::min(probe.blend_distance, Math::min(half.x, Math::min(half.y, half.z)));
-        m_scene.probes.push_back({light_key(scene, e), transform.position, transform.rotation, half, blend,
-                                  probe.intensity, probe.priority, probe.box_projection});
+        lux.probes.push_back({light_key(scene, e), transform.position, transform.rotation, half, blend, probe.intensity,
+                              probe.priority, probe.box_projection});
     }
-    std::stable_sort(m_scene.probes.begin(), m_scene.probes.end(),
+    std::stable_sort(lux.probes.begin(), lux.probes.end(),
                      [](const ReflectionProbe& a, const ReflectionProbe& b) { return a.priority > b.priority; });
 
     // Gather lights.

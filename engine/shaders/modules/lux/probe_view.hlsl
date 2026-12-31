@@ -1,4 +1,6 @@
 // The volumes' probes as spheres over what the rays see: each side holds the light arriving from there.
+#include "include/RayTracing.hlsl"
+
 struct Volume
 {
     float4 position;
@@ -20,24 +22,6 @@ struct Volumes
 {
     uint4  count;
     Volume volumes[8];
-};
-
-struct Ray
-{
-    float3 origin;
-    float  t_min;
-    float3 direction;
-    float  t_max;
-};
-
-struct Hit
-{
-    float  t;
-    uint   instance;
-    uint   primitive;
-    uint   front_face;
-    float2 barycentric;
-    float2 pad;
 };
 
 ConstantBuffer<Params>   g_params : register(b0, space8);

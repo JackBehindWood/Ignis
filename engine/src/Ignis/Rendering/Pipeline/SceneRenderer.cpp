@@ -159,6 +159,13 @@ SceneRenderHandles SceneRenderer::render_scene(SceneView& view, const RenderScen
     record_modules(RecordPoint::Image, context);
 
     record_modules(RecordPoint::Debug, context);
+    if (view.debug_mode == RayViewPass::k_debug_mode)
+    {
+        if (const RGTextureHandle seen = m_ray_view.add(view, rs, builder); seen.is_valid())
+        {
+            images.color = seen;
+        }
+    }
     handles.color = images.color;
     if (state.temporal || state.needs.surfaces)
     {

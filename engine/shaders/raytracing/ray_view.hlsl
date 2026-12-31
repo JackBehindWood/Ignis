@@ -1,4 +1,6 @@
 // What rays see, to hold against the rasterised picture.
+#include "include/RayTracing.hlsl"
+
 struct Params
 {
     float4x4 inverse_view_projection; // with the camera at the origin
@@ -6,24 +8,6 @@ struct Params
     uint     width;
     uint     height;
     uint3    pad;
-};
-
-struct Ray
-{
-    float3 origin;
-    float  t_min;
-    float3 direction;
-    float  t_max;
-};
-
-struct Hit
-{
-    float  t;
-    uint   instance;
-    uint   primitive;
-    uint   front_face;
-    float2 barycentric;
-    float2 pad;
 };
 
 ConstantBuffer<Params>    g_params : register(b0, space8);

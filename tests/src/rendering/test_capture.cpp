@@ -1,4 +1,5 @@
 #include "igpch.h"
+#include "Ignis/Rendering/Modules/Lux/LuxScene.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
 #include <Ignis/Scene/CaptureHash.h>
@@ -88,11 +89,14 @@ TEST_SUITE("Capture")
         }
         SceneExtractor     extractor;
         const RenderScene& rs = extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, 5.0f}));
-        REQUIRE(rs.probes.size() == 2);
-        CHECK(rs.probes[0].priority == 5);
-        CHECK(rs.probes[0].half_extents.y == 1.0f);
+        REQUIRE(rs.settings.get<LuxScene>().probes.size() == 2);
+        CHECK(rs.settings.get<LuxScene>().probes[0].priority == 5);
+        CHECK(rs.settings.get<LuxScene>().probes[0].half_extents.y == 1.0f);
         scene.registry().view<ReflectionProbeComponent>().each([](auto& probe) { probe.blend_distance = 50.0f; });
-        CHECK(extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, 5.0f})).probes[0].blend_distance == 1.0f);
+        CHECK(extractor.extract(scene, IgnisTests::look_from({0.0f, 0.0f, 5.0f}))
+                  .settings.get<LuxScene>()
+                  .probes[0]
+                  .blend_distance == 1.0f);
     }
 
     TEST_CASE("a_baked_probe_shows_in_a_mirror_what_the_screen_cannot")

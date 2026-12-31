@@ -1,4 +1,5 @@
 #include "igpch.h"
+#include "Ignis/Rendering/Modules/Lux/LuxScene.h"
 #include "SceneCapture.h"
 #include "CaptureHash.h"
 #include "Ignis/Rendering/Core/Renderer.h"
@@ -147,7 +148,8 @@ bool SceneCapture::bake_changed(Scene& scene, uint32_t size)
 bool SceneCapture::bake(Scene& scene, uint32_t size, bool only_changed)
 {
     m_extractor.prepare(scene);
-    const Vector<ReflectionProbe> probes = m_extractor.extract(scene, CameraData::identity()).probes;
+    const Vector<ReflectionProbe> probes =
+        m_extractor.extract(scene, CameraData::identity()).settings.get<LuxScene>().probes;
     if (probes.empty())
     {
         scene.set_probe_cubes(nullptr);
