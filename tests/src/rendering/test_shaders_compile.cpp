@@ -31,7 +31,9 @@ TEST_SUITE("ShaderSources")
                                                                        {"CSReflectTrace", GRIShaderStage::Compute},
                                                                        {"CSReflectResolve", GRIShaderStage::Compute},
                                                                        {"CSReflectUpsample", GRIShaderStage::Compute},
-                                                                       {"CSScreenDebug", GRIShaderStage::Compute}};
+                                                                       {"CSScreenDebug", GRIShaderStage::Compute},
+                                                                       {"CSRays", GRIShaderStage::Compute},
+                                                                       {"CSShow", GRIShaderStage::Compute}};
 
         HlslSpirvCompiler hlsl;
         hlsl.set_include_dirs({engine / "include", engine});

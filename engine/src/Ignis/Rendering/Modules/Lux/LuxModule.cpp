@@ -4,6 +4,7 @@
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Core/ShaderBinder.h"
 #include "Ignis/Rendering/Modules/Contexts.h"
+#include "Ignis/Rendering/Passes/DeferredLightingPass.h"
 #include "Ignis/Rendering/Pipeline/RenderScene.h"
 #include "Ignis/Rendering/Pipeline/SceneView.h"
 #include "Ignis/Rendering/RenderGraph/RGBlackboard.h"
@@ -53,8 +54,10 @@ ProbeSet probe_set(const RenderScene& rs)
 
 } // namespace
 
-void LuxModule::create_pipelines(PipelineContext&)
+void LuxModule::create_pipelines(PipelineContext& context)
 {
+    m_rays = context.compute("modules/lux/ray_view.hlsl", "CSRays");
+    m_show = context.compute("modules/lux/ray_view.hlsl", "CSShow");
     if (m_no_probes)
     {
         return;
@@ -74,6 +77,11 @@ void LuxModule::create_pipelines(PipelineContext&)
 
 void LuxModule::record(RecordPoint point, RecordContext& context)
 {
+    if (point == RecordPoint::Debug && context.view.debug_mode == k_ray_view)
+    {
+        record_ray_view(context);
+        return;
+    }
     const RenderScene& rs = context.scene;
     // Captures do not reflect probes: theirs would be the last bake's.
     if (point != RecordPoint::AfterGeometry || !context.view.sky_behind || !rs.probe_cubes)
@@ -85,6 +93,67 @@ void LuxModule::record(RecordPoint point, RecordContext& context)
     const FrameUniformAllocator::Allocation block     = Renderer::get_frame_allocator().allocate(&set, sizeof(set));
     published.add("g_probes", block.buffer, block.offset);
     published.add("g_probe_cubes", context.builder.import_texture("probe_cubes", rs.probe_cubes->cubes.get()));
+}
+
+void LuxModule::record_ray_view(RecordContext& context)
+{
+    GRIAccelerationStructure* scene  = m_ray_scene.update(context.scene);
+    SurfaceImages*            images = context.blackboard.find<SurfaceImages>();
+    if (!scene || !images || !m_rays || !m_show)
+    {
+        return;
+    }
+    struct
+    {
+        Math::Mat4f inverse_view_projection;
+        Math::Vec3f camera;
+        uint32_t    width, height, pad[3];
+    } params{};
+    const ViewState& state         = context.view.state();
+    params.inverse_view_projection = inverse_view_projection_at_camera(context.scene.camera, {});
+    params.camera                  = context.scene.camera.position;
+    params.width                   = state.width;
+    params.height                  = state.height;
+
+    RGBuilder&     builder = context.builder;
+    const uint32_t count   = state.width * state.height;
+    const auto     rays    = builder.create_buffer(
+        "ray_view_rays", {count * static_cast<uint32_t>(sizeof(GRIRay)), GRIBufferUsage::StorageBuffer});
+    const auto hits = builder.create_buffer(
+        "ray_view_hits", {count * static_cast<uint32_t>(sizeof(GRIRayHit)), GRIBufferUsage::StorageBuffer});
+    const RGTextureHandle out =
+        builder.create_texture("ray_view", {state.width, state.height, GRIPixelFormat::RGBA16Float, 1, 1, true});
+    const uint32_t groups_x = (state.width + 7) / 8;
+    const uint32_t groups_y = (state.height + 7) / 8;
+
+    builder.write_storage_buffer(rays);
+    builder.add_compute_pass(
+        "RayViewRays",
+        [pipeline = m_rays, params, rays, groups_x, groups_y](const RGResources& resources, GRICommandList& cmd)
+        {
+            ShaderBinder binder(cmd, *pipeline);
+            bind_uniform(binder, "g_params", &params, sizeof(params));
+            binder.storage_buffer("g_rays", resources.get(rays));
+            cmd.dispatch(groups_x, groups_y, 1);
+        });
+    builder.read_storage_buffer(rays);
+    builder.write_storage_buffer(hits);
+    builder.add_compute_pass("RayViewTrace",
+                             [scene, rays, hits, count](const RGResources& resources, GRICommandList& cmd)
+                             { cmd.trace_rays(scene, resources.get(rays), resources.get(hits), count); });
+    builder.read_storage_buffer(hits);
+    builder.write_storage_texture(out);
+    builder.add_compute_pass(
+        "RayViewShow",
+        [pipeline = m_show, params, hits, out, groups_x, groups_y](const RGResources& resources, GRICommandList& cmd)
+        {
+            ShaderBinder binder(cmd, *pipeline);
+            bind_uniform(binder, "g_params", &params, sizeof(params));
+            binder.storage_buffer("g_hits", resources.get(hits));
+            binder.storage_texture("g_out", resources.get(out));
+            cmd.dispatch(groups_x, groups_y, 1);
+        });
+    images->color = out;
 }
 
 void LuxModule::bind_neutral(ShaderBinder& binder) const

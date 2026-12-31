@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Ignis/Rendering/Core/PipelineEntry.h"
 #include "Ignis/Rendering/GRI/GRIResource.h"
+#include "Ignis/Rendering/RayTracing/RayScene.h"
 #include "Ignis/Rendering/Modules/RenderModule.h"
 #include "Ignis/Rendering/Modules/Roles.h"
 
@@ -15,10 +17,12 @@ public:
     using Provides                     = TypeList<WorldLightRole>;
     // What the probes alone reflect.
     static constexpr uint32_t k_probe_view = 30;
+    // Primary rays against the ray tracing scene.
+    static constexpr uint32_t k_ray_view = 31;
 
     std::span<const DebugView> debug_views() const override
     {
-        static constexpr DebugView k_views[] = {{.mode = k_probe_view, .in_scene = true}};
+        static constexpr DebugView k_views[] = {{.mode = k_probe_view, .in_scene = true}, {.mode = k_ray_view}};
         return k_views;
     }
 
@@ -27,7 +31,12 @@ public:
     void bind_neutral(ShaderBinder& binder) const override;
 
 private:
-    GRITexture2DPtr m_no_probes; // bound where nothing is baked
+    void record_ray_view(RecordContext& context);
+
+    GRITexture2DPtr                 m_no_probes; // bound where nothing is baked
+    SharedPtr<ComputePipelineEntry> m_rays;
+    SharedPtr<ComputePipelineEntry> m_show;
+    RayScene                        m_ray_scene;
 };
 
 } // namespace Ignis

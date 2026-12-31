@@ -1,6 +1,6 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
-#include "../support/gpu.h"
+#include "../support/scene.h"
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Rendering/Core/RenderSystem.h"
 
@@ -60,5 +60,19 @@ TEST_SUITE("RayTracing")
         CHECK(hits[1].front_face == 1);
         CHECK(hits[2].front_face == 0);
         CHECK(hits[3].t < 0.0f);
+    }
+
+    TEST_CASE("the_ray_view_sees_what_the_raster_does")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, 0.0f, 0.0f}, {2.0f, 2.0f, 2.0f});
+        const CameraData camera = IgnisTests::look_from({0.0f, 0.0f, 6.0f});
+
+        const IgnisTests::Image seen = IgnisTests::render(scene, camera, 64, 31);
+        // The cube in the middle, coloured and facing the ray; nothing in the corner.
+        CHECK(seen.at(0.0f, 0.0f).y > 20.0f);
+        CHECK(seen.at(-0.9f, 0.9f).y == 0.0f);
+        CHECK(seen.at(-0.9f, 0.9f).x == 0.0f);
     }
 }
