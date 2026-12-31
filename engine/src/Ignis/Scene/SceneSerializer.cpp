@@ -1,5 +1,6 @@
 #include "igpch.h"
 #include "SceneSerializer.h"
+#include "ProbeBakeFile.h"
 #include "Ignis/Math/Photometry.h"
 #include "Scene.h"
 #include "Entity.h"
@@ -303,6 +304,7 @@ void SceneSerializer::serialize(const Scene& scene, const Path& path)
     writer.end_sequence();
     writer.end_map();
     writer.write(path);
+    save_probe_bake(scene, path);
 }
 
 bool SceneSerializer::deserialize(Scene& scene, const Path& path)
@@ -320,6 +322,8 @@ bool SceneSerializer::deserialize(Scene& scene, const Path& path)
     {
         return false;
     }
+
+    load_probe_bake(scene, path);
 
     const YAML::Node entities_node = scene_node["entities"];
     if (!entities_node)

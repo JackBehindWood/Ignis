@@ -1,6 +1,7 @@
 #include "igpch.h"
 #include "doctest/doctest.h"
 #include "../support/scene.h"
+#include <Ignis/Scene/ProbeBakeFile.h>
 #include "Ignis/Rendering/Core/Renderer.h"
 #include "Ignis/Scene/SceneCapture.h"
 
@@ -118,6 +119,13 @@ TEST_SUITE("Capture")
         capture.bake(scene, 32);
         CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x > 150.0f);
         // The probe view alone, on the same mirror.
+        CHECK(IgnisTests::render(scene, camera, 64, 30).at(0.0f, 0.0f).x > 150.0f);
+
+        // Saved and read back, the mirror shows the same.
+        const Path file = Filesystem::temp_directory_path() / "ignis_probe_bake.igscene";
+        save_probe_bake(scene, file);
+        scene.set_probe_cubes(nullptr);
+        load_probe_bake(scene, file);
         CHECK(IgnisTests::render(scene, camera, 64, 30).at(0.0f, 0.0f).x > 150.0f);
         Renderer::set_disabled_modules({"lux"});
         CHECK(IgnisTests::render(scene, camera).at(0.0f, 0.0f).x < 10.0f);

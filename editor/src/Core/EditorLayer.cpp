@@ -16,6 +16,7 @@
 #include <Ignis/Core/Input.h>
 #include <Ignis/Events/KeyEvent.h>
 #include <Ignis/Scene/SceneRegistry.h>
+#include <Ignis/Scene/ProbeBakeFile.h>
 #include <Ignis/Scene/SceneSerializer.h>
 #include "Commands/SceneCommands.h"
 #include "Editing/SceneEditorContext.h"
@@ -229,6 +230,10 @@ void EditorLayer::render()
     {
         m_context.bake_probes_requested = false;
         m_probe_capture.bake(m_play.scene());
+        if (m_context.current_scene_path && !m_play.playing())
+        {
+            save_probe_bake(*m_context.scene, *m_context.current_scene_path);
+        }
         m_viewport.view.reset_history();
     }
 
