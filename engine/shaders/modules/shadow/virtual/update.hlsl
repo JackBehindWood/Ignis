@@ -23,7 +23,7 @@ RWStructuredBuffer<uint>        g_mask    : register(u5, space12);
 void ClearMain(uint3 id : SV_DispatchThreadID)
 {
     if (id.x >= VSM_ENTRIES) { return; }
-    if (id.x < 16u) { g_counts[id.x] = 0u; }
+    if (id.x < VSM_COUNT_WORDS) { g_counts[id.x] = 0u; }
     if (id.x < VSM_MASK_WORDS) { g_mask[id.x] = 0u; }
     g_table[id.x] = 0u;
     // What is always asked for: the sun's base map and each local map's one page mip.
@@ -57,7 +57,7 @@ void PagesMain(uint3 id : SV_DispatchThreadID)
     }
     if (page.generation != map.generation || g_update.all_dirty != 0u)
     {
-        page.dirty      = 1u;
+        page.dirty      = page.dirty != 0u ? page.dirty : g_update.frame;
         page.generation = map.generation;
     }
     for (uint i = 0; i < g_update.sphere_count && page.dirty == 0u; ++i)
@@ -66,7 +66,7 @@ void PagesMain(uint3 id : SV_DispatchThreadID)
         if (g_spheres[i].w >= 0.0 && vsm_sphere_pages(map, slot, mip, g_spheres[i], low, high) &&
             all(local >= low) && all(local <= high))
         {
-            page.dirty = 1u;
+            page.dirty = g_update.frame;
         }
     }
     g_pages[id.x]                                  = page;

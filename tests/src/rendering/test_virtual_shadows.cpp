@@ -397,6 +397,49 @@ TEST_SUITE("VirtualShadows")
         CHECK(viewer.stats().dropped_pairs == 0);
     }
 
+    TEST_CASE("redraws_beyond_the_budget_wait_their_turn")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        floor_and_box(scene);
+        Entity sun = add_light(scene, Kind::Sun);
+        Viewer kept(scene, true);
+        kept.view.virtual_shadow_budget = 2;
+        const auto before               = kept.frame(scene, 60);
+        CHECK(kept.stats().drawn == 0);
+        const uint32_t pages = kept.stats().requested;
+
+        IgnisTests::aim(sun, {-0.5f, -1.0f, -0.3f});
+        kept.frame(scene);
+        // The sun's base map is always drawn.
+        CHECK(kept.stats().drawn <= 2 + k_vsm_base_pages * k_vsm_base_pages);
+        CHECK(kept.stats().drawn < pages);
+        const auto after = kept.frame(scene, 60);
+        CHECK(kept.stats().drawn == 0);
+        Viewer     fresh(scene, true);
+        const auto wanted = fresh.frame(scene, 3);
+        CHECK(differing(after, wanted) < 0.002f);
+        CHECK(differing(before, wanted) > 0.002f);
+    }
+
+    TEST_CASE("a_point_light_keeps_its_pages_as_the_camera_pulls_back")
+    {
+        IgnisTests::init_renderer();
+        Scene scene;
+        floor_and_box(scene);
+        add_light(scene, Kind::Point);
+        Viewer viewer(scene, true);
+        // Large enough that the light's atlas tile would shrink with distance.
+        viewer.view.resize(1024, 1024);
+        viewer.frame(scene);
+        REQUIRE_FALSE(viewer.view.state().shadow_draws.empty());
+        const Math::Mat4f near_face = viewer.view.state().shadow_draws.front().view.view_projection;
+        viewer.camera               = IgnisTests::look_from({0.0f, 40.0f, -60.0f});
+        viewer.frame(scene);
+        const Math::Mat4f far_face = viewer.view.state().shadow_draws.front().view.view_projection;
+        CHECK(std::memcmp(&far_face, &near_face, sizeof(Math::Mat4f)) == 0);
+    }
+
     TEST_CASE("the_page_view_tells_drawn_pages_from_kept_ones")
     {
         IgnisTests::init_renderer();

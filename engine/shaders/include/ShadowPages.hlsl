@@ -19,6 +19,7 @@
 #define VSM_MASK_BASE     (VSM_SUN_LEVELS * 128u)
 #define VSM_MASK_LOCAL    (VSM_MASK_BASE + 8u)
 #define VSM_MASK_WORDS    (VSM_MASK_LOCAL + VSM_LOCAL_MAPS * 63u)
+#define VSM_COUNT_WORDS   144u // sixteen counters and a bit per page of the largest pool
 #define VSM_MARGIN_TEXELS 24.0 // the widest filter
 
 struct VirtualMap

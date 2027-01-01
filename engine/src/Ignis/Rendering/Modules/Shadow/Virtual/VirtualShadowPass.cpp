@@ -39,7 +39,7 @@ struct UpdateConstants
 
 struct AllocateConstants
 {
-    uint32_t page_count, frame, coarse_only, pad;
+    uint32_t page_count, frame, coarse_only, budget;
 };
 
 struct MarkConstants
@@ -282,6 +282,8 @@ void add_virtual_shadow_passes(RecordContext& context, VirtualShadowState& state
     mark.pixel_size              = 2.0f / (rs.camera.projection.m[5] * static_cast<float>(vs.height));
     mark.sun_levels              = state.maps.sun_levels();
 
+    const uint32_t budget = view.virtual_shadow_budget ? view.virtual_shadow_budget : state.page_count / 8;
+
     const RGBufferHandle request = builder.import_buffer("shadow_requests", state.request.get(), k_storage);
     const RGBufferHandle free    = builder.import_buffer("shadow_free", state.free.get(), k_storage);
     const RGBufferHandle counts  = builder.import_buffer("shadow_counts", state.counts.get(), k_storage);
@@ -306,62 +308,62 @@ void add_virtual_shadow_passes(RecordContext& context, VirtualShadowState& state
     {
         builder.read_storage_buffer(clusters);
     }
-    builder.add_compute_pass("ShadowPages",
-                             [&vs, &pipelines, update, mark, depth, clusters, spheres, pages, table, maps, header,
-                              request, free, counts, mask, dirty](const RGResources& resources, GRICommandList& cmd)
-                             {
-                                 AllocateConstants allocate{update.page_count, update.frame, 1u, 0u};
-                                 const auto        bind = [&](ShaderBinder& binder)
-                                 {
-                                     binder.storage_buffer("g_maps", resources.get(maps));
-                                     binder.storage_buffer("g_pages", resources.get(pages));
-                                     binder.storage_buffer("g_table", resources.get(table));
-                                     binder.storage_buffer("g_request", resources.get(request));
-                                     binder.storage_buffer("g_free", resources.get(free));
-                                     binder.storage_buffer("g_counts", resources.get(counts));
-                                     binder.storage_buffer("g_mask", resources.get(mask));
-                                     binder.storage_buffer("g_dirty", resources.get(dirty));
-                                     binder.storage_buffer("g_spheres", spheres);
-                                 };
-                                 const auto barriers = [&]()
-                                 {
-                                     for (const RGBufferHandle buffer : {pages, table, request, free, counts, mask})
-                                     {
-                                         cmd.memory_barrier(resources.get(buffer), GRIAccessFlags::ComputeWrite,
-                                                            GRIAccessFlags::ComputeRead);
-                                     }
-                                 };
-                                 const auto run = [&](const ComputePipelineEntry& pipeline, uint32_t threads)
-                                 {
-                                     ShaderBinder binder(cmd, pipeline);
-                                     bind_uniform(binder, "g_update", &update, sizeof(update));
-                                     bind_uniform(binder, "g_allocate", &allocate, sizeof(allocate));
-                                     bind(binder);
-                                     cmd.dispatch((threads + 63u) / 64u, 1, 1);
-                                     barriers();
-                                 };
-                                 run(*pipelines.reset, k_vsm_entries);
-                                 run(*pipelines.update, update.page_count);
-                                 {
-                                     ShaderBinder binder(cmd, *pipelines.mark);
-                                     bind_uniform(binder, "g_mark", &mark, sizeof(mark));
-                                     bind_lights(binder, vs.lights,
-                                                 clusters.is_valid() ? resources.get(clusters) : nullptr,
-                                                 &vs.shadow_views);
-                                     binder.uniform_buffer("g_frame", vs.frame.buffer, vs.frame.offset);
-                                     binder.storage_texture("g_depth", resources.get(depth));
-                                     binder.storage_buffer("g_maps", resources.get(maps));
-                                     binder.storage_buffer("g_header", resources.get(header));
-                                     binder.storage_buffer("g_request", resources.get(request));
-                                     cmd.dispatch((mark.half_size[0] + 7u) / 8u, (mark.half_size[1] + 7u) / 8u, 1);
-                                     barriers();
-                                 }
-                                 run(*pipelines.candidates, update.page_count);
-                                 // Coarse pages first, so that a full pool loses detail before it loses a shadow.
-                                 run(*pipelines.allocate, k_vsm_entries);
-                                 allocate.coarse_only = 0u;
-                                 run(*pipelines.allocate, k_vsm_entries);
-                             });
+    builder.add_compute_pass(
+        "ShadowPages",
+        [&vs, &pipelines, update, mark, budget, depth, clusters, spheres, pages, table, maps, header, request, free,
+         counts, mask, dirty](const RGResources& resources, GRICommandList& cmd)
+        {
+            AllocateConstants allocate{update.page_count, update.frame, 1u, budget};
+            const auto        bind = [&](ShaderBinder& binder)
+            {
+                binder.storage_buffer("g_maps", resources.get(maps));
+                binder.storage_buffer("g_pages", resources.get(pages));
+                binder.storage_buffer("g_table", resources.get(table));
+                binder.storage_buffer("g_request", resources.get(request));
+                binder.storage_buffer("g_free", resources.get(free));
+                binder.storage_buffer("g_counts", resources.get(counts));
+                binder.storage_buffer("g_mask", resources.get(mask));
+                binder.storage_buffer("g_dirty", resources.get(dirty));
+                binder.storage_buffer("g_spheres", spheres);
+            };
+            const auto barriers = [&]()
+            {
+                for (const RGBufferHandle buffer : {pages, table, request, free, counts, mask})
+                {
+                    cmd.memory_barrier(resources.get(buffer), GRIAccessFlags::ComputeWrite,
+                                       GRIAccessFlags::ComputeRead);
+                }
+            };
+            const auto run = [&](const ComputePipelineEntry& pipeline, uint32_t threads)
+            {
+                ShaderBinder binder(cmd, pipeline);
+                bind_uniform(binder, "g_update", &update, sizeof(update));
+                bind_uniform(binder, "g_allocate", &allocate, sizeof(allocate));
+                bind(binder);
+                cmd.dispatch((threads + 63u) / 64u, 1, 1);
+                barriers();
+            };
+            run(*pipelines.reset, k_vsm_entries);
+            run(*pipelines.update, update.page_count);
+            {
+                ShaderBinder binder(cmd, *pipelines.mark);
+                bind_uniform(binder, "g_mark", &mark, sizeof(mark));
+                bind_lights(binder, vs.lights, clusters.is_valid() ? resources.get(clusters) : nullptr,
+                            &vs.shadow_views);
+                binder.uniform_buffer("g_frame", vs.frame.buffer, vs.frame.offset);
+                binder.storage_texture("g_depth", resources.get(depth));
+                binder.storage_buffer("g_maps", resources.get(maps));
+                binder.storage_buffer("g_header", resources.get(header));
+                binder.storage_buffer("g_request", resources.get(request));
+                cmd.dispatch((mark.half_size[0] + 7u) / 8u, (mark.half_size[1] + 7u) / 8u, 1);
+                barriers();
+            }
+            run(*pipelines.candidates, update.page_count);
+            // Coarse pages first, so that a full pool loses detail before it loses a shadow.
+            run(*pipelines.allocate, k_vsm_entries);
+            allocate.coarse_only = 0u;
+            run(*pipelines.allocate, k_vsm_entries);
+        });
 
     // One draw per group, for every page of every light.
     Vector<DrawIndexedArguments>             args;

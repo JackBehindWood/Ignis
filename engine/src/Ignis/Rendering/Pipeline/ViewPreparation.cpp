@@ -605,7 +605,8 @@ void prepare_view(SceneView& view, const RenderScene& rs)
     for (const ShadowView& shadow :
          build_shadow_views(rs.camera, rs.shadow_distance, fd, state.light_data, rs.shadow_sources, state.shadow_atlas,
                             state.height, view.delta_time, shadow_data,
-                            view.shadow_quality == ShadowQuality::Low ? k_cascade_tile / 2 : k_cascade_tile))
+                            view.shadow_quality == ShadowQuality::Low ? k_cascade_tile / 2 : k_cascade_tile,
+                            state.needs.external_shadow_maps))
     {
         state.shadow_draws.push_back({shadow, {}, 0, 0});
     }

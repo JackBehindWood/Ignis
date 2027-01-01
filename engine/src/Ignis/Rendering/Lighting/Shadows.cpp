@@ -108,7 +108,7 @@ ShadowView cascade_view(const CameraData& camera, const Math::Vec3f& direction, 
 Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_distance, GPUFrameData& frame,
                                       Vector<GPULightData>& lights, const Vector<ShadowSource>& sources,
                                       ShadowAtlas& atlas, uint32_t screen_height, float delta_time,
-                                      Vector<GPUShadowView>& data, uint32_t cascade_tile)
+                                      Vector<GPUShadowView>& data, uint32_t cascade_tile, bool paged)
 {
     IG_CORE_ASSERT(sources.size() == lights.size(), "every light needs a shadow source");
     Vector<ShadowView> views;
@@ -213,9 +213,10 @@ Vector<ShadowView> build_shadow_views(const CameraData& camera, float shadow_dis
         const bool        rect   = light.type == LightType::Rect;
         const Math::Vec3f facing = rect ? rect_facing(light) : Math::Vec3f{};
         const uint32_t    faces  = rect ? faces_towards(facing) : spot ? 1u : 63u;
-        const float       margin = rect ? k_rect_margin * grant->size : k_point_margin;
+        const float       across = paged ? 512.0f : static_cast<float>(grant->size);
+        const float       margin = rect ? k_rect_margin * across : k_point_margin;
         // A little over 45 degrees, so the filter has texels past a face's edge.
-        float half_angle = Math::atan(1.0f + 2.0f * margin / grant->size);
+        float half_angle = Math::atan(1.0f + 2.0f * margin / across);
         if (spot)
         {
             const float cos_outer = -light.angle_offset / light.angle_scale;

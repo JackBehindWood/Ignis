@@ -23,7 +23,7 @@ inline constexpr uint32_t k_vsm_mask_words = k_vsm_sun_levels * 128 + 8 + k_vsm_
 inline constexpr uint32_t k_vsm_max_pairs  = 1u << 20;
 inline constexpr float    k_vsm_level0     = 8.0f; // width of the finest sun level, in metres
 inline constexpr uint32_t k_vsm_header     = 8;    // words before the map slot of each shadow view
-inline constexpr uint32_t k_vsm_counts     = 16;
+inline constexpr uint32_t k_vsm_counts     = 144;
 
 struct GPUVirtualMap
 {

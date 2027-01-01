@@ -31,7 +31,7 @@ StructuredBuffer<uint>            g_mask      : register(t0, space10);
 StructuredBuffer<uint>            g_table     : register(t0, space11);
 RWStructuredBuffer<uint>          g_visible_page : register(u2, space12); // parallel to g_visible
 RWStructuredBuffer<uint>          g_group     : register(u3, space13);    // per group: counted, written
-RWStructuredBuffer<uint>          g_counts    : register(u4, space14);    // [8]: pairs that did not fit
+RWStructuredBuffer<uint>          g_counts    : register(u4, space14);    // [8]: pairs dropped; [16..]: pages that lost some
 
 bool sphere_in_planes(float4 sphere)
 {
@@ -73,10 +73,15 @@ void visit(uint instance, bool write)
                     bits &= bits - 1u;
                     uint at;
                     InterlockedAdd(g_group[group * 2 + 1], 1u, at);
-                    if (at >= g_args[group * 5 + 1]) { continue; }
-                    uint place              = g_args[group * 5 + 4] + at;
-                    g_visible[place]        = instance;
-                    g_visible_page[place]   = g_table[vsm_entry(g_cull.slot, mip, local, map.window)] - 1u;
+                    uint physical = g_table[vsm_entry(g_cull.slot, mip, local, map.window)] - 1u;
+                    if (at >= g_args[group * 5 + 1])
+                    {
+                        InterlockedOr(g_counts[16u + (physical >> 5)], 1u << (physical & 31u));
+                        continue;
+                    }
+                    uint place            = g_args[group * 5 + 4] + at;
+                    g_visible[place]      = instance;
+                    g_visible_page[place] = physical;
                 }
             }
         }

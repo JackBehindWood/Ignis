@@ -7,7 +7,7 @@ struct AllocateConstants
     uint page_count;
     uint frame;
     uint coarse_only; // the first of the two rounds
-    uint _pad;
+    uint budget; // pages drawn a frame, beside the always requested and the overdue
 };
 
 // Counters: empty, old and recent candidates, taken, overflowed, requested, drawn, cached.
@@ -19,6 +19,11 @@ struct AllocateConstants
 #define COUNT_REQUESTED 5u
 #define COUNT_DRAWN     6u
 #define COUNT_CACHED    7u
+#define COUNT_DROPPED   8u  // pairs that did not fit, by cull_pages.hlsl
+#define COUNT_SPENT     9u
+#define COUNT_LOST      16u // from here, a bit per physical page that lost pairs
+// Frames an out of date page waits at most.
+#define VSM_MAX_WAIT    8u
 
 ConstantBuffer<AllocateConstants> g_allocate : register(b0, space4);
 StructuredBuffer<VirtualMap>      g_maps     : register(t0, space5);
@@ -29,6 +34,19 @@ RWStructuredBuffer<uint>          g_free     : register(u3, space10); // three l
 RWStructuredBuffer<uint>          g_counts   : register(u4, space11);
 RWStructuredBuffer<uint>          g_mask     : register(u5, space12);
 RWStructuredBuffer<uint>          g_dirty    : register(u6, space13); // physical pages to clear
+
+// The sun's base map and the coarse mips, which everything else falls back to.
+bool always_drawn(uint slot, uint mip)
+{
+    return slot == VSM_SUN_BASE || (slot >= VSM_LOCAL_FIRST && mip >= 3u);
+}
+
+bool within_budget()
+{
+    uint spent;
+    InterlockedAdd(g_counts[COUNT_SPENT], 1u, spent);
+    return spent < g_allocate.budget;
+}
 
 void draw_page(uint physical, uint slot, uint mip, int2 local)
 {
@@ -57,7 +75,12 @@ void CandidatesMain(uint3 id : SV_DispatchThreadID)
             g_pages[physical].used = g_allocate.frame;
             if (page.dirty != 0u)
             {
-                draw_page(physical, slot, mip, local);
+                // Waiting pages keep what they held.
+                bool overdue = g_allocate.frame - page.dirty >= VSM_MAX_WAIT;
+                if (always_drawn(slot, mip) || within_budget() || overdue)
+                {
+                    draw_page(physical, slot, mip, local);
+                }
             }
             else
             {
@@ -122,10 +145,12 @@ void AllocateMain(uint3 id : SV_DispatchThreadID)
     uint slot, mip;
     int2 local;
     decode_entry(entry, slot, mip, local);
-    bool coarse = slot == VSM_SUN_BASE || (slot >= VSM_LOCAL_FIRST && mip >= 3u);
+    bool coarse = always_drawn(slot, mip);
     if (coarse != (g_allocate.coarse_only != 0u)) { return; }
     InterlockedAdd(g_counts[COUNT_REQUESTED], 1u);
     if (g_table[entry] != 0u) { return; }
+    // Left out of the table, so that a coarser page serves until its turn.
+    if (!coarse && !within_budget()) { return; }
 
     uint at, physical;
     InterlockedAdd(g_counts[COUNT_TAKEN], 1u, at);
@@ -148,7 +173,7 @@ void AllocateMain(uint3 id : SV_DispatchThreadID)
     page.x          = absolute.x;
     page.y          = absolute.y;
     page.used       = g_allocate.frame;
-    page.dirty      = 1u;
+    page.dirty      = g_allocate.frame;
     page.generation = map.generation;
     g_pages[physical] = page;
     g_table[entry]    = physical + 1u;
@@ -159,8 +184,10 @@ void AllocateMain(uint3 id : SV_DispatchThreadID)
 [numthreads(64, 1, 1)]
 void CleanMain(uint3 id : SV_DispatchThreadID)
 {
-    if (g_counts[8] == 0u && id.x < g_counts[COUNT_DRAWN])
+    if (id.x >= g_counts[COUNT_DRAWN]) { return; }
+    uint physical = g_dirty[id.x];
+    if ((g_counts[COUNT_LOST + (physical >> 5)] & (1u << (physical & 31u))) == 0u)
     {
-        g_pages[g_dirty[id.x]].dirty = 0u;
+        g_pages[physical].dirty = 0u;
     }
 }

@@ -52,6 +52,8 @@ public:
     bool virtual_shadows = false;
     // Of its page pool; zero takes the shadow quality's.
     uint32_t virtual_shadow_pages = 0;
+    // Pages redrawn a frame before the rest wait their turn; zero takes an eighth of the pool.
+    uint32_t virtual_shadow_budget = 0;
     // Zero takes the quality setting's; tests ask for enough to converge.
     uint32_t screen_slices     = 0;
     uint32_t screen_steps      = 0;
