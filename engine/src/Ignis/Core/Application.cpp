@@ -2,6 +2,7 @@
 #include "Application.h"
 #include "Log.h"
 #include "Platform.h"
+#include "SlowFrameLog.h"
 
 #include "Ignis/Rendering/Core/RenderSystem.h"
 #include "Ignis/Rendering/Shaders/ShaderCache.h"
@@ -78,9 +79,11 @@ void Application::run()
     reset_frame_time();
     while (m_running)
     {
-        float    time     = Platform::get_time();
-        Timestep timestep = time - m_last_frame_time;
-        m_last_frame_time = time;
+        float    time           = Platform::get_time();
+        Timestep timestep       = time - m_last_frame_time;
+        m_last_frame_time       = time;
+        SlowFrameLog& frame_log = SlowFrameLog::get();
+        frame_log.begin();
 
         if (!m_window.is_minimised())
         {
@@ -88,14 +91,24 @@ void Application::run()
             {
                 layer->update(timestep);
             }
+            frame_log.mark("rest of update");
 
             for (Layer* layer : m_layer_stack)
             {
                 layer->render();
             }
+            frame_log.mark("rest of render");
         }
         m_window.update();
+        frame_log.mark("window");
         Platform::poll_events();
+        frame_log.mark("events");
+
+        if (const String slow = frame_log.finish(); !slow.empty())
+        {
+            IG_CORE_WARN("Slow frame: {} (last GPU frame {:.0f} ms)", slow,
+                         RenderSystem::get_gri()->get_frame_milliseconds());
+        }
     }
 }
 

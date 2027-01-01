@@ -13,6 +13,7 @@
 #include "Commands/EditorActions.h"
 #include "Commands/EditorAssetKinds.h"
 #include "Commands/EditorMenus.h"
+#include <Ignis/Core/SlowFrameLog.h>
 #include <Ignis/Core/Input.h>
 #include <Ignis/Events/KeyEvent.h>
 #include <Ignis/Scene/SceneRegistry.h>
@@ -142,6 +143,7 @@ void EditorLayer::update(Timestep ts)
     m_viewport.view.delta_time         = ts;
 
     EditorAssetManager::get().update(2.0f);
+    SlowFrameLog::get().mark("assets");
 
     if (!m_scene_ready)
     {
@@ -150,9 +152,11 @@ void EditorLayer::update(Timestep ts)
 
     m_shortcuts.dispatch();
     m_dispatcher.flush();
+    SlowFrameLog::get().mark("commands");
 #ifdef ENGINE_IMGUI
     sync_play_mode();
     ScriptManager::get().update(!m_play.playing(), ts);
+    SlowFrameLog::get().mark("scripts and play");
     Scene& scene = m_play.scene();
     if (m_context.sim_state == SimulationState::Playing)
     {
@@ -160,6 +164,7 @@ void EditorLayer::update(Timestep ts)
     }
 
     m_workspace_manager.update(ts);
+    SlowFrameLog::get().mark("panel update");
 #else
     Scene& scene = m_active_scene;
 #endif
@@ -172,7 +177,9 @@ void EditorLayer::update(Timestep ts)
         }
     }
 
+    SlowFrameLog::get().mark("scene update");
     m_viewport.extractor.prepare(scene);
+    SlowFrameLog::get().mark("extract");
 }
 
 #ifdef ENGINE_IMGUI
@@ -306,6 +313,7 @@ void EditorLayer::render()
     if (EditorResourceCache::get().has_pending_render())
     {
         EditorResourceCache::get().flush_render_thumbnails();
+        SlowFrameLog::get().mark("thumbnails");
     }
 
     if (!m_scene_ready)
@@ -320,6 +328,7 @@ void EditorLayer::render()
 
     // The capture draws frames of its own, so it goes before this one begins.
     bake_probes();
+    SlowFrameLog::get().mark("lighting bake");
 
     // A screenshot takes this frame without its overlays.
     const bool capture   = m_context.screenshot_requested;
@@ -327,23 +336,29 @@ void EditorLayer::render()
     m_viewport.clean     = m_context.clean_view || capture;
 
     Renderer::begin_frame(Application::get().get_window().get_viewport());
+    SlowFrameLog::get().mark("wait for GPU");
 #ifdef ENGINE_IMGUI
     // A hidden viewport is not drawn, unless a screenshot wants it.
     if (capture || m_panels.is_visible(ViewportPanel::k_info.id))
 #endif
     {
         render_editor_view(m_scene_renderer, m_overlay, m_viewport, m_play.scene(), selected, materials, m_builder);
+        SlowFrameLog::get().mark("scene record");
         m_builder.execute(RenderSystem::get_command_list());
+        SlowFrameLog::get().mark("scene execute");
     }
 #ifdef ENGINE_IMGUI
     m_workspace_manager.render();
+    SlowFrameLog::get().mark("UI");
 #endif
     Renderer::end_frame();
+    SlowFrameLog::get().mark("submit");
 
     if (capture)
     {
         m_context.screenshot_requested = false;
         save_screenshot();
+        SlowFrameLog::get().mark("screenshot");
     }
 }
 

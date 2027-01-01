@@ -46,7 +46,7 @@ void GpuTimingsPanel::draw()
     {
         m_frozen = !m_frozen;
     }
-    graph("Frame", m_frame);
+    graph("Frame, wall time", m_frame);
     const auto [drawn, reused] = m_context.viewport.view.shadow_tiles();
     ImGui::TextDisabled("Shadow tiles: %u drawn, %u reused", drawn, reused);
     const CullStats& culled = m_context.viewport.view.cull_stats();
