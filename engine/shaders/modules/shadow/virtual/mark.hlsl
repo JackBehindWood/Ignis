@@ -80,7 +80,7 @@ void mark_local(LightData light, float3 world_pos, float footprint)
     if (clip.w < map.near_w) { return; }
     float2 uv = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;
     if (any(uv < 0.0) || any(uv > 1.0)) { return; }
-    uint mip = uint(clamp(floor(log2(footprint / (map.texel_size * clip.w))), 0.0, VSM_LOCAL_MIPS - 1.0));
+    uint mip = uint(clamp(ceil(log2(footprint / (map.texel_size * clip.w))), 0.0, VSM_LOCAL_MIPS - 1.0));
     request(slot, mip, uv);
     request(slot, min(mip + 2u, VSM_LOCAL_MIPS - 1u), uv);
 }

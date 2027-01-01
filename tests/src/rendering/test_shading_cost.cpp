@@ -3,6 +3,8 @@
 #include "../support/scene.h"
 #include "Ignis/Scene/SceneCapture.h"
 #include "Ignis/Scene/VolumeBaker.h"
+#include "Ignis/Rendering/Modules/ModuleRegistry.h"
+#include "Ignis/Rendering/Modules/Shadow/ShadowModule.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -241,6 +243,177 @@ void measure(const char* label, uint32_t lights, ShadingPath path, uint32_t samp
     MESSAGE(line);
 }
 
+enum class Motion
+{
+    Still,
+    Camera,
+    Casters,
+    Sun
+};
+
+// A scene like a lighting test level: screen effects, sky, a probe volume and, with `casts`, a shadowed sun, four
+// point, three spot and one rect light.
+Entity build_lab(Scene& scene, bool casts, Vector<Entity>& movers)
+{
+    IgnisTests::add_shape(scene, PrimitiveShape::Cube, {0.0f, -0.1f, 0.0f}, {40.0f, 0.2f, 40.0f});
+    for (int x = 0; x < 8; ++x)
+    {
+        for (int z = 0; z < 8; ++z)
+        {
+            Entity sphere = IgnisTests::add_shape(scene, PrimitiveShape::Sphere,
+                                                  {x * 2.5f - 8.75f, 0.8f, z * 2.5f - 8.75f}, {1.5f, 1.5f, 1.5f});
+            if (x == z)
+            {
+                movers.push_back(sphere);
+            }
+        }
+    }
+    scene.create_entity("sky").add_component<SkyComponent>();
+    Entity sun                                                  = scene.create_entity("sun");
+    sun.add_component<DirectionalLightComponent>().cast_shadows = casts;
+    IgnisTests::aim(sun, Math::normalized(Math::Vec3f{-0.4f, -0.6f, 0.3f}));
+    for (int i = 0; i < 8; ++i)
+    {
+        Entity entity                                       = scene.create_entity("local");
+        entity.add_component<TransformComponent>().position = {(i % 4) * 5.0f - 7.5f, 4.0f, (i / 4) * 7.0f - 3.5f};
+        if (i < 4)
+        {
+            auto& light        = entity.add_component<PointLightComponent>();
+            light.radius       = 10.0f;
+            light.intensity    = Photometry::legacy_point_lumens(5.0f);
+            light.cast_shadows = casts;
+        }
+        else if (i < 7)
+        {
+            auto& light = entity.add_component<SpotLightComponent>();
+            IgnisTests::aim(entity, {0.0f, -1.0f, 0.0f});
+            light.outer_cone_angle = 50.0f;
+            light.radius           = 12.0f;
+            light.intensity        = Photometry::legacy_spot_lumens(20.0f);
+            light.cast_shadows     = casts;
+        }
+        else
+        {
+            auto& light = entity.add_component<RectLightComponent>();
+            IgnisTests::aim(entity, {0.0f, -1.0f, 0.0f});
+            light.radius       = 12.0f;
+            light.cast_shadows = casts;
+        }
+    }
+    scene.create_entity("ao").add_component<AmbientOcclusionComponent>();
+    scene.create_entity("gi").add_component<ScreenSpaceGIComponent>();
+    scene.create_entity("ssr").add_component<ScreenSpaceReflectionsComponent>();
+    Entity volume                                             = scene.create_entity("volume");
+    volume.add_component<IrradianceVolumeComponent>().spacing = 2.0f;
+    auto& box                                                 = volume.get_component<TransformComponent>();
+    box.position                                              = {0.0f, 2.0f, 0.0f};
+    box.scale                                                 = {40.0f, 4.0f, 40.0f};
+    VolumeBaker().bake(scene);
+    RenderSystem::get_gri()->wait_for_frames(0);
+    return sun;
+}
+
+void measure_lab(const char* label, Motion motion, bool casts, bool paged)
+{
+    constexpr int k_count = 60;
+    Renderer::set_msaa_samples(1);
+    Renderer::set_shading_path(ShadingPath::Deferred);
+    Scene          scene;
+    Vector<Entity> movers;
+    Entity         sun = build_lab(scene, casts, movers);
+
+    SceneExtractor extractor;
+    SceneRenderer  renderer;
+    SceneView      view;
+    extractor.prepare(scene);
+    view.resize(k_width, k_height);
+    view.temporal_aa     = true;
+    view.virtual_shadows = paged;
+    view.delta_time      = 1.0f / 60.0f;
+
+    const bool per_pass = std::getenv("IG_BENCH_PASSES") != nullptr;
+    RenderSystem::get_gri()->set_isolated_pass_timing(per_pass);
+    UnorderedMap<String, Vector<float>> passes;
+    Vector<String>                      order;
+    Vector<float>                       totals;
+    Vector<float>                       cpu;
+    RGBuilder                           builder;
+    for (int i = 0; i < k_count; ++i)
+    {
+        const float phase = static_cast<float>(i) * 0.1f;
+        if (motion == Motion::Casters)
+        {
+            for (Entity mover : movers)
+            {
+                mover.get_component<TransformComponent>().position.y = 0.8f + 0.5f * Math::sin(phase);
+            }
+        }
+        if (motion == Motion::Sun)
+        {
+            IgnisTests::aim(sun, Math::normalized(Math::Vec3f{-0.4f + 0.005f * i, -0.6f, 0.3f}));
+        }
+        const float       dolly = motion == Motion::Camera ? 0.25f * static_cast<float>(i) : 0.0f;
+        const Math::Vec3f eye{0.0f, 7.0f, -20.0f + dolly};
+        const CameraData  camera = CameraData::from_matrices(
+            Math::look_at(eye, {0.0f, 0.0f, eye.z + 16.0f}, Math::Vec3f{0.0f, 1.0f, 0.0f}),
+            Math::perspective_reversed(0.7854f, static_cast<float>(k_width) / k_height, 0.1f, 100.0f), eye);
+
+        Renderer::begin_frame(nullptr);
+        const auto recording = std::chrono::steady_clock::now();
+        renderer.render_post(view, renderer.render_scene(view, extractor.extract(scene, camera), builder), builder);
+        builder.execute(RenderSystem::get_command_list());
+        Renderer::end_frame();
+        cpu.push_back(std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - recording).count());
+        RenderSystem::get_gri()->wait_for_frames(0);
+        totals.push_back(RenderSystem::get_gri()->get_frame_milliseconds());
+        if (per_pass && i > 0)
+        {
+            UnorderedMap<String, float> frame;
+            for (const GRIPassTiming& timing : RenderSystem::get_gri()->get_pass_timings())
+            {
+                if (!passes.contains(timing.name) && !frame.contains(timing.name))
+                {
+                    order.push_back(timing.name);
+                }
+                frame[timing.name] += timing.milliseconds;
+            }
+            for (const auto& [name, took] : frame)
+            {
+                passes[name].push_back(took);
+            }
+        }
+    }
+    RenderSystem::get_gri()->set_isolated_pass_timing(false);
+
+    const auto median = [](Vector<float> values)
+    {
+        std::sort(values.begin(), values.end());
+        return values[values.size() / 2];
+    };
+    const auto worst = [](const Vector<float>& values) { return *std::max_element(values.begin(), values.end()); };
+    const Vector<float> later(totals.begin() + 1, totals.end());
+    const Vector<float> settled(totals.begin() + k_count / 2, totals.end());
+    String line = String(label) + (paged ? " virtual" : " atlas  ") + " first=" + std::to_string(totals.front()) +
+                  " median=" + std::to_string(median(settled)) + " worst=" + std::to_string(worst(later)) +
+                  " cpu=" + std::to_string(median(cpu));
+    if (paged && casts)
+    {
+        const ModuleRegistry& modules = Renderer::get_modules();
+        const auto stats = static_cast<ShadowModule&>(modules.get(modules.find<ShadowModule>())).page_stats(view);
+        line += " pages requested=" + std::to_string(stats.requested) + " drawn=" + std::to_string(stats.drawn) +
+                " overflowed=" + std::to_string(stats.overflowed) + " dropped=" + std::to_string(stats.dropped_pairs);
+    }
+    for (const String& name : order)
+    {
+        if (worst(passes[name]) >= 0.3f)
+        {
+            line += "\n    " + name + " " + std::to_string(median(passes[name])) + " / " +
+                    std::to_string(worst(passes[name]));
+        }
+    }
+    MESSAGE(line);
+}
+
 // Only the editor bakes this table; without one nothing has environment or reflection specular.
 void set_test_brdf_lut()
 {
@@ -379,6 +552,26 @@ TEST_SUITE("ShadingCost")
                 measure(label.c_str(), 100u, path, 1, true, false, false, 0, ScreenQuality::High, 0, false, false,
                         false, bits);
             }
+        }
+        Renderer::get_global_cache().set_brdf_lut({});
+        Renderer::set_shading_path(ShadingPath::ForwardPlus);
+        Renderer::set_msaa_samples(RendererConfig{}.msaa_samples);
+    }
+
+    TEST_CASE("gpu_time_of_virtual_shadows")
+    {
+        if (!std::getenv("IG_BENCH"))
+        {
+            return;
+        }
+        IgnisTests::init_renderer();
+        set_test_brdf_lut();
+        measure_lab("no shadows", Motion::Still, false, false);
+        for (const auto [motion, name] : {Pair{Motion::Still, "still     "}, Pair{Motion::Camera, "camera    "},
+                                          Pair{Motion::Casters, "casters   "}, Pair{Motion::Sun, "sun turns "}})
+        {
+            measure_lab(name, motion, true, false);
+            measure_lab(name, motion, true, true);
         }
         Renderer::get_global_cache().set_brdf_lut({});
         Renderer::set_shading_path(ShadingPath::ForwardPlus);

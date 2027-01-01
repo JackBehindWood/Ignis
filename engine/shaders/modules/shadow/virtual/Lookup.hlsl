@@ -36,19 +36,28 @@ bool vsm_find(uint slot, uint mip, int2 page, out uint physical)
     return true;
 }
 
-// Texel in the pool of a map texel, kept inside `home` where the page it falls in is missing.
-float2 vsm_pool_texel(VsmPlace at, float2 texel, int2 home, uint home_physical)
+// Where a physical page starts in the pool, in texels.
+float2 vsm_page_origin(uint physical, uint across)
 {
-    int2 page = int2(floor(texel / VSM_PAGE_TEXELS));
-    uint physical;
-    if (all(page == home) || !vsm_find(at.slot, at.mip, page, physical))
+    return float2(physical % across, physical / across) * VSM_PAGE_TEXELS;
+}
+
+// Texel in the pool of a map texel, kept inside `home` where the page it falls in is missing. Most taps stay in the
+// home page and look nothing up.
+float2 vsm_pool_texel(VsmPlace at, float2 texel, int2 home, float2 home_origin, uint across)
+{
+    float2 within = texel - float2(home) * VSM_PAGE_TEXELS;
+    if (any(within < 0.5) || any(within > VSM_PAGE_TEXELS - 0.5))
     {
-        page     = home;
-        physical = home_physical;
+        int2 page = int2(floor(texel / VSM_PAGE_TEXELS));
+        uint physical;
+        if (any(page != home) && vsm_find(at.slot, at.mip, page, physical))
+        {
+            float2 inside = clamp(texel - float2(page) * VSM_PAGE_TEXELS, 0.5, VSM_PAGE_TEXELS - 0.5);
+            return vsm_page_origin(physical, across) + inside;
+        }
     }
-    float2 within = clamp(texel - float2(page) * VSM_PAGE_TEXELS, 0.5, VSM_PAGE_TEXELS - 0.5);
-    uint   across = g_vsm_header[2];
-    return float2(physical % across, physical / across) * VSM_PAGE_TEXELS + within;
+    return home_origin + clamp(within, 0.5, VSM_PAGE_TEXELS - 0.5);
 }
 
 bool vsm_project(uint slot, float3 world_pos, out float2 uv, out float depth, out float w)
@@ -61,9 +70,32 @@ bool vsm_project(uint slot, float3 world_pos, out float2 uv, out float depth, ou
     return map.active != 0u && clip.w > 0.0 && all(uv >= 0.0) && all(uv <= 1.0) && depth <= 1.0;
 }
 
+// The receiver plane's depth change per unit of map uv.
+float2 vsm_gradient(uint slot, float3 world_pos, float3 N, float2 uv, float depth)
+{
+    float3 T = normalize(cross(N, abs(N.y) < 0.99 ? float3(0, 1, 0) : float3(1, 0, 0)));
+    float3 B = cross(N, T);
+    float2 uv_t, uv_b;
+    float  depth_t, depth_b, w;
+    vsm_project(slot, world_pos + T * 0.01, uv_t, depth_t, w);
+    vsm_project(slot, world_pos + B * 0.01, uv_b, depth_b, w);
+    float3 da  = float3(uv_t - uv, depth_t - depth);
+    float3 db  = float3(uv_b - uv, depth_b - depth);
+    float  det = da.x * db.y - da.y * db.x;
+    if (abs(det) < 1e-14) { return float2(0.0, 0.0); }
+    return float2(da.z * db.y - da.y * db.z, da.x * db.z - da.z * db.x) / det;
+}
+
+// The plane's depth at a tap `offset` texels from the centre; a receiver seen edge on keeps a bounded slope.
+float vsm_plane(float2 gradient, float2 offset, float steepest)
+{
+    float most = steepest * length(offset);
+    return clamp(dot(gradient, offset), -most, most);
+}
+
 // PCSS in one map, starting at `mip` and falling to coarser ones; false when no page holds the place.
 // `source`: the light's radius, or for the sun the tangent of its angular radius.
-bool vsm_filter(uint slot, uint mip, float3 world_pos, float source, uint2 pixel, out float lit)
+bool vsm_filter(uint slot, uint mip, float3 world_pos, float3 N, float source, uint2 pixel, out float lit)
 {
     lit = 1.0;
     VsmPlace at;
@@ -85,21 +117,29 @@ bool vsm_filter(uint slot, uint mip, float3 world_pos, float source, uint2 pixel
     float texels      = across * VSM_PAGE_TEXELS;
     float texel       = map.texel_size * float(1u << at.mip) * (perspective ? w : 1.0);
     float2 centre     = at.uv * texels;
-    // Depth per world unit along the map's axis, and the receiver's bias: a couple of texels.
+    // Depth per world unit along the map's axis, and what the receiver's plane leaves to bias: a texel.
     float per_world = perspective ? map.near_w / (w * w) : length(map.view_projection[2].xyz);
-    float bias      = 2.0 * texel * per_world;
+    float bias      = texel * per_world;
+    float steepest  = 16.0 * texel * per_world;
+    float2 gradient = vsm_gradient(slot, world_pos, N, at.uv, at.depth) / texels;
     float phi       = noise_of(pixel, g_frame.shadow_frame).x * 6.28318530718;
 
-    uint  searches = g_frame.shadow_quality > 1u ? 16u : 8u;
-    uint  taps     = g_frame.shadow_quality > 1u ? 32u : 12u;
+    // The atlas's counts: accumulation averages the turning noise, so High takes fewer taps under it.
+    bool  ultra        = g_frame.shadow_quality > 1u;
+    bool  accumulating = g_frame.shadow_frame != 0u;
+    uint  searches     = ultra ? 16u : accumulating ? 6u : 8u;
+    uint  taps         = ultra ? 32u : accumulating ? 8u : 12u;
+    uint2  pool_pages = uint2(g_vsm_header[2], g_vsm_header[3]);
+    float2 origin     = vsm_page_origin(physical, pool_pages.x);
     float search   = clamp((perspective ? source : 30.0 * source) / texel, 1.5, VSM_MARGIN_TEXELS);
     float blocked  = 0.0;
     float found    = 0.0;
     for (uint i = 0; i < searches && g_frame.shadow_quality != 0u; ++i)
     {
-        float2 pool  = vsm_pool_texel(at, centre + disc_tap(i, searches, phi) * search, home, physical);
+        float2 offset = disc_tap(i, searches, phi) * search;
+        float2 pool   = vsm_pool_texel(at, centre + offset, home, origin, pool_pages.x);
         float  depth = g_vsm_pool.Load(int3(pool, 0));
-        if (depth < at.depth - bias)
+        if (depth < at.depth + vsm_plane(gradient, offset, steepest) - bias)
         {
             blocked += perspective ? map.near_w / max(1.0 - depth, 1e-6) : depth;
             found += 1.0;
@@ -134,19 +174,27 @@ bool vsm_filter(uint slot, uint mip, float3 world_pos, float source, uint2 pixel
                     home     = far_home;
                     physical = far_physical;
                     centre   = far.uv * far_texels;
+                    origin = vsm_page_origin(far_physical, pool_pages.x);
                     radius *= 0.25;
-                    bias *= 4.0;
+                    float far_texel = g_vsm_maps[wide].texel_size * float(1u << coarser) * (perspective ? far_w : 1.0);
+                    float far_world = perspective ? g_vsm_maps[wide].near_w / (far_w * far_w)
+                                                  : length(g_vsm_maps[wide].view_projection[2].xyz);
+                    bias     = far_texel * far_world;
+                    steepest = 16.0 * bias;
+                    gradient = vsm_gradient(wide, world_pos, N, far.uv, far.depth) / far_texels;
                 }
             }
         }
         radius = clamp(radius, 1.0, VSM_MARGIN_TEXELS);
     }
-    float2 pool_size = float2(g_vsm_header[2], g_vsm_header[3]) * VSM_PAGE_TEXELS;
+    float2 pool_size = float2(pool_pages) * VSM_PAGE_TEXELS;
     lit              = 0.0;
     for (uint i = 0; i < taps; ++i)
     {
-        float2 pool = vsm_pool_texel(at, centre + disc_tap(i, taps, phi) * radius, home, physical);
-        lit += g_vsm_pool.SampleCmpLevelZero(g_shadow_sampler, pool / pool_size, at.depth - bias);
+        float2 offset = disc_tap(i, taps, phi) * radius;
+        float2 pool   = vsm_pool_texel(at, centre + offset, home, origin, pool_pages.x);
+        lit += g_vsm_pool.SampleCmpLevelZero(g_shadow_sampler, pool / pool_size,
+                                             at.depth + vsm_plane(gradient, offset, steepest) - bias);
     }
     lit /= float(taps);
     return true;
@@ -160,10 +208,10 @@ float vsm_sun(float3 world_pos, float3 N, float source, float footprint, uint2 p
     {
         float  lit;
         float3 at = world_pos + N * g_vsm_maps[slot].texel_size * 2.0;
-        if (vsm_filter(slot, 0u, at, source, pixel, lit)) { return lit; }
+        if (vsm_filter(slot, 0u, at, N, source, pixel, lit)) { return lit; }
     }
     float lit;
-    vsm_filter(VSM_SUN_BASE, 0u, world_pos + N * g_vsm_maps[VSM_SUN_BASE].texel_size * 2.0, source, pixel, lit);
+    vsm_filter(VSM_SUN_BASE, 0u, world_pos + N * g_vsm_maps[VSM_SUN_BASE].texel_size * 2.0, N, source, pixel, lit);
     return lit;
 }
 
@@ -173,9 +221,9 @@ float vsm_local(uint view, float3 world_pos, float3 N, float source, float footp
     if (slot == 0xFFFFFFFF) { return 1.0; }
     VirtualMap map = g_vsm_maps[slot];
     float      w   = mul(map.view_projection, float4(world_pos, 1.0)).w;
-    uint       mip = uint(clamp(floor(log2(footprint / (map.texel_size * w))), 0.0, VSM_LOCAL_MIPS - 1.0));
+    uint       mip = uint(clamp(ceil(log2(footprint / (map.texel_size * w))), 0.0, VSM_LOCAL_MIPS - 1.0));
     float      lit;
-    vsm_filter(slot, mip, world_pos + N * map.texel_size * w * 2.0, source, pixel, lit);
+    vsm_filter(slot, mip, world_pos + N * map.texel_size * w * 2.0, N, source, pixel, lit);
     return lit;
 }
 
@@ -198,7 +246,7 @@ float vsm_tap(uint slot, float3 world_pos)
     int2  home   = int2(at.uv * texels / VSM_PAGE_TEXELS);
     uint  physical;
     if (!vsm_find(slot, at.mip, home, physical)) { return 1.0; }
-    float2 pool = vsm_pool_texel(at, at.uv * texels, home, physical);
+    float2 pool = vsm_pool_texel(at, at.uv * texels, home, vsm_page_origin(physical, g_vsm_header[2]), g_vsm_header[2]);
     return g_vsm_pool.SampleCmpLevelZero(g_shadow_sampler, pool / (float2(g_vsm_header[2], g_vsm_header[3]) * VSM_PAGE_TEXELS),
                                          at.depth);
 }

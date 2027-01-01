@@ -77,7 +77,7 @@ bool local_colour(LightData light, float3 pos, float footprint, out float3 colou
     if (clip.w < map.near_w) { return false; }
     float2 uv = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;
     if (any(uv <= 0.0) || any(uv >= 1.0)) { return false; }
-    uint mip = uint(clamp(floor(log2(footprint / (map.texel_size * clip.w))), 0.0, VSM_LOCAL_MIPS - 1.0));
+    uint mip = uint(clamp(ceil(log2(footprint / (map.texel_size * clip.w))), 0.0, VSM_LOCAL_MIPS - 1.0));
     colour   = page_colour(slot, mip, uv);
     return true;
 }
